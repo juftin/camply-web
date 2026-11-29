@@ -2059,7 +2059,7 @@ async function ensureServerRunning(): Promise<ChildProcess | null> {
       env: {
         ...process.env,
         GITHUB_REPOSITORY: "",
-        // Keep visual coverage of the optional community pages and navigation.
+        // Include the optional Contribute page and its navigation.
         VITE_ENABLE_COMMUNITY_PAGES: "true",
       },
     },

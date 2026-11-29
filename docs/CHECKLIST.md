@@ -116,6 +116,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] T1.4.20 Collapse dashboard scans into campground groups, paginate each stay-date group at five campsites per page, and expire past/out-of-range nights before matching saved stays in the API and alerts. Cover successful availability removal and preservation on provider errors; see [compact results plan](specs/20261028-054322-compact-results/plan.md).
 - [x] T1.4.21 Apply the Campfire Tent light and dark palettes and Explore map pin colors. Serve Bitter and Source Sans 3 locally and refresh the Playwright visual baselines.
 - [x] T1.4.22 Retire the standalone How It Works page, add icons to the homepage walkthrough, and redirect old bookmarks to that section. Replace How It Works in the menus with FAQ, moved from the footer.
+- [x] T1.4.23 Make Ethos and its menu links available by default. Gate Contribute and its links behind `VITE_ENABLE_COMMUNITY_PAGES`.
 
 ### 1.5 Governance & Licensing
 

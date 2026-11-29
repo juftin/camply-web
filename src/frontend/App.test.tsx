@@ -155,50 +155,55 @@ beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
-describe("Community pages feature flag", () => {
+describe("Public community pages", () => {
   const enabled = import.meta.env.VITE_ENABLE_COMMUNITY_PAGES === "true";
 
-  it(`${enabled ? "shows" : "hides"} desktop and mobile navigation`, async () => {
+  it("shows Ethos in both menus and gates the Contribute link", async () => {
     renderApp();
-    await screen.findByRole("link", { name: "Explore" });
-    for (const name of ["Ethos", "Contribute"]) {
-      expect(screen.queryAllByRole("link", { name })).toHaveLength(
-        enabled ? 1 : 0,
-      );
-    }
+    const desktop = within(await screen.findByRole("navigation"));
+    expect(desktop.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/ethos"),
+    );
+    expect(desktop.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
+
     fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
-    for (const name of ["Ethos", "Contribute"]) {
-      const links = screen.queryAllByRole("link", { name });
-      expect(links).toHaveLength(enabled ? 2 : 0);
-      for (const link of links) {
-        expect(link).toHaveAttribute("href", appPath(`/${name.toLowerCase()}`));
-      }
-    }
+    const mobile = within(
+      await screen.findByRole("navigation", { name: "Mobile navigation" }),
+    );
+    expect(mobile.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/ethos"),
+    );
+    expect(mobile.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
   });
 
-  it.each([
-    ["/ethos", "Making the Great Outdoors Accessible to All"],
-    ["/contribute", "Contribute to camply"],
-  ])(
-    `${enabled ? "serves" : "redirects"} direct visits to %s`,
-    async (path, heading) => {
-      renderApp(localConfig, path);
-      await screen.findByRole("link", { name: "Explore" });
-      if (enabled) {
-        expect(
-          await screen.findByRole("heading", { name: heading }),
-        ).toBeVisible();
-        expect(window.location.pathname).toBe(appPath(path));
-      } else {
-        await waitFor(() =>
-          expect(window.location.pathname).toBe(appPath("/")),
-        );
-        expect(
-          screen.queryByRole("heading", { name: heading }),
-        ).not.toBeInTheDocument();
-      }
-    },
-  );
+  it("serves direct visits to Ethos and gates its contribution link", async () => {
+    renderApp(localConfig, "/ethos");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Making the Great Outdoors Accessible to All",
+    );
+    expect(window.location.pathname).toBe(appPath("/ethos"));
+    expect(
+      screen.queryAllByRole("link", { name: "Support Our Mission" }),
+    ).toHaveLength(enabled ? 1 : 0);
+  });
+
+  it(`${enabled ? "serves" : "redirects"} direct visits to Contribute`, async () => {
+    renderApp(localConfig, "/contribute");
+    if (enabled) {
+      expect(
+        await screen.findByRole("heading", { level: 1 }),
+      ).toHaveTextContent("Contribute to camply");
+      expect(window.location.pathname).toBe(appPath("/contribute"));
+    } else {
+      await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+    }
+  });
 
   it(`${enabled ? "shows" : "hides"} the Contact contribution card`, async () => {
     renderApp(localConfig, "/contact");

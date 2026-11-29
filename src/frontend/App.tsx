@@ -56,16 +56,7 @@ function AppRoutes() {
                 <Route path="/" element={<Home />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/providers" element={<Providers />} />
-                <Route
-                  path="/ethos"
-                  element={
-                    communityPagesEnabled ? (
-                      <Ethos />
-                    ) : (
-                      <Navigate to="/" replace />
-                    )
-                  }
-                />
+                <Route path="/ethos" element={<Ethos />} />
                 <Route
                   path="/how-it-works"
                   element={<Navigate to="/#how-it-works" replace />}

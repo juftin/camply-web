@@ -2,6 +2,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom";
 import { Mountain, Heart, Compass, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { communityPagesEnabled } from "@/lib/features";
 import {
   Card,
   CardContent,
@@ -247,9 +248,11 @@ export function Ethos() {
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Link>
               </Button>
-              <Button variant="outline" size="lg" asChild>
-                <Link to="/contribute">Support Our Mission</Link>
-              </Button>
+              {communityPagesEnabled && (
+                <Button variant="outline" size="lg" asChild>
+                  <Link to="/contribute">Support Our Mission</Link>
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>

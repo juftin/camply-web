@@ -2164,6 +2164,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         >
           FAQ
         </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
+        </a>
       </nav>
       <button
         aria-expanded="false"
@@ -2420,6 +2427,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         >
           FAQ
         </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
+        </a>
       </nav>
       <button
         aria-expanded="false"
@@ -2654,6 +2668,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
         >
           FAQ
         </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
+        </a>
       </nav>
       <button
         aria-expanded="false"
@@ -2809,6 +2830,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           href="/faq"
         >
           FAQ
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
         </a>
       </nav>
       <button
