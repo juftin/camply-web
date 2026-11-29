@@ -117,6 +117,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] T1.4.21 Apply the Campfire Tent light and dark palettes and Explore map pin colors. Serve Bitter and Source Sans 3 locally and refresh the Playwright visual baselines.
 - [x] T1.4.22 Retire the standalone How It Works page, add icons to the homepage walkthrough, and redirect old bookmarks to that section. Replace How It Works in the menus with FAQ, moved from the footer.
 - [x] T1.4.23 Make Ethos and its menu links available by default. Gate Contribute and its links behind `VITE_ENABLE_COMMUNITY_PAGES`.
+- [x] T1.4.24 Move Who We Are and its portrait from Ethos to the docs.
 
 ### 1.5 Governance & Licensing
 

@@ -189,6 +189,9 @@ describe("Public community pages", () => {
     );
     expect(window.location.pathname).toBe(appPath("/ethos"));
     expect(
+      screen.queryByRole("heading", { name: "Who We Are" }),
+    ).not.toBeInTheDocument();
+    expect(
       screen.queryAllByRole("link", { name: "Support Our Mission" }),
     ).toHaveLength(enabled ? 1 : 0);
   });
