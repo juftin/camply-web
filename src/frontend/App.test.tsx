@@ -366,6 +366,11 @@ describe("Application authentication", () => {
   it("signs in natively when the server advertises password-session support", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await loadMobileServer();
+    const profile = { ...user, is_invited: true };
+    vi.mocked(loginSession).mockImplementationOnce(async () => {
+      vi.mocked(getMe).mockResolvedValue(profile);
+      return profile;
+    });
     renderApp({ ...sessionConfig, native_password_sessions: true }, "/auth");
     fireEvent.change(await screen.findByLabelText("Username"), {
       target: { value: "test-user" },
@@ -378,13 +383,14 @@ describe("Application authentication", () => {
         .getAllByRole("button", { name: "Sign In" })
         .find((button) => button.getAttribute("type") === "submit")!,
     );
-    await waitFor(() =>
-      expect(loginSession).toHaveBeenCalledWith(
-        "test-user",
-        "synthetic-password",
-      ),
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(appPath("/dashboard"));
+      expect(screen.getByText("Scan dashboard")).toBeVisible();
+    });
+    expect(loginSession).toHaveBeenCalledWith(
+      "test-user",
+      "synthetic-password",
     );
-    expect(await screen.findByText("Scan dashboard")).toBeInTheDocument();
   });
 
   it.each([false, true])(
