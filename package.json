@@ -68,7 +68,7 @@
     "jsdom": "31.0.1",
     "mermaid": "12.3.0",
     "openapi-typescript": "7.13.0",
-    "oxfmt": "0.79.0",
+    "oxfmt": "0.80.0",
     "oxlint": "1.94.0",
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
