@@ -32,3 +32,14 @@ tasks:
         vars:
           CLI_ARGS: android
       - ./gradlew :app:assembleDebug
+
+  ios:simulator:
+    desc: Build an unsigned iOS Simulator app without launching it
+    cmds:
+      - task: sync
+        vars:
+          CLI_ARGS: ios
+      - >-
+        xcodebuild -project src/mobile/ios/App/App.xcodeproj
+        -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator'
+        -derivedDataPath build/mobile-ios CODE_SIGNING_ALLOWED=NO build

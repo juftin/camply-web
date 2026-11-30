@@ -63,13 +63,10 @@ Build and run on a simulator from the repository root.
 task mobile:run -- ios
 ```
 
-To compile a simulator `.app` without launching it, sync and build the `App` scheme.
+To compile a simulator `.app` without launching it, use the same unsigned build task as CI.
 
 ```sh
-task mobile:sync -- ios
-xcodebuild -project src/mobile/ios/App/App.xcodeproj \
-  -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath build/mobile-ios CODE_SIGNING_ALLOWED=NO build
+task mobile:ios:simulator
 ```
 
 The simulator app is written to `build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app`. Use `task mobile:open -- ios` to open the synced project in Xcode. To run on a physical iPhone, enable Developer Mode on the device, select it as the destination, and choose your Apple development team under the `App` target’s **Signing & Capabilities**.
@@ -85,6 +82,13 @@ task mobile:open -- ios
 
 Set the app’s Version and Build in the `App` target’s **General** tab and choose the team under **Signing & Capabilities**. Select a generic iOS device destination and choose **Product → Archive**. In Organizer, select **Distribute App** to upload to App Store Connect or export an `.ipa` with the appropriate distribution profile. [Apple’s distribution guide](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases)
 
+## CI and GitHub Release assets
+
+The **mobile** Actions workflow builds both platforms when a pull request changes the app or its build tooling. When a GitHub Release is published, it builds the release revision and attaches both files to the release after the builds pass. Both jobs run without distribution signing credentials.
+
+- `camply-android-debug.apk` uses Gradle's debug signing and runs on an Android device or emulator. Install it with `adb install -r camply-android-debug.apk`. Debug keys can differ between CI runs. If an earlier APK has a different signature, uninstall it before installing the new build.
+- `camply-ios-simulator.zip` contains an unsigned `App.app` for iOS Simulator on Apple silicon. Unzip it, start a simulator, then run `xcrun simctl install booted App.app`. Installing on an iPhone requires a separate signed device build.
+
 ## Choose a server
 
 Open **Server settings** in the app and enter the Camply web URL, including any path prefix. The app resolves `/api` beneath that URL. Select **Connect** to save the choice in native device preferences and start a fresh app session. Settings are available from the navigation menu and on connection or sign-in errors. After a connection failure, select **Try again** to reconnect to the current server. To restore the default, select **Use camply.rocks**, then **Connect**.
@@ -97,4 +101,4 @@ Password sessions use an in-memory bearer in the app. Sign in again after restar
 
 For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.camply.mobile://auth/callback`. Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. In **Server settings**, open **Auth0 options** and enter that public client ID. A build can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
 
-Before store distribution, verify sign-in, sign-out, scan browsing, booking links, and safe areas in signed builds on physical Android and iOS devices. Server-sent APNs/FCM alerts and opening the matching scan from an alert are tracked in the [mobile specification](../specs/036-capacitor-mobile/tasks.md). Existing server notification channels can deliver alerts while the app is closed.
+Before store distribution, verify sign-in, sign-out, scan browsing, booking links, and safe areas in signed builds on physical Android and iOS devices. Server-sent APNs/FCM alerts and opening the matching scan from an alert are tracked in the [mobile specification](../specs/20261127-061825-capacitor-mobile/tasks.md). Existing server notification channels can deliver alerts while the app is closed.

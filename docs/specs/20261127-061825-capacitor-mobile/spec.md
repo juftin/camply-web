@@ -10,4 +10,5 @@ Campers can install a native Android or iOS build of the existing Camply web app
 - Auth0 users sign in and out through the system browser and can retry a failed browser launch. The bundled client also supports automatic login and password sign-in on compatible servers. Older password-session deployments offer browser sign-in.
 - Native password sessions support expiration, revocation, and password changes. Web password sessions keep their existing cookie and CSRF requirements.
 - Keep the app usable around device safe areas and permit links to booking sites to open in the browser.
-- Track server-sent push and signed physical-device validation as release work. Existing server notifications remain available while the app is closed.
+- Build a debug-signed Android APK and an unsigned iOS Simulator app in CI without distribution signing credentials. Attach both outputs to the GitHub Release for the source tag.
+- Track server-sent push and signed physical-device validation before store distribution. Existing server notifications remain available while the app is closed.

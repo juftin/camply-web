@@ -438,6 +438,31 @@ test("publish workflow publishes the camply-web Python package on release", () =
   assert.match(workflow, /task publish:python/);
 });
 
+test("mobile release builds use the event revision and publish both assets only on release", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/mobile.yaml"),
+    "utf8",
+  );
+  const [build, publish] = workflow.split("\n  publish:\n");
+  assert.match(build, /release:\s*\n\s+types: \[published\]/);
+  assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(build, /contents: write|secrets\./);
+  assert.match(publish, /if: github\.event_name == 'release'/);
+  assert.match(publish, /needs: \[build\]/);
+  assert.match(
+    publish,
+    /RELEASE_TAG: \$\{\{ github\.event\.release\.tag_name \}\}/,
+  );
+  assert.match(publish, /gh release upload "\$RELEASE_TAG"/);
+  for (const filename of [
+    "camply-android-debug.apk",
+    "camply-ios-simulator.zip",
+  ]) {
+    assert.ok(build.includes(filename), filename);
+    assert.ok(publish.includes(`mobile-assets/${filename}`), filename);
+  }
+});
+
 test("reusable workflow calls grant all required permissions", () => {
   const release = readFileSync(
     join(root, ".github/workflows/release.yaml"),

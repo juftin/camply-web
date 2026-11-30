@@ -8,9 +8,11 @@
 - [x] Persist server settings in Capacitor Preferences and verify hydration, migration, and the iOS privacy manifest.
 - [x] Test native password sign-in, credential isolation, revocation, rotation, and mobile CORS alongside the web flow.
 - [x] Surface and test failed system-browser launches for Auth0 sign-in and sign-out.
+- [x] Add a reusable iOS Simulator build task and run both native build tasks in Actions.
+- [x] Attach both builds to published GitHub Releases and document what developers can install with each asset.
 
 ## Release follow-up
 
 - [ ] Deploy the updated API to the hosted password-session instance and verify physical-device sign-in.
-- [ ] Before release, integrate server-sent APNs/FCM through the scan notification pipeline and route taps to the corresponding scan.
-- [ ] Before release, verify signed builds, authentication, and push delivery with the app closed on physical Android and iOS devices.
+- [ ] Before store distribution, integrate server-sent APNs/FCM through the scan notification pipeline and route taps to the corresponding scan.
+- [ ] Before store distribution, verify signed builds, authentication, and push delivery with the app closed on physical Android and iOS devices.

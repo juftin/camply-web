@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: mobile
+
+on:
+  pull_request:
+    paths:
+      - .github/actions/setup-frontend/**
+      - .github/workflows/mobile.yaml
+      - capacitor.config.ts
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - src/frontend/**
+      - src/mobile/**
+      - Taskfile.yaml
+      - tasks/frontend.yaml
+      - tasks/mobile.yaml
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+    name: mobile - ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-26.04
+            asset: camply-android-debug.apk
+          - platform: ios
+            runner: macos-26
+            asset: camply-ios-simulator.zip
+    steps:
+      - name: checkout - event revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: frontend - setup toolchain
+        uses: ./.github/actions/setup-frontend
+      - name: android - setup Java 21
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: android - build debug APK
+        if: matrix.platform == 'android'
+        run: |
+          task mobile:android:debug
+          cp src/mobile/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/camply-android-debug.apk"
+      - name: ios - build and archive simulator app
+        if: matrix.platform == 'ios'
+        run: |
+          task mobile:ios:simulator
+          ditto -c -k --keepParent build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/camply-ios-simulator.zip"
+      - name: artifacts - upload mobile build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: camply-mobile-${{ matrix.platform }}
+          path: ${{ runner.temp }}/${{ matrix.asset }}
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: mobile - attach release assets
+    if: github.event_name == 'release' && github.repository == 'juftin/camply-web'
+    needs: [build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: artifacts - download mobile builds from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: camply-mobile-*
+          merge-multiple: true
+          path: mobile-assets
+      - name: release - attach Android and iOS builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          test -s mobile-assets/camply-android-debug.apk
+          test -s mobile-assets/camply-ios-simulator.zip
+          gh release upload "$RELEASE_TAG" --clobber \
+            mobile-assets/camply-android-debug.apk \
+            mobile-assets/camply-ios-simulator.zip
