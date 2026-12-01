@@ -104,6 +104,8 @@ export type InvitationStatus = NonNullable<
   components["schemas"]["MeResponse"]["invitation_status"]
 >;
 
+export type NotificationProvider = "pushover" | "ntfy" | "mobile";
+
 export interface MeResponse {
   id: string;
   email: string;
@@ -111,12 +113,13 @@ export interface MeResponse {
   is_admin: boolean;
   scanning_enabled: boolean;
   pushover_token: string | null;
-  notification_provider?: "pushover" | "ntfy";
+  notification_provider?: NotificationProvider;
   ntfy_topic?: string | null;
   ntfy_server_url?: string | null;
   ntfy_subscription_url?: string;
   ntfy_default_subscription_url?: string | null;
   ntfy_access_token?: string | null;
+  mobile_push_platforms?: ("ios" | "android")[];
   must_change_password?: boolean;
   invitation_status?: InvitationStatus | null;
 }
@@ -127,6 +130,14 @@ export type ChangePasswordRequest =
 export type NotificationTestResponse =
   components["schemas"]["NotificationTestResponse"];
 
+export type MobileDeviceItem = components["schemas"]["MobileDeviceItem"];
+export type MobileDeviceListResponse =
+  components["schemas"]["MobileDeviceListResponse"];
+export type MobileDeviceRegisterRequest =
+  components["schemas"]["MobileDeviceRegisterRequest"];
+export type MobileDeviceUnregisterRequest =
+  components["schemas"]["MobileDeviceUnregisterRequest"];
+
 export type UserSessionItem = components["schemas"]["UserSessionItem"];
 export type UserSessionListResponse =
   components["schemas"]["UserSessionListResponse"];
@@ -134,7 +145,7 @@ export type UserSessionListResponse =
 export interface MeUpdateRequest {
   ntfy_topic?: string;
   pushover_token?: string | null;
-  notification_provider?: "pushover" | "ntfy";
+  notification_provider?: NotificationProvider;
   ntfy_server_url?: string | null;
   ntfy_access_token?: string | null;
 }

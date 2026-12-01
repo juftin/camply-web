@@ -9,6 +9,9 @@ import type {
   CampgroundDetail,
   MeResponse,
   MeUpdateRequest,
+  MobileDeviceItem,
+  MobileDeviceListResponse,
+  MobileDeviceRegisterRequest,
   NotificationTestResponse,
   UserSessionListResponse,
   ScanCreateRequest,
@@ -726,6 +729,26 @@ export async function listMySessions(): Promise<UserSessionListResponse> {
 
 export async function revokeMySession(sessionId: string): Promise<void> {
   await api.delete(`/me/sessions/${sessionId}`);
+}
+
+export async function listMyDevices(): Promise<MobileDeviceListResponse> {
+  const response = await api.get<MobileDeviceListResponse>("/me/devices");
+  return response.data;
+}
+
+export async function registerMyDevice(
+  payload: MobileDeviceRegisterRequest,
+): Promise<MobileDeviceItem> {
+  const response = await api.post<MobileDeviceItem>("/me/devices", payload);
+  return response.data;
+}
+
+export async function deleteMyDevice(deviceId: string): Promise<void> {
+  await api.delete(`/me/devices/${deviceId}`);
+}
+
+export async function unregisterMyDevice(pushToken: string): Promise<void> {
+  await api.post("/me/devices/unregister", { push_token: pushToken });
 }
 
 // ---------------------------------------------------------------------------

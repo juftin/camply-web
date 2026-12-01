@@ -17,5 +17,5 @@
 ## Release follow-up
 
 - [ ] Deploy the updated API to the hosted password-session instance and verify physical-device sign-in.
-- [ ] Before store distribution, integrate server-sent APNs/FCM through the scan notification pipeline and route taps to the corresponding scan.
+- [x] Before store distribution, integrate server-sent APNs/FCM through the scan notification pipeline and route taps to the corresponding scan.
 - [ ] Before store distribution, verify signed builds, authentication, and push delivery with the app closed on physical Android and iOS devices.

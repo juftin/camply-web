@@ -1,12 +1,27 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { sendTestNotification, updateMe } from "@/lib/api";
-import type { MeResponse, MeUpdateRequest } from "@/lib/structs";
+import {
+  deleteMyDevice,
+  getApiErrorMessage,
+  listMyDevices,
+  registerMyDevice,
+  sendTestNotification,
+  updateMe,
+} from "@/lib/api";
+import {
+  getMobilePushPlatform,
+  requestAndRegisterMobilePush,
+} from "@/lib/mobile-push";
+import type {
+  MeResponse,
+  MeUpdateRequest,
+  NotificationProvider,
+} from "@/lib/structs";
 
 export const NotificationSettings = ({
   user,
@@ -15,7 +30,8 @@ export const NotificationSettings = ({
   user: MeResponse;
   refresh: () => Promise<void>;
 }) => {
-  const [provider, setProvider] = useState<"pushover" | "ntfy">(
+  const queryClient = useQueryClient();
+  const [provider, setProvider] = useState<NotificationProvider>(
     user.notification_provider ?? "pushover",
   );
   const [pushoverKey, setPushoverKey] = useState(user.pushover_token ?? "");
@@ -45,6 +61,55 @@ export const NotificationSettings = ({
         ? publicServer
         : server.trim();
   const [token, setToken] = useState(user.ntfy_access_token ?? "");
+  const [deviceStatus, setDeviceStatus] = useState<string | null>(null);
+  const [deviceError, setDeviceError] = useState<string | null>(null);
+
+  const nativePlatform = getMobilePushPlatform();
+  const configuredPlatforms = user.mobile_push_platforms ?? [];
+  const devicesQuery = useQuery({
+    queryKey: ["me", "devices"],
+    queryFn: listMyDevices,
+    enabled: provider === "mobile",
+  });
+  const devices = devicesQuery.data?.items ?? [];
+
+  const registerDeviceMutation = useMutation({
+    mutationFn: async () => {
+      const registration = await requestAndRegisterMobilePush();
+      return registerMyDevice({
+        platform: registration.platform,
+        push_token: registration.pushToken,
+        device_name: registration.deviceName,
+      });
+    },
+    onMutate: () => {
+      setDeviceStatus(null);
+      setDeviceError(null);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
+      setDeviceStatus("This device is registered for Camply push alerts.");
+    },
+    onError: (error: unknown) => {
+      setDeviceError(getApiErrorMessage(error));
+    },
+  });
+
+  const removeDeviceMutation = useMutation({
+    mutationFn: (deviceId: string) => deleteMyDevice(deviceId),
+    onMutate: () => {
+      setDeviceStatus(null);
+      setDeviceError(null);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["me", "devices"] });
+      setDeviceStatus("Device removed.");
+    },
+    onError: (error: unknown) => {
+      setDeviceError(getApiErrorMessage(error));
+    },
+  });
+
   const settings: MeUpdateRequest = {
     notification_provider: provider,
     ...(provider === "ntfy"
@@ -58,7 +123,9 @@ export const NotificationSettings = ({
                 : server.trim(),
           ntfy_access_token: token.trim() || null,
         }
-      : { pushover_token: pushoverKey.trim() || null }),
+      : provider === "pushover"
+        ? { pushover_token: pushoverKey.trim() || null }
+        : {}),
   };
   const mutation = useMutation({
     mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
@@ -74,6 +141,15 @@ export const NotificationSettings = ({
   const invalidNtfy =
     provider === "ntfy" &&
     (!topic.trim() || (serverChoice === "custom" && !server.trim()));
+  const hasConfiguredMobileDevice = devices.some((device) =>
+    configuredPlatforms.includes(device.platform),
+  );
+  const mobileTestDisabled =
+    provider === "mobile" &&
+    (devices.length === 0 ||
+      configuredPlatforms.length === 0 ||
+      !hasConfiguredMobileDevice);
+
   return (
     <div className="min-w-0 space-y-2 break-words">
       <Label htmlFor="notification-provider">Notification provider</Label>
@@ -82,11 +158,12 @@ export const NotificationSettings = ({
         className="w-full rounded-md border border-input bg-background min-h-11 px-3 py-2 text-base sm:min-h-0 sm:text-sm"
         value={provider}
         onChange={(event) =>
-          setProvider(event.target.value as "pushover" | "ntfy")
+          setProvider(event.target.value as NotificationProvider)
         }
       >
         <option value="pushover">Pushover</option>
         <option value="ntfy">ntfy</option>
+        <option value="mobile">Mobile app</option>
       </select>
       <p className="text-xs text-muted-foreground">
         Alerts are sent through your selected provider.
@@ -200,6 +277,102 @@ export const NotificationSettings = ({
           </p>
         </>
       )}
+      {provider === "mobile" && (
+        <div className="space-y-3 rounded-md border border-border p-3">
+          {configuredPlatforms.length === 0 ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              Mobile push notifications are not configured on this server.
+            </p>
+          ) : (
+            nativePlatform &&
+            !configuredPlatforms.includes(nativePlatform) && (
+              <p role="status" className="text-xs text-muted-foreground">
+                This server is not configured for{" "}
+                {nativePlatform === "ios" ? "iOS (APNs)" : "Android (FCM)"} push
+                delivery.
+              </p>
+            )
+          )}
+          {nativePlatform ? (
+            <div className="space-y-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={registerDeviceMutation.isPending}
+                onClick={() => registerDeviceMutation.mutate()}
+              >
+                {registerDeviceMutation.isPending
+                  ? "Enabling notifications…"
+                  : "Enable notifications on this device"}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Grants push permission on this device and links it to your
+                Camply account.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Open Camply in the Android or iOS app to register a device for
+              native push alerts.
+            </p>
+          )}
+          {deviceStatus && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {deviceStatus}
+            </p>
+          )}
+          {deviceError && (
+            <p role="alert" className="text-xs text-destructive">
+              {deviceError}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium">Registered devices</p>
+            {devicesQuery.isLoading ? (
+              <p className="text-xs text-muted-foreground">Loading devices…</p>
+            ) : devicesQuery.isError ? (
+              <p role="alert" className="text-xs text-destructive">
+                Could not load registered mobile devices.
+              </p>
+            ) : devices.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No mobile devices registered yet.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {devices.map((device) => (
+                  <li
+                    key={device.id}
+                    className="flex items-center justify-between gap-2 rounded border border-border px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-medium">
+                        {device.device_name ||
+                          (device.platform === "ios"
+                            ? "iOS device"
+                            : "Android device")}
+                      </span>{" "}
+                      <span className="text-muted-foreground">
+                        ({device.platform === "ios" ? "iOS" : "Android"})
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={removeDeviceMutation.isPending}
+                      onClick={() => removeDeviceMutation.mutate(device.id)}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">
         <Button
           size="sm"
@@ -216,7 +389,8 @@ export const NotificationSettings = ({
             mutation.isPending ||
             testMutation.isPending ||
             invalidNtfy ||
-            (provider === "pushover" && !pushoverKey.trim())
+            (provider === "pushover" && !pushoverKey.trim()) ||
+            mobileTestDisabled
           }
           onClick={() => testMutation.mutate(settings)}
         >

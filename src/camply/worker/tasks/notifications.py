@@ -100,6 +100,37 @@ def send_ntfy_notification(
         raise self.retry(exc=RuntimeError("ntfy delivery failed")) from None
 
 
+@celery_app.task(
+    name="notifications.send_mobile",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=120,
+    ignore_result=True,
+)
+def send_mobile_notification(
+    self: Any,
+    user_id: str,
+    notification: dict,
+    scan_id: Optional[str] = None,
+) -> dict:
+    """Deliver native APNs/FCM mobile push alerts independently of other channels."""
+    try:
+        result = asyncio.run(
+            send_notification(
+                user_id,
+                notification,
+                scan_id,
+                sessions=db.get_session,
+                channel="mobile",
+            )
+        )
+        if result["status"] == "success":
+            NOTIFICATIONS_SENT_TOTAL.inc()
+        return result
+    except Exception:
+        raise self.retry(exc=RuntimeError("mobile push delivery failed")) from None
+
+
 @celery_app.task(name="notifications.send_area_alerts", ignore_result=True)
 def deliver_area_outbox() -> dict:
     """Consume bounded area work on demand and reschedule only if work remains."""

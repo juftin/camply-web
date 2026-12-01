@@ -39,6 +39,7 @@ def summary(
         start_date=scan.start_date,
         end_date=scan.end_date,
         metadata={
+            "scan_id": str(scan.id),
             "new_campsite_count": count,
             "openings": [item.model_dump(mode="json") for item in openings],
         },

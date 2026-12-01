@@ -6,6 +6,7 @@ from .access_request import AccessRequest
 from .admin_audit import AdminAuditEvent
 from .base import Base
 from .campgrounds import Campground
+from .mobile_device import MobileDevice
 from .notification_outbox import NotificationOutbox
 from .providers import Provider
 from .recreation_area import RecreationArea
@@ -22,6 +23,7 @@ __all__ = [
     "AdminAuditEvent",
     "Base",
     "Campground",
+    "MobileDevice",
     "NotificationOutbox",
     "Provider",
     "RecreationArea",

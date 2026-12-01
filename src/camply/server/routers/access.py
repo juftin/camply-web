@@ -13,9 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AccessRequest, User
-from camply.db.notification_config import ntfy_config
+from camply.db.models import AccessRequest, MobileDevice, User
+from camply.db.notification_config import mobile_push_config, ntfy_config
 from camply.notifications.base import NotificationDTO
+from camply.notifications.mobile import MobilePushProvider
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
 from camply.server.dependencies import SessionDep
@@ -52,6 +53,7 @@ async def _load_admin_notification_targets(
     admins = result.scalars().all()
     targets: list[dict[str, Any]] = []
     has_pushover_app_token = bool(PushoverProvider.config.app_token)
+    has_mobile_push = mobile_push_config.is_configured
     for admin in admins:
         if admin.notification_provider == "ntfy":
             if admin.ntfy_topic and admin.ntfy_topic.strip():
@@ -66,6 +68,23 @@ async def _load_admin_notification_targets(
                             ),
                             "access_token": admin.ntfy_access_token,
                         },
+                    }
+                )
+        elif admin.notification_provider == "mobile" and has_mobile_push:
+            device_rows = (
+                await session.scalars(
+                    select(MobileDevice).where(MobileDevice.user_id == admin.id)
+                )
+            ).all()
+            if device_rows:
+                targets.append(
+                    {
+                        "provider": "mobile",
+                        "user_id": str(admin.id),
+                        "devices": [
+                            {"platform": row.platform, "push_token": row.push_token}
+                            for row in device_rows
+                        ],
                     }
                 )
         elif (
@@ -130,12 +149,17 @@ async def _notify_admins_of_access_request(
     """
     ntfy_provider = NtfyProvider()
     pushover_provider = PushoverProvider()
+    mobile_provider = MobilePushProvider()
     for target in targets:
         provider_name = str(target["provider"])
         user_id = str(target["user_id"])
         try:
             if provider_name == "ntfy":
                 accepted = await ntfy_provider.send_accepted(target["config"], payload)
+            elif provider_name == "mobile":
+                accepted = await mobile_provider.send_accepted(
+                    {"devices": target["devices"]}, payload
+                )
             else:
                 accepted = await pushover_provider.send_accepted(
                     target["pushover_token"], payload
