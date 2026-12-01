@@ -86,6 +86,8 @@ Set the app’s Version and Build in the `App` target’s **General** tab and ch
 
 The **mobile** Actions workflow builds both platforms when a pull request changes the app or its build tooling. When a GitHub Release is published, it builds the release revision and attaches both files to the release after the builds pass. Both jobs run without distribution signing credentials.
 
+Publication retries preserve completed assets and upload missing files to the original release while its tag still points to the built commit. If GitHub leaves an incomplete asset after an upload failure, remove that incomplete entry before rerunning the upload job.
+
 - `camply-android-debug.apk` uses Gradle's debug signing and runs on an Android device or emulator. Install it with `adb install -r camply-android-debug.apk`. Debug keys can differ between CI runs. If an earlier APK has a different signature, uninstall it before installing the new build.
 - `camply-ios-simulator.zip` contains an unsigned `App.app` for iOS Simulator on Apple silicon. Unzip it, start a simulator, then run `xcrun simctl install booted App.app`. Installing on an iPhone requires a separate signed device build.
 

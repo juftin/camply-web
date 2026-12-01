@@ -445,22 +445,103 @@ test("mobile release builds use the event revision and publish both assets only 
   );
   const [build, publish] = workflow.split("\n  publish:\n");
   assert.match(build, /release:\s*\n\s+types: \[published\]/);
+  assert.match(build, /^      - capacitor\.config\.json$/m);
   assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(build, /contents: write|secrets\./);
   assert.match(publish, /if: github\.event_name == 'release'/);
   assert.match(publish, /needs: \[build\]/);
-  assert.match(
-    publish,
-    /RELEASE_TAG: \$\{\{ github\.event\.release\.tag_name \}\}/,
-  );
-  assert.match(publish, /gh release upload "\$RELEASE_TAG"/);
   for (const filename of [
     "camply-android-debug.apk",
     "camply-ios-simulator.zip",
   ]) {
     assert.ok(build.includes(filename), filename);
-    assert.ok(publish.includes(`mobile-assets/${filename}`), filename);
+    assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("mobile release retries keep existing uploads and use the original release ID", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/mobile.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(/script: \|\n([\s\S]+)$/)?.[1];
+  assert.ok(script, "mobile release upload script");
+  const execute = new Function(
+    "context",
+    "github",
+    "core",
+    "require",
+    `return (async () => {${script}})()`,
+  );
+  const context = {
+    repo: { owner: "example", repo: "camply-web" },
+    sha: "a".repeat(40),
+    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+  };
+  const target = { ...context.repo, release_id: 42 };
+  const apk = "camply-android-debug.apk";
+  const zip = "camply-ios-simulator.zip";
+  const existing = [];
+  const uploads = [];
+  let liveTag = "v2.3.4";
+  let liveSha = context.sha;
+  let uploadFailure = zip;
+  const github = {
+    rest: {
+      repos: {
+        async getRelease(params) {
+          assert.deepEqual(params, target);
+          return { data: { tag_name: liveTag, draft: false } };
+        },
+        async getCommit(params) {
+          assert.deepEqual(params, {
+            ...context.repo,
+            ref: "refs/tags/v2.3.4",
+          });
+          return { data: { sha: liveSha } };
+        },
+        listReleaseAssets() {},
+        async uploadReleaseAsset({ name, data, headers, ...params }) {
+          assert.deepEqual(params, target);
+          assert.equal(data.toString(), `mobile-assets/${name}`);
+          assert.equal(headers["content-length"], data.length);
+          uploads.push(name);
+          if (name === uploadFailure)
+            throw new Error("temporary upload failure");
+          existing.push({ name, state: "uploaded", size: data.length });
+        },
+      },
+    },
+    async paginate(endpoint, params) {
+      assert.equal(endpoint, this.rest.repos.listReleaseAssets);
+      assert.deepEqual(params, target);
+      return existing;
+    },
+  };
+  const run = () =>
+    execute(context, github, { info() {} }, (name) => {
+      assert.equal(name, "node:fs");
+      return { readFileSync: (path) => Buffer.from(path) };
+    });
+
+  await assert.rejects(run, /temporary upload failure/);
+  assert.deepEqual(uploads.splice(0), [apk, zip]);
+  uploadFailure = undefined;
+  await run();
+  assert.deepEqual(uploads.splice(0), [zip]);
+  await run();
+  assert.deepEqual(uploads, []);
+
+  existing.splice(0, 2, { name: apk, state: "starter", size: 0 });
+  await assert.rejects(run, /camply-android-debug\.apk.*starter/);
+  assert.deepEqual(uploads, []);
+  existing.length = 0;
+  liveSha = "b".repeat(40);
+  await assert.rejects(run, /tag.*built commit/i);
+  liveSha = context.sha;
+  liveTag = "v2.3.5";
+  await assert.rejects(run, /release.*v2\.3\.4/i);
+  assert.deepEqual(uploads, []);
 });
 
 test("reusable workflow calls grant all required permissions", () => {

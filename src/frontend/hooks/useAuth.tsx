@@ -367,7 +367,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   }, [refetch]);
 
   const openLogoutBrowser = useCallback(async (url: string) => {
-    const { openUrl } = auth0BrowserOptions();
+    const { openUrl } = auth0BrowserOptions("logout");
     try {
       await openUrl?.(url);
       setLogoutBrowserUrl(null);

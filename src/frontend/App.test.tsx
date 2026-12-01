@@ -27,6 +27,7 @@ import {
 } from "@/lib/api";
 import type { AuthConfig } from "@/lib/api";
 import { useScans, useScanDetail } from "@/hooks/useScans";
+import { auth0BrowserOptions, mobileAuthCallback } from "@/lib/mobile-auth";
 import { loadMobileServer, saveMobileServer } from "@/lib/mobile-server";
 
 const auth0 = vi.hoisted(() => ({
@@ -162,6 +163,7 @@ beforeEach(async () => {
   });
   vi.mocked(NativeApp.getLaunchUrl).mockResolvedValue(undefined);
   vi.mocked(Browser.open).mockResolvedValue(undefined);
+  vi.mocked(Browser.close).mockResolvedValue(undefined);
   auth0.isAuthenticated = false;
   auth0.isLoading = false;
   auth0.user = undefined;
@@ -281,20 +283,15 @@ describe("Community pages feature flag", () => {
 });
 
 describe("Application authentication", () => {
-  it("uses the native Auth0 client and accepts only its app callback", async () => {
+  it("uses the native Auth0 client and accepts only the current sign-in callback", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await loadMobileServer();
     vi.stubEnv("VITE_MOBILE_AUTH0_CLIENT_ID", "native-client");
-    const redirectUri = "com.camply.mobile://auth/callback";
+    const redirectUri = mobileAuthCallback;
     const nativeCallback = `${redirectUri}?code=synthetic-code&state=synthetic-state`;
     const remove = vi.fn().mockResolvedValue(undefined);
     vi.mocked(NativeApp.addListener).mockResolvedValue({ remove });
-    vi.mocked(NativeApp.getLaunchUrl).mockResolvedValue({
-      url: nativeCallback,
-    });
     auth0.handleRedirectCallback.mockResolvedValue({});
-    vi.mocked(Browser.open).mockResolvedValue(undefined);
-    vi.mocked(Browser.close).mockResolvedValue(undefined);
 
     try {
       const { unmount } = renderApp(auth0Config, "/auth");
@@ -316,15 +313,14 @@ describe("Application authentication", () => {
           .find((button) => button.classList.contains("w-full"))!,
       );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
-      const authorizeUrl = "https://test.example.com/authorize";
+      const authorizeUrl =
+        "https://test.example.com/authorize?state=synthetic-state";
+      await options.openUrl(
+        authorizeUrl.replace("synthetic-state", "older-state"),
+      );
       await options.openUrl(authorizeUrl);
       expect(Browser.open).toHaveBeenCalledWith({ url: authorizeUrl });
 
-      await waitFor(() =>
-        expect(auth0.handleRedirectCallback).toHaveBeenCalledWith(
-          nativeCallback,
-        ),
-      );
       expect(NativeApp.addListener).toHaveBeenCalledWith(
         "appUrlOpen",
         expect.any(Function),
@@ -332,10 +328,24 @@ describe("Application authentication", () => {
       const onAppUrlOpen = vi.mocked(NativeApp.addListener).mock
         .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
       await act(async () => {
-        onAppUrlOpen({ url: nativeCallback });
+        onAppUrlOpen({
+          url: nativeCallback.replace("synthetic-state", "older-state"),
+        });
+        onAppUrlOpen({ url: `${redirectUri}?error=access_denied` });
+        onAppUrlOpen({ url: `${nativeCallback}&state=older-state` });
+        onAppUrlOpen({ url: redirectUri });
         onAppUrlOpen({ url: nativeCallback.replace("//auth/", "//other/") });
       });
-      expect(auth0.handleRedirectCallback).toHaveBeenCalledTimes(1);
+      expect(auth0.handleRedirectCallback).not.toHaveBeenCalled();
+      expect(Browser.close).not.toHaveBeenCalled();
+
+      await act(async () => {
+        onAppUrlOpen({ url: nativeCallback });
+        onAppUrlOpen({ url: nativeCallback });
+      });
+      expect(auth0.handleRedirectCallback).toHaveBeenCalledExactlyOnceWith(
+        nativeCallback,
+      );
       expect(Browser.close).toHaveBeenCalledTimes(1);
       unmount();
       await waitFor(() => expect(remove).toHaveBeenCalledOnce());
@@ -343,6 +353,27 @@ describe("Application authentication", () => {
       vi.unstubAllEnvs();
       vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
     }
+  });
+
+  it("handles a launch callback for a sign-in already pending in the WebView session", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example", "native-client");
+    await loadMobileServer();
+    const callback = `${mobileAuthCallback}?code=synthetic-code&state=synthetic-state`;
+    await auth0BrowserOptions().openUrl?.(
+      "https://test.example.com/authorize?state=synthetic-state",
+    );
+    vi.mocked(NativeApp.getLaunchUrl).mockResolvedValue({ url: callback });
+    auth0.handleRedirectCallback.mockResolvedValue({});
+
+    renderApp(auth0Config, "/auth");
+
+    await waitFor(() => {
+      expect(auth0.handleRedirectCallback).toHaveBeenCalledExactlyOnceWith(
+        callback,
+      );
+      expect(Browser.close).toHaveBeenCalledOnce();
+    });
   });
 
   it("explains cookie-session availability in native builds", async () => {
@@ -399,7 +430,8 @@ describe("Application authentication", () => {
       vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
       await saveMobileServer("https://camply.example", "native-client");
       await loadMobileServer();
-      const authorizeUrl = "https://test.example.com/authorize";
+      const authorizeUrl =
+        "https://test.example.com/authorize?state=synthetic-state";
       auth0.loginWithRedirect.mockImplementationOnce(
         async ({ openUrl }) => await openUrl(authorizeUrl),
       );
@@ -468,6 +500,11 @@ describe("Application authentication", () => {
         screen.queryByText(/Could not open the browser to finish signing out/),
       ).toBeNull(),
     );
+    const onAppUrlOpen = vi.mocked(NativeApp.addListener).mock
+      .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
+    await act(async () => onAppUrlOpen({ url: mobileAuthCallback }));
+    expect(Browser.close).toHaveBeenCalledOnce();
+    expect(auth0.handleRedirectCallback).not.toHaveBeenCalled();
   });
 
   it("retries the selected deployment after a connection failure", async () => {

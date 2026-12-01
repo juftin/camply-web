@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth0, type AppState } from "@auth0/auth0-react";
 import { App as NativeApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { consumeMobileAuthCallback } from "@/lib/mobile-auth";
 
 interface MobileAuthCallbackProps {
   redirectUri: string;
@@ -14,30 +15,26 @@ export function MobileAuthCallback({
 }: MobileAuthCallbackProps) {
   const { handleRedirectCallback } = useAuth0();
   const [error, setError] = useState<string>();
-  const handled = useRef<string>();
 
   useEffect(() => {
     let active = true;
     const handleUrl = async ({ url }: { url: string }) => {
-      if (!active || url === handled.current) return;
+      if (!active) return;
       if (url.split(/[?#]/, 1)[0] !== redirectUri || url.includes("#")) return;
-      const callback = new URL(url);
-      handled.current = url;
+      const flow = consumeMobileAuthCallback(new URL(url));
+      if (!flow) return;
       setError(undefined);
 
       try {
-        if (
-          callback.searchParams.has("code") ||
-          callback.searchParams.has("error")
-        ) {
-          const result = await handleRedirectCallback(url);
-          if (active)
-            onRedirect("appState" in result ? result.appState : undefined);
-        }
+        const redirect =
+          flow === "login" ? handleRedirectCallback(url) : undefined;
+        // Close this browser before the SDK's token exchange can outlast it.
+        void Browser.close().catch(() => {});
+        const result = await redirect;
+        if (active && result)
+          onRedirect("appState" in result ? result.appState : undefined);
       } catch {
         if (active) setError("Could not finish signing in. Please try again.");
-      } finally {
-        await Browser.close().catch(() => {});
       }
     };
 

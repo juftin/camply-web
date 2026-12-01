@@ -7,7 +7,7 @@ on:
     paths:
       - .github/actions/setup-frontend/**
       - .github/workflows/mobile.yaml
-      - capacitor.config.ts
+      - capacitor.config.json
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -78,6 +78,9 @@ jobs:
     needs: [build]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    concurrency:
+      group: mobile-release-${{ github.event.release.id }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -88,13 +91,42 @@ jobs:
           merge-multiple: true
           path: mobile-assets
       - name: release - attach Android and iOS builds
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          test -s mobile-assets/camply-android-debug.apk
-          test -s mobile-assets/camply-ios-simulator.zip
-          gh release upload "$RELEASE_TAG" --clobber \
-            mobile-assets/camply-android-debug.apk \
-            mobile-assets/camply-ios-simulator.zip
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const { id, tag_name: tag } = context.payload.release;
+            const target = { ...context.repo, release_id: id };
+            const { data: release } = await github.rest.repos.getRelease(target);
+            if (release.draft || release.tag_name !== tag) {
+              throw new Error(`Release ${id} is no longer published for ${tag}`);
+            }
+
+            const existing = await github.paginate(github.rest.repos.listReleaseAssets, target);
+            const missing = [
+              ['camply-android-debug.apk', 'application/vnd.android.package-archive'],
+              ['camply-ios-simulator.zip', 'application/zip'],
+            ].flatMap(([name, contentType]) => {
+              const data = readFileSync(`mobile-assets/${name}`);
+              if (!data.length) throw new Error(`Build asset ${name} is empty`);
+              const asset = existing.find(asset => asset.name === name);
+              if (!asset) return [{ name, contentType, data }];
+              if (asset.state !== 'uploaded' || !asset.size) {
+                throw new Error(`Release asset ${name} has state ${asset.state} and size ${asset.size}. Remove the incomplete asset before retrying`);
+              }
+              core.info(`Preserving existing release asset ${name}`);
+              return [];
+            });
+
+            for (const { name, contentType, data } of missing) {
+              const { data: commit } = await github.rest.repos.getCommit({
+                ...context.repo, ref: `refs/tags/${tag}`,
+              });
+              if (commit.sha !== context.sha) {
+                throw new Error(`Release tag ${tag} no longer points to the built commit ${context.sha}`);
+              }
+              await github.rest.repos.uploadReleaseAsset({
+                ...target, name, data,
+                headers: { 'content-type': contentType, 'content-length': data.length },
+              });
+            }
