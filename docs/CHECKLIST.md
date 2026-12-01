@@ -366,6 +366,8 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 
 - [x] Bundle the existing React app for Android and iOS, wire native Auth0 sign-in, and document the [mobile build dependencies, commands, and signing steps](development/MOBILE.md).
 - [x] Let users switch HTTPS backends on the device and restore the default `camply.rocks` deployment.
+- [x] Remove the redundant Android title bar and add a launch regression test.
+- [x] Use the lowercase `camply` display name and fit the Android artwork inside the adaptive icon mask.
 - [x] Implement native password sessions, durable server settings, and retries for server connections and Auth0 browser launches.
 - [x] Automate Android debug and iOS Simulator builds and attach them to GitHub Releases without distribution signing credentials.
 - [x] Include the Android and iOS build results in the final PR CI status comment.
