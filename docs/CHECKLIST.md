@@ -368,6 +368,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] Let users switch HTTPS backends on the device and restore the default `camply.rocks` deployment.
 - [x] Implement native password sessions, durable server settings, and retries for server connections and Auth0 browser launches.
 - [x] Automate Android debug and iOS Simulator builds and attach them to GitHub Releases without distribution signing credentials.
+- [x] Include the Android and iOS build results in the final PR CI status comment.
 - [x] Preserve completed release assets on retry, verify the release tag against the build, and match native Auth0 callbacks to the pending browser flow.
 - [ ] Deploy the mobile-compatible API for `camply.rocks` and validate native sign-in on both platforms.
 - [ ] Add server-sent push and verify signed builds and notification taps on physical Android and iOS devices.

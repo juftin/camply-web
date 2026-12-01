@@ -10,7 +10,8 @@
 - [x] Surface and test failed system-browser launches for Auth0 sign-in and sign-out.
 - [x] Add a reusable iOS Simulator build task and run both native build tasks in Actions.
 - [x] Attach both builds to published GitHub Releases and document what developers can install with each asset.
-- [x] Verify release retries preserve completed uploads and reject changes to the release or tag. Include the tracked Capacitor config in the CI path filter.
+- [x] Verify release retries preserve completed uploads and reject changes to the release or tag.
+- [x] Include both mobile builds in the PR CI status comment and reuse the build workflow for releases.
 - [x] Verify a stale or malformed callback leaves the current sign-in intact and a valid callback is consumed once.
 
 ## Release follow-up

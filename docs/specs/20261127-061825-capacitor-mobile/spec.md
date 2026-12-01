@@ -12,5 +12,5 @@ Campers can install a native Android or iOS build of the existing Camply web app
 - Native password sessions support expiration, revocation, and password changes. Web password sessions keep their existing cookie and CSRF requirements.
 - Keep the app usable around device safe areas and permit links to booking sites to open in the browser.
 - Build a debug-signed Android APK and an unsigned iOS Simulator app in CI without distribution signing credentials. Attach both outputs to the GitHub Release for the source tag.
-- Build on pull requests that change the Capacitor config. Attach missing assets only to the release ID from the original event, after verifying its tag still points to the built commit. Retries preserve assets that already uploaded successfully.
+- Build both platforms on pull requests and include their results in the PR's CI status comment. Attach missing assets only to the release ID from the original event, after verifying its tag still points to the built commit. Retries preserve assets that already uploaded successfully.
 - Track server-sent push and signed physical-device validation before store distribution. Existing server notifications remain available while the app is closed.

@@ -439,13 +439,19 @@ test("publish workflow publishes the camply-web Python package on release", () =
 });
 
 test("mobile release builds use the event revision and publish both assets only on release", () => {
+  const build = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
   const workflow = readFileSync(
     join(root, ".github/workflows/mobile.yaml"),
     "utf8",
   );
-  const [build, publish] = workflow.split("\n  publish:\n");
-  assert.match(build, /release:\s*\n\s+types: \[published\]/);
-  assert.match(build, /^      - capacitor\.config\.json$/m);
+  const [release, publish] = workflow.split("\n  publish:\n");
+  assert.match(release, /release:\s*\n\s+types: \[published\]/);
+  assert.doesNotMatch(release, /^  pull_request:/m);
+  assert.match(release, /uses: \.\/\.github\/workflows\/mobile-build\.yaml/);
+  assert.match(build, /^  workflow_call:/m);
   assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(build, /contents: write|secrets\./);
   assert.match(publish, /if: github\.event_name == 'release'/);
@@ -457,6 +463,18 @@ test("mobile release builds use the event revision and publish both assets only 
     assert.ok(build.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("the final PR CI status comment includes both mobile builds", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.match(
+    ci,
+    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request'\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
+  );
+  assert.match(
+    ci,
+    /^  status-final:\n    name: ci - status \(final\)\n    needs: \[[^\n]+\bmobile\b[^\n]*\]$/m,
+  );
 });
 
 test("mobile release retries keep existing uploads and use the original release ID", async () => {

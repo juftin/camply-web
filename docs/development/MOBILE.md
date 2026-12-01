@@ -84,7 +84,7 @@ Set the app’s Version and Build in the `App` target’s **General** tab and ch
 
 ## CI and GitHub Release assets
 
-The **mobile** Actions workflow builds both platforms when a pull request changes the app or its build tooling. When a GitHub Release is published, it builds the release revision and attaches both files to the release after the builds pass. Both jobs run without distribution signing credentials.
+Pull request CI builds both platforms and lists them in the CI status comment. When a GitHub Release is published, the **mobile** release workflow uses the same builds for the release revision and attaches both files. Both platforms build without distribution signing credentials.
 
 Publication retries preserve completed assets and upload missing files to the original release while its tag still points to the built commit. If GitHub leaves an incomplete asset after an upload failure, remove that incomplete entry before rerunning the upload job.
 
