@@ -252,8 +252,11 @@ dependencies = [
 [package.optional-dependencies]
 distributed = [
     { name = "celery", extra = ["redis"] },
+    { name = "cryptography" },
+    { name = "h2" },
     { name = "msgpack" },
     { name = "prometheus-client" },
+    { name = "pyjwt" },
     { name = "redis" },
 ]
 postgres = [
@@ -266,6 +269,7 @@ server = [
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "gunicorn", marker = "sys_platform != 'win32'" },
+    { name = "h2" },
     { name = "orjson" },
     { name = "prometheus-client" },
     { name = "pyjwt" },
@@ -298,10 +302,13 @@ requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
     { name = "celery", extras = ["redis"], marker = "extra == 'distributed'", specifier = "==5.7.0" },
     { name = "click", specifier = "==8.5.1" },
+    { name = "cryptography", marker = "extra == 'distributed'", specifier = "==50.0.2" },
     { name = "cryptography", marker = "extra == 'server'", specifier = "==50.0.2" },
     { name = "fake-useragent", specifier = "==2.2.0" },
     { name = "fastapi", marker = "extra == 'server'", specifier = "==0.163.2" },
     { name = "gunicorn", marker = "sys_platform != 'win32' and extra == 'server'", specifier = "==27.0.1" },
+    { name = "h2", marker = "extra == 'distributed'", specifier = "==4.4.1" },
+    { name = "h2", marker = "extra == 'server'", specifier = "==4.4.1" },
     { name = "httpx2", specifier = "==2.16.2" },
     { name = "ijson", specifier = "==3.6.0" },
     { name = "jiter", specifier = "==0.19.0" },
@@ -313,6 +320,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = "==3.3.9" },
     { name = "pydantic", specifier = "==2.14.3" },
     { name = "pydantic-settings", specifier = "==2.16.3" },
+    { name = "pyjwt", marker = "extra == 'distributed'", specifier = "==2.15.1" },
     { name = "pyjwt", marker = "extra == 'server'", specifier = "==2.15.1" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "redis", marker = "extra == 'distributed'", specifier = "==8.1.0" },
@@ -952,6 +960,19 @@ wheels = [
 ]
 
 [[package]]
+name = "h2"
+version = "4.4.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "hpack" },
+    { name = "hyperframe" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e7/85/7c366e69d84c17bb778fe41419e1fbcce3033d5b7ce29bbffff0a98b859f/h2-4.4.1.tar.gz", hash = "sha256:4e866ffb1a869ae14dd9b5e6beb5c24a13da0495ad72b65925ded182521c1516", size = 2157281, upload-time = "2026-08-03T11:45:09.509Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7e/22/e85faf23bd72a92d1921e37d674ca56eb298a3c8be31fdecef0ff2b3aaac/h2-4.4.1-py3-none-any.whl", hash = "sha256:0e25f1462b23c9cb82d9eb02e28bc706dac2a68cb457c6a0d74d63c8a2a5d0e6", size = 62636, upload-time = "2026-08-03T11:44:59.164Z" },
+]
+
+[[package]]
 name = "hatchling"
 version = "1.33.0"
 source = { registry = "https://pypi.org/simple" }
@@ -965,6 +986,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/7a/f1/e47b937226ae3b093bbd0132eb0b7ee5bfad12c2b5324afd10ae49946b05/hatchling-1.33.0.tar.gz", hash = "sha256:4c422bd4d554fcff5de5b73e9596f85e41e9f97f7e553d8f7595ecb31a627bef", size = 58079, upload-time = "2026-10-28T02:27:30.694Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/32/64/4afe5dd77b2939a93e8c9513f8082dbd049ecba9c1484a379a0f6ae29d6b/hatchling-1.33.0-py3-none-any.whl", hash = "sha256:415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d", size = 78750, upload-time = "2026-10-28T02:27:29.033Z" },
+]
+
+[[package]]
+name = "hpack"
+version = "4.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/26/5b/fcabf6028144a8723726318b07a32c2f3314acdff6265743cf08a344b18e/hpack-4.2.0.tar.gz", hash = "sha256:0895cfa3b5531fc65fe439c05eb65144f123bf7a394fcaa56aa423548d8e45c0", size = 51300, upload-time = "2026-06-23T18:34:46.667Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/71/b4/4a9fcfb2aef6ba44d9073ecd301443aa00b3dac95de5619f2a7de7ec8a91/hpack-4.2.0-py3-none-any.whl", hash = "sha256:858ac0b02280fa582b5080d68db0899c62a80375e0e5413a74970c5e518b6986", size = 34246, upload-time = "2026-06-23T18:34:45.472Z" },
 ]
 
 [[package]]
@@ -994,6 +1024,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1c/77/6515121dc5ac3c743ad1bff5afe635bcd1a3f23cc40db3c5c89f7d02917d/httpx2-2.16.2.tar.gz", hash = "sha256:748b615678f07d8e3b183efe81ad13b655ca88bfc56ce4589219b2d442860574", size = 103370, upload-time = "2026-11-16T10:12:20.49Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/77/de/8c4306a3d6aa2495111986addf33a9e561eff4c47552e4c4b9251160d0ad/httpx2-2.16.2-py3-none-any.whl", hash = "sha256:f05c13aade4c45dbf1c9060647a1058f0acad62398fad96e741269edb33d46f5", size = 97893, upload-time = "2026-11-16T10:12:18.192Z" },
+]
+
+[[package]]
+name = "hyperframe"
+version = "6.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/e7/94f8232d4a74cc99514c13a9f995811485a6903d48e5d952771ef6322e30/hyperframe-6.1.0.tar.gz", hash = "sha256:f630908a00854a7adeabd6382b43923a4c4cd4b821fcb527e6ab9e15382a3b08", size = 26566, upload-time = "2025-01-22T21:41:49.302Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/48/30/47d0bf6072f7252e6521f3447ccfa40b421b6824517f82854703d0f5a98b/hyperframe-6.1.0-py3-none-any.whl", hash = "sha256:b03380493a519fce58ea5af42e4a42317bf9bd425596f7a0835ffce80f1a42e5", size = 13007, upload-time = "2025-01-22T21:41:47.295Z" },
 ]
 
 [[package]]

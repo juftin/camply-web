@@ -25,7 +25,7 @@ from .test_outbox import fake_provider
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("notification_mode", ["summary", "direct"])
-@pytest.mark.parametrize("notification_provider", ["pushover", "ntfy"])
+@pytest.mark.parametrize("notification_provider", ["pushover", "ntfy", "mobile"])
 async def test_discovery_and_alerts_use_celery(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
     monkeypatch: pytest.MonkeyPatch,

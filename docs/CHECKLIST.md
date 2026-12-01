@@ -373,7 +373,8 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] Include the Android and iOS build results in the final PR CI status comment.
 - [x] Preserve completed release assets on retry, verify the release tag against the build, and match native Auth0 callbacks to the pending browser flow.
 - [ ] Deploy the mobile-compatible API for `camply.rocks` and validate native sign-in on both platforms.
-- [ ] Add server-sent push and verify signed builds and notification taps on physical Android and iOS devices.
+- [x] Integrate direct APNs HTTP/2 and FCM HTTP v1 mobile push delivery (`mobile` provider, `mobile_devices` registration API, standalone outbox and Celery `notifications.send_mobile`, `@capacitor/push-notifications`, and scan tap routing). See [mobile native notifications spec](specs/20261201-231200-mobile-native-notifications/spec.md).
+- [ ] Verify signed builds and push delivery with the app closed on physical Android and iOS devices before store distribution.
 
 ### Dependency Maintenance
 

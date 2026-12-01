@@ -51,6 +51,7 @@ async def check_target(
     registry: dict[int, type[BaseProvider]],
     dispatch: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_ntfy: Callable[[UserScan, NotificationDTO], None] | None = None,
+    dispatch_mobile: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_area: Callable[[datetime.datetime], None] | None = None,
     persistent: bool = False,
     terminal_attempt: bool = False,
@@ -269,7 +270,7 @@ async def check_target(
         # Fan-out: find matching UserScans and enqueue notifications
         notifications_sent = 0
         dispatches: list[
-            tuple[UserScan, NotificationDTO, Literal["pushover", "ntfy"]]
+            tuple[UserScan, NotificationDTO, Literal["pushover", "ntfy", "mobile"]]
         ] = []
         area_due_times: set[datetime.datetime] = set()
         if new_openings:
@@ -302,7 +303,7 @@ async def check_target(
                 if not matching:
                     continue
                 recipient = await session.get(User, scan.user_id)
-                channel: Literal["pushover", "ntfy"] = (
+                channel: Literal["pushover", "ntfy", "mobile"] = (
                     recipient.notification_provider if recipient else "pushover"
                 )
                 if scan.destination_type == "recreation_area":
@@ -322,7 +323,17 @@ async def check_target(
                 notifications = (
                     [summarize_openings(matching, scan, target, app_url=app_url)]
                     if notification_mode == "summary"
-                    else matching
+                    else [
+                        opening.model_copy(
+                            update={
+                                "metadata": {
+                                    **opening.metadata,
+                                    "scan_id": str(scan.id),
+                                }
+                            }
+                        )
+                        for opening in matching
+                    ]
                 )
                 for notification in notifications:
                     if persistent:
@@ -356,6 +367,8 @@ async def check_target(
         for scan, notification, channel in dispatches:
             if channel == "ntfy" and dispatch_ntfy is not None:
                 dispatch_ntfy(scan, notification)
+            elif channel == "mobile" and dispatch_mobile is not None:
+                dispatch_mobile(scan, notification)
             elif channel == "pushover" and dispatch is not None:
                 dispatch(scan, notification)
         if dispatch_area is not None:

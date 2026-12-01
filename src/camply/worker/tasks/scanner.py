@@ -66,6 +66,19 @@ def _dispatch_ntfy(scan: UserScan, opening: NotificationDTO) -> None:
     )
 
 
+def _dispatch_mobile(scan: UserScan, opening: NotificationDTO) -> None:
+    """Enqueue native mobile push delivery with an independent retry budget."""
+    celery_app.send_task(
+        name="notifications.send_mobile",
+        kwargs={
+            "user_id": str(scan.user_id),
+            "notification": opening.model_dump(mode="json"),
+            "scan_id": str(scan.id),
+        },
+        queue="celery",
+    )
+
+
 def _dispatch_area_outbox(due: datetime.datetime) -> None:
     """Schedule event-driven area outbox delivery when a new window is committed."""
     now = datetime.datetime.now(tz=datetime.timezone.utc)
@@ -138,6 +151,7 @@ async def _check_target_availability_async(self: Any, target_id: str) -> Optiona
             registry=PROVIDERS,
             dispatch=_dispatch_notification,
             dispatch_ntfy=_dispatch_ntfy,
+            dispatch_mobile=_dispatch_mobile,
             dispatch_area=_dispatch_area_outbox,
             notification_mode=worker_config.notification_mode,
             app_url=str(worker_config.app_url),

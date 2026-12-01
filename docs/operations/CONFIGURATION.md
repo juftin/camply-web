@@ -213,6 +213,27 @@ The Python model and API use `is_invited`; its existing database column remains 
 | -------------------- | ---------------------------------------------- |
 | `PUSHOVER_APP_TOKEN` | The API Token for your Pushover "Application". |
 
+### Mobile native push (APNs and FCM)
+
+Configure Apple Push Notification service (iOS) and/or Firebase Cloud Messaging HTTP v1 (Android) on both the API and notification workers (or the standalone process) to enable the **Mobile app** (`mobile`) notification provider:
+
+| Variable                          | Description                                                                      | Default                               |
+| --------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------- |
+| `CAMPLY_APNS_KEY_ID`              | 10-character Apple APNs signing key ID                                           | `None`                                |
+| `CAMPLY_APNS_TEAM_ID`             | 10-character Apple Developer Team ID                                             | `None`                                |
+| `CAMPLY_APNS_BUNDLE_ID`           | iOS application bundle identifier (`apns-topic`)                                 | `com.camply.mobile`                   |
+| `CAMPLY_APNS_PRIVATE_KEY`         | PEM contents of the APNs `.p8` key (supports `\n` escapes)                       | `None`                                |
+| `CAMPLY_APNS_PRIVATE_KEY_PATH`    | Filesystem path to the APNs `.p8` key (alternative to inline key)                | `None`                                |
+| `CAMPLY_APNS_USE_SANDBOX`         | Route APNs traffic to `https://api.sandbox.push.apple.com` instead of production | `false`                               |
+| `CAMPLY_APNS_API_URL`             | Optional custom APNs base URL override                                           | `None`                                |
+| `CAMPLY_FCM_SERVICE_ACCOUNT_JSON` | Raw JSON contents of a Google Cloud service account with FCM send permission     | `None`                                |
+| `CAMPLY_FCM_SERVICE_ACCOUNT_PATH` | Filesystem path to the Google service account JSON file                          | `None`                                |
+| `CAMPLY_FCM_PROJECT_ID`           | Optional Firebase project ID override (inferred from service account JSON)       | `None`                                |
+| `CAMPLY_FCM_TOKEN_URL`            | Optional Google OAuth2 token endpoint override                                   | `https://oauth2.googleapis.com/token` |
+| `CAMPLY_FCM_API_URL`              | Optional FCM HTTP v1 API base URL override                                       | `https://fcm.googleapis.com`          |
+
+Only the configured platform names (`ios`, `android`) are reported to authenticated clients in `GET /api/me` (`mobile_push_platforms`); private keys, service account JSON, and raw device tokens are never exposed in API responses.
+
 ### Apprise (legacy/future)
 
 | Variable       | Description                                      |

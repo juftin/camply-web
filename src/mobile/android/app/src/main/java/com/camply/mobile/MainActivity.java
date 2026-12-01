@@ -1,5 +1,8 @@
 package com.camply.mobile;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewParent;
@@ -11,12 +14,32 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    static final String ALERT_CHANNEL_ID = "camply_alerts";
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        createAlertNotificationChannel();
         preventDuplicateImeInsets();
+    }
+
+    private void createAlertNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(
+            ALERT_CHANNEL_ID,
+            "Campsite alerts",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription("Availability notifications for your Camply scans.");
+        manager.createNotificationChannel(channel);
     }
 
     private void preventDuplicateImeInsets() {

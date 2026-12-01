@@ -42,6 +42,7 @@ import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
 import { mobileAuthCallback } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
+import { MobilePushManager } from "@/components/MobilePushManager";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
 import { Button } from "@/components/ui/button";
 import { defaultMobileServerUrl, getMobileServer } from "@/lib/mobile-server";
@@ -63,6 +64,7 @@ function restoreAuthDestination(appState?: AppState) {
 function AppRoutes() {
   return (
     <Router basename={basename}>
+      <MobilePushManager />
       <Routes>
         <Route path="/auth" element={<Auth />} />
 

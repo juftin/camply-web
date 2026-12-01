@@ -394,7 +394,7 @@ class CurrentUser(BaseModel):
     is_admin: bool = False
     scanning_enabled: bool = True
     pushover_token: Optional[str] = None
-    notification_provider: Literal["pushover", "ntfy"] = "pushover"
+    notification_provider: Literal["pushover", "ntfy", "mobile"] = "pushover"
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = None
     ntfy_access_token: str | None = Field(default=None, repr=False)
