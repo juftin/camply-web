@@ -1,12 +1,22 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { CopyButton } from "@/components/CopyButton";
+import { WebPushSettings } from "@/components/WebPushSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { sendTestNotification, updateMe } from "@/lib/api";
-import type { MeResponse, MeUpdateRequest } from "@/lib/structs";
+import {
+  listWebPushSubscriptions,
+  sendTestNotification,
+  shouldRetryProtectedQuery,
+  updateMe,
+} from "@/lib/api";
+import type {
+  MeResponse,
+  MeUpdateRequest,
+  NotificationProvider,
+} from "@/lib/structs";
 
 export const NotificationSettings = ({
   user,
@@ -15,7 +25,7 @@ export const NotificationSettings = ({
   user: MeResponse;
   refresh: () => Promise<void>;
 }) => {
-  const [provider, setProvider] = useState<"pushover" | "ntfy">(
+  const [provider, setProvider] = useState<NotificationProvider>(
     user.notification_provider ?? "pushover",
   );
   const [pushoverKey, setPushoverKey] = useState(user.pushover_token ?? "");
@@ -45,10 +55,19 @@ export const NotificationSettings = ({
         ? publicServer
         : server.trim();
   const [token, setToken] = useState(user.ntfy_access_token ?? "");
-  const settings: MeUpdateRequest = {
-    notification_provider: provider,
-    ...(provider === "ntfy"
+
+  const webPushQuery = useQuery({
+    queryKey: ["me", "web-push", "subscriptions"],
+    queryFn: listWebPushSubscriptions,
+    enabled: provider === "web_push",
+    retry: shouldRetryProtectedQuery,
+  });
+  const webPushSubscriptions = webPushQuery.data?.items ?? [];
+
+  const settings: MeUpdateRequest =
+    provider === "ntfy"
       ? {
+          notification_provider: "ntfy",
           ntfy_topic: topic.trim(),
           ntfy_server_url:
             serverChoice === "default"
@@ -58,8 +77,13 @@ export const NotificationSettings = ({
                 : server.trim(),
           ntfy_access_token: token.trim() || null,
         }
-      : { pushover_token: pushoverKey.trim() || null }),
-  };
+      : provider === "web_push"
+        ? { notification_provider: "web_push" }
+        : {
+            notification_provider: "pushover",
+            pushover_token: pushoverKey.trim() || null,
+          };
+
   const mutation = useMutation({
     mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
     onSuccess: refresh,
@@ -74,6 +98,9 @@ export const NotificationSettings = ({
   const invalidNtfy =
     provider === "ntfy" &&
     (!topic.trim() || (serverChoice === "custom" && !server.trim()));
+  const missingWebPushDevice =
+    provider === "web_push" && webPushSubscriptions.length === 0;
+
   return (
     <div className="min-w-0 space-y-2 break-words">
       <Label htmlFor="notification-provider">Notification provider</Label>
@@ -82,11 +109,12 @@ export const NotificationSettings = ({
         className="w-full rounded-md border border-input bg-background min-h-11 px-3 py-2 text-base sm:min-h-0 sm:text-sm"
         value={provider}
         onChange={(event) =>
-          setProvider(event.target.value as "pushover" | "ntfy")
+          setProvider(event.target.value as NotificationProvider)
         }
       >
         <option value="pushover">Pushover</option>
         <option value="ntfy">ntfy</option>
+        <option value="web_push">Browser / PWA notifications</option>
       </select>
       <p className="text-xs text-muted-foreground">
         Alerts are sent through your selected provider.
@@ -200,6 +228,13 @@ export const NotificationSettings = ({
           </p>
         </>
       )}
+      {provider === "web_push" && (
+        <WebPushSettings
+          subscriptions={webPushSubscriptions}
+          isLoading={webPushQuery.isLoading}
+          loadError={webPushQuery.error}
+        />
+      )}
       <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">
         <Button
           size="sm"
@@ -216,6 +251,7 @@ export const NotificationSettings = ({
             mutation.isPending ||
             testMutation.isPending ||
             invalidNtfy ||
+            missingWebPushDevice ||
             (provider === "pushover" && !pushoverKey.trim())
           }
           onClick={() => testMutation.mutate(settings)}

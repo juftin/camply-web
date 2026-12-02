@@ -10,7 +10,15 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
-from camply.db.notification_config import validate_ntfy_url
+from camply.db.notification_config import (
+    NotificationProviderName,
+    validate_ntfy_url,
+    validate_web_push_endpoint,
+)
+from camply.notifications.web_push import (
+    validate_auth_secret,
+    validate_p256_public_key,
+)
 
 
 def _ensure_utc(v: datetime.datetime) -> datetime.datetime:
@@ -69,7 +77,7 @@ class MeResponse(BaseModel):
     is_admin: bool = False
     scanning_enabled: bool = True
     pushover_token: Optional[str] = None
-    notification_provider: Literal["pushover", "ntfy"] = "pushover"
+    notification_provider: NotificationProviderName = "pushover"
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = Field(
         default=None,
@@ -95,7 +103,7 @@ class MeUpdateRequest(BaseModel):
     ntfy_topic: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
-    notification_provider: Literal["pushover", "ntfy"] = "pushover"
+    notification_provider: NotificationProviderName = "pushover"
     ntfy_server_url: str | None = Field(
         default=None,
         max_length=2048,
@@ -132,7 +140,88 @@ class NotificationTestResponse(BaseModel):
     """Explicit upstream acceptance of a test message, without saving preferences."""
 
     status: Literal["sent"] = "sent"
-    provider: Literal["pushover", "ntfy"]
+    provider: NotificationProviderName
+
+
+class WebPushConfigResponse(BaseModel):
+    """Public VAPID configuration required for browser ``PushManager.subscribe``."""
+
+    vapid_public_key: str = Field(
+        description="Unpadded base64url-encoded ECDSA P-256 VAPID application server key."
+    )
+
+
+class WebPushSubscriptionCreateRequest(BaseModel):
+    """Browser or installed PWA push subscription registration payload."""
+
+    endpoint: str = Field(
+        min_length=1,
+        max_length=2048,
+        description="HTTPS push service endpoint URL.",
+    )
+    p256dh: str = Field(
+        min_length=1,
+        max_length=255,
+        repr=False,
+        description="Base64url-encoded 65-byte uncompressed P-256 client public key.",
+    )
+    auth: str = Field(
+        min_length=1,
+        max_length=255,
+        repr=False,
+        description="Base64url-encoded 16-byte Web Push authentication secret.",
+    )
+    device_label: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional human-readable browser or device label.",
+    )
+
+    @field_validator("endpoint")
+    @classmethod
+    def validate_endpoint(cls, value: str) -> str:
+        """Require a valid HTTPS endpoint without embedded credentials."""
+        return validate_web_push_endpoint(value)
+
+    @field_validator("p256dh")
+    @classmethod
+    def validate_p256dh(cls, value: str) -> str:
+        """Ensure ``p256dh`` decodes to a valid uncompressed P-256 curve point."""
+        validate_p256_public_key(value)
+        return value.strip()
+
+    @field_validator("auth")
+    @classmethod
+    def validate_auth(cls, value: str) -> str:
+        """Ensure ``auth`` decodes to a 16-byte Web Push secret."""
+        validate_auth_secret(value)
+        return value.strip()
+
+    @field_validator("device_label")
+    @classmethod
+    def normalize_device_label(cls, value: str | None) -> str | None:
+        """Trim outer whitespace and treat blank labels as unset."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class WebPushSubscriptionItem(BaseModel):
+    """Registered browser/PWA push subscription exposed without secret key material."""
+
+    id: uuid.UUID
+    endpoint: str
+    device_label: str | None = None
+    user_agent: str | None = None
+    created_at: UtcDateTime
+    last_used_at: UtcDateTime | None = None
+
+
+class WebPushSubscriptionListResponse(BaseModel):
+    """List of Web Push subscriptions registered by the current user."""
+
+    items: list[WebPushSubscriptionItem]
 
 
 class ChangePasswordRequest(BaseModel):

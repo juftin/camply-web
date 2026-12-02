@@ -13,11 +13,19 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from camply.db.config import db
 from camply.db.models import AccessRequest, User
 from camply.db.notification_config import ntfy_config
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.web_push import (
+    VapidKeyPair,
+    WebPushProvider,
+    get_or_create_vapid_keys,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
+)
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import ACCESS_REQUESTS_TOTAL
 from camply.server.schemas import AccessRequestCreate, AccessRequestResponse
@@ -52,6 +60,7 @@ async def _load_admin_notification_targets(
     admins = result.scalars().all()
     targets: list[dict[str, Any]] = []
     has_pushover_app_token = bool(PushoverProvider.config.app_token)
+    vapid_keys: VapidKeyPair | None = None
     for admin in admins:
         if admin.notification_provider == "ntfy":
             if admin.ntfy_topic and admin.ntfy_topic.strip():
@@ -66,6 +75,19 @@ async def _load_admin_notification_targets(
                             ),
                             "access_token": admin.ntfy_access_token,
                         },
+                    }
+                )
+        elif admin.notification_provider == "web_push":
+            subscriptions = await load_user_web_push_targets(session, admin.id)
+            if subscriptions:
+                if vapid_keys is None:
+                    vapid_keys = await get_or_create_vapid_keys(session)
+                targets.append(
+                    {
+                        "provider": "web_push",
+                        "user_id": str(admin.id),
+                        "subscriptions": subscriptions,
+                        "vapid_keys": vapid_keys,
                     }
                 )
         elif (
@@ -111,6 +133,7 @@ def _build_access_request_notification(email: str, name: str | None) -> Notifica
         campsite_name=email,
         start_date=today,
         end_date=today + dt.timedelta(days=1),
+        metadata={"route": "/admin/invitations"},
     )
 
 
@@ -130,12 +153,32 @@ async def _notify_admins_of_access_request(
     """
     ntfy_provider = NtfyProvider()
     pushover_provider = PushoverProvider()
+    web_push_provider = WebPushProvider()
     for target in targets:
         provider_name = str(target["provider"])
         user_id = str(target["user_id"])
         try:
             if provider_name == "ntfy":
                 accepted = await ntfy_provider.send_accepted(target["config"], payload)
+            elif provider_name == "web_push":
+                delivery = await web_push_provider.send_to_subscriptions(
+                    subscriptions=target["subscriptions"],
+                    vapid_keys=target["vapid_keys"],
+                    payload=payload,
+                )
+                if delivery.expired_ids or delivery.sent_ids:
+                    try:
+                        async with db.get_session() as cleanup_session:
+                            await prune_and_touch_subscriptions(
+                                cleanup_session, delivery
+                            )
+                    except Exception as cleanup_exc:
+                        logger.warning(
+                            "Failed to update Web Push subscription state after admin alert",
+                            admin_user_id=user_id,
+                            error_type=type(cleanup_exc).__name__,
+                        )
+                accepted = delivery.accepted
             else:
                 accepted = await pushover_provider.send_accepted(
                     target["pushover_token"], payload

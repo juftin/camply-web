@@ -16,6 +16,7 @@ from .unique_targets import UniqueTarget
 from .user_scans import UserScan
 from .user_session import UserSession
 from .users import User
+from .web_push import WebPushSubscription, WebPushVapidKey
 
 __all__ = [
     "AccessRequest",
@@ -32,4 +33,6 @@ __all__ = [
     "User",
     "UserScan",
     "UserSession",
+    "WebPushSubscription",
+    "WebPushVapidKey",
 ]

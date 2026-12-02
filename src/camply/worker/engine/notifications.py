@@ -15,9 +15,80 @@ from camply.worker.config import worker_config
 from camply.worker.notifications.base import NotificationDTO
 from camply.worker.notifications.ntfy import NtfyProvider
 from camply.worker.notifications.pushover import PushoverProvider
+from camply.worker.notifications.web_push import (
+    VapidKeyPair,
+    WebPushProvider,
+    WebPushTarget,
+    WebPushTransientError,
+    get_or_create_vapid_keys,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
+)
 from camply.worker.outbox import current_payload
 
 logger = structlog.getLogger(__name__)
+
+
+async def _deliver_web_push(
+    *,
+    user_id: str,
+    subscriptions: list[WebPushTarget],
+    vapid_keys: VapidKeyPair,
+    payload: NotificationDTO,
+    scan_id: str | None,
+    sessions: Callable[[], AsyncSession],
+) -> dict:
+    """Deliver Web Push alerts, prune expired subscriptions, and classify retries."""
+    delivery = await WebPushProvider().send_to_subscriptions(
+        subscriptions=subscriptions,
+        vapid_keys=vapid_keys,
+        payload=payload,
+        scan_id=scan_id,
+    )
+    if delivery.expired_ids or delivery.sent_ids:
+        async with sessions() as cleanup_session:
+            await prune_and_touch_subscriptions(cleanup_session, delivery)
+    if delivery.accepted:
+        return {
+            "status": "success",
+            "provider_name": "Recreation.gov",
+            "search_name": payload.park_name or "Campsite Alert",
+            "search_dates": (
+                f"{payload.start_date.isoformat()} → {payload.end_date.isoformat()}"
+                if payload.start_date and payload.end_date
+                else None
+            ),
+        }
+    if delivery.should_retry:
+        logger.warning(
+            "Transient Web Push delivery failure",
+            user_id=str(user_id),
+            transient_failures=delivery.transient_failures,
+        )
+        raise WebPushTransientError("Web Push transient failure")
+    return {"status": "error", "reason": "web_push_rejected"}
+
+
+async def _load_eligible_scan(
+    session: AsyncSession,
+    *,
+    scan_id: str,
+    user_uuid: uuid_mod.UUID,
+) -> tuple[UserScan | None, dict | None]:
+    """Validate scan ownership and active status before notification delivery."""
+    scan_uuid = uuid_mod.UUID(scan_id)
+    scan_stmt = select(UserScan).where(UserScan.id == scan_uuid)
+    scan = (await session.execute(scan_stmt)).scalar_one_or_none()
+    if scan is None:
+        logger.info("Scan not found, skipping notification", scan_id=scan_id)
+        return None, {"status": "skipped", "reason": "scan_not_found"}
+    if scan.user_id != user_uuid:
+        logger.error("Scan owner mismatch", scan_id=scan_id, user_id=str(user_uuid))
+        return None, {"status": "error", "reason": "scan_owner_mismatch"}
+    if not scan.is_active:
+        logger.info("Scan inactive, skipping notification", scan_id=scan_id)
+        return None, {"status": "skipped", "reason": "scan_inactive"}
+    return scan, None
 
 
 async def send_notification(  # noqa: C901, PLR0912
@@ -54,19 +125,11 @@ async def send_notification(  # noqa: C901, PLR0912
 
         scan = None
         if scan_id is not None:
-            scan_uuid = uuid_mod.UUID(scan_id)
-            scan_stmt = select(UserScan).where(UserScan.id == scan_uuid)
-            scan_res = await session.execute(scan_stmt)
-            scan = scan_res.scalar_one_or_none()
-            if scan is None:
-                logger.info("Scan not found, skipping notification", scan_id=scan_id)
-                return {"status": "skipped", "reason": "scan_not_found"}
-            if scan.user_id != user_uuid:
-                logger.error("Scan owner mismatch", scan_id=scan_id, user_id=user_id)
-                return {"status": "error", "reason": "scan_owner_mismatch"}
-            if not scan.is_active:
-                logger.info("Scan inactive, skipping notification", scan_id=scan_id)
-                return {"status": "skipped", "reason": "scan_inactive"}
+            scan, scan_error = await _load_eligible_scan(
+                session, scan_id=scan_id, user_uuid=user_uuid
+            )
+            if scan_error is not None:
+                return scan_error
 
         if channel != user.notification_provider:
             return {"status": "skipped", "reason": "provider_changed"}
@@ -83,6 +146,17 @@ async def send_notification(  # noqa: C901, PLR0912
             return {"status": "skipped", "reason": "no_pushover_token"}
 
         pushover_token = user.pushover_token
+        web_push_targets: list[WebPushTarget] = []
+        vapid_keys: VapidKeyPair | None = None
+        if channel == "web_push":
+            web_push_targets = await load_user_web_push_targets(session, user_uuid)
+            if not web_push_targets:
+                logger.info(
+                    "User has no Web Push subscriptions, skipping",
+                    user_id=user_id,
+                )
+                return {"status": "skipped", "reason": "no_web_push_subscriptions"}
+            vapid_keys = await get_or_create_vapid_keys(session)
 
         try:
             payload = NotificationDTO.model_validate(notification)
@@ -103,6 +177,17 @@ async def send_notification(  # noqa: C901, PLR0912
                 "Invalid notification DTO", user_id=str(user_id), error=str(exc)
             )
             return {"status": "error", "reason": "invalid_payload"}
+
+    if channel == "web_push":
+        assert vapid_keys is not None
+        return await _deliver_web_push(
+            user_id=user_id,
+            subscriptions=web_push_targets,
+            vapid_keys=vapid_keys,
+            payload=payload,
+            scan_id=scan_id,
+            sessions=sessions,
+        )
 
     provider = NtfyProvider() if channel == "ntfy" else provider_factory()
     try:

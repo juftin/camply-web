@@ -9,18 +9,26 @@ import uuid
 from typing import Any, Literal, cast
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AccessRequest
+from camply.db.models import AccessRequest, WebPushSubscription
 from camply.db.models import User as UserDB
 from camply.db.models.access_request import AccessRequestStatus
 from camply.db.notification_config import ntfy_config
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.web_push import (
+    VapidKeyPair,
+    WebPushProvider,
+    WebPushTarget,
+    get_or_create_vapid_keys,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
+)
 from camply.server.auth import (
     CurrentUser,
     CurrentUserDep,
@@ -28,7 +36,15 @@ from camply.server.auth import (
     require_password_not_expired,
 )
 from camply.server.dependencies import SessionDep
-from camply.server.schemas import MeResponse, MeUpdateRequest, NotificationTestResponse
+from camply.server.schemas import (
+    MeResponse,
+    MeUpdateRequest,
+    NotificationTestResponse,
+    WebPushConfigResponse,
+    WebPushSubscriptionCreateRequest,
+    WebPushSubscriptionItem,
+    WebPushSubscriptionListResponse,
+)
 
 logger = structlog.getLogger(__name__)
 
@@ -213,6 +229,77 @@ async def update_me(
     return build_me_response(user=user, invitation_status=invitation_status)
 
 
+async def _prepare_test_notification(
+    settings: MeUpdateRequest,
+    current_user: CurrentUser,
+    session: AsyncSession,
+) -> tuple[str, list[WebPushTarget], VapidKeyPair | None]:
+    """Validate draft settings and load provider credentials before sending a test."""
+    topic = settings.ntfy_topic or f"camply-{str(current_user.id)[:7]}"
+    if settings.notification_provider == "ntfy":
+        claimed = await session.scalar(
+            select(UserDB.id).where(
+                UserDB.ntfy_topic == topic, UserDB.id != current_user.id
+            )
+        )
+        await session.rollback()
+        if claimed is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="That ntfy topic is already in use. Choose another topic.",
+            )
+        return topic, [], None
+    if settings.notification_provider == "web_push":
+        web_push_targets = await load_user_web_push_targets(session, current_user.id)
+        if not web_push_targets:
+            raise HTTPException(
+                status_code=400,
+                detail="Enable browser notifications on at least one device before testing.",
+            )
+        vapid_keys = await get_or_create_vapid_keys(session)
+        return topic, web_push_targets, vapid_keys
+    if not settings.pushover_token:
+        raise HTTPException(
+            status_code=400, detail="Enter a Pushover user key before testing."
+        )
+    if not PushoverProvider.config.app_token:
+        raise HTTPException(
+            status_code=503, detail="Pushover is not configured on this server."
+        )
+    return topic, [], None
+
+
+async def _deliver_test_notification(
+    *,
+    settings: MeUpdateRequest,
+    topic: str,
+    web_push_targets: list[WebPushTarget],
+    vapid_keys: VapidKeyPair | None,
+    payload: NotificationDTO,
+    session: AsyncSession,
+) -> bool:
+    """Dispatch one test message through the selected provider."""
+    if settings.notification_provider == "ntfy":
+        return await NtfyProvider().send_accepted(
+            {
+                "topic": topic,
+                "server_url": ntfy_config.publish_server(settings.ntfy_server_url),
+                "access_token": settings.ntfy_access_token,
+            },
+            payload,
+        )
+    if settings.notification_provider == "web_push":
+        assert vapid_keys is not None
+        delivery = await WebPushProvider().send_to_subscriptions(
+            subscriptions=web_push_targets,
+            vapid_keys=vapid_keys,
+            payload=payload,
+        )
+        await prune_and_touch_subscriptions(session, delivery)
+        return delivery.accepted
+    return await PushoverProvider().send_accepted(str(settings.pushover_token), payload)
+
+
 @me_router.post(
     "/me/notifications/test",
     dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
@@ -241,28 +328,11 @@ async def test_notification(
             **_profile_updates(body, current_user),
         }
     )
-    topic = settings.ntfy_topic or f"camply-{str(current_user.id)[:7]}"
-    if settings.notification_provider == "ntfy":
-        claimed = await session.scalar(
-            select(UserDB.id).where(
-                UserDB.ntfy_topic == topic, UserDB.id != current_user.id
-            )
-        )
-        await session.rollback()
-        if claimed is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="That ntfy topic is already in use. Choose another topic.",
-            )
-    else:
-        if not settings.pushover_token:
-            raise HTTPException(
-                status_code=400, detail="Enter a Pushover user key before testing."
-            )
-        if not PushoverProvider.config.app_token:
-            raise HTTPException(
-                status_code=503, detail="Pushover is not configured on this server."
-            )
+    topic, web_push_targets, vapid_keys = await _prepare_test_notification(
+        settings=settings,
+        current_user=current_user,
+        session=session,
+    )
 
     today = dt.datetime.now(dt.timezone.utc).date()
     payload = NotificationDTO(
@@ -274,21 +344,19 @@ async def test_notification(
         campsite_name="Test",
         start_date=today,
         end_date=today + dt.timedelta(days=1),
+        metadata={"route": "/profile"}
+        if settings.notification_provider == "web_push"
+        else {},
     )
     try:
-        if settings.notification_provider == "ntfy":
-            accepted = await NtfyProvider().send_accepted(
-                {
-                    "topic": topic,
-                    "server_url": ntfy_config.publish_server(settings.ntfy_server_url),
-                    "access_token": settings.ntfy_access_token,
-                },
-                payload,
-            )
-        else:
-            accepted = await PushoverProvider().send_accepted(
-                str(settings.pushover_token), payload
-            )
+        accepted = await _deliver_test_notification(
+            settings=settings,
+            topic=topic,
+            web_push_targets=web_push_targets,
+            vapid_keys=vapid_keys,
+            payload=payload,
+            session=session,
+        )
         if accepted is not True:
             raise ValueError("Provider did not accept the test message")
     except Exception as exc:
@@ -302,3 +370,179 @@ async def test_notification(
             detail="Could not send the test notification. Check the selected provider settings and try again.",
         ) from None
     return NotificationTestResponse(provider=settings.notification_provider)
+
+
+# ---------------------------------------------------------------------------
+# Web Push configuration & subscriptions
+# ---------------------------------------------------------------------------
+
+# Ordered User-Agent token groups mapped to browser names.
+_BROWSER_MARKERS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("Edg/", "EdgiOS/"), "Edge"),
+    (("Firefox/", "FxiOS/"), "Firefox"),
+    (("Chrome/", "CriOS/"), "Chrome"),
+    (("Safari/",), "Safari"),
+)
+
+# Ordered User-Agent token groups mapped to platform names.
+_PLATFORM_MARKERS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("iPhone",), "iPhone"),
+    (("iPad",), "iPad"),
+    (("Android",), "Android"),
+    (("Macintosh", "Mac OS X"), "macOS"),
+    (("Windows",), "Windows"),
+    (("Linux",), "Linux"),
+)
+
+
+def _match_marker(
+    user_agent: str, markers: tuple[tuple[tuple[str, ...], str], ...]
+) -> str | None:
+    """Return the first label whose token group appears in ``user_agent``."""
+    for tokens, label in markers:
+        if any(token in user_agent for token in tokens):
+            return label
+    return None
+
+
+def _derive_device_label(user_agent: str | None) -> str:
+    """Build a concise browser/platform label from a User-Agent header."""
+    if not user_agent:
+        return "Browser"
+    browser = _match_marker(user_agent, _BROWSER_MARKERS) or "Browser"
+    platform = _match_marker(user_agent, _PLATFORM_MARKERS)
+    return f"{browser} on {platform}" if platform else browser
+
+
+def _serialize_subscription(row: WebPushSubscription) -> WebPushSubscriptionItem:
+    """Serialize a Web Push subscription without exposing ``p256dh`` or ``auth``."""
+    return WebPushSubscriptionItem(
+        id=row.id,
+        endpoint=row.endpoint,
+        device_label=row.device_label,
+        user_agent=row.user_agent,
+        created_at=row.created_at,
+        last_used_at=row.last_used_at,
+    )
+
+
+@me_router.get("/me/web-push/config")
+async def get_web_push_config(
+    _current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushConfigResponse:
+    """Return the public VAPID key, auto-generating and persisting on first use."""
+    keys = await get_or_create_vapid_keys(session)
+    return WebPushConfigResponse(vapid_public_key=keys.public_key)
+
+
+@me_router.get("/me/web-push/subscriptions")
+async def list_web_push_subscriptions(
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionListResponse:
+    """List registered browsers/devices for the current user without secrets."""
+    rows = (
+        await session.scalars(
+            select(WebPushSubscription)
+            .where(WebPushSubscription.user_id == current_user.id)
+            .order_by(WebPushSubscription.created_at.desc())
+        )
+    ).all()
+    return WebPushSubscriptionListResponse(
+        items=[_serialize_subscription(row) for row in rows]
+    )
+
+
+@me_router.post(
+    "/me/web-push/subscriptions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def register_web_push_subscription(
+    body: WebPushSubscriptionCreateRequest,
+    request: Request,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionItem:
+    """Register or re-register a browser push subscription, transferring ownership if needed."""
+    raw_ua = request.headers.get("user-agent")
+    truncated_ua = raw_ua[:512] if raw_ua else None
+    label = body.device_label or _derive_device_label(truncated_ua)
+    now = dt.datetime.now(dt.timezone.utc)
+
+    existing = await session.scalar(
+        select(WebPushSubscription).where(WebPushSubscription.endpoint == body.endpoint)
+    )
+    if existing is not None:
+        existing.user_id = current_user.id
+        existing.p256dh = body.p256dh
+        existing.auth = body.auth
+        existing.device_label = label
+        existing.user_agent = truncated_ua
+        existing.updated_at = now
+        await session.commit()
+        await session.refresh(existing)
+        return _serialize_subscription(existing)
+
+    subscription = WebPushSubscription(
+        user_id=current_user.id,
+        endpoint=body.endpoint,
+        p256dh=body.p256dh,
+        auth=body.auth,
+        device_label=label,
+        user_agent=truncated_ua,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(subscription)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        existing = await session.scalar(
+            select(WebPushSubscription).where(
+                WebPushSubscription.endpoint == body.endpoint
+            )
+        )
+        if existing is None:  # pragma: no cover - defensive guard
+            raise
+        existing.user_id = current_user.id
+        existing.p256dh = body.p256dh
+        existing.auth = body.auth
+        existing.device_label = label
+        existing.user_agent = truncated_ua
+        existing.updated_at = now
+        await session.commit()
+        await session.refresh(existing)
+        return _serialize_subscription(existing)
+
+    await session.refresh(subscription)
+    return _serialize_subscription(subscription)
+
+
+@me_router.delete(
+    "/me/web-push/subscriptions/{subscription_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def delete_web_push_subscription(
+    subscription_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> Response:
+    """Delete one Web Push subscription owned by the authenticated user."""
+    subscription = await session.scalar(
+        select(WebPushSubscription).where(
+            WebPushSubscription.id == subscription_id,
+            WebPushSubscription.user_id == current_user.id,
+        )
+    )
+    if subscription is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Web Push subscription not found",
+        )
+    await session.delete(subscription)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

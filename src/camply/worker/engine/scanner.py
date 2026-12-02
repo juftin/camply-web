@@ -21,6 +21,7 @@ from camply.db.models import (
     User,
     UserScan,
 )
+from camply.db.notification_config import NotificationProviderName
 from camply.providers.base import BaseProvider
 from camply.providers.dto import CampsiteDTO
 from camply.providers.utils import normalize_name
@@ -51,6 +52,7 @@ async def check_target(
     registry: dict[int, type[BaseProvider]],
     dispatch: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_ntfy: Callable[[UserScan, NotificationDTO], None] | None = None,
+    dispatch_web_push: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_area: Callable[[datetime.datetime], None] | None = None,
     persistent: bool = False,
     terminal_attempt: bool = False,
@@ -269,7 +271,7 @@ async def check_target(
         # Fan-out: find matching UserScans and enqueue notifications
         notifications_sent = 0
         dispatches: list[
-            tuple[UserScan, NotificationDTO, Literal["pushover", "ntfy"]]
+            tuple[UserScan, NotificationDTO, NotificationProviderName]
         ] = []
         area_due_times: set[datetime.datetime] = set()
         if new_openings:
@@ -302,7 +304,7 @@ async def check_target(
                 if not matching:
                     continue
                 recipient = await session.get(User, scan.user_id)
-                channel: Literal["pushover", "ntfy"] = (
+                channel: NotificationProviderName = (
                     recipient.notification_provider if recipient else "pushover"
                 )
                 if scan.destination_type == "recreation_area":
@@ -356,6 +358,8 @@ async def check_target(
         for scan, notification, channel in dispatches:
             if channel == "ntfy" and dispatch_ntfy is not None:
                 dispatch_ntfy(scan, notification)
+            elif channel == "web_push" and dispatch_web_push is not None:
+                dispatch_web_push(scan, notification)
             elif channel == "pushover" and dispatch is not None:
                 dispatch(scan, notification)
         if dispatch_area is not None:

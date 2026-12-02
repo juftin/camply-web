@@ -9,14 +9,38 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { NotificationSettings } from "./NotificationSettings";
-import { sendTestNotification, updateMe } from "@/lib/api";
+import {
+  deleteWebPushSubscription,
+  getWebPushConfig,
+  listWebPushSubscriptions,
+  registerWebPushSubscription,
+  sendTestNotification,
+  updateMe,
+} from "@/lib/api";
 import type { MeResponse } from "@/lib/structs";
+import * as webPush from "@/lib/web-push";
 
 vi.mock("@/lib/api", () => ({
   updateMe: vi.fn().mockResolvedValue({}),
   sendTestNotification: vi
     .fn()
     .mockResolvedValue({ status: "sent", provider: "ntfy" }),
+  getWebPushConfig: vi
+    .fn()
+    .mockResolvedValue({ vapid_public_key: "BTestVapidPublicKey" }),
+  listWebPushSubscriptions: vi.fn().mockResolvedValue({ items: [] }),
+  registerWebPushSubscription: vi.fn().mockResolvedValue({
+    id: "sub-1",
+    endpoint: "https://push.example.test/sub-1",
+    device_label: "Chrome on macOS",
+    user_agent: "Chrome",
+    created_at: "2026-12-01T12:00:00Z",
+    last_used_at: null,
+  }),
+  deleteWebPushSubscription: vi.fn().mockResolvedValue(undefined),
+  getApiErrorMessage: (err: unknown) =>
+    err instanceof Error ? err.message : "Error",
+  shouldRetryProtectedQuery: () => false,
 }));
 
 const renderReviewSettings = (overrides: Partial<MeResponse> = {}) => {
@@ -536,4 +560,119 @@ it("requires a Pushover key for testing and shows a failed test without saving",
   expect(
     screen.getByRole("button", { name: "Send test notification" }),
   ).toBeEnabled();
+});
+
+describe("Browser / PWA Web Push settings", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows iOS 2-step Add to Home Screen guidance when not in standalone mode", async () => {
+    vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue(
+      "ios_needs_install",
+    );
+    vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
+    vi.mocked(listWebPushSubscriptions).mockResolvedValue({ items: [] });
+
+    renderReviewSettings({ notification_provider: "web_push" });
+    expect(
+      await screen.findByText(/Share → Add to Home Screen/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/from your Home Screen/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Send test notification" }),
+    ).toBeDisabled();
+  });
+
+  it("enables notifications on the current device, lists devices, sends a test, and removes a device", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue("supported");
+    vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
+    vi.spyOn(webPush, "subscribeCurrentBrowser").mockResolvedValue({
+      endpoint: "https://push.example.test/sub-1",
+      p256dh: "synthetic-p256dh",
+      auth: "synthetic-auth",
+      device_label: "Chrome on macOS",
+    });
+    vi.spyOn(webPush, "unsubscribeCurrentBrowser").mockResolvedValue(undefined);
+
+    const savedItem = {
+      id: "sub-1",
+      endpoint: "https://push.example.test/sub-1",
+      device_label: "Chrome on macOS",
+      user_agent: "Chrome",
+      created_at: "2026-12-01T12:00:00Z",
+      last_used_at: null,
+    };
+    vi.mocked(listWebPushSubscriptions)
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [savedItem] })
+      .mockResolvedValueOnce({ items: [] });
+    vi.mocked(getWebPushConfig).mockResolvedValue({
+      vapid_public_key: "BTestVapidPublicKey",
+    });
+    vi.mocked(registerWebPushSubscription).mockResolvedValue(savedItem);
+    vi.mocked(sendTestNotification).mockResolvedValue({
+      status: "sent",
+      provider: "web_push",
+    });
+
+    renderReviewSettings({ notification_provider: "web_push" });
+
+    const enableBtn = await screen.findByRole("button", {
+      name: /Enable notifications on this device/i,
+    });
+    await user.click(enableBtn);
+
+    await waitFor(() =>
+      expect(registerWebPushSubscription).toHaveBeenCalledWith({
+        endpoint: "https://push.example.test/sub-1",
+        p256dh: "synthetic-p256dh",
+        auth: "synthetic-auth",
+        device_label: "Chrome on macOS",
+      }),
+    );
+
+    expect(await screen.findByText("Chrome on macOS")).toBeInTheDocument();
+    expect(screen.getByText("This device")).toBeInTheDocument();
+
+    const testBtn = screen.getByRole("button", {
+      name: "Send test notification",
+    });
+    expect(testBtn).toBeEnabled();
+    await user.click(testBtn);
+    await waitFor(() =>
+      expect(sendTestNotification).toHaveBeenCalledWith({
+        notification_provider: "web_push",
+      }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Remove Chrome on macOS" }),
+    );
+    await waitFor(() =>
+      expect(deleteWebPushSubscription).toHaveBeenCalledWith("sub-1"),
+    );
+  });
+
+  it("saves web_push as the selected notification provider", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue("supported");
+    vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
+    vi.mocked(listWebPushSubscriptions).mockResolvedValue({ items: [] });
+    vi.mocked(updateMe).mockClear();
+
+    renderReviewSettings({ notification_provider: "pushover" });
+    fireEvent.change(screen.getByLabelText("Notification provider"), {
+      target: { value: "web_push" },
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Save notification settings" }),
+    );
+    await waitFor(() =>
+      expect(updateMe).toHaveBeenCalledWith({
+        notification_provider: "web_push",
+      }),
+    );
+  });
 });

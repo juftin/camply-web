@@ -13,10 +13,11 @@ All notification channels implement `BaseNotificationProvider` under `camply.not
 
 ## Supported channels
 
-Each user chooses either **Pushover** (default) or **ntfy** in account settings:
+Each user chooses **Pushover** (default), **ntfy**, or **Browser / PWA notifications** (`web_push`) in account settings:
 
 - **Pushover:** Requires a deployment `PUSHOVER_APP_TOKEN` and the user's Pushover user key.
 - **ntfy:** Assigns each user an editable unique topic (`camply-<7-char-id>`), using `CAMPLY_NTFY_SUBSCRIPTION_URL` (default `https://ntfy.sh`) for user subscriptions and optional `CAMPLY_NTFY_PUBLISH_URL` for private server-side publishing. Users can also supply a custom server URL and optional bearer token.
+- **Browser / PWA (Web Push):** Uses standard RFC 8291 (`aes128gcm`) payload encryption and RFC 8292 (VAPID ES256 JWT) authentication over `httpx2` + `cryptography` with **zero manual configuration**. On first use, Camply auto-generates an ECDSA P-256 VAPID keypair and persists it in the singleton `web_push_vapid_keys` table (unless explicit `CAMPLY_VAPID_*` overrides are supplied). Each user can register multiple browsers/devices in `web_push_subscriptions` (unique `endpoint`, transferring ownership on re-register, never exposing `p256dh`, `auth`, or the VAPID private key via API). Delivery fans out to all active subscriptions, automatically prunes expired `404`/`410` endpoints, and classifies transient (`429`/`5xx`/transport) vs. permanent failures. A lightweight `sw.js` Service Worker (with no `fetch` interception, and skipped inside Capacitor native WebViews) displays native notifications and routes clicks to validated same-origin paths (such as `/dashboard/scans/{scan_id}#results`).
 
 `POST /api/me/notifications/test` validates unsaved settings and sends a single test message directly through the chosen channel without creating a scan or outbox record.
 
@@ -25,5 +26,5 @@ Each user chooses either **Pushover** (default) or **ntfy** in account settings:
 Before sending any queued alert, both standalone and distributed adapters recheck scan ownership, active status, user eligibility, current UTC date cutoff, `allowed_weekdays`, `min_stay_length`, and target linkage (`scan_revision` for area scans). If no qualifying stay remains, the delivery is skipped cleanly.
 
 - **Standalone outbox:** Inserts `notification_outbox` intents atomically in the same transaction as `scan_results`, retries transient failures after 120 seconds (up to 4 total attempts), and prunes terminal rows after 24 hours.
-- **Distributed tasks:** Enqueues Celery tasks (`notifications.send_pushover` or `notifications.send_ntfy`).
+- **Distributed tasks:** Enqueues Celery tasks (`notifications.send_pushover`, `notifications.send_ntfy`, or `notifications.send_web_push`).
 - **Area scan coalescing:** `area_alerts.py` batches new recreation-area openings under `delivery_key="area-summary"` across a 5-second window so multi-campground rounds produce one clean summary instead of a flood of messages. Standalone mode drains due rows in its local outbox loop; distributed mode schedules `notifications.send_area_alerts` on demand via Celery `eta` when windows are enqueued or retried, with heartbeat recovery for orphaned rows.

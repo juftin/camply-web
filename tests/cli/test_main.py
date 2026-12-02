@@ -249,12 +249,20 @@ def test_backend_migration_ownership(
                 "uvicorn_worker",
             ),
         ),
-        (["serve", "worker"], "distributed", ("celery", "redis", "prometheus_client")),
-        (["serve", "beat"], "distributed", ("celery", "redis", "prometheus_client")),
+        (
+            ["serve", "worker"],
+            "distributed",
+            ("celery", "redis", "prometheus_client", "cryptography"),
+        ),
+        (
+            ["serve", "beat"],
+            "distributed",
+            ("celery", "redis", "prometheus_client", "cryptography"),
+        ),
         (
             ["serve", "beat", "--sync-providers"],
             "distributed",
-            ("celery", "redis", "prometheus_client"),
+            ("celery", "redis", "prometheus_client", "cryptography"),
         ),
     ],
 )
