@@ -525,6 +525,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/web-push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Web Push Config
+         * @description Return the public VAPID key, auto-generating and persisting on first use.
+         */
+        get: operations["get_web_push_config_api_me_web_push_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Web Push Subscriptions
+         * @description List registered browsers/devices for the current user without secrets.
+         */
+        get: operations["list_web_push_subscriptions_api_me_web_push_subscriptions_get"];
+        put?: never;
+        /**
+         * Register Web Push Subscription
+         * @description Register or re-register a browser push subscription, transferring ownership if needed.
+         */
+        post: operations["register_web_push_subscription_api_me_web_push_subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Web Push Subscription
+         * @description Delete one Web Push subscription owned by the authenticated user.
+         */
+        delete: operations["delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/overview": {
         parameters: {
             query?: never;
@@ -2001,7 +2065,7 @@ export interface components {
              * @default pushover
              * @enum {string}
              */
-            notification_provider: "pushover" | "ntfy";
+            notification_provider: "pushover" | "ntfy" | "web_push";
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2044,7 +2108,7 @@ export interface components {
              * @default pushover
              * @enum {string}
              */
-            notification_provider: "pushover" | "ntfy";
+            notification_provider: "pushover" | "ntfy" | "web_push";
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2106,7 +2170,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pushover" | "ntfy";
+            provider: "pushover" | "ntfy" | "web_push";
         };
         /**
          * ProviderFilterCapabilitiesResponse
@@ -2960,6 +3024,75 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WebPushConfigResponse
+         * @description Public VAPID configuration required for browser ``PushManager.subscribe``.
+         */
+        WebPushConfigResponse: {
+            /**
+             * Vapid Public Key
+             * @description Unpadded base64url-encoded ECDSA P-256 VAPID application server key.
+             */
+            vapid_public_key: string;
+        };
+        /**
+         * WebPushSubscriptionCreateRequest
+         * @description Browser or installed PWA push subscription registration payload.
+         */
+        WebPushSubscriptionCreateRequest: {
+            /**
+             * Endpoint
+             * @description HTTPS push service endpoint URL.
+             */
+            endpoint: string;
+            /**
+             * P256Dh
+             * @description Base64url-encoded 65-byte uncompressed P-256 client public key.
+             */
+            p256dh: string;
+            /**
+             * Auth
+             * @description Base64url-encoded 16-byte Web Push authentication secret.
+             */
+            auth: string;
+            /**
+             * Device Label
+             * @description Optional human-readable browser or device label.
+             */
+            device_label?: string | null;
+        };
+        /**
+         * WebPushSubscriptionItem
+         * @description Registered browser/PWA push subscription exposed without secret key material.
+         */
+        WebPushSubscriptionItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Device Label */
+            device_label?: string | null;
+            /** User Agent */
+            user_agent?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
+        /**
+         * WebPushSubscriptionListResponse
+         * @description List of Web Push subscriptions registered by the current user.
+         */
+        WebPushSubscriptionListResponse: {
+            /** Items */
+            items: components["schemas"]["WebPushSubscriptionItem"][];
         };
     };
     responses: never;
@@ -3872,6 +4005,108 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NotificationTestResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_web_push_config_api_me_web_push_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushConfigResponse"];
+                };
+            };
+        };
+    };
+    list_web_push_subscriptions_api_me_web_push_subscriptions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionListResponse"];
+                };
+            };
+        };
+    };
+    register_web_push_subscription_api_me_web_push_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebPushSubscriptionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

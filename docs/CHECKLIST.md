@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
 
+## PWA Web Push notifications
+
+- [x] Specify, plan, task out, and implement end-to-end PWA Web Push notifications with zero-config auto-generated VAPID keys: installable `manifest.webmanifest` with generated Camply PWA/Apple icons, non-intrusive `sw.js` Service Worker (no `fetch` interception, same-origin click navigation, Capacitor WebView skip), `web_push_vapid_keys` & `web_push_subscriptions` models + SQLite/PostgreSQL Alembic migration, optional `CAMPLY_VAPID_*` overrides, RFC 8291 (`aes128gcm`) + RFC 8292 (VAPID ES256) `WebPushProvider` with multi-device fan-out and `404`/`410` auto-pruning, full standalone/outbox/Celery/test/admin integration, `/api/me/web-push/*` endpoints, updated `NotificationSettings` UI with iOS Safari 2-step Add to Home Screen instructions, regenerated OpenAPI TypeScript schema, and full backend/frontend/packaging/docs verification. [Spec](specs/20261202-024400-pwa-web-push/spec.md) | [Plan](specs/20261202-024400-pwa-web-push/plan.md) | [Tasks](specs/20261202-024400-pwa-web-push/tasks.md).
+
 ## Found campsites UI rework
 
 - [x] Specify, plan, task out, and implement the Found Campsites & Scan Detail UI rework: interactive availability calendar with single-night and check-in/check-out range filtering, deduplicated campsite cards with capability badges and inline stay expansion, Cards ↔ Sites × Dates Availability Grid view switcher with inline stay inspection, cohesive Scan Detail header consolidation, structured recreation-area coverage summary with relative timestamps, updated snapshot scenarios, and full Vitest/typecheck/lint coverage. [Spec](specs/20261122-140251-found-campsites-ui/spec.md) | [Plan](specs/20261122-140251-found-campsites-ui/plan.md) | [Tasks](specs/20261122-140251-found-campsites-ui/tasks.md).

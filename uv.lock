@@ -252,6 +252,7 @@ dependencies = [
 [package.optional-dependencies]
 distributed = [
     { name = "celery", extra = ["redis"] },
+    { name = "cryptography" },
     { name = "msgpack" },
     { name = "prometheus-client" },
     { name = "redis" },
@@ -298,6 +299,7 @@ requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
     { name = "celery", extras = ["redis"], marker = "extra == 'distributed'", specifier = "==5.7.0" },
     { name = "click", specifier = "==8.5.1" },
+    { name = "cryptography", marker = "extra == 'distributed'", specifier = "==50.0.2" },
     { name = "cryptography", marker = "extra == 'server'", specifier = "==50.0.2" },
     { name = "fake-useragent", specifier = "==2.2.0" },
     { name = "fastapi", marker = "extra == 'server'", specifier = "==0.163.2" },

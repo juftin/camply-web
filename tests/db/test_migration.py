@@ -21,8 +21,8 @@ def test_migration_config_uses_packaged_history() -> None:
     """Runtime configuration finds the unchanged graph without developer hooks."""
     config = get_alembic_config()
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == ["a1c3e5f7b9d2"]
-    assert len(list(scripts.walk_revisions())) == 32
+    assert scripts.get_heads() == ["c7e4f9a2d813"]
+    assert len(list(scripts.walk_revisions())) == 33
     assert config.config_file_name is None
     assert config.get_section("post_write_hooks") is None
     assert (Path(scripts.dir) / "env.py").is_file()
@@ -55,7 +55,7 @@ def test_migration_upgrade_is_cwd_independent(
     with sqlite3.connect(database_file) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone() == ("a1c3e5f7b9d2",)
+        ).fetchone() == ("c7e4f9a2d813",)
         if earlier_revision:
             assert connection.execute(
                 "SELECT name FROM providers WHERE id = 999"

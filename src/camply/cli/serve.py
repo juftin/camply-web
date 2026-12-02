@@ -200,7 +200,9 @@ def _worker_process(
     command: str, args: tuple[str, ...], *, sync_providers: bool = False
 ) -> None:
     """Check dependencies, optionally dispatch a sync, then exec the distributed role."""
-    require_modules("distributed", ("celery", "redis", "prometheus_client"))
+    require_modules(
+        "distributed", ("celery", "redis", "prometheus_client", "cryptography")
+    )
     if command == "beat":
         path = beat_health_path()
         try:

@@ -74,6 +74,7 @@ def summarize_openings(
         start_date=target.start_date,
         end_date=target.end_date,
         metadata={
+            "scan_id": str(scan.id),
             "target_id": str(target.id),
             "new_campsite_count": count,
             "openings": [opening.model_dump(mode="json") for opening in openings],

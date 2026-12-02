@@ -104,6 +104,8 @@ export type InvitationStatus = NonNullable<
   components["schemas"]["MeResponse"]["invitation_status"]
 >;
 
+export type NotificationProvider = "pushover" | "ntfy" | "web_push";
+
 export interface MeResponse {
   id: string;
   email: string;
@@ -111,7 +113,7 @@ export interface MeResponse {
   is_admin: boolean;
   scanning_enabled: boolean;
   pushover_token: string | null;
-  notification_provider?: "pushover" | "ntfy";
+  notification_provider?: NotificationProvider;
   ntfy_topic?: string | null;
   ntfy_server_url?: string | null;
   ntfy_subscription_url?: string;
@@ -127,6 +129,15 @@ export type ChangePasswordRequest =
 export type NotificationTestResponse =
   components["schemas"]["NotificationTestResponse"];
 
+export type WebPushConfigResponse =
+  components["schemas"]["WebPushConfigResponse"];
+export type WebPushSubscriptionCreateRequest =
+  components["schemas"]["WebPushSubscriptionCreateRequest"];
+export type WebPushSubscriptionItem =
+  components["schemas"]["WebPushSubscriptionItem"];
+export type WebPushSubscriptionListResponse =
+  components["schemas"]["WebPushSubscriptionListResponse"];
+
 export type UserSessionItem = components["schemas"]["UserSessionItem"];
 export type UserSessionListResponse =
   components["schemas"]["UserSessionListResponse"];
@@ -134,7 +145,7 @@ export type UserSessionListResponse =
 export interface MeUpdateRequest {
   ntfy_topic?: string;
   pushover_token?: string | null;
-  notification_provider?: "pushover" | "ntfy";
+  notification_provider?: NotificationProvider;
   ntfy_server_url?: string | null;
   ntfy_access_token?: string | null;
 }

@@ -24,6 +24,14 @@ from camply.worker.engine.area_alerts import current_area_payload
 from camply.worker.notifications.base import NotificationDTO
 from camply.worker.notifications.ntfy import NtfyProvider
 from camply.worker.notifications.pushover import PushoverProvider
+from camply.worker.notifications.web_push import (
+    VapidKeyPair,
+    WebPushProvider,
+    WebPushTarget,
+    get_or_create_vapid_keys,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
+)
 
 MAX_ATTEMPTS = 4
 ("""Persisted send budget, including interrupted attempts.""")
@@ -240,7 +248,7 @@ async def _resolve_delivery_candidate(
             )
         except (ValidationError, ValueError, KeyError, TypeError):
             outcome, reason = "failure", "invalid_payload"
-    ntfy_config = (
+    ntfy_config: dict[str, Any] = (
         {
             "topic": user.ntfy_topic,
             "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
@@ -249,15 +257,74 @@ async def _resolve_delivery_candidate(
         if user
         else {}
     )
-    token = (
-        (user.ntfy_topic if user.notification_provider == "ntfy" else None)
-        if user and row.channel == "ntfy"
-        else (user.pushover_token if user else None)
-    )
+    token: str | None
+    if user and row.channel == "web_push":
+        if payload is not None:
+            targets = await load_user_web_push_targets(session, user.id)
+            if targets:
+                vapid_keys = await get_or_create_vapid_keys(session)
+                ntfy_config = {
+                    "targets": targets,
+                    "vapid_keys": vapid_keys,
+                }
+                token = str(user.id)
+            else:
+                token = None
+        else:
+            token = None
+    elif user and row.channel == "ntfy":
+        token = user.ntfy_topic if user.notification_provider == "ntfy" else None
+    else:
+        token = user.pushover_token if user else None
     if payload is not None and not token:
         payload = None
         reason = "missing_user_credentials"
     return payload, outcome, reason, ntfy_config, token
+
+
+async def _deliver_outbox_payload(
+    database: DatabaseConfig,
+    *,
+    channel: str,
+    config: dict[str, Any],
+    token: str,
+    payload: NotificationDTO,
+    scan_id: uuid.UUID | None,
+    send: Callable[[str, NotificationDTO], Awaitable[bool]],
+) -> tuple[str, str]:
+    """Dispatch one claimed outbox payload through its selected channel."""
+    if channel == "web_push":
+        targets: list[WebPushTarget] = config.get("targets", [])
+        vapid_keys: VapidKeyPair = config["vapid_keys"]
+        try:
+            delivery = await asyncio.wait_for(
+                WebPushProvider().send_to_subscriptions(
+                    subscriptions=targets,
+                    vapid_keys=vapid_keys,
+                    payload=payload,
+                    scan_id=str(scan_id) if scan_id else None,
+                ),
+                timeout=30,
+            )
+        except TimeoutError:
+            return "retry", "transport_error"
+        except Exception:
+            return "failure", "delivery_error"
+        if delivery.expired_ids or delivery.sent_ids:
+            async with database.get_session() as cleanup_session:
+                await prune_and_touch_subscriptions(cleanup_session, delivery)
+        if delivery.accepted:
+            return "success", "accepted"
+        if delivery.should_retry:
+            return "retry", "upstream_transient"
+        return "failure", "upstream_rejected"
+
+    async def send_ntfy(_token: str, dto: NotificationDTO) -> bool:
+        return await NtfyProvider().send_accepted(config, dto)
+
+    return await delivery_outcome(
+        send_ntfy if channel == "ntfy" else send, token, payload
+    )
 
 
 async def deliver_next(
@@ -346,12 +413,14 @@ async def deliver_next(
     if not claimed_row:
         return None
     if payload is not None:
-
-        async def send_ntfy(token: str, payload: NotificationDTO) -> bool:
-            return await NtfyProvider().send_accepted(ntfy_config, payload)
-
-        outcome, reason = await delivery_outcome(
-            send_ntfy if channel == "ntfy" else send, str(token), payload
+        outcome, reason = await _deliver_outbox_payload(
+            database,
+            channel=channel,
+            config=ntfy_config,
+            token=str(token),
+            payload=payload,
+            scan_id=scan_id,
+            send=send,
         )
         if outcome == "retry" and attempt >= MAX_ATTEMPTS:
             outcome = "failure"

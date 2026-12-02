@@ -14,6 +14,7 @@ from camply.worker.config import worker_config
 from camply.worker.engine.notifications import send_notification
 from camply.worker.metrics import NOTIFICATIONS_SENT_TOTAL
 from camply.worker.notifications.pushover import PushoverProvider
+from camply.worker.notifications.web_push import WebPushTransientError
 
 logger = structlog.getLogger(__name__)
 
@@ -98,6 +99,39 @@ def send_ntfy_notification(
         return result
     except Exception:
         raise self.retry(exc=RuntimeError("ntfy delivery failed")) from None
+
+
+@celery_app.task(
+    name="notifications.send_web_push",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=120,
+    ignore_result=True,
+)
+def send_web_push_notification(
+    self: Any,
+    user_id: str,
+    notification: dict,
+    scan_id: Optional[str] = None,
+) -> dict:
+    """Deliver Web Push notifications and retry only transient push-service failures."""
+    try:
+        result = asyncio.run(
+            send_notification(
+                user_id,
+                notification,
+                scan_id,
+                sessions=db.get_session,
+                channel="web_push",
+            )
+        )
+        if result["status"] == "success":
+            NOTIFICATIONS_SENT_TOTAL.inc()
+        return result
+    except WebPushTransientError:
+        raise self.retry(
+            exc=RuntimeError("web_push transient delivery failed")
+        ) from None
 
 
 @celery_app.task(name="notifications.send_area_alerts", ignore_result=True)

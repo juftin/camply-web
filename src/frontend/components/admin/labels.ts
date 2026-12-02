@@ -23,6 +23,11 @@ const TASK_METADATA: Record<string, TaskMetadata> = {
     label: "Send ntfy alert",
     description: "Delivers a campsite availability alert to a user via ntfy.",
   },
+  "notifications.send_web_push": {
+    label: "Send browser push alert",
+    description:
+      "Delivers a campsite availability alert to a user via PWA Web Push.",
+  },
   "notifications.send_area_alerts": {
     label: "Send recreation area alerts",
     description:
