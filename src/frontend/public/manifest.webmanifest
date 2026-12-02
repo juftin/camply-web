@@ -1,6 +1,6 @@
 {
-  "name": "Camply",
-  "short_name": "Camply",
+  "name": "camply",
+  "short_name": "camply",
   "description": "Find sold-out campsites and receive instant availability alerts.",
   "id": "./",
   "start_url": "./",
