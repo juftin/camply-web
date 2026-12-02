@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, Loader2, Share, Smartphone, Trash2 } from "lucide-react";
+import {
+  Bell,
+  Download,
+  Loader2,
+  Share,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,13 +16,24 @@ import {
   getWebPushConfig,
   registerWebPushSubscription,
 } from "@/lib/api";
-import type { WebPushSubscriptionItem } from "@/lib/structs";
+import type {
+  NotificationProvider,
+  WebPushSubscriptionItem,
+} from "@/lib/structs";
 import { parseDateTime } from "@/lib/utils";
 import {
+  detectWebPushEnvironment,
   getCurrentPushSubscription,
+  getNotificationPermissionState,
   getWebPushSupportState,
+  hasPwaInstallPrompt,
+  initPwaInstallCapture,
   subscribeCurrentBrowser,
+  subscribePwaInstallPrompt,
+  triggerPwaInstallPrompt,
   unsubscribeCurrentBrowser,
+  watchNotificationPermission,
+  type WebPushEnvironment,
   type WebPushSupportState,
 } from "@/lib/web-push";
 
@@ -25,19 +43,98 @@ function formatSubscriptionTimestamp(value: string): string {
   return date.toLocaleString();
 }
 
+function IosInstallStepOne({ env }: { env: WebPushEnvironment }) {
+  if (env.browser === "safari") {
+    return (
+      <>
+        Tap the <strong className="text-foreground">Share</strong> button in
+        Safari&apos;s toolbar, then tap{" "}
+        <strong className="text-foreground">Add to Home Screen</strong>.
+      </>
+    );
+  }
+  if (env.browser === "chrome" || env.browser === "edge") {
+    return (
+      <>
+        Tap the <strong className="text-foreground">Share</strong> button in the
+        address bar, then tap{" "}
+        <strong className="text-foreground">Add to Home Screen</strong>.
+      </>
+    );
+  }
+  return (
+    <>
+      Tap{" "}
+      <strong className="text-foreground">Share → Add to Home Screen</strong>{" "}
+      (if you don&apos;t see it, open Camply in{" "}
+      <strong className="text-foreground">Safari</strong> or{" "}
+      <strong className="text-foreground">Chrome</strong> first).
+    </>
+  );
+}
+
+function DeniedGuidance({ env }: { env: WebPushEnvironment }) {
+  if (env.platform === "ios") {
+    return (
+      <p role="alert" className="text-xs text-destructive">
+        Notifications are blocked for Camply. Open iOS{" "}
+        <strong>Settings → Notifications → Camply</strong>, turn on{" "}
+        <strong>Allow Notifications</strong>, then return here.
+      </p>
+    );
+  }
+  if (env.platform === "macos" && env.browser === "safari") {
+    return (
+      <p role="alert" className="text-xs text-destructive">
+        Notifications are blocked for this site. Open{" "}
+        <strong>Safari → Settings → Websites → Notifications</strong>, set
+        Camply to <strong>Allow</strong>, then reload this page.
+      </p>
+    );
+  }
+  return (
+    <p role="alert" className="text-xs text-destructive">
+      Notifications are blocked for this site. Click the site settings icon next
+      to your address bar, set <strong>Notifications</strong> to{" "}
+      <strong>Allow</strong>, then reload if needed.
+    </p>
+  );
+}
+
+function backgroundDeliveryNote(env: WebPushEnvironment): string {
+  if (
+    env.platform === "ios" ||
+    env.platform === "android" ||
+    (env.platform === "macos" && env.browser === "safari")
+  ) {
+    return `Alerts will arrive on this ${env.deviceLabel} even when Camply is closed.`;
+  }
+  return `Alerts will arrive on this ${env.deviceLabel} even when this tab is closed (keep your browser running in the background).`;
+}
+
 export function WebPushSettings({
   subscriptions,
   isLoading,
   loadError,
+  savedProvider,
 }: {
   subscriptions: WebPushSubscriptionItem[];
   isLoading: boolean;
   loadError: unknown;
+  savedProvider?: NotificationProvider;
 }) {
   const queryClient = useQueryClient();
+  const [env] = useState<WebPushEnvironment>(() => detectWebPushEnvironment());
   const [supportState, setSupportState] = useState<WebPushSupportState>(() =>
     getWebPushSupportState(),
   );
+  const [permissionState, setPermissionState] = useState(() =>
+    getNotificationPermissionState(),
+  );
+  const [canInstallApp, setCanInstallApp] = useState<boolean>(() =>
+    hasPwaInstallPrompt(),
+  );
+  const [installingApp, setInstallingApp] = useState(false);
   const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -45,13 +142,31 @@ export function WebPushSettings({
 
   useEffect(() => {
     let active = true;
+    initPwaInstallCapture();
+    setCanInstallApp(hasPwaInstallPrompt());
+
+    const unsubInstall = subscribePwaInstallPrompt(() => {
+      if (active) {
+        setCanInstallApp(hasPwaInstallPrompt());
+      }
+    });
+    const unsubPermission = watchNotificationPermission(() => {
+      if (active) {
+        setSupportState(getWebPushSupportState());
+        setPermissionState(getNotificationPermissionState());
+      }
+    });
+
     void getCurrentPushSubscription().then((sub) => {
       if (active) {
         setCurrentEndpoint(sub?.endpoint ?? null);
       }
     });
+
     return () => {
       active = false;
+      unsubInstall();
+      unsubPermission();
     };
   }, []);
 
@@ -75,15 +190,19 @@ export function WebPushSettings({
     onSuccess: async (saved) => {
       setCurrentEndpoint(saved.endpoint);
       setSupportState(getWebPushSupportState());
+      setPermissionState(getNotificationPermissionState());
       await queryClient.invalidateQueries({
         queryKey: ["me", "web-push", "subscriptions"],
       });
       setFeedback(
-        "Browser notifications enabled on this device. Save notification settings to use browser push for scan alerts.",
+        savedProvider === "web_push"
+          ? "Browser notifications enabled on this device."
+          : "Browser notifications enabled on this device. Click Save notification settings below to switch your scan alerts to Browser / PWA.",
       );
     },
     onError: (err) => {
       setSupportState(getWebPushSupportState());
+      setPermissionState(getNotificationPermissionState());
       setActionError(getApiErrorMessage(err));
     },
   });
@@ -117,6 +236,22 @@ export function WebPushSettings({
     },
   });
 
+  const handleInstallApp = async () => {
+    setInstallingApp(true);
+    setFeedback(null);
+    setActionError(null);
+    try {
+      const outcome = await triggerPwaInstallPrompt();
+      if (outcome === "accepted") {
+        setFeedback("Camply app installed on this device.");
+      }
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
+    } finally {
+      setInstallingApp(false);
+    }
+  };
+
   return (
     <div className="space-y-3 rounded-md border bg-muted/20 p-3">
       <div className="space-y-1">
@@ -141,11 +276,7 @@ export function WebPushSettings({
           </p>
           <ol className="list-decimal pl-5 space-y-1 text-muted-foreground">
             <li>
-              Tap{" "}
-              <strong className="text-foreground">
-                Share → Add to Home Screen
-              </strong>{" "}
-              in Safari.
+              <IosInstallStepOne env={env} />
             </li>
             <li>
               Open <strong className="text-foreground">Camply</strong> from your
@@ -169,41 +300,92 @@ export function WebPushSettings({
         </p>
       )}
 
-      {supportState === "denied" && (
-        <p role="alert" className="text-xs text-destructive">
-          Notifications are blocked for this site in your browser settings.
-          Allow notifications for Camply and reload this page to subscribe.
-        </p>
-      )}
+      {supportState === "denied" && <DeniedGuidance env={env} />}
 
       {supportState === "supported" && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-2">
           {currentRegistered ? (
-            <Badge variant="secondary">This device is enabled</Badge>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">This device is enabled</Badge>
+                {canInstallApp && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 sm:min-h-0"
+                    disabled={installingApp}
+                    onClick={() => void handleInstallApp()}
+                  >
+                    <Download className="h-4 w-4 mr-1.5" />
+                    {installingApp ? "Installing…" : "Install Camply app"}
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {backgroundDeliveryNote(env)}
+              </p>
+            </div>
           ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="min-h-11 sm:min-h-0"
-              disabled={subscribeMutation.isPending}
-              onClick={() => subscribeMutation.mutate()}
-            >
-              {subscribeMutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                  Enabling…
-                </>
-              ) : (
-                <>
-                  <Bell className="h-4 w-4 mr-1.5" />
-                  Enable notifications on this device
-                </>
-              )}
-            </Button>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                {permissionState === "granted"
+                  ? `Notifications are allowed in this browser (${env.deviceLabel}), but this device isn't registered for your account yet.`
+                  : env.platform === "ios" && env.isStandalone
+                    ? "Camply is installed on your Home Screen. Tap below to allow alerts — they arrive even when Camply is closed."
+                    : `On ${env.deviceLabel}, clicking below asks your browser for permission. Once allowed, alerts arrive even when this tab is closed.`}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-11 sm:min-h-0"
+                  disabled={subscribeMutation.isPending}
+                  onClick={() => subscribeMutation.mutate()}
+                >
+                  {subscribeMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                      Enabling…
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="h-4 w-4 mr-1.5" />
+                      Enable notifications on this device
+                    </>
+                  )}
+                </Button>
+                {canInstallApp && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 sm:min-h-0"
+                    disabled={installingApp}
+                    onClick={() => void handleInstallApp()}
+                  >
+                    <Download className="h-4 w-4 mr-1.5" />
+                    {installingApp ? "Installing…" : "Install Camply app"}
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
         </div>
       )}
+
+      {subscriptions.length > 0 &&
+        savedProvider &&
+        savedProvider !== "web_push" && (
+          <p className="text-xs text-muted-foreground">
+            Click{" "}
+            <strong className="text-foreground">
+              Save notification settings
+            </strong>{" "}
+            below to switch your campsite alerts to Browser / PWA notifications.
+          </p>
+        )}
 
       <div className="space-y-2 pt-2 border-t">
         <p className="text-xs font-medium flex items-center gap-1.5 text-muted-foreground">

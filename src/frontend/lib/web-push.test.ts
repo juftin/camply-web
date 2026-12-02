@@ -6,12 +6,19 @@ import { Capacitor } from "@capacitor/core";
 import {
   arrayBufferToBase64Url,
   detectDeviceLabel,
+  detectWebPushEnvironment,
   getWebPushSupportState,
+  hasPwaInstallPrompt,
+  initPwaInstallCapture,
   isIosBrowser,
   isStandaloneDisplayMode,
   registerWebPushServiceWorker,
+  resetPwaInstallPromptForTests,
   subscribeCurrentBrowser,
+  subscribePwaInstallPrompt,
+  triggerPwaInstallPrompt,
   urlBase64ToUint8Array,
+  watchNotificationPermission,
 } from "./web-push";
 
 describe("web-push helpers", () => {
@@ -87,6 +94,125 @@ describe("web-push helpers", () => {
     );
     expect(isStandaloneDisplayMode()).toBe(false);
     expect(getWebPushSupportState()).toBe("ios_needs_install");
+  });
+
+  it("distinguishes Safari, Chrome, Edge, and in-app browsers on iOS and desktop", () => {
+    expect(
+      detectWebPushEnvironment(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        5,
+        false,
+      ),
+    ).toEqual({
+      browser: "safari",
+      platform: "ios",
+      deviceLabel: "Safari on iPhone",
+      isStandalone: false,
+    });
+
+    expect(
+      detectWebPushEnvironment(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1",
+        5,
+        false,
+      ),
+    ).toEqual({
+      browser: "chrome",
+      platform: "ios",
+      deviceLabel: "Chrome on iPhone",
+      isStandalone: false,
+    });
+
+    expect(
+      detectWebPushEnvironment(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+        5,
+        false,
+      ),
+    ).toEqual({
+      browser: "other",
+      platform: "ios",
+      deviceLabel: "Browser on iPhone",
+      isStandalone: false,
+    });
+
+    expect(
+      detectWebPushEnvironment(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+        0,
+        false,
+      ),
+    ).toEqual({
+      browser: "safari",
+      platform: "macos",
+      deviceLabel: "Safari on macOS",
+      isStandalone: false,
+    });
+  });
+
+  it("captures beforeinstallprompt and invokes the native install prompt", async () => {
+    resetPwaInstallPromptForTests();
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
+    const onUpdate = vi.fn();
+    const unsub = subscribePwaInstallPrompt(onUpdate);
+    initPwaInstallCapture();
+
+    expect(hasPwaInstallPrompt()).toBe(false);
+
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(event, {
+      prompt,
+      userChoice: Promise.resolve({ outcome: "accepted" }),
+    });
+    window.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(hasPwaInstallPrompt()).toBe(true);
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+
+    const outcome = await triggerPwaInstallPrompt();
+    expect(outcome).toBe("accepted");
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(hasPwaInstallPrompt()).toBe(false);
+
+    unsub();
+    resetPwaInstallPromptForTests();
+  });
+
+  it("subscribes to navigator.permissions notification changes when supported", async () => {
+    const listeners = new Map<string, () => void>();
+    const status = {
+      addEventListener: vi.fn((name: string, fn: () => void) => {
+        listeners.set(name, fn);
+      }),
+      removeEventListener: vi.fn((name: string) => {
+        listeners.delete(name);
+      }),
+    };
+    const originalPermissions = navigator.permissions;
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: { query: vi.fn().mockResolvedValue(status) },
+    });
+
+    try {
+      const onChange = vi.fn();
+      const cleanup = watchNotificationPermission(onChange);
+      await Promise.resolve();
+      listeners.get("change")?.();
+      expect(onChange).toHaveBeenCalledOnce();
+      cleanup();
+      expect(status.removeEventListener).toHaveBeenCalledWith(
+        "change",
+        expect.any(Function),
+      );
+    } finally {
+      Object.defineProperty(navigator, "permissions", {
+        configurable: true,
+        value: originalPermissions,
+      });
+    }
   });
 });
 

@@ -233,6 +233,7 @@ export const NotificationSettings = ({
           subscriptions={webPushSubscriptions}
           isLoading={webPushQuery.isLoading}
           loadError={webPushQuery.error}
+          savedProvider={user.notification_provider ?? "pushover"}
         />
       )}
       <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">

@@ -8,6 +8,43 @@ export type WebPushSupportState =
   | "native_app"
   | "unsupported";
 
+export type DetectedBrowser =
+  | "safari"
+  | "chrome"
+  | "edge"
+  | "firefox"
+  | "other";
+
+export type DetectedPlatform =
+  | "ios"
+  | "android"
+  | "macos"
+  | "windows"
+  | "linux"
+  | "other";
+
+export interface WebPushEnvironment {
+  browser: DetectedBrowser;
+  platform: DetectedPlatform;
+  deviceLabel: string;
+  isStandalone: boolean;
+}
+
+export interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+let installCaptureInitialized = false;
+const installListeners = new Set<() => void>();
+
+function notifyInstallListeners(): void {
+  for (const listener of installListeners) {
+    listener();
+  }
+}
+
 export function isCapacitorNative(): boolean {
   try {
     return Capacitor.isNativePlatform();
@@ -44,6 +81,47 @@ export function isStandaloneDisplayMode(): boolean {
   );
 }
 
+export function detectWebPushEnvironment(
+  userAgent: string = typeof navigator !== "undefined"
+    ? navigator.userAgent
+    : "",
+  maxTouchPoints: number = typeof navigator !== "undefined"
+    ? navigator.maxTouchPoints || 0
+    : 0,
+  standalone: boolean = isStandaloneDisplayMode(),
+): WebPushEnvironment {
+  let browser: DetectedBrowser = "other";
+  if (/Edg\/|EdgiOS\//.test(userAgent)) {
+    browser = "edge";
+  } else if (/Firefox\/|FxiOS\//.test(userAgent)) {
+    browser = "firefox";
+  } else if (/Chrome\/|CriOS\//.test(userAgent)) {
+    browser = "chrome";
+  } else if (/Safari\//.test(userAgent)) {
+    browser = "safari";
+  }
+
+  let platform: DetectedPlatform = "other";
+  if (isIosBrowser(userAgent, maxTouchPoints)) {
+    platform = "ios";
+  } else if (/Android/i.test(userAgent)) {
+    platform = "android";
+  } else if (/Macintosh|Mac OS X/i.test(userAgent)) {
+    platform = "macos";
+  } else if (/Windows/i.test(userAgent)) {
+    platform = "windows";
+  } else if (/Linux/i.test(userAgent)) {
+    platform = "linux";
+  }
+
+  return {
+    browser,
+    platform,
+    deviceLabel: detectDeviceLabel(userAgent),
+    isStandalone: standalone,
+  };
+}
+
 export function getWebPushSupportState(): WebPushSupportState {
   if (isCapacitorNative()) {
     return "native_app";
@@ -68,6 +146,97 @@ export function getWebPushSupportState(): WebPushSupportState {
     return "denied";
   }
   return "supported";
+}
+
+export function getNotificationPermissionState(): NotificationPermission | null {
+  if (typeof Notification === "undefined") {
+    return null;
+  }
+  return Notification.permission;
+}
+
+export function watchNotificationPermission(onChange: () => void): () => void {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.permissions ||
+    typeof navigator.permissions.query !== "function"
+  ) {
+    return () => {};
+  }
+  let cancelled = false;
+  let status: PermissionStatus | null = null;
+  const handleChange = () => {
+    if (!cancelled) {
+      onChange();
+    }
+  };
+  void navigator.permissions
+    .query({ name: "notifications" as PermissionName })
+    .then((result) => {
+      if (cancelled) {
+        return;
+      }
+      status = result;
+      status.addEventListener?.("change", handleChange);
+    })
+    .catch(() => {
+      // Safari and some browsers do not support Permissions API for notifications.
+    });
+  return () => {
+    cancelled = true;
+    status?.removeEventListener?.("change", handleChange);
+  };
+}
+
+export function initPwaInstallCapture(): void {
+  if (
+    installCaptureInitialized ||
+    isCapacitorNative() ||
+    typeof window === "undefined"
+  ) {
+    return;
+  }
+  installCaptureInitialized = true;
+  window.addEventListener("beforeinstallprompt", (event: Event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event as BeforeInstallPromptEvent;
+    notifyInstallListeners();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    notifyInstallListeners();
+  });
+}
+
+export function hasPwaInstallPrompt(): boolean {
+  return deferredInstallPrompt !== null && !isStandaloneDisplayMode();
+}
+
+export function subscribePwaInstallPrompt(listener: () => void): () => void {
+  installListeners.add(listener);
+  return () => {
+    installListeners.delete(listener);
+  };
+}
+
+export async function triggerPwaInstallPrompt(): Promise<
+  "accepted" | "dismissed" | "unavailable"
+> {
+  if (!deferredInstallPrompt) {
+    return "unavailable";
+  }
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  notifyInstallListeners();
+  await promptEvent.prompt();
+  const choice = await promptEvent.userChoice;
+  return choice.outcome;
+}
+
+export function resetPwaInstallPromptForTests(): void {
+  deferredInstallPrompt = null;
+  installCaptureInitialized = false;
+  installListeners.clear();
 }
 
 export function urlBase64ToUint8Array(
