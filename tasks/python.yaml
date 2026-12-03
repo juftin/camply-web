@@ -4,7 +4,7 @@ version: "3"
 
 vars:
   SOURCE_CODE: src/camply src/hatchling
-  PACKAGING_PYTHON: '{{.PACKAGING_PYTHON | default "3.14"}}'
+  PACKAGING_PYTHON: '{{.PACKAGING_PYTHON | default "3.15"}}'
 
 env:
   UV_LOCKED: 1

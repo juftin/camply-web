@@ -67,7 +67,7 @@ function task(directory, args, env = {}) {
       DOCKER_CONTEXT: "",
       BUILDX_BUILDER: "",
       UV_OFFLINE: "0",
-      UV_PYTHON: "3.14",
+      UV_PYTHON: "3.15",
       ...env,
     },
   });
@@ -105,7 +105,7 @@ test("release preparation stamps both applications and keeps the lock usable", (
     env: {
       ...process.env,
       UV_CACHE_DIR: join(directory, "uv-cache"),
-      UV_PYTHON: "3.14",
+      UV_PYTHON: "3.15",
     },
   });
   assert.equal(check.status, 0, check.stderr);
@@ -207,7 +207,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     {
       cwd: rebuild,
       encoding: "utf8",
-      env: { ...process.env, UV_PYTHON: "3.14" },
+      env: { ...process.env, UV_PYTHON: "3.15" },
     },
   );
   assert.equal(rebuilt.status, 0, rebuilt.stderr);
@@ -239,18 +239,18 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
 test("runtime defaults and compatibility checks preserve the Python support policy", () => {
   assert.equal(
     readFileSync(join(root, ".python-version"), "utf8").trim(),
-    "3.14",
+    "3.15",
   );
   assert.match(
     readFileSync(join(root, "Dockerfile"), "utf8"),
-    /ARG PYTHON_VERSION=3\.14/,
+    /ARG PYTHON_VERSION=3\.15/,
   );
   assert.match(
     readFileSync(
       join(root, ".github/actions/setup-backend/action.yaml"),
       "utf8",
     ),
-    /default: "3\.14"/,
+    /default: "3\.15"/,
   );
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   assert.match(ci, /python: "3\.11"/);

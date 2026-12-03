@@ -229,7 +229,6 @@ def test_backend_migration_ownership(
             (
                 "fastapi",
                 "uvicorn",
-                "orjson",
                 "jwt",
                 "cryptography",
                 "prometheus_client",
@@ -241,7 +240,6 @@ def test_backend_migration_ownership(
             (
                 "fastapi",
                 "uvicorn",
-                "orjson",
                 "jwt",
                 "cryptography",
                 "prometheus_client",

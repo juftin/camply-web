@@ -38,7 +38,7 @@ Software correctness MUST be empirically verified. Every new feature or bug fix 
 
 ## Technology Stack & Constraints
 
-- **Backend**: Python >=3.11 managed by `uv`; development, primary CI, Docker, and release defaults use Python 3.14, with explicit Python 3.11 compatibility verification. FastAPI for web services. SQLAlchemy/Alembic for persistence.
+- **Backend**: Python >=3.11 managed by `uv`; development, primary CI, Docker, and release defaults use Python 3.15, with explicit Python 3.11 compatibility verification. FastAPI for web services. SQLAlchemy/Alembic for persistence.
 - **Frontend**: React 18+ with TypeScript, built via Vite. Tailwind CSS for styling.
 - **Infrastructure**: Docker & Docker Compose for local development and orchestration.
 - **Task Orchestration**: `go-task` (Taskfile) is the unified entry point for all project commands.

@@ -4,7 +4,7 @@ All project workflows run through [go-task](https://taskfile.dev/) (`Taskfile.ya
 
 ## Prerequisites
 
-- **Python >= 3.11** (development and primary CI default to 3.14) managed by [uv](https://docs.astral.sh/uv/)
+- **Python >= 3.11** (development and primary CI default to 3.15) managed by [uv](https://docs.astral.sh/uv/)
 - **Node.js >= 24** and **pnpm 12.15.0** (enable with `corepack enable`)
 - **Docker & Docker Compose** (for PostgreSQL, Valkey, and container smoke tests)
 - **go-task** and **GitHub CLI (`gh`)**

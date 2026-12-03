@@ -1,6 +1,6 @@
 # API Contract and Security
 
-`camply.server.app:app` serves a FastAPI JSON API (`ORJSONResponse` + Pydantic v2 schemas) that drives OpenAPI TypeScript codegen for the React frontend (`task api:generate`).
+`camply.server.app:app` serves a FastAPI JSON API (`JSONResponse` + Pydantic v2 schemas) that drives OpenAPI TypeScript codegen for the React frontend (`task api:generate`).
 
 ## Authentication modes
 

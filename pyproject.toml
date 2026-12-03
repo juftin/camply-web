@@ -31,7 +31,6 @@ server = [
   "cryptography==50.0.2",
   "fastapi==0.165.0",
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
-  "orjson==3.13.0",
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
   "uvicorn-worker==0.4.0 ; sys_platform != 'win32'",
@@ -134,7 +133,6 @@ ignore_missing_imports = false
 
 [[tool.mypy.overrides]]
 module = [
-  "orjson",
   "uvicorn_worker",
   "celery.*",
   "aiosqlite",
@@ -158,7 +156,6 @@ no-build-package = [
   "markupsafe",
   "msgpack",
   "mypy",
-  "orjson",
   "psycopg",
   "psycopg-binary",
   "pydantic-core",

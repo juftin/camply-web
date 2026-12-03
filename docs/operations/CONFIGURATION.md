@@ -5,7 +5,7 @@ Complete environment variable and runtime configuration reference for `camply-we
 ## Python installation capabilities
 
 Python >=3.11 is supported; development, primary CI, Docker, and release
-runtimes default to 3.14. Base `camply-web` provides provider and SQLite APIs.
+runtimes default to 3.15. Base `camply-web` provides provider and SQLite APIs.
 The `server`, `distributed`, `postgres`, and `sentry` extras independently add
 HTTP, Celery/Redis, Psycopg, and Sentry dependencies. Selecting an extra does
 not start or provision services. Configuration keys remain unchanged.
