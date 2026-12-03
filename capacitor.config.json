@@ -1,8 +1,0 @@
-{
-  "appId": "com.camply.mobile",
-  "appName": "camply",
-  "webDir": "build/mobile",
-  "android": { "path": "src/mobile/android" },
-  "ios": { "path": "src/mobile/ios" },
-  "plugins": { "SystemBars": { "insetsHandling": "native" } }
-}

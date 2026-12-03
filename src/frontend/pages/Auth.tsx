@@ -18,7 +18,6 @@ import { Link, useSearchParams, useNavigate, Navigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useAuth } from "@/hooks/useAuth";
 import { authReturnTo } from "@/lib/authRedirect";
-import { auth0BrowserOptions } from "@/lib/mobile-auth";
 function Auth0Content() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -26,8 +25,6 @@ function Auth0Content() {
   const { isReady, user, signupEnabled, error } = useAuth();
   const isSignUp = signupEnabled && searchParams.get("mode") === "signup";
   const returnTo = authReturnTo(searchParams.get("returnTo"));
-  const [browserError, setBrowserError] = React.useState<string | null>(null);
-  const [openingBrowser, setOpeningBrowser] = React.useState(false);
 
   // Restore the destination from the notification after signing in.
   React.useEffect(() => {
@@ -36,22 +33,26 @@ function Auth0Content() {
     }
   }, [isReady, user, navigate, returnTo]);
 
-  const handleLogin = async () => {
-    setBrowserError(null);
-    setOpeningBrowser(true);
-    try {
-      await loginWithRedirect({
-        ...auth0BrowserOptions(),
-        appState: {
-          returnTo: `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
-        },
-        authorizationParams: { screen_hint: isSignUp ? "signup" : "login" },
-      });
-    } catch {
-      setBrowserError("Could not open the sign-in page. Please try again.");
-    } finally {
-      setOpeningBrowser(false);
-    }
+  const handleLogin = () => {
+    loginWithRedirect({
+      appState: {
+        returnTo: `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
+      },
+      authorizationParams: {
+        screen_hint: "login",
+      },
+    });
+  };
+
+  const handleSignUp = () => {
+    loginWithRedirect({
+      appState: {
+        returnTo: `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
+      },
+      authorizationParams: {
+        screen_hint: "signup",
+      },
+    });
   };
 
   return (
@@ -81,18 +82,17 @@ function Auth0Content() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {(browserError || error) && (
+              {error && (
                 <p
                   role="alert"
                   className="break-words text-sm text-destructive text-center"
                 >
-                  {browserError || error}
+                  {error}
                 </p>
               )}
               <Button
                 className="min-h-11 w-full sm:min-h-0"
-                onClick={handleLogin}
-                disabled={openingBrowser}
+                onClick={isSignUp ? handleSignUp : handleLogin}
               >
                 {isSignUp ? "Create Account" : "Sign In"}
               </Button>
