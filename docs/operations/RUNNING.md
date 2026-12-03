@@ -27,7 +27,7 @@ Photos stay on upstream hosts, and coverage varies by destination. Detail pages 
 
 ## Build and install the complete application
 
-Checkout builds require Python 3.14, uv, Node 24, and the pnpm version pinned in `package.json`. Python package consumers are supported on Python >=3.11.
+Checkout builds require Python 3.15, uv, Node 24, and the pnpm version pinned in `package.json`. Python package consumers are supported on Python >=3.11.
 
 ```bash
 task install

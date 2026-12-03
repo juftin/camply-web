@@ -51,7 +51,7 @@ Checkout/release builds require Node 24 and use the root package-manager pin
 (automatically falling back to `npx` when `pnpm` is missing or mismatched);
 artifact-building CI jobs install Node and pnpm directly for reproducible builds.
 Python metadata supports >=3.11; primary development, CI, Docker, and release
-fixtures use 3.14, with explicit 3.11 compatibility verification.
+fixtures use 3.15, with explicit 3.11 compatibility verification.
 
 ### Deployment of the package migration
 

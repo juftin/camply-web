@@ -14,7 +14,7 @@ Because v2 is a major version, we are not aiming for strict backwards compatibil
 
 ## Core architecture and standards
 
-- **Backend**: FastAPI (Python >=3.11, Python 3.14 runtime defaults, one `camply` distribution managed by `uv`) using **Pydantic v2**.
+- **Backend**: FastAPI (Python >=3.11, Python 3.15 runtime defaults, one `camply` distribution managed by `uv`) using **Pydantic v2**.
 - **Frontend**: React (TypeScript, Vite, Tailwind CSS + **Shadcn/UI**).
 - **Database**: SQLite in the base package; PostgreSQL through the `postgres` extra for distributed deployment (SQLAlchemy + Alembic).
 - **Worker**: Shared async de-duplicated poller with Celery + Valkey adapters in distributed mode or bounded local loops in standalone.

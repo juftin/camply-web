@@ -58,7 +58,7 @@ This project uses **Spec-Kit** for formal feature definition and task tracking.
 
 ## ⚙️ Technology Stack & Standards
 
-- **Backend**: Python >=3.11 managed by `uv`; Python 3.14 defaults for development, CI, Docker, and releases. Explicit compatibility checks use 3.11. FastAPI for web services.
+- **Backend**: Python >=3.11 managed by `uv`; Python 3.15 defaults for development, CI, Docker, and releases. Explicit compatibility checks use 3.11. FastAPI for web services.
 - **Frontend**: React 18+ with TypeScript, built via Vite. Tailwind CSS + Shadcn/UI.
 - **Database**: PostgreSQL (SQLAlchemy + Alembic).
 - **Worker**: Smart De-duplicated Poller (Celery + Valkey).

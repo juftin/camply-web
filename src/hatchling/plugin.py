@@ -37,7 +37,6 @@ ROOT_INPUTS = (
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
     "src/frontend/vite.config.ts",
-    "src/frontend/tailwind.config.js",
     "src/hatchling/plugin.py",
     "docs/.vitepress/config.ts",
 )

@@ -215,7 +215,7 @@ exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin opera
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-history h-4 w-4"
+          class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -436,7 +436,7 @@ exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin overv
       >
         <svg
           aria-hidden="true"
-          class="lucide lucide-history h-4 w-4"
+          class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4"
           fill="none"
           height="24"
           stroke="currentColor"
@@ -686,7 +686,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-sparkles h-6 w-6 text-primary"
+            class="lucide lucide-sparkles lucide-stars h-6 w-6 text-primary"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -882,7 +882,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Total Monitored Scans
             </p>
             <h3
-              class="tracking-tight text-2xl font-bold"
+              class="leading-none tracking-tight text-2xl font-bold"
             >
               12
             </h3>
@@ -926,7 +926,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Active Checkers
             </p>
             <h3
-              class="tracking-tight text-2xl font-bold text-green-600 dark:text-green-400"
+              class="leading-none tracking-tight text-2xl font-bold text-green-600 dark:text-green-400"
             >
               8
             </h3>
@@ -951,7 +951,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 xmlns="http://www.w3.org/2000/svg"
               >
                 <path
-                  d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+                  d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
                 />
               </svg>
               Polling every 30 seconds
@@ -970,7 +970,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Campsites Available
             </p>
             <h3
-              class="tracking-tight text-2xl font-bold text-primary"
+              class="leading-none tracking-tight text-2xl font-bold text-primary"
             >
               5
             </h3>
@@ -1036,7 +1036,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="min-w-0 flex-1 pr-2"
                 >
                   <h3
-                    class="font-semibold tracking-tight text-base break-words sm:truncate"
+                    class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
                   >
                     Upper Pines Campground
                   </h3>
@@ -1082,20 +1082,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M8 2v4"
+                    d="M8 2v3"
                   />
                   <path
-                    d="M16 2v4"
+                    d="M16 2v3"
                   />
                   <rect
                     height="18"
                     rx="2"
                     width="18"
                     x="3"
-                    y="4"
+                    y="3"
                   />
                   <path
-                    d="M3 10h18"
+                    d="M3 9h18"
                   />
                 </svg>
                 <span>
@@ -1212,7 +1212,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-1"
               >
                 Active
@@ -1256,7 +1256,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               >
                 <svg
                   aria-hidden="true"
-                  class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+                  class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
                   fill="none"
                   height="24"
                   stroke="currentColor"
@@ -1305,7 +1305,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="min-w-0 flex-1 pr-2"
                 >
                   <h3
-                    class="font-semibold tracking-tight text-base break-words sm:truncate"
+                    class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
                   >
                     Camp 4
                   </h3>
@@ -1351,20 +1351,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M8 2v4"
+                    d="M8 2v3"
                   />
                   <path
-                    d="M16 2v4"
+                    d="M16 2v3"
                   />
                   <rect
                     height="18"
                     rx="2"
                     width="18"
                     x="3"
-                    y="4"
+                    y="3"
                   />
                   <path
-                    d="M3 10h18"
+                    d="M3 9h18"
                   />
                 </svg>
                 <span>
@@ -1476,7 +1476,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-2"
               >
                 Paused
@@ -1520,7 +1520,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               >
                 <svg
                   aria-hidden="true"
-                  class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+                  class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
                   fill="none"
                   height="24"
                   stroke="currentColor"
@@ -1569,7 +1569,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="min-w-0 flex-1 pr-2"
                 >
                   <h3
-                    class="font-semibold tracking-tight text-base break-words sm:truncate"
+                    class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
                   >
                     Lower Pines
                   </h3>
@@ -1615,20 +1615,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M8 2v4"
+                    d="M8 2v3"
                   />
                   <path
-                    d="M16 2v4"
+                    d="M16 2v3"
                   />
                   <rect
                     height="18"
                     rx="2"
                     width="18"
                     x="3"
-                    y="4"
+                    y="3"
                   />
                   <path
-                    d="M3 10h18"
+                    d="M3 9h18"
                   />
                 </svg>
                 <span>
@@ -1699,7 +1699,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     <path
-                      d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+                      d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
                     />
                   </svg>
                    Electric
@@ -1767,7 +1767,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-3"
               >
                 Active
@@ -1811,7 +1811,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               >
                 <svg
                   aria-hidden="true"
-                  class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+                  class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
                   fill="none"
                   height="24"
                   stroke="currentColor"
@@ -1905,7 +1905,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
               for="preview-email"
             >
               Input Field
@@ -1921,7 +1921,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
               Switch Toggle
             </label>
@@ -1943,7 +1943,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
                 for="preview-switch"
               >
                 Notification Active
@@ -1954,7 +1954,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
               Button Variants
             </label>
@@ -2009,20 +2009,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <h3
@@ -2951,7 +2951,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
             class="min-w-0 flex-1 pr-2"
           >
             <h3
-              class="font-semibold tracking-tight text-base break-words sm:truncate"
+              class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
             >
               Upper Pines Campground
             </h3>
@@ -2992,20 +2992,20 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <span>
@@ -3076,7 +3076,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
-                d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+                d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
               />
             </svg>
              Electric
@@ -3144,7 +3144,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
           />
         </button>
         <label
-          class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-1"
         >
           Active
@@ -3188,7 +3188,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+            class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -3242,7 +3242,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
             class="min-w-0 flex-1 pr-2"
           >
             <h3
-              class="font-semibold tracking-tight text-base break-words sm:truncate"
+              class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
             >
               Lower Pines
             </h3>
@@ -3288,20 +3288,20 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <span>
@@ -3408,7 +3408,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
           />
         </button>
         <label
-          class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-3"
         >
           Paused
@@ -3452,7 +3452,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+            class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -3506,7 +3506,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
             class="min-w-0 flex-1 pr-2"
           >
             <h3
-              class="font-semibold tracking-tight text-base break-words sm:truncate"
+              class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
             >
               Camp 4 Walk-In
             </h3>
@@ -3547,20 +3547,20 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <span>
@@ -3667,7 +3667,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
           />
         </button>
         <label
-          class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-2"
         >
           Paused
@@ -3711,7 +3711,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+            class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -3794,7 +3794,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot for load
     >
       <svg
         aria-hidden="true"
-        class="lucide lucide-loader-circle h-4 w-4 animate-spin mr-2"
+        class="lucide lucide-loader-circle lucide-loader-2 h-4 w-4 animate-spin mr-2"
         fill="none"
         height="24"
         stroke="currentColor"
@@ -3917,7 +3917,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sea
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
-                d="m8 3 4 8 5-5 5 15H2L8 3z"
+                d="m8 3 4 8 5-5 5 15H2z"
               />
             </svg>
           </div>
@@ -4049,7 +4049,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sel
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
-                d="m8 3 4 8 5-5 5 15H2L8 3z"
+                d="m8 3 4 8 5-5 5 15H2z"
               />
             </svg>
           </div>

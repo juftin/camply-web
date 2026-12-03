@@ -19,7 +19,7 @@ interface SearchDropdownProps {
   onViewAll?: () => void;
   isFetching?: boolean;
   selectedIndex?: number;
-  anchorRef?: RefObject<HTMLDivElement>;
+  anchorRef?: RefObject<HTMLDivElement | null>;
 }
 
 export function SearchDropdown({
@@ -173,7 +173,9 @@ export function SearchDropdown({
               {results.map((result, index) => (
                 <div
                   key={result.id}
-                  ref={(el) => (itemRefs.current[index] = el)}
+                  ref={(el) => {
+                    itemRefs.current[index] = el;
+                  }}
                   className={`min-h-11 px-4 py-3 cursor-pointer transition-colors border-b last:border-b-0 ${
                     index === selectedIndex
                       ? "bg-primary/15 ring-1 ring-primary/20"

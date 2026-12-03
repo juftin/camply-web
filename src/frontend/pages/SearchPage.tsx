@@ -486,7 +486,7 @@ export function SearchPage() {
           </div>
 
           <div className="space-y-6">
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <Button
                 type="button"
                 variant="outline"
@@ -502,7 +502,7 @@ export function SearchPage() {
                     onViewport(savedMap.bounds, true);
                   setIsMapOpen((open) => !open);
                 }}
-                className="gap-2"
+                className="self-start gap-2"
               >
                 <MapPin className="h-4 w-4" />
                 {isMapOpen ? "Hide map" : "Show map"}
@@ -529,7 +529,12 @@ export function SearchPage() {
                 )}
               </div>
               {bounds && (
-                <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="self-start"
+                  onClick={handleClearFilters}
+                >
                   Clear map area and filters
                 </Button>
               )}
