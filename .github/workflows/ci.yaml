@@ -62,6 +62,11 @@ jobs:
             install: backend
             python: "3.14"
 
+          - name: backend - test - 3.15
+            task: backend:test
+            install: backend
+            python: "3.15"
+
           - name: backend - packaging test
             task: backend:packaging:test
             install: all
