@@ -47,8 +47,8 @@ standalone sdist includes frontend inputs and prepared UI, its README, license,
 typing marker, installed Gunicorn configuration, and the full Alembic migration
 graph. Its wheel can be rebuilt without JavaScript tooling or repository siblings.
 
-Checkout/release builds use Node 24 and the root package-manager pin (automatically
-falling back to `npx` or `uv`/`uvx` with `nodejs-wheel` when host tools are missing);
+Checkout/release builds require Node 24 and use the root package-manager pin
+(automatically falling back to `npx` when `pnpm` is missing or mismatched);
 artifact-building CI jobs install Node and pnpm directly for reproducible builds.
 Python metadata supports >=3.11; primary development, CI, Docker, and release
 fixtures use 3.14, with explicit 3.11 compatibility verification.

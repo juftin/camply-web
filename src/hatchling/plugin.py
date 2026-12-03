@@ -163,8 +163,33 @@ def _tool_version(executable: str) -> str | None:
     return result.stdout.strip() or None if result.returncode == 0 else None
 
 
-def _host_pnpm_command(spec: FrontendSpec) -> list[str] | None:
-    """Choose host ``pnpm`` or ``npx --yes <packageManager>`` when host Node is usable."""
+def resolve_pnpm_command(spec: FrontendSpec) -> list[str]:
+    """Resolve a command prefix that runs pinned ``pnpm`` on Node >= ``min_node_major``.
+
+    Uses host ``node`` (>= ``min_node_major``) with matching host ``pnpm`` when
+    available, falling back to ``npx --yes <packageManager>`` if ``pnpm`` is
+    missing or a different version.
+    """
+    node = shutil.which("node")
+    node_version = _tool_version(node) if node else None
+    node_major = _major(node_version)
+
+    if node is None or node_major is None or node_major < spec.min_node_major:
+        if node is None:
+            detail = f"Node.js >= {spec.min_node_major} was not found on PATH"
+        elif node_major is None:
+            detail = f"`{node} --version` did not report a valid Node.js version"
+        else:
+            detail = (
+                f"found Node.js {node_version} at {node}, "
+                f"but package.json requires >= {spec.min_node_major}"
+            )
+        raise RuntimeError(
+            f"Cannot build the camply frontend from source: {detail}. "
+            f"Install Node.js >= {spec.min_node_major} (https://nodejs.org/) and retry, "
+            "or install a pre-built wheel from GitHub Releases."
+        )
+
     pnpm = shutil.which("pnpm")
     pnpm_version = _tool_version(pnpm) if pnpm else None
     if pnpm and (spec.pnpm_version is None or pnpm_version == spec.pnpm_version):
@@ -173,79 +198,17 @@ def _host_pnpm_command(spec: FrontendSpec) -> list[str] | None:
         return [npx, "--yes", spec.package_manager]
     if pnpm and _major(pnpm_version) == _major(spec.pnpm_version):
         return [pnpm]
-    return None
 
-
-def _uv_pnpm_command(spec: FrontendSpec) -> list[str] | None:
-    """Build a ``uvx`` / ``uv tool run`` command provisioning Node and pinned pnpm."""
-    if uvx := shutil.which("uvx"):
-        runner = [uvx]
-    elif uv := shutil.which("uv"):
-        runner = [uv, "tool", "run"]
-    else:
-        return None
-    return [
-        *runner,
-        "--from",
-        f"nodejs-wheel>={spec.min_node_major}",
-        "npx",
-        "--yes",
-        spec.package_manager,
-    ]
-
-
-def _toolchain_error(
-    spec: FrontendSpec, *, node: str | None, node_version: str | None, has_node: bool
-) -> str:
-    """Format an actionable message explaining why no Node/pnpm toolchain could run."""
-    if has_node:
-        pnpm = shutil.which("pnpm")
-        pnpm_version = _tool_version(pnpm) if pnpm else None
-        detail = (
-            f"found incompatible pnpm {pnpm_version}"
-            if pnpm and pnpm_version
-            else "neither `pnpm` nor `npx` was found on PATH"
-        )
-        return (
-            f"Cannot build the camply frontend: package.json requires `{spec.package_manager}`, "
-            f"but {detail} alongside Node.js {node_version}. "
-            f"Install `{spec.package_manager}` (`npm install -g {spec.package_manager}`), "
-            "ensure `npx` is on PATH, or install a pre-built wheel from GitHub Releases."
-        )
-    if node is None:
-        detail = f"Node.js >= {spec.min_node_major} was not found on PATH"
-    elif _major(node_version) is None:
-        detail = f"`{node} --version` did not report a valid Node.js version"
-    else:
-        detail = (
-            f"found Node.js {node_version} at {node}, "
-            f"but package.json requires >= {spec.min_node_major}"
-        )
-    return (
-        f"Cannot build the camply frontend from source: {detail}, and `uv`/`uvx` is unavailable "
-        f"to provision `nodejs-wheel>={spec.min_node_major}`. "
-        f"Install Node.js >= {spec.min_node_major} (https://nodejs.org/), install `uv` "
-        "(https://docs.astral.sh/uv/), or install a pre-built wheel from GitHub Releases."
+    detail = (
+        f"found incompatible pnpm {pnpm_version}"
+        if pnpm and pnpm_version
+        else "neither `pnpm` nor `npx` was found on PATH"
     )
-
-
-def resolve_pnpm_command(spec: FrontendSpec) -> list[str]:
-    """Resolve a command prefix that runs pinned ``pnpm`` on Node >= ``min_node_major``.
-
-    Prefers matching host ``pnpm``, falls back to host ``npx --yes <packageManager>``,
-    and finally provisions Node via ``uvx`` / ``uv tool run`` with ``nodejs-wheel``.
-    """
-    node = shutil.which("node")
-    node_version = _tool_version(node) if node else None
-    has_node = (_major(node_version) or 0) >= spec.min_node_major
-
-    if has_node and (host_cmd := _host_pnpm_command(spec)):
-        return host_cmd
-    if uv_cmd := _uv_pnpm_command(spec):
-        return uv_cmd
-
     raise RuntimeError(
-        _toolchain_error(spec, node=node, node_version=node_version, has_node=has_node)
+        f"Cannot build the camply frontend: package.json requires `{spec.package_manager}`, "
+        f"but {detail} alongside Node.js {node_version}. "
+        f"Install `{spec.package_manager}` (`npm install -g {spec.package_manager}`), "
+        "ensure `npx` is on PATH, or install a pre-built wheel from GitHub Releases."
     )
 
 

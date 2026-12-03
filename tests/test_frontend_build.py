@@ -192,55 +192,14 @@ def test_resolve_accepts_same_major_host_pnpm_when_npx_absent(
     assert hook_module.resolve_pnpm_command(frontend_spec) == ["/synthetic/pnpm"]
 
 
-def test_resolve_provisions_node_via_uvx_when_node_missing(
+def test_checkout_requires_node_when_missing(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Missing host Node falls back to ``uvx --from nodejs-wheel>=24 npx``."""
-    _mock_tools(
-        monkeypatch,
-        available={"uvx": "/synthetic/uvx"},
-    )
-    frontend_spec = hook_module.read_frontend_spec(project)
-    assert hook_module.resolve_pnpm_command(frontend_spec) == [
-        "/synthetic/uvx",
-        "--from",
-        "nodejs-wheel>=24",
-        "npx",
-        "--yes",
-        "pnpm@12.22.0",
-    ]
-
-
-def test_resolve_provisions_node_via_uv_tool_run_when_node_too_old(
-    project: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Outdated host Node falls back to ``uv tool run`` with ``nodejs-wheel>=24``."""
-    _mock_tools(
-        monkeypatch,
-        available={"node": "/synthetic/node", "uv": "/synthetic/uv"},
-        versions={"/synthetic/node": "v20.11.0"},
-    )
-    frontend_spec = hook_module.read_frontend_spec(project)
-    assert hook_module.resolve_pnpm_command(frontend_spec) == [
-        "/synthetic/uv",
-        "tool",
-        "run",
-        "--from",
-        "nodejs-wheel>=24",
-        "npx",
-        "--yes",
-        "pnpm@12.22.0",
-    ]
-
-
-def test_checkout_requires_frontend_toolchain_when_all_missing(
-    project: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Missing Node and uv produces an actionable error naming alternatives."""
+    """Missing Node produces an actionable error naming Node >= 24 and GitHub Releases."""
     _mock_tools(monkeypatch, available={})
     with pytest.raises(
         RuntimeError,
-        match=r"Node\.js >= 24 was not found on PATH.*nodejs-wheel>=24.*GitHub Releases",
+        match=r"Node\.js >= 24 was not found on PATH.*https://nodejs\.org/.*GitHub Releases",
     ):
         build_hook(project).initialize("standard", {"force_include": {}})
 
@@ -248,7 +207,7 @@ def test_checkout_requires_frontend_toolchain_when_all_missing(
 def test_checkout_reports_detected_old_node_version(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Outdated host Node without uv reports the detected and required versions."""
+    """Outdated host Node reports the detected and required versions."""
     _mock_tools(
         monkeypatch,
         available={"node": "/synthetic/node"},
@@ -264,7 +223,7 @@ def test_checkout_reports_detected_old_node_version(
 def test_checkout_reports_missing_pnpm_and_npx_alongside_host_node(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Host Node >= 24 without pnpm, npx, or uv gives a clear pnpm installation hint."""
+    """Host Node >= 24 without pnpm or npx gives a clear pnpm installation hint."""
     _mock_tools(
         monkeypatch,
         available={"node": "/synthetic/node"},
