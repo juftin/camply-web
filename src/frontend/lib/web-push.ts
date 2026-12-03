@@ -176,10 +176,7 @@ export function watchNotificationPermission(onChange: () => void): () => void {
 }
 
 export function initPwaInstallCapture(): void {
-  if (
-    installCaptureInitialized ||
-    typeof window === "undefined"
-  ) {
+  if (installCaptureInitialized || typeof window === "undefined") {
     return;
   }
   installCaptureInitialized = true;
@@ -312,10 +309,7 @@ export async function registerWebPushServiceWorker(): Promise<ServiceWorkerRegis
 }
 
 export async function getCurrentPushSubscription(): Promise<PushSubscription | null> {
-  if (
-    typeof navigator === "undefined" ||
-    !("serviceWorker" in navigator)
-  ) {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     return null;
   }
   try {
