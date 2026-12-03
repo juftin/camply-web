@@ -5,19 +5,22 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tomllib
 from email.parser import Parser
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 from hatchling.builders.sdist import SdistBuilder
 
 RECIPE = "camply-frontend-v2"
 """Change this identity when the frontend build procedure changes."""
+
 PUBLIC_SETTINGS = (
     "VITE_ENABLE_COMMUNITY_PAGES",
     "VITE_MAP_STYLE_URL",
@@ -27,6 +30,7 @@ PUBLIC_SETTINGS = (
     "VITE_MAP_MAX_NATIVE_ZOOM",
 )
 """Explicit public settings supported by application packaging."""
+
 ROOT_INPUTS = (
     "pyproject.toml",
     "package.json",
@@ -39,6 +43,61 @@ ROOT_INPUTS = (
 )
 """Root configuration whose contents determine the prepared frontend."""
 
+_ENV_PREFIXES = (".env", ".dev.vars")
+_MAJOR_RE = re.compile(r"(\d+)")
+
+
+class FrontendSpec(NamedTuple):
+    """Version and toolchain requirements read from pyproject.toml and package.json."""
+
+    python_version: str
+    frontend_version: str
+    package_manager: str
+    pnpm_version: str | None
+    min_node_major: int
+
+    @property
+    def versions(self) -> dict[str, str]:
+        """Return version stamps recorded in the frontend manifest."""
+        return {"python": self.python_version, "frontend": self.frontend_version}
+
+
+def _major(version: str | None) -> int | None:
+    """Extract the leading major version integer from a version or range string."""
+    if not version:
+        return None
+    match = _MAJOR_RE.search(version)
+    return int(match.group(1)) if match else None
+
+
+def read_frontend_spec(root: Path) -> FrontendSpec:
+    """Load version stamps and Node/pnpm requirements from project metadata."""
+    with (root / "pyproject.toml").open("rb") as stream:
+        python_version = str(tomllib.load(stream)["project"]["version"])
+
+    pkg = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    raw_pm = pkg.get("packageManager")
+    package_manager = (
+        raw_pm.strip() if isinstance(raw_pm, str) and raw_pm.strip() else "pnpm"
+    )
+    pnpm_version = (
+        # Strip optional Corepack integrity suffix (e.g. "pnpm@12.22.0+sha256...").
+        package_manager.removeprefix("pnpm@").split("+", 1)[0] or None
+        if package_manager.startswith("pnpm@")
+        else None
+    )
+    engines = pkg.get("engines")
+    raw_node = engines.get("node") if isinstance(engines, dict) else None
+    min_node_major = _major(raw_node if isinstance(raw_node, str) else None) or 24
+
+    return FrontendSpec(
+        python_version=python_version,
+        frontend_version=str(pkg["version"]),
+        package_manager=package_manager,
+        pnpm_version=pnpm_version,
+        min_node_major=min_node_major,
+    )
+
 
 def digest(path: Path) -> str:
     """Hash one build input or emitted asset by its bytes."""
@@ -46,44 +105,156 @@ def digest(path: Path) -> str:
 
 
 def inventory(directory: Path) -> dict[str, str]:
-    """Enumerate every emitted file, rejecting links outside the asset directory."""
+    """Enumerate emitted files, rejecting symlinks, env files, and missing outputs."""
     files: dict[str, str] = {}
     for path in sorted(directory.rglob("*")):
-        if path.name.startswith((".env", ".dev.vars")):
+        if path.name.startswith(_ENV_PREFIXES):
+            rel = path.relative_to(directory).as_posix()
             raise RuntimeError(
-                f"Frontend assets must not contain environment files: {path.name}"
+                f"Frontend assets must not contain environment files: {rel}"
             )
         if path.is_symlink():
             raise RuntimeError(f"Frontend resources must not contain symlinks: {path}")
         if path.is_file():
             files[path.relative_to(directory).as_posix()] = digest(path)
+
     if "index.html" not in files or not any(
         name.startswith("assets/") for name in files
     ):
-        raise RuntimeError("Frontend build must produce index.html and emitted assets.")
-    if not {"docs/index.html", "docs/404.html"} <= files.keys():
-        raise RuntimeError("Frontend build must include generated documentation.")
+        raise RuntimeError(
+            f"Frontend build output in {directory} is incomplete: "
+            "expected index.html and emitted assets/."
+        )
+    if missing_docs := sorted({"docs/index.html", "docs/404.html"} - files.keys()):
+        raise RuntimeError(
+            f"Frontend build output in {directory} is missing generated documentation: "
+            f"{', '.join(missing_docs)}."
+        )
     return files
 
 
 def input_digest(root: Path, settings: dict[str, str]) -> str:
-    """Identify exact frontend source, package configuration and public build options."""
+    """Hash all frontend sources, root configs, and public build settings."""
     paths = [root / name for name in ROOT_INPUTS]
     paths.extend(root.glob("tsconfig*.json"))
     paths.extend(
         Path(item.path)
         for item in SdistBuilder(str(root)).recurse_selected_project_files()
         if item.relative_path.startswith(("src/frontend/", "docs/"))
-        and not Path(item.relative_path).name.startswith((".env", ".dev.vars"))
+        and not Path(item.relative_path).name.startswith(_ENV_PREFIXES)
     )
     inputs = {
         path.relative_to(root).as_posix(): digest(path) for path in sorted(set(paths))
     }
-    return hashlib.sha256(
-        json.dumps(
-            {"recipe": RECIPE, "settings": settings, "inputs": inputs}, sort_keys=True
-        ).encode()
-    ).hexdigest()
+    payload = json.dumps(
+        {"recipe": RECIPE, "settings": settings, "inputs": inputs}, sort_keys=True
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _tool_version(executable: str) -> str | None:
+    """Run ``<executable> --version`` and return trimmed stdout, or None on failure."""
+    try:
+        result = subprocess.run(
+            [executable, "--version"], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        return None
+    return result.stdout.strip() or None if result.returncode == 0 else None
+
+
+def resolve_pnpm_command(spec: FrontendSpec) -> list[str]:
+    """Resolve a command prefix that runs pinned ``pnpm`` on Node >= ``min_node_major``.
+
+    Uses host ``node`` (>= ``min_node_major``) with matching host ``pnpm`` when
+    available, falling back to ``npx --yes <packageManager>`` if ``pnpm`` is
+    missing or a different version.
+    """
+    node = shutil.which("node")
+    node_version = _tool_version(node) if node else None
+    node_major = _major(node_version)
+
+    if node is None or node_major is None or node_major < spec.min_node_major:
+        if node is None:
+            detail = f"Node.js >= {spec.min_node_major} was not found on PATH"
+        elif node_major is None:
+            detail = f"`{node} --version` did not report a valid Node.js version"
+        else:
+            detail = (
+                f"found Node.js {node_version} at {node}, "
+                f"but package.json requires >= {spec.min_node_major}"
+            )
+        raise RuntimeError(
+            f"Cannot build the camply frontend from source: {detail}. "
+            f"Install Node.js >= {spec.min_node_major} (https://nodejs.org/) and retry."
+        )
+
+    pnpm = shutil.which("pnpm")
+    pnpm_version = _tool_version(pnpm) if pnpm else None
+    if pnpm and (spec.pnpm_version is None or pnpm_version == spec.pnpm_version):
+        return [pnpm]
+    if npx := shutil.which("npx"):
+        return [npx, "--yes", spec.package_manager]
+    if pnpm and _major(pnpm_version) == _major(spec.pnpm_version):
+        return [pnpm]
+
+    detail = (
+        f"found incompatible pnpm {pnpm_version}"
+        if pnpm and pnpm_version
+        else "neither `pnpm` nor `npx` was found on PATH"
+    )
+    raise RuntimeError(
+        f"Cannot build the camply frontend: package.json requires `{spec.package_manager}`, "
+        f"but {detail} alongside Node.js {node_version}. "
+        f"Install `{spec.package_manager}` (`npm install -g {spec.package_manager}`) "
+        "or ensure `npx` is on PATH, then retry."
+    )
+
+
+def _verify_archive(root: Path, assets: Path, manifest_path: Path) -> None:
+    """Validate an sdist's prepared frontend manifest against its metadata and files."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest root must be a JSON object")
+
+    metadata = Parser().parsestr((root / "PKG-INFO").read_text(encoding="utf-8"))
+    spec = read_frontend_spec(root)
+    settings = manifest.get("settings")
+
+    checks = [
+        (
+            metadata["Name"] in {"camply", "camply-web"},
+            f"unexpected name {metadata['Name']!r}",
+        ),
+        (
+            metadata["Version"] == spec.python_version,
+            f"PKG-INFO version {metadata['Version']!r} != pyproject.toml {spec.python_version!r}",
+        ),
+        (manifest.get("schema") == 1, f"unsupported schema {manifest.get('schema')!r}"),
+        (
+            manifest.get("recipe") == RECIPE,
+            f"recipe {manifest.get('recipe')!r} != {RECIPE!r}",
+        ),
+        (
+            isinstance(settings, dict)
+            and set(settings) <= set(PUBLIC_SETTINGS)
+            and all(isinstance(v, str) for v in settings.values()),
+            "invalid public build settings",
+        ),
+        (
+            manifest.get("versions") == spec.versions,
+            f"manifest versions {manifest.get('versions')!r} != archive metadata {spec.versions!r}",
+        ),
+    ]
+    for ok, message in checks:
+        if not ok:
+            raise ValueError(message)
+
+    assert isinstance(settings, dict)
+    if manifest.get("inputs") != input_digest(root, settings):
+        raise ValueError("archive source inputs changed after the frontend was built")
+    if manifest.get("assets") != inventory(assets):
+        raise ValueError("prepared frontend assets do not match manifest checksums")
 
 
 class FrontendBuildHook(BuildHookInterface):
@@ -95,6 +266,7 @@ class FrontendBuildHook(BuildHookInterface):
         """Map complete UI resources into standard wheel and source distributions."""
         if self.target_name == "wheel" and version != "standard":
             return
+
         root = Path(self.root)
         manifest_path = root / "build/frontend-manifest.json"
         if (root / "PKG-INFO").is_file():
@@ -103,6 +275,7 @@ class FrontendBuildHook(BuildHookInterface):
         else:
             assets = root / "build/frontend"
             self.build_frontend(root, assets, manifest_path)
+
         destination = (
             "camply/server/static"
             if self.target_name == "wheel"
@@ -114,88 +287,64 @@ class FrontendBuildHook(BuildHookInterface):
                 "build/frontend-manifest.json"
             )
 
-    def package_versions(self, root: Path) -> dict[str, str]:
-        """Read both version stamps used by the frontend and distribution."""
-        with (root / "pyproject.toml").open("rb") as stream:
-            python_version = tomllib.load(stream)["project"]["version"]
-        return {
-            "python": python_version,
-            "frontend": json.loads((root / "package.json").read_text())["version"],
-        }
-
     def build_frontend(self, root: Path, assets: Path, manifest_path: Path) -> None:
         """Install frozen frontend dependencies and compile a same-origin application."""
-        for path in (root / "src/frontend/public").rglob("*"):
-            if path.name.startswith((".env", ".dev.vars")):
-                raise RuntimeError(
-                    "Frontend public assets contain an environment file. Remove it before building a distribution."
-                )
-        pnpm = shutil.which("pnpm")
-        if pnpm is None or shutil.which("node") is None:
-            raise RuntimeError(
-                "Complete checkout builds require Node 24 and the pinned pnpm. Install them and retry."
-            )
-        settings = {
-            key: os.environ[key] for key in PUBLIC_SETTINGS if key in os.environ
-        }
-        env = {
-            key: value
-            for key, value in os.environ.items()
-            if not key.startswith("VITE_")
-        }
+        public_dir = root / "src/frontend/public"
+        if public_dir.exists():
+            for path in sorted(public_dir.rglob("*")):
+                if path.name.startswith(_ENV_PREFIXES):
+                    raise RuntimeError(
+                        "Frontend public assets contain an environment file "
+                        f"({path.relative_to(root).as_posix()}). Remove it before building."
+                    )
+
+        spec = read_frontend_spec(root)
+        pnpm_cmd = resolve_pnpm_command(spec)
+        settings = {k: os.environ[k] for k in PUBLIC_SETTINGS if k in os.environ}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VITE_")}
         env.update(
             settings,
             CAMPLY_STANDALONE_BUILD="1",
             CAMPLY_BUILD_PYTHON=sys.executable,
             VITE_API_URL="/api",
         )
+
         if assets.exists():
             shutil.rmtree(assets)
         manifest_path.unlink(missing_ok=True)
-        try:
-            subprocess.run(
-                [pnpm, "install", "--frozen-lockfile"], cwd=root, env=env, check=True
-            )
-            subprocess.run([pnpm, "run", "build"], cwd=root, env=env, check=True)
-        except subprocess.CalledProcessError as error:
-            raise RuntimeError(
-                "Frozen frontend installation/build failed; fix the reported error and rebuild the complete checkout."
-            ) from error
+
+        for step, args in (
+            ("dependency installation", ["install", "--frozen-lockfile"]),
+            ("compilation", ["run", "build"]),
+        ):
+            command = [*pnpm_cmd, *args]
+            try:
+                subprocess.run(command, cwd=root, env=env, check=True)
+            except subprocess.CalledProcessError as error:
+                raise RuntimeError(
+                    f"Frontend {step} failed (exit code {error.returncode}) running "
+                    f"`{shlex.join(command)}`. Check the command output above for details."
+                ) from error
+
         manifest = {
             "schema": 1,
             "recipe": RECIPE,
-            "versions": self.package_versions(root),
+            "versions": spec.versions,
             "settings": settings,
             "inputs": input_digest(root, settings),
             "assets": inventory(assets),
         }
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
+        manifest_path.write_text(
+            json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+        )
 
     def validate_archive(self, root: Path, assets: Path, manifest_path: Path) -> None:
         """Reject changed or incomplete prepared archives without invoking JavaScript."""
         try:
-            manifest = json.loads(manifest_path.read_text())
-            settings = manifest["settings"]
-            metadata = Parser().parsestr((root / "PKG-INFO").read_text())
-            versions = self.package_versions(root)
-            valid = (
-                metadata["Name"] in {"camply", "camply-web"}
-                and metadata["Version"] == versions["python"]
-                and manifest["schema"] == 1
-                and manifest["recipe"] == RECIPE
-                and isinstance(settings, dict)
-                and set(settings) <= set(PUBLIC_SETTINGS)
-                and all(isinstance(value, str) for value in settings.values())
-                and manifest["versions"] == versions
-                and manifest["inputs"] == input_digest(root, settings)
-                and manifest["assets"] == inventory(assets)
-            )
-            if not valid:
-                raise ValueError(
-                    "Prepared frontend does not match archive inputs/assets"
-                )
+            _verify_archive(root, assets, manifest_path)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
             raise RuntimeError(
-                "Invalid prepared frontend in source archive. Build a fresh sdist from a complete checkout with Node/pnpm."
+                f"Invalid prepared frontend in source archive: {error}. "
+                "Build a fresh sdist from a complete checkout."
             ) from error

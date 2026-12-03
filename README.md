@@ -16,7 +16,7 @@ Use it online at **[camply.rocks](https://camply.rocks)**, from your terminal, o
 Run the full web app on your own machine with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from "camply-web[server]" camply serve
+uvx --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve
 ```
 
 Open <http://127.0.0.1:8000>, run **Sync Providers** in Admin Operations to load campgrounds, and configure Pushover or ntfy for alerts. Set up authentication before exposing a self-hosted instance to other people.
@@ -24,7 +24,7 @@ Open <http://127.0.0.1:8000>, run **Sync Providers** in Admin Operations to load
 For terminal-only searches without a database or web server:
 
 ```bash
-uvx --from camply-web camply providers
+uvx --from git+https://github.com/juftin/camply-web camply providers
 ```
 
 ## Documentation

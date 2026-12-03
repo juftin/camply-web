@@ -117,6 +117,7 @@ PyPI publication remains separate work.
 - [ ] **Rate Limiting**: Implement proxy rotation and intelligent backoff strategies.
 - [x] **Observability**: Native Admin UI monitoring backed by Prometheus for usage trends, API/worker performance, scan outcomes, and queue visibility; replaced legacy Grafana deployment as part of the [Admin UI plan](specs/20261013-032156-admin-ui/plan.md).
 - [x] **Polish**: Full mobile-responsive UI/UX with Shadcn/UI refinements. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
+- [ ] **Migration to `juftin/camply` & PyPI Cutover**: Before the final stable v2 move back to `github.com/juftin/camply`, rename `camply-web` to `camply`, re-enable PyPI Trusted Publishing in `.github/workflows/publish.yaml`, and switch installation instructions from `git+https://github.com/juftin/camply-web` back to PyPI (`camply` / `camply[server]`).
 
 ---
 

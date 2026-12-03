@@ -421,18 +421,19 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   }
 });
 
-test("publish workflow publishes the camply-web Python package on release", () => {
+test("publish workflow does not publish camply-web to PyPI", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
     "utf8",
   );
-  assert.match(workflow, /pypi:\n\s+name: publish - camply-web python package/);
-  assert.match(
-    workflow,
-    /environment:\s*\n\s+name: pypi\s*\n\s+url: https:\/\/pypi\.org\/p\/camply-web/,
-  );
-  assert.match(workflow, /id-token: write/);
-  assert.match(workflow, /task publish:python/);
+  assert.doesNotMatch(workflow, /^\s*pypi:/m);
+  assert.doesNotMatch(workflow, /pypi\.org/);
+  assert.doesNotMatch(workflow, /publish:python/);
+  for (const file of ["Taskfile.yaml", "tasks/release.yaml"]) {
+    const content = readFileSync(join(root, file), "utf8");
+    assert.doesNotMatch(content, /publish:python/);
+    assert.doesNotMatch(content, /uv publish/);
+  }
 });
 
 test("reusable workflow calls grant all required permissions", () => {

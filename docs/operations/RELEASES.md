@@ -1,6 +1,6 @@
 # Release Operations
 
-CI, semantic-release, container image, Helm chart, PyPI, and documentation publishing pipeline for `camply-web`.
+CI, semantic-release, container image, Helm chart, and documentation publishing pipeline for `camply-web`.
 
 The release workflow uses the repository's `.github/actions/semantic-release` action. The action installs its own locked dependencies and verifies npm registry signatures using the Node runtime from `setup-frontend`. The root `package.json` defines the release branches and Gitmoji plugins.
 
@@ -8,7 +8,7 @@ The release workflow uses the repository's `.github/actions/semantic-release` ac
 
 Every push to `main` starts `.github/workflows/release.yaml`. It calls the entire CI workflow, including lint, types, tests, OpenAPI drift, live smoke checks, snapshot gallery verification, visual snapshots, and Docker builds. CI jobs check out the repository before calling `.github/actions/taskfile`. After all checks succeed, semantic-release analyzes commits and creates a release when appropriate. Publication runs only in `juftin/camply-web`. Pull requests and manually dispatched CI runs validate changes.
 
-`.github/workflows/publish.yaml` listens for native `release: published` events. It validates the stable full-version tag, checks out that exact tag, stamps the application version, and publishes the shared `camply-web` image, the versioned `camply-web` Helm chart, and the `camply-web` Python package on PyPI. When semantic-release finishes without a release, `release.yaml` calls this same publisher at the successful main SHA to update the SHA and `latest` image/chart tags. Release-producing commits build images once, through the release event. The exec success hook writes a runner-local marker used to skip the main fallback.
+`.github/workflows/publish.yaml` listens for native `release: published` events. It validates the stable full-version tag, checks out that exact tag, stamps the application version, and publishes the shared `camply-web` image and versioned `camply-web` Helm chart. When semantic-release finishes without a release, `release.yaml` calls this same publisher at the successful main SHA to update the SHA and `latest` image/chart tags. Release-producing commits build images once, through the release event. The exec success hook writes a runner-local marker used to skip the main fallback.
 
 Release runs are serialized without cancelling an active run. Artifact publication is serialized separately across both entrypoints. GitHub may replace a pending run with a newer push; semantic-release considers all unreleased commits on `main`.
 
@@ -41,14 +41,15 @@ The GitHub release provides generated release notes and one version-stamped
 Python wheel/sdist pair: `camply_web-1.2.3-py3-none-any.whl` and
 `camply_web-1.2.3.tar.gz`. `task dist` clears stale build outputs and builds the
 single distribution into `dist/`. The GitHub plugin attaches both artifacts.
-On release, `.github/workflows/publish.yaml` publishes the `camply-web` Python package
-to PyPI using PyPI Trusted Publishing. The
+PyPI publishing is intentionally disabled while v2 is developed under
+`camply-web` and will be cut back over when migrating to `juftin/camply`. The
 standalone sdist includes frontend inputs and prepared UI, its README, license,
 typing marker, installed Gunicorn configuration, and the full Alembic migration
 graph. Its wheel can be rebuilt without JavaScript tooling or repository siblings.
 
-Checkout/release builds require Node 24 and the root package-manager pin; all
-artifact-building CI jobs install that toolchain before running the build hook.
+Checkout/release builds require Node 24 and use the root package-manager pin
+(automatically falling back to `npx` when `pnpm` is missing or mismatched);
+artifact-building CI jobs install Node and pnpm directly for reproducible builds.
 Python metadata supports >=3.11; primary development, CI, Docker, and release
 fixtures use 3.14, with explicit 3.11 compatibility verification.
 
