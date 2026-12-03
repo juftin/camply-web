@@ -1,9 +1,8 @@
 import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import fs from "fs";
-import tailwindcss from "tailwindcss";
-import autoprefixer from "autoprefixer";
 
 function syncRootBuild(): Plugin {
   let output = "";
@@ -53,17 +52,7 @@ function syncRootBuild(): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), syncRootBuild()],
-  css: {
-    postcss: {
-      plugins: [
-        tailwindcss({
-          config: path.resolve(import.meta.dirname, "tailwind.config.js"),
-        }),
-        autoprefixer(),
-      ],
-    },
-  },
+  plugins: [react(), tailwindcss(), syncRootBuild()],
   root: import.meta.dirname,
   base:
     process.env.CAMPLY_STANDALONE_BUILD === "1"

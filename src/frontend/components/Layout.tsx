@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Github } from "lucide-react";
 import { Link } from "react-router-dom";
+import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
 import { CamplyLogo } from "@/components/CamplyLogo";
 
@@ -48,7 +48,7 @@ export function Layout({ children }: LayoutProps) {
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 hover:text-foreground"
               >
-                <Github className="h-4 w-4" />
+                <GitHubIcon className="h-4 w-4" />
                 Built in Public
               </a>
             </div>

@@ -5,7 +5,6 @@ import {
   Mail,
   MessageSquare,
   MessageCircleHeart,
-  Github,
   Bug,
   Lightbulb,
   Send,
@@ -13,6 +12,7 @@ import {
   Server,
   Heart,
 } from "lucide-react";
+import { GitHubIcon } from "@/components/GitHubIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -158,7 +158,7 @@ export function Contact() {
           {/* GitHub Issues */}
           <Card>
             <CardHeader className="text-center">
-              <Github className="h-12 w-12 text-primary mx-auto mb-4" />
+              <GitHubIcon className="h-12 w-12 text-primary mx-auto mb-4" />
               <CardTitle className="text-lg">GitHub Issues</CardTitle>
               <CardDescription>
                 For bug reports and feature requests
