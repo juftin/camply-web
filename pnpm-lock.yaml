@@ -268,7 +268,7 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
       '@tailwindcss/vite':
-        specifier: ^4.0.0
+        specifier: 4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       '@testing-library/jest-dom':
         specifier: 8.0.0
