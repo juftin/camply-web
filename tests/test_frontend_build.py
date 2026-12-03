@@ -195,11 +195,11 @@ def test_resolve_accepts_same_major_host_pnpm_when_npx_absent(
 def test_checkout_requires_node_when_missing(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Missing Node produces an actionable error naming Node >= 24 and GitHub Releases."""
+    """Missing Node produces an actionable error naming Node >= 24."""
     _mock_tools(monkeypatch, available={})
     with pytest.raises(
         RuntimeError,
-        match=r"Node\.js >= 24 was not found on PATH.*https://nodejs\.org/.*GitHub Releases",
+        match=r"Node\.js >= 24 was not found on PATH.*https://nodejs\.org/",
     ):
         build_hook(project).initialize("standard", {"force_include": {}})
 

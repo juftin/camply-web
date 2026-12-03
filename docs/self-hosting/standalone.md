@@ -17,13 +17,6 @@ uv tool install "camply-web[server] @ git+https://github.com/juftin/camply-web"
 camply serve
 ```
 
-If you downloaded a release wheel, install it from the folder containing the file:
-
-```bash
-uv tool install './camply_web-0.1.0-py3-none-any.whl[server]'
-camply serve
-```
-
 Open <http://127.0.0.1:8000>. Run **Sync Providers** in **Admin Operations** to import the campground catalog, then create a scan from [Using the web app](../using-camply.md).
 
 ## Run with Docker Compose

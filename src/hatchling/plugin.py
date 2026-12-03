@@ -186,8 +186,7 @@ def resolve_pnpm_command(spec: FrontendSpec) -> list[str]:
             )
         raise RuntimeError(
             f"Cannot build the camply frontend from source: {detail}. "
-            f"Install Node.js >= {spec.min_node_major} (https://nodejs.org/) and retry, "
-            "or install a pre-built wheel from GitHub Releases."
+            f"Install Node.js >= {spec.min_node_major} (https://nodejs.org/) and retry."
         )
 
     pnpm = shutil.which("pnpm")
@@ -207,8 +206,8 @@ def resolve_pnpm_command(spec: FrontendSpec) -> list[str]:
     raise RuntimeError(
         f"Cannot build the camply frontend: package.json requires `{spec.package_manager}`, "
         f"but {detail} alongside Node.js {node_version}. "
-        f"Install `{spec.package_manager}` (`npm install -g {spec.package_manager}`), "
-        "ensure `npx` is on PATH, or install a pre-built wheel from GitHub Releases."
+        f"Install `{spec.package_manager}` (`npm install -g {spec.package_manager}`) "
+        "or ensure `npx` is on PATH, then retry."
     )
 
 
