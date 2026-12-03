@@ -29,7 +29,6 @@ As a Camply user with multiple devices (e.g., laptop Chrome and iPhone PWA), I c
 
 1. **Multi-device fan-out & management**: Users can register multiple browsers/devices, see each registered device in Profile with its label and "This device" badge when matching the active browser subscription, and remove individual subscriptions via `DELETE /api/me/web-push/subscriptions/{id}` (scoped strictly to the owning user).
 2. **iOS Safari non-standalone guidance**: On iOS Safari when not running in standalone display mode, Notification Settings shows concise 2-step instructions ("Tap **Share → Add to Home Screen**, then open Camply from your Home Screen to enable notifications") instead of a broken subscribe button.
-3. **Capacitor native WebView safety**: Inside Capacitor native mobile WebViews, Service Worker registration and Web Push setup are skipped cleanly without errors.
 
 ### User Story 3 — Reliable Availability Alert Delivery & Auto-Pruning (P1)
 
