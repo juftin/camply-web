@@ -106,7 +106,6 @@ export function Contribute() {
                 <li>• Adding new campground providers</li>
                 <li>• Faster notification delivery</li>
                 <li>• Enhanced filtering options</li>
-                <li>• Mobile app development</li>
                 <li>• Community feature requests</li>
               </ul>
             </CardContent>

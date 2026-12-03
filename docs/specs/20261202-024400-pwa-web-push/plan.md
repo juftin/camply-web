@@ -65,8 +65,8 @@
 - Add `src/frontend/public/manifest.webmanifest` and `src/frontend/public/sw.js` (no `fetch` handler).
 - Update `src/frontend/index.html` with manifest link and iOS/PWA meta tags.
 - Update `src/camply/cli/nginx/server.conf` with `Cache-Control: no-cache` for `/sw.js`.
-- Add `src/frontend/lib/web-push.ts` with Capacitor WebView guard, iOS Safari standalone detection, SW registration, and PushManager subscribe/unsubscribe helpers.
-- Register SW passively on startup in `src/frontend/main.tsx` (no-op in Capacitor / unsupported environments).
+- Add `src/frontend/lib/web-push.ts` with iOS Safari standalone detection, SW registration, and PushManager subscribe/unsubscribe helpers.
+- Register SW passively on startup in `src/frontend/main.tsx` (no-op in unsupported environments).
 - Update `src/frontend/components/NotificationSettings.tsx`, `src/frontend/lib/api.ts`, `src/frontend/lib/structs.ts`, `src/frontend/components/admin/labels.ts`.
 - Regenerate `src/frontend/lib/api/generated/schema.ts` via `task api:generate`.
 
