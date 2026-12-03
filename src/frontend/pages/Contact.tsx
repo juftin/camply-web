@@ -76,7 +76,7 @@ export function Contact() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label htmlFor="name" className="text-sm font-medium">
+                  <label htmlFor="name" className="block text-sm font-medium">
                     Full Name
                   </label>
                   <Input
@@ -90,7 +90,7 @@ export function Contact() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label htmlFor="email" className="text-sm font-medium">
+                  <label htmlFor="email" className="block text-sm font-medium">
                     Email Address
                   </label>
                   <Input
@@ -106,7 +106,7 @@ export function Contact() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="subject" className="text-sm font-medium">
+                <label htmlFor="subject" className="block text-sm font-medium">
                   Subject
                 </label>
                 <Input
@@ -121,7 +121,7 @@ export function Contact() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="message" className="text-sm font-medium">
+                <label htmlFor="message" className="block text-sm font-medium">
                   Message
                 </label>
                 <textarea

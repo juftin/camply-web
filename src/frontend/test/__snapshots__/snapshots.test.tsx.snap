@@ -1212,7 +1212,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-1"
               >
                 Active
@@ -1476,7 +1476,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-2"
               >
                 Paused
@@ -1767,7 +1767,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-3"
               >
                 Active
@@ -1905,7 +1905,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
               for="preview-email"
             >
               Input Field
@@ -1921,7 +1921,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
               Switch Toggle
             </label>
@@ -1943,7 +1943,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
                 for="preview-switch"
               >
                 Notification Active
@@ -1954,7 +1954,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
               Button Variants
             </label>
@@ -3144,7 +3144,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
           />
         </button>
         <label
-          class="font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-1"
         >
           Active
@@ -3408,7 +3408,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
           />
         </button>
         <label
-          class="font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-3"
         >
           Paused
@@ -3667,7 +3667,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
           />
         </button>
         <label
-          class="font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-2"
         >
           Paused
