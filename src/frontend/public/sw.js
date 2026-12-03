@@ -76,6 +76,7 @@ self.addEventListener("push", (event) => {
   const payload = parsePushPayload(event);
   const scopeUrl = self.registration.scope || self.location.origin + "/";
   const defaultIcon = new URL("icons/icon-192.png", scopeUrl).href;
+  const defaultBadge = new URL("icons/badge-96.png", scopeUrl).href;
 
   const title =
     typeof payload.title === "string" && payload.title.trim()
@@ -105,7 +106,7 @@ self.addEventListener("push", (event) => {
   const badge =
     typeof payload.badge === "string" && payload.badge.trim()
       ? resolveSafeTargetUrl(payload.badge, scopeUrl)
-      : defaultIcon;
+      : defaultBadge;
 
   const options = {
     body,

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { PNG } from "pngjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   arrayBufferToBase64Url,
@@ -265,6 +266,7 @@ describe("public/sw.js service worker", () => {
       expect.objectContaining({
         body: "Site 42 is available.",
         icon: "https://camply.rocks/icons/icon-192.png",
+        badge: "https://camply.rocks/icons/badge-96.png",
         tag: "camply-scan-scan-99",
         data: {
           url: "https://camply.rocks/dashboard/scans/scan-99#results",
@@ -272,6 +274,47 @@ describe("public/sw.js service worker", () => {
         },
       }),
     );
+  });
+
+  it("ships a transparent monochrome badge-96.png asset for Android status-bar masking", () => {
+    const badgePath = path.resolve(
+      import.meta.dirname,
+      "../public/icons/badge-96.png",
+    );
+    const png = PNG.sync.read(readFileSync(badgePath));
+    expect(png.width).toBe(96);
+    expect(png.height).toBe(96);
+    expect(png.alpha).toBe(true);
+
+    let transparentPixels = 0;
+    let opaquePixels = 0;
+    for (let i = 0; i < png.data.length; i += 4) {
+      const r = png.data[i];
+      const g = png.data[i + 1];
+      const b = png.data[i + 2];
+      const a = png.data[i + 3];
+      if (a === 0) {
+        transparentPixels += 1;
+      } else {
+        if (a === 255) {
+          opaquePixels += 1;
+        }
+        expect([r, g, b]).toEqual([255, 255, 255]);
+      }
+    }
+    expect(transparentPixels).toBeGreaterThan(0);
+    expect(opaquePixels).toBeGreaterThan(0);
+
+    // Corners must stay transparent so Android does not render a solid square.
+    for (const [x, y] of [
+      [0, 0],
+      [png.width - 1, 0],
+      [0, png.height - 1],
+      [png.width - 1, png.height - 1],
+    ]) {
+      const idx = (y * png.width + x) * 4;
+      expect(png.data[idx + 3]).toBe(0);
+    }
   });
 
   it("focuses and navigates an existing Camply window on notificationclick", async () => {

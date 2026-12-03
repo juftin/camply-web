@@ -22,6 +22,7 @@ def test_complete_archive_contents(artifacts: dict[str, Path]) -> None:
             assert "camply/server/static/manifest.webmanifest" in names
             assert "camply/server/static/sw.js" in names
             assert "camply/server/static/icons/icon-192.png" in names
+            assert "camply/server/static/icons/badge-96.png" in names
             assert "camply/server/static/docs/index.html" in names
             assert "camply/server/static/docs/using-camply.html" in names
             assert "camply/server/static/docs/404.html" in names
@@ -112,6 +113,7 @@ def test_installed_frontend_and_gunicorn(
                 assert manifest.status_code == 200
                 assert '"standalone"' in manifest.text
                 assert (await client.get('/icons/icon-192.png')).status_code == 200
+                assert (await client.get('/icons/badge-96.png')).status_code == 200
                 assert (await client.get('/api/nonexistent')).status_code == 404
                 docs = await client.get('/docs/', headers={'accept': 'text/html'})
                 assert docs.status_code == 200
