@@ -2,6 +2,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom";
 import { Mountain, Heart, Compass, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { communityPagesEnabled } from "@/lib/features";
 import {
   Card,
   CardContent,
@@ -165,69 +166,6 @@ export function Ethos() {
         </div>
       </section>
 
-      {/* Who We Are Section */}
-      <section className="mb-16">
-        <h2 className="text-3xl font-bold text-center mb-12">Who We Are</h2>
-        <div className="max-w-4xl mx-auto">
-          <Card className="border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-800">
-            <CardContent className="p-8">
-              <div className="text-center mb-8">
-                <img
-                  src={`${import.meta.env.BASE_URL}branding/justin-flannery.png`}
-                  alt="Justin Flannery"
-                  width={128}
-                  height={128}
-                  loading="lazy"
-                  className="h-32 w-32 rounded-full object-contain mx-auto mb-4"
-                />
-                <h3 className="text-2xl font-semibold mb-2">Meet Justin</h3>
-              </div>
-
-              <div className="space-y-6 text-muted-foreground">
-                <p className="text-lg leading-relaxed">
-                  Hi there! 👋 I'm Justin, and I'm the person behind camply.
-                  Right now, it's just me: writing code, monitoring servers, and
-                  dreaming of a world where everyone can easily access the great
-                  outdoors.
-                </p>
-
-                <div className="bg-background/50 rounded-lg mt-8">
-                  <h3 className="text-2xl font-semibold mb-2 text-center text-foreground">
-                    Why I Built This
-                  </h3>
-                  <p className="text-lg leading-relaxed mb-2">
-                    In 2020, my partner and I took a road trip from our home in
-                    Denver, Colorado through Grand Teton and Yellowstone
-                    National Parks and up to Glacier National Park in Montana.
-                    This trip was at the height of the COVID-19 pandemic, and
-                    campsites were hard to come by. We planned the trip without
-                    having any reservations locked down.
-                  </p>
-                  <p className="text-lg leading-relaxed mb-2">
-                    I ended up paying for a service that would monitor campsite
-                    availability and notify me when something opened up.
-                    Unfortunately, it didn't support every campground we were
-                    hoping to stay in along the way. So I decided to buiild
-                    something to to do it myself. We ended up being able to
-                    secure a campsite everywhere we traveled throughout the
-                    trip.
-                  </p>
-                  <p className="text-lg leading-relaxed mt-0">
-                    My wife and I ended up getting engaged at Iceberg Lake in
-                    Glacier National Park on that trip. We stayed in Many
-                    Glacier Campground that night with a beautiful view of the
-                    mountains under the stars. Since then, I've been proud to
-                    share camply with others to help them find those same
-                    camping opportunities for free — and I hope to help you find
-                    yours too!
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
       {/* Call to Action */}
       <section className="text-center">
         <Card className="bg-primary/5 border-primary/20">
@@ -247,9 +185,11 @@ export function Ethos() {
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Link>
               </Button>
-              <Button variant="outline" size="lg" asChild>
-                <Link to="/contribute">Support Our Mission</Link>
-              </Button>
+              {communityPagesEnabled && (
+                <Button variant="outline" size="lg" asChild>
+                  <Link to="/contribute">Support Our Mission</Link>
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>

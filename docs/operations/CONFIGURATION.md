@@ -266,11 +266,11 @@ These variables configure the Docker Compose files (root `docker-compose.yaml` f
 | `CAMPLY_PORT`          | Host port (`docker-compose.standalone.yaml`)                      | `8000`                                                                           |
 | `PROMETHEUS_RETENTION` | Prometheus TSDB retention (`deploy/compose/` distributed stacks)  | `30d`                                                                            |
 
-## Optional Community Pages (Public Frontend Build Setting)
+## Optional Contribute Page (Public Frontend Build Setting)
 
-Ethos (`/ethos`) and Contribute (`/contribute`) are disabled by default. Set `VITE_ENABLE_COMMUNITY_PAGES=true` in the frontend build environment to enable both pages and their desktop/mobile navigation, Contact card, and FAQ link. Only the exact value `true` enables them; unset, `false`, and other values keep them disabled. Direct visits to disabled pages redirect to the home page.
+Ethos (`/ethos`) is available in every build. Set `VITE_ENABLE_COMMUNITY_PAGES=true` to enable Contribute (`/contribute`) and its menu links, Contact card, FAQ link, and Ethos button. Only the exact value `true` enables Contribute. When disabled, direct visits to `/contribute` redirect to the homepage.
 
-For local development, run `VITE_ENABLE_COMMUNITY_PAGES=true task frontend:dev`. For static hosting (including Cloudflare Pages), set the variable in the build environment and rebuild. Docker accepts the same build argument, and Compose forwards it with a default of `false`. A root backend `.env` is not automatically a Vite environment file. The visual snapshot runner enables the pages to retain their visual coverage; application tests cover both settings.
+For local development, run `VITE_ENABLE_COMMUNITY_PAGES=true task frontend:dev`. For static hosting (including Cloudflare Pages), set the variable in the build environment and rebuild. Docker accepts the same build argument, and Compose forwards it with a default of `false`. A root backend `.env` is not automatically a Vite environment file. The visual snapshot runner enables Contribute to capture it. Application tests cover both settings.
 
 ## Maps (Public Frontend Build Settings)
 

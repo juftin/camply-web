@@ -3,6 +3,7 @@ import {
   screen,
   fireEvent,
   waitFor,
+  within,
   act,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -151,52 +152,61 @@ beforeEach(() => {
   vi.mocked(listScans).mockResolvedValue({ scans: [], total: 0 });
   vi.mocked(getScan).mockResolvedValue({ id: "test" } as never);
   window.scrollTo = vi.fn();
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
-describe("Community pages feature flag", () => {
+describe("Public community pages", () => {
   const enabled = import.meta.env.VITE_ENABLE_COMMUNITY_PAGES === "true";
 
-  it(`${enabled ? "shows" : "hides"} desktop and mobile navigation`, async () => {
+  it("shows Ethos in both menus and gates the Contribute link", async () => {
     renderApp();
-    await screen.findByRole("link", { name: "Explore" });
-    for (const name of ["Ethos", "Contribute"]) {
-      expect(screen.queryAllByRole("link", { name })).toHaveLength(
-        enabled ? 1 : 0,
-      );
-    }
+    const desktop = within(await screen.findByRole("navigation"));
+    expect(desktop.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/ethos"),
+    );
+    expect(desktop.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
+
     fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
-    for (const name of ["Ethos", "Contribute"]) {
-      const links = screen.queryAllByRole("link", { name });
-      expect(links).toHaveLength(enabled ? 2 : 0);
-      for (const link of links) {
-        expect(link).toHaveAttribute("href", appPath(`/${name.toLowerCase()}`));
-      }
-    }
+    const mobile = within(
+      await screen.findByRole("navigation", { name: "Mobile navigation" }),
+    );
+    expect(mobile.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/ethos"),
+    );
+    expect(mobile.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
   });
 
-  it.each([
-    ["/ethos", "Making the Great Outdoors Accessible to All"],
-    ["/contribute", "Contribute to camply"],
-  ])(
-    `${enabled ? "serves" : "redirects"} direct visits to %s`,
-    async (path, heading) => {
-      renderApp(localConfig, path);
-      await screen.findByRole("link", { name: "Explore" });
-      if (enabled) {
-        expect(
-          await screen.findByRole("heading", { name: heading }),
-        ).toBeVisible();
-        expect(window.location.pathname).toBe(appPath(path));
-      } else {
-        await waitFor(() =>
-          expect(window.location.pathname).toBe(appPath("/")),
-        );
-        expect(
-          screen.queryByRole("heading", { name: heading }),
-        ).not.toBeInTheDocument();
-      }
-    },
-  );
+  it("serves direct visits to Ethos and gates its contribution link", async () => {
+    renderApp(localConfig, "/ethos");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Making the Great Outdoors Accessible to All",
+    );
+    expect(window.location.pathname).toBe(appPath("/ethos"));
+    expect(
+      screen.queryByRole("heading", { name: "Who We Are" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryAllByRole("link", { name: "Support Our Mission" }),
+    ).toHaveLength(enabled ? 1 : 0);
+  });
+
+  it(`${enabled ? "serves" : "redirects"} direct visits to Contribute`, async () => {
+    renderApp(localConfig, "/contribute");
+    if (enabled) {
+      expect(
+        await screen.findByRole("heading", { level: 1 }),
+      ).toHaveTextContent("Contribute to camply");
+      expect(window.location.pathname).toBe(appPath("/contribute"));
+    } else {
+      await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+    }
+  });
 
   it(`${enabled ? "shows" : "hides"} the Contact contribution card`, async () => {
     renderApp(localConfig, "/contact");
@@ -219,33 +229,36 @@ describe("Community pages feature flag", () => {
       screen.getAllByRole("link", { name: "GitHub repository" }).length,
     ).toBeGreaterThan(0);
   });
+});
 
-  it(`${enabled ? "shows hosted-service details" : "describes configured app behavior"} on How It Works`, async () => {
+describe("Homepage walkthrough", () => {
+  it("redirects the old page to the homepage walkthrough", async () => {
     renderApp(localConfig, "/how-it-works");
     expect(
-      await screen.findAllByRole("heading", {
-        name: enabled ? "We Monitor 24/7" : "Check Availability",
+      await screen.findByRole("heading", {
+        name: "How It Works",
+        level: 2,
       }),
-    ).toHaveLength(enabled ? 1 : 2);
+    ).toBeVisible();
+    expect(window.location.pathname).toBe(appPath("/"));
+    expect(window.location.hash).toBe("#how-it-works");
+    await waitFor(() =>
+      expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled(),
+    );
+  });
 
-    if (enabled) {
-      expect(screen.getByText("Reliable Infrastructure")).toBeVisible();
-      expect(screen.getByText("Checks every 2-5 minutes")).toBeVisible();
-    } else {
-      expect(screen.getByText("What the App Does")).toBeVisible();
-      expect(
-        screen.getAllByText("Checks on the configured schedule"),
-      ).toHaveLength(2);
-      expect(
-        screen.getAllByText(/review matching availability in your dashboard/i),
-      ).toHaveLength(2);
-      expect(
-        screen.queryByText(/redundancy and failover systems/i),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByText(/checks every 2-5 minutes, 24\/7/i),
-      ).not.toBeInTheDocument();
-    }
+  it("omits How It Works from desktop and mobile navigation", async () => {
+    renderApp(localConfig, "/contact");
+    await screen.findByRole("link", { name: "Explore" });
+    expect(
+      screen.queryByRole("link", { name: "How It Works" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
+    const drawer = await screen.findByRole("dialog", { name: "Navigation" });
+    expect(
+      within(drawer).queryByRole("link", { name: "How It Works" }),
+    ).not.toBeInTheDocument();
   });
 });
 

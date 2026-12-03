@@ -4,6 +4,8 @@
 
 You can use the hosted app at [camply.rocks](https://camply.rocks), monitor from your terminal, or run your own instance. camply only tracks openings and sends alerts—you complete the reservation on the booking provider's site.
 
+Read [how camply started](who-we-are.md).
+
 ## Use camply
 
 - **Web app:** [Find campgrounds, save scans, and set up alerts](using-camply.md).

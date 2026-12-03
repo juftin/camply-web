@@ -104,32 +104,30 @@ export function Header({ showLogo = true }: HeaderProps) {
               Providers
             </Link>
             <Link
-              to="/how-it-works"
+              to="/faq"
               className={`text-muted-foreground hover:text-foreground ${
-                location.pathname === "/how-it-works" ? "text-foreground" : ""
+                location.pathname === "/faq" ? "text-foreground" : ""
               }`}
             >
-              How It Works
+              FAQ
+            </Link>
+            <Link
+              to="/ethos"
+              className={`text-muted-foreground hover:text-foreground ${
+                location.pathname === "/ethos" ? "text-foreground" : ""
+              }`}
+            >
+              Ethos
             </Link>
             {communityPagesEnabled && (
-              <>
-                <Link
-                  to="/ethos"
-                  className={`text-muted-foreground hover:text-foreground ${
-                    location.pathname === "/ethos" ? "text-foreground" : ""
-                  }`}
-                >
-                  Ethos
-                </Link>
-                <Link
-                  to="/contribute"
-                  className={`text-muted-foreground hover:text-foreground ${
-                    location.pathname === "/contribute" ? "text-foreground" : ""
-                  }`}
-                >
-                  Contribute
-                </Link>
-              </>
+              <Link
+                to="/contribute"
+                className={`text-muted-foreground hover:text-foreground ${
+                  location.pathname === "/contribute" ? "text-foreground" : ""
+                }`}
+              >
+                Contribute
+              </Link>
             )}
           </nav>
 
@@ -217,35 +215,33 @@ export function Header({ showLogo = true }: HeaderProps) {
             Providers
           </Link>
           <Link
-            to="/how-it-works"
+            to="/faq"
             className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-              location.pathname === "/how-it-works" ? "text-foreground" : ""
+              location.pathname === "/faq" ? "text-foreground" : ""
             }`}
             onClick={() => setIsMobileMenuOpen(false)}
           >
-            How It Works
+            FAQ
+          </Link>
+          <Link
+            to="/ethos"
+            className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
+              location.pathname === "/ethos" ? "text-foreground" : ""
+            }`}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            Ethos
           </Link>
           {communityPagesEnabled && (
-            <>
-              <Link
-                to="/ethos"
-                className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-                  location.pathname === "/ethos" ? "text-foreground" : ""
-                }`}
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                Ethos
-              </Link>
-              <Link
-                to="/contribute"
-                className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-                  location.pathname === "/contribute" ? "text-foreground" : ""
-                }`}
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                Contribute
-              </Link>
-            </>
+            <Link
+              to="/contribute"
+              className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
+                location.pathname === "/contribute" ? "text-foreground" : ""
+              }`}
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              Contribute
+            </Link>
           )}
           <div className="pt-4 border-t space-y-3">
             <div className="flex items-center justify-between">
