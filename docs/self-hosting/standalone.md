@@ -7,13 +7,13 @@ Standalone mode serves the web app, API, and background polling from one Python 
 Start camply directly with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from "camply-web[server]" camply serve
+uvx --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve
 ```
 
 Or install it as a persistent CLI tool:
 
 ```bash
-uv tool install "camply-web[server]"
+uv tool install "camply-web[server] @ git+https://github.com/juftin/camply-web"
 camply serve
 ```
 

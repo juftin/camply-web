@@ -3,7 +3,7 @@
 camply reads settings from environment variables. Export them in your shell, pass an `.env` file to `uvx`:
 
 ```bash
-uvx --env-file .env --from "camply-web[server]" camply serve
+uvx --env-file .env --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve
 ```
 
 Docker Compose reads `.env` automatically; start from `docs/examples/.env.example` in the repository. For every available variable and default, see the [Environment Variables reference](../operations/CONFIGURATION.md).

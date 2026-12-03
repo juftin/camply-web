@@ -369,3 +369,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 ### Dependency Maintenance
 
 - [x] Consolidate verified Renovate dependency upgrades into a single release PR, excluding risky or incompatible upgrades (Python 3.15, Postgres 18, React 19, Tailwind CSS v4, TypeScript 7, Lucide React 1.x, @types/node 26, and major Redis/Hookform bumps).
+
+### Pre-Migration to `juftin/camply`
+
+- [ ] Re-enable PyPI Trusted Publishing for the renamed `camply` package (restoring the `pypi` job in `.github/workflows/publish.yaml` and `publish:python` tasks) and cut installation instructions across `README.md`, `docs/cli.md`, `docs/self-hosting/standalone.md`, `docs/self-hosting/configuration.md`, `docs/operations/RELEASES.md`, and `src/hatchling/plugin.py` back from `git+https://github.com/juftin/camply-web` to PyPI (`camply` / `camply[server]`).

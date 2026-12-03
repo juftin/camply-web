@@ -240,7 +240,7 @@ def test_checkout_requires_frontend_toolchain_when_all_missing(
     _mock_tools(monkeypatch, available={})
     with pytest.raises(
         RuntimeError,
-        match=r"Node\.js >= 24 was not found on PATH.*nodejs-wheel>=24.*camply-web\[server\]",
+        match=r"Node\.js >= 24 was not found on PATH.*nodejs-wheel>=24.*GitHub Releases",
     ):
         build_hook(project).initialize("standard", {"force_include": {}})
 

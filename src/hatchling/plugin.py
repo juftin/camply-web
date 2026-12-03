@@ -210,7 +210,7 @@ def _toolchain_error(
             f"Cannot build the camply frontend: package.json requires `{spec.package_manager}`, "
             f"but {detail} alongside Node.js {node_version}. "
             f"Install `{spec.package_manager}` (`npm install -g {spec.package_manager}`), "
-            "ensure `npx` is on PATH, or install the pre-built wheel from PyPI (`camply-web[server]`)."
+            "ensure `npx` is on PATH, or install a pre-built wheel from GitHub Releases."
         )
     if node is None:
         detail = f"Node.js >= {spec.min_node_major} was not found on PATH"
@@ -225,7 +225,7 @@ def _toolchain_error(
         f"Cannot build the camply frontend from source: {detail}, and `uv`/`uvx` is unavailable "
         f"to provision `nodejs-wheel>={spec.min_node_major}`. "
         f"Install Node.js >= {spec.min_node_major} (https://nodejs.org/), install `uv` "
-        "(https://docs.astral.sh/uv/), or install the pre-built wheel from PyPI (`camply-web[server]`)."
+        "(https://docs.astral.sh/uv/), or install a pre-built wheel from GitHub Releases."
     )
 
 

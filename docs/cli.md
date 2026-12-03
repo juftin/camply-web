@@ -5,7 +5,7 @@ The `camply` CLI discovers campgrounds and watches live availability straight fr
 Install it into an isolated environment with [uv](https://docs.astral.sh/uv/), or run commands one-off with `uvx`:
 
 ```bash
-uv tool install camply-web
+uv tool install git+https://github.com/juftin/camply-web
 camply --help
 ```
 
