@@ -487,7 +487,7 @@ def build_web_push_payload(
         "title": _truncate(payload.title or "Camply Alert", _MAX_TITLE_CHARS),
         "body": _truncate(payload.message or "", _MAX_BODY_CHARS),
         "icon": "/icons/icon-192.png",
-        "badge": "/icons/icon-192.png",
+        "badge": "/icons/badge-96.png",
         "tag": f"camply-scan-{resolved_scan_id}"
         if resolved_scan_id
         else "camply-alert",

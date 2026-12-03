@@ -159,6 +159,7 @@ def test_encrypt_decrypt_round_trip_and_vapid_jwt_signature() -> None:
     assert parsed["title"] == "2 new campsites: Upper Pines"
     assert parsed["body"] == "Sites 101 and 102 opened up!"
     assert parsed["icon"] == "/icons/icon-192.png"
+    assert parsed["badge"] == "/icons/badge-96.png"
     assert parsed["tag"] == "camply-scan-scan-123"
     assert parsed["data"]["url"] == "/dashboard/scans/scan-123#results"
     assert parsed["data"]["scan_id"] == "scan-123"
