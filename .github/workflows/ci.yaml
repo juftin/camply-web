@@ -174,6 +174,13 @@ jobs:
             github.actor != 'dependabot[bot]' &&
             vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
+      - name: Prepare Pages preview comment
+        id: pages-preview-details
+        if: env.PUBLISH_PAGES_PREVIEW == 'true'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: printf 'short-sha=%s\n' "${PR_HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
       - name: Start Pages preview comment
         if: env.PUBLISH_PAGES_PREVIEW == 'true'
         continue-on-error: true
@@ -181,14 +188,14 @@ jobs:
         with:
           message-id: camply-cloudflare-pages
           message: |
-            ## Deploying camply with Cloudflare Pages
+            ## Deploying camply with <a href="https://pages.dev"><img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages</a>
 
-            | | |
-            | --- | --- |
-            | Latest commit | `${{ github.event.pull_request.head.sha }}` |
-            | Status | ⏳ Preview deployment in progress |
+            <table>
+            <tr><td><strong>Latest commit</strong></td><td><code>${{ steps.pages-preview-details.outputs.short-sha }}</code></td></tr>
+            <tr><td><strong>Status</strong></td><td>⏳ Preview deployment in progress</td></tr>
+            </table>
 
-            [View workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            [View logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${{ job.check_run_id }})
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -222,16 +229,14 @@ jobs:
         with:
           message-id: camply-cloudflare-pages
           message: |
-            ## Deploying camply with Cloudflare Pages
+            ## Deploying camply with <a href="https://pages.dev"><img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages</a>
 
-            | | |
-            | --- | --- |
-            | Latest commit | `${{ github.event.pull_request.head.sha }}` |
-            | Status | ${{ steps.pages-preview.outcome == 'success' && '✅ Preview published' || '❌ Preview deployment failed' }} |
-            ${{ steps.pages-preview.outcome == 'success' && format('| Preview URL | [Open this deployment]({0}) |', steps.pages-preview.outputs.deployment-url) || '' }}
-            ${{ steps.pages-preview.outcome == 'success' && format('| Branch preview URL | [Open latest PR preview]({0}) |', steps.pages-preview.outputs.branch-url) || '' }}
+            <table>
+            <tr><td><strong>Latest commit</strong></td><td><code>${{ steps.pages-preview-details.outputs.short-sha }}</code></td></tr>
+            <tr><td><strong>Status</strong></td><td>${{ steps.pages-preview.outcome == 'success' && '✅ Deploy successful!' || '🚫 Preview deployment failed' }}</td></tr>
+            ${{ steps.pages-preview.outcome == 'success' && format('<tr><td><strong>Preview URL</strong></td><td><a href="{0}">{0}</a></td></tr><tr><td><strong>Branch Preview URL</strong></td><td><a href="{1}">{1}</a></td></tr>', steps.pages-preview.outputs.deployment-url, steps.pages-preview.outputs.branch-url) || '' }}</table>
 
-            [View workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            [View logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${{ job.check_run_id }})
 
       - name: Upload verified Pages build
         if: >-

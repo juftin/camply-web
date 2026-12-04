@@ -590,12 +590,23 @@ test("Pages posts and updates a dedicated sticky deployment comment", () => {
     assert.match(comment, /PUBLISH_PAGES_PREVIEW == 'true'/);
     assert.match(comment, /uses: mshick\/add-pr-comment@/);
     assert.match(comment, /message-id: camply-cloudflare-pages/);
+    assert.match(comment, /<table>/);
+    assert.match(
+      comment,
+      /<code>\$\{\{ steps\.pages-preview-details\.outputs\.short-sha \}\}<\/code>/,
+    );
+    assert.match(
+      comment,
+      /\[View logs\]\([^\n]+\/job\/\$\{\{ job\.check_run_id \}\}\)/,
+    );
   }
   assert.match(pending, /Preview deployment in progress/);
   assert.match(complete, /!cancelled\(\)/);
   assert.match(complete, /Preview deployment failed/);
   assert.match(complete, /steps\.pages-preview\.outputs\.deployment-url/);
   assert.match(complete, /steps\.pages-preview\.outputs\.branch-url/);
+  assert.match(complete, /<a href="\{0\}">\{0\}<\/a>/);
+  assert.match(complete, /<a href="\{1\}">\{1\}<\/a>/);
   assert.match(status, /message-id: camply-ci-status/);
   assert.doesNotMatch(status, /Cloudflare Pages/);
 });
