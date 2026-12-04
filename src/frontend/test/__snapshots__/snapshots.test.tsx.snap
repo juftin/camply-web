@@ -882,7 +882,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Total Monitored Scans
             </p>
             <h3
-              class="leading-none tracking-tight text-2xl font-bold"
+              class="tracking-tight text-2xl font-bold"
             >
               12
             </h3>
@@ -926,7 +926,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Active Checkers
             </p>
             <h3
-              class="leading-none tracking-tight text-2xl font-bold text-green-600 dark:text-green-400"
+              class="tracking-tight text-2xl font-bold text-green-600 dark:text-green-400"
             >
               8
             </h3>
@@ -970,7 +970,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Campsites Available
             </p>
             <h3
-              class="leading-none tracking-tight text-2xl font-bold text-primary"
+              class="tracking-tight text-2xl font-bold text-primary"
             >
               5
             </h3>
@@ -1036,7 +1036,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="min-w-0 flex-1 pr-2"
                 >
                   <h3
-                    class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
+                    class="font-semibold tracking-tight text-base break-words sm:truncate"
                   >
                     Upper Pines Campground
                   </h3>
@@ -1212,7 +1212,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-1"
               >
                 Active
@@ -1305,7 +1305,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="min-w-0 flex-1 pr-2"
                 >
                   <h3
-                    class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
+                    class="font-semibold tracking-tight text-base break-words sm:truncate"
                   >
                     Camp 4
                   </h3>
@@ -1476,7 +1476,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-2"
               >
                 Paused
@@ -1569,7 +1569,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="min-w-0 flex-1 pr-2"
                 >
                   <h3
-                    class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
+                    class="font-semibold tracking-tight text-base break-words sm:truncate"
                   >
                     Lower Pines
                   </h3>
@@ -1767,7 +1767,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 />
               </button>
               <label
-                class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-3"
               >
                 Active
@@ -2951,7 +2951,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
             class="min-w-0 flex-1 pr-2"
           >
             <h3
-              class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
+              class="font-semibold tracking-tight text-base break-words sm:truncate"
             >
               Upper Pines Campground
             </h3>
@@ -3144,7 +3144,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
           />
         </button>
         <label
-          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-1"
         >
           Active
@@ -3242,7 +3242,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
             class="min-w-0 flex-1 pr-2"
           >
             <h3
-              class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
+              class="font-semibold tracking-tight text-base break-words sm:truncate"
             >
               Lower Pines
             </h3>
@@ -3408,7 +3408,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
           />
         </button>
         <label
-          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-3"
         >
           Paused
@@ -3506,7 +3506,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
             class="min-w-0 flex-1 pr-2"
           >
             <h3
-              class="font-semibold leading-none tracking-tight text-base break-words sm:truncate"
+              class="font-semibold tracking-tight text-base break-words sm:truncate"
             >
               Camp 4 Walk-In
             </h3>
@@ -3667,7 +3667,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
           />
         </button>
         <label
-          class="inline-block font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-2"
         >
           Paused
