@@ -34,7 +34,7 @@ server = [
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
   "uvicorn-worker==0.4.0 ; sys_platform != 'win32'",
-  "uvicorn==0.54.0"
+  "uvicorn==0.55.0"
 ]
 distributed = [
   "celery[redis]==5.7.0",
