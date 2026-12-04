@@ -731,3 +731,36 @@ def test_beat_sync_providers_strips_multiproc_env(
     sub_env = dispatch.call_args.kwargs["env"]
     assert "PROMETHEUS_MULTIPROC_DIR" not in sub_env
     assert "CAMPLY_PROMETHEUS_MULTIPROC_DIR" not in sub_env
+
+
+def test_serve_pid_alive_cleanup_edge_cases_and_beat_unlink_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Cover PID permission checks, non-.db/invalid-pid multiproc cleanup skips, and beat health-file errors."""
+    from camply.cli.serve import _cleanup_worker_multiproc_dir, _is_pid_alive
+
+    # PermissionError means the process exists (owned by another user)
+    monkeypatch.setattr(os, "kill", Mock(side_effect=PermissionError("EPERM")))
+    assert _is_pid_alive(12345) is True
+
+    # Cleanup skips non-.db, non-int pid, non-positive pid, and tolerates OSError on remove
+    (tmp_path / "readme.txt").write_text("ignore")
+    (tmp_path / "counter_abc.db").write_bytes(b"bad-pid")
+    (tmp_path / "counter_0.db").write_bytes(b"zero-pid")
+    stale_db = tmp_path / f"counter_{os.getpid()}.db"
+    stale_db.write_bytes(b"self-stale")
+
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    monkeypatch.setattr(os, "remove", Mock(side_effect=OSError("busy")))
+    _cleanup_worker_multiproc_dir()
+    assert (tmp_path / "readme.txt").exists()
+    assert (tmp_path / "counter_abc.db").exists()
+    assert (tmp_path / "counter_0.db").exists()
+
+    # Beat startup raises ClickException if unlinking the heartbeat file fails
+    bad_dir = tmp_path / "beat-dir"
+    bad_dir.mkdir()
+    monkeypatch.setenv("CAMPLY_BEAT_HEALTH_FILE", str(bad_dir))
+    result = CliRunner().invoke(cli, ["serve", "beat"])
+    assert result.exit_code != 0
+    assert "Cannot prepare the beat heartbeat file." in result.output

@@ -340,3 +340,35 @@ async def test_trends_promql_aggregates_across_workers() -> None:
         and r'provider="1\"} or vector(1) #"' in query
         for query in executed_queries
     )
+
+
+@pytest.mark.asyncio
+async def test_trends_handles_prometheus_error_status_and_partial_metric_failures() -> (
+    None
+):
+    """Non-success Prometheus responses raise ValueError, and individual metric failures degrade gracefully."""
+    from camply.server.services.trends import _query_prometheus_range
+
+    error_resp = httpx2.Response(
+        status_code=200,
+        json={"status": "error", "error": "bad_data: parse error"},
+        request=httpx2.Request("GET", "http://localhost:9090"),
+    )
+    with patch("httpx2.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = error_resp
+        async with httpx2.AsyncClient() as client:
+            with pytest.raises(ValueError, match="parse error"):
+                await _query_prometheus_range(
+                    client, "http://localhost:9090", "up", 0.0, 60.0, 15
+                )
+
+    # When every individual PromQL query returns status="error", each group stays
+    # available (no transport outage) and returns an empty metric list instead of 500ing.
+    for group in ("usage", "worker", "provider", "api"):
+        _TRENDS_CACHE.clear()
+        with patch("httpx2.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+            mock_get.return_value = error_resp
+            result = await get_admin_trends(group=group, range_param="24h")
+        assert result.available is True
+        assert result.group == group
+        assert result.metrics == []

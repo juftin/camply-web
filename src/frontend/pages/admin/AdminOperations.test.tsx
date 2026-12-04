@@ -41,7 +41,7 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   vi.clearAllMocks();
   vi.mocked(api.getAdminTrends).mockResolvedValue({
@@ -467,4 +467,195 @@ it("preserves known counts and shows unanswered workload as unknown", async () =
   expect(screen.getAllByText("Unknown")).toHaveLength(2);
   expect(screen.getByText("Connected")).toBeInTheDocument();
   expect(screen.getAllByText("0").length).toBeGreaterThan(0);
+});
+
+it("filters tasks by search, provider, and outcome, switches trends tabs, and paginates", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.getAdminOperations).mockResolvedValue({
+    runtime_mode: "distributed",
+    inspection_available: true,
+    telemetry_available: true,
+    stale: false,
+    workers: [],
+    queue_depth: 0,
+    active_tasks_total: 0,
+    reserved_tasks_total: 0,
+    scheduled_tasks_total: 0,
+    broker_connected: true,
+    snapshot_at: "2026-10-10T12:00:00Z",
+  });
+  vi.mocked(api.listAdminOperationsTasks).mockResolvedValue({
+    available: true,
+    total: 45,
+    tasks: [
+      {
+        task_id: "task-retrying-1",
+        task_name: "notifications.dispatch",
+        worker: "celery@worker-1",
+        finished_at: "2026-10-10T12:00:00Z",
+        duration_ms: 300,
+        entity_type: "user",
+        entity_id: "user-1234567890",
+        outcome: "retrying",
+        attempt: 2,
+        provider_id: 1,
+        provider_name: null,
+        search_name: null,
+      },
+      {
+        task_id: "task-skipped-2",
+        task_name: "discovery.enqueue",
+        worker: "celery@worker-2",
+        finished_at: "2026-10-10T11:59:00Z",
+        duration_ms: 50,
+        entity_type: "batch",
+        entity_id: "batch-abcdef12",
+        outcome: "skipped",
+        provider_id: 42,
+        provider_name: null,
+        search_name: null,
+      },
+      {
+        task_id: "task-custom-3",
+        task_name: "custom.task",
+        worker: "celery@worker-3",
+        finished_at: "2026-10-10T11:58:00Z",
+        duration_ms: 15,
+        entity_type: null,
+        entity_id: null,
+        outcome: "queued",
+        provider_id: null,
+        provider_name: null,
+        search_name: null,
+      },
+    ],
+  });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <AdminOperations />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByText("Retrying")).toBeInTheDocument();
+  expect(screen.getByText("Skipped")).toBeInTheDocument();
+  expect(screen.getByText("queued")).toBeInTheDocument();
+  expect(screen.getByText("Provider 42")).toBeInTheDocument();
+  expect(screen.getByText("batch: batch-ab…")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /user: user-123/i })).toHaveAttribute(
+    "href",
+    "/admin/users/user-1234567890",
+  );
+
+  // Switch trends tabs
+  await user.click(screen.getByRole("button", { name: /^API$/i }));
+  await waitFor(() =>
+    expect(api.getAdminTrends).toHaveBeenCalledWith(
+      expect.objectContaining({ group: "api" }),
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: /Booking Providers/i }));
+  await waitFor(() =>
+    expect(api.getAdminTrends).toHaveBeenCalledWith(
+      expect.objectContaining({ group: "provider" }),
+    ),
+  );
+
+  // Filter by search, provider, and outcome
+  const searchInput = screen.getByPlaceholderText(
+    /Search tasks, campgrounds, IDs/i,
+  );
+  await user.type(searchInput, "Yosemite");
+  await waitFor(() =>
+    expect(api.listAdminOperationsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ search: "Yosemite" }),
+    ),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Recreation.gov" }));
+  await waitFor(() =>
+    expect(api.listAdminOperationsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "recreation_gov" }),
+    ),
+  );
+
+  await user.click(screen.getByRole("button", { name: "error" }));
+  await waitFor(() =>
+    expect(api.listAdminOperationsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "error" }),
+    ),
+  );
+
+  // Paginate forward and back
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(() =>
+    expect(api.listAdminOperationsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: 20 }),
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Previous" }));
+  await waitFor(() =>
+    expect(api.listAdminOperationsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: 0 }),
+    ),
+  );
+
+  // Refresh button refetches operations and tasks
+  const opsCallsBefore = vi.mocked(api.getAdminOperations).mock.calls.length;
+  await user.click(screen.getByRole("button", { name: /Refresh$/i }));
+  await waitFor(() =>
+    expect(vi.mocked(api.getAdminOperations).mock.calls.length).toBeGreaterThan(
+      opsCallsBefore,
+    ),
+  );
+
+  // Open and close task detail dialog via Close button
+  const detailButtons = screen.getAllByRole("button", { name: "Details" });
+  await user.click(detailButtons[1]);
+  expect(await screen.findByText("Task Execution Details")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByText("Task Execution Details"),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it("shows task list error banner and retries when clicked", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.getAdminOperations).mockResolvedValue({
+    runtime_mode: "distributed",
+    inspection_available: true,
+    telemetry_available: true,
+    stale: false,
+    workers: [],
+    queue_depth: 0,
+    active_tasks_total: 0,
+    reserved_tasks_total: 0,
+    scheduled_tasks_total: 0,
+    broker_connected: true,
+    snapshot_at: "2026-10-10T12:00:00Z",
+  });
+  vi.mocked(api.listAdminOperationsTasks)
+    .mockRejectedValueOnce(new Error("Telemetry query failed"))
+    .mockRejectedValueOnce(new Error("Telemetry query failed"))
+    .mockResolvedValueOnce({ available: true, tasks: [], total: 0 });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <AdminOperations />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(
+    await screen.findByText(/Failed to load recent task results/i),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  expect(
+    await screen.findByText("No recent task results match these filters."),
+  ).toBeInTheDocument();
 });

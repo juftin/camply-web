@@ -459,4 +459,34 @@ describe("ScanDetail & Found campsites", () => {
     expect(within(results).getByText("North Pine")).toBeInTheDocument();
     expect(within(results).getByText(/Stale/i)).toBeInTheDocument();
   });
+
+  it("renders Scan Not Found with Try again and Back to Dashboard navigation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getScan).mockRejectedValueOnce(new Error("Missing"));
+    vi.mocked(getScan).mockRejectedValueOnce(new Error("Missing"));
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/dashboard/scans/missing-1"]}>
+          <Routes>
+            <Route path="/dashboard/scans/:scanId" element={<ScanDetail />} />
+            <Route path="/dashboard" element={<div>Dashboard Home</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Scan Not Found")).toBeInTheDocument();
+    vi.mocked(getScan).mockResolvedValueOnce(scan);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Synthetic Pines")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /Back to Dashboard/i }),
+    );
+    expect(await screen.findByText("Dashboard Home")).toBeInTheDocument();
+  });
 });

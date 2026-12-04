@@ -114,3 +114,132 @@ assert "PROMETHEUS_MULTIPROC_DIR" not in os.environ
 """
     subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
     assert list(tmp_path.glob("*.db")) == []
+
+
+def test_task_prerun_and_postrun_record_duration_and_clear_state() -> None:
+    """Task timing signals record duration histograms and drop completed task IDs."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from camply.worker import metrics
+
+    task_id = "timing-task-1"
+    with (
+        patch.object(metrics, "CELERY_TASKS_TOTAL") as total_counter,
+        patch.object(metrics, "CELERY_TASK_DURATION_SECONDS") as duration_hist,
+    ):
+        metrics._on_task_prerun(task_id=task_id)
+        assert task_id in metrics._task_start_times
+        metrics._on_task_postrun(
+            task_id=task_id,
+            task=SimpleNamespace(name="search.check_availability"),
+            state="SUCCESS",
+        )
+
+    assert task_id not in metrics._task_start_times
+    total_counter.labels.assert_called_once_with(
+        task_name="search.check_availability", status="success"
+    )
+    duration_hist.labels.assert_called_once_with(task_name="search.check_availability")
+    duration_hist.labels.return_value.observe.assert_called_once()
+
+
+def test_is_pid_alive_and_cleanup_stale_multiproc_files_in_process(
+    tmp_path: Path,
+) -> None:
+    """Stale cleanup ignores non-.db/malformed/alive files and deletes only dead PIDs."""
+    from unittest.mock import patch
+
+    from camply.worker import metrics
+
+    assert metrics._is_pid_alive(os.getpid()) is True
+    with patch.object(metrics.os, "kill", side_effect=ProcessLookupError):
+        assert metrics._is_pid_alive(999999) is False
+    with patch.object(metrics.os, "kill", side_effect=PermissionError):
+        assert metrics._is_pid_alive(1) is True
+
+    ignored_txt = tmp_path / "readme.txt"
+    ignored_bad = tmp_path / "counter_notapid.db"
+    ignored_zero = tmp_path / "counter_0.db"
+    live_file = tmp_path / f"counter_{os.getpid()}.db"
+    dead_file = tmp_path / "counter_987654.db"
+    dead_unremovable = tmp_path / "counter_987655.db"
+    for path in (
+        ignored_txt,
+        ignored_bad,
+        ignored_zero,
+        live_file,
+        dead_file,
+        dead_unremovable,
+    ):
+        path.write_bytes(b"data")
+
+    real_remove = os.remove
+
+    def flaky_remove(path: str) -> None:
+        if path.endswith("987655.db"):
+            raise OSError("already removed")
+        real_remove(path)
+
+    with (
+        patch.object(metrics, "_is_pid_alive", side_effect=lambda p: p == os.getpid()),
+        patch.object(metrics.os, "remove", side_effect=flaky_remove),
+    ):
+        metrics._cleanup_stale_multiproc_files(str(tmp_path))
+
+    assert ignored_txt.exists()
+    assert ignored_bad.exists()
+    assert ignored_zero.exists()
+    assert live_file.exists()
+    assert not dead_file.exists()
+
+
+def test_shutdown_hook_and_start_metrics_server_modes(tmp_path: Path) -> None:
+    """Shutdown hook marks dead PIDs and metrics server supports single, multiproc, and error paths."""
+    from unittest.mock import patch
+
+    from camply.worker import metrics
+
+    # Shutdown hook calls mark_process_dead and tolerates OSError
+    with (
+        patch.object(metrics, "_multiproc_dir", str(tmp_path)),
+        patch.object(metrics.multiprocess, "mark_process_dead") as mark_dead,
+    ):
+        metrics._on_worker_process_shutdown(pid=4321)
+        mark_dead.assert_called_once_with(4321, path=str(tmp_path))
+
+        mark_dead.side_effect = OSError("race")
+        metrics._on_worker_process_shutdown(pid=4321)
+
+    # Single-process start_metrics_server
+    with (
+        patch.object(metrics, "_multiproc_dir", None),
+        patch.object(metrics.prometheus_client, "start_http_server") as start_http,
+    ):
+        metrics.start_metrics_server(port=8123)
+        start_http.assert_called_once_with(8123, addr="0.0.0.0")
+
+    # Multiprocess start_metrics_server cleans stale files and uses MultiProcessCollector
+    with (
+        patch.object(metrics, "_multiproc_dir", str(tmp_path)),
+        patch.object(metrics, "_cleanup_stale_multiproc_files") as cleanup,
+        patch.object(metrics, "MultiProcessCollector") as mp_collector,
+        patch.object(metrics.prometheus_client, "start_http_server") as start_http,
+    ):
+        metrics.start_metrics_server(port=8124)
+        cleanup.assert_called_once_with(str(tmp_path))
+        mp_collector.assert_called_once()
+        assert start_http.call_args.args == (8124,)
+        assert start_http.call_args.kwargs["addr"] == "0.0.0.0"
+        assert "registry" in start_http.call_args.kwargs
+
+    # Bind failure is logged without crashing worker startup
+    with (
+        patch.object(metrics, "_multiproc_dir", None),
+        patch.object(
+            metrics.prometheus_client,
+            "start_http_server",
+            side_effect=OSError("address in use"),
+        ),
+    ):
+        metrics.start_metrics_server(port=8125)

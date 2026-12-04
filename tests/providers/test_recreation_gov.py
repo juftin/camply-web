@@ -4,6 +4,7 @@ Tests for Recreation.gov Provider
 
 import asyncio
 import datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -692,3 +693,110 @@ def test_recreation_gov_site_dto_extracts_equipment_and_vehicle_length() -> None
     )
     assert zero_dto.permitted_equipment == ["RV"]
     assert zero_dto.max_vehicle_length is None
+
+
+@pytest.mark.anyio
+async def test_recreation_gov_attribute_accumulation_multimonth_merge_and_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Accumulate ADA/RV attributes, merge multi-month campsite dates, and stream offline export."""
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from camply.providers.recreation_gov.provider import (
+        _apply_ridb_attribute,
+        _FacilityCapabilityAccumulator,
+    )
+
+    caps = _FacilityCapabilityAccumulator()
+    _apply_ridb_attribute(caps, attr_name="ADA Accessible", attr_val="Yes")
+    _apply_ridb_attribute(caps, attr_name="Max Vehicle Length", attr_val="32")
+    _apply_ridb_attribute(caps, attr_name="RV Max Length", attr_val="40")
+    assert caps.ada_accessible is True
+    assert caps.max_rv_length == 40
+
+    provider = RecreationGovProvider()
+    try:
+        avail_map: dict = {}
+        empty_site = SimpleNamespace(
+            site="Site 1",
+            campsite_type="TENT",
+            max_num_people=4,
+            loop="A",
+            type_of_use="Overnight",
+            availabilities={datetime.datetime(2030, 7, 1): "Reserved"},
+        )
+        provider._process_single_campsite(
+            campsite_id=1,
+            site_data=empty_site,
+            start_date=datetime.date(2030, 7, 1),
+            end_date=datetime.date(2030, 7, 3),
+            unavail_statuses={"Reserved"},
+            metadata_map={},
+            avail_dto_map=avail_map,
+        )
+        assert avail_map == {}
+
+        month1_site = SimpleNamespace(
+            site="Site 1",
+            campsite_type="TENT",
+            max_num_people=4,
+            loop="A",
+            type_of_use="Overnight",
+            availabilities={datetime.datetime(2030, 7, 31): "Available"},
+        )
+        month2_site = SimpleNamespace(
+            site="Site 1",
+            campsite_type="TENT",
+            max_num_people=4,
+            loop="A",
+            type_of_use="Overnight",
+            availabilities={datetime.datetime(2030, 8, 1): "Available"},
+        )
+        provider._process_single_campsite(
+            campsite_id=1,
+            site_data=month1_site,
+            start_date=datetime.date(2030, 7, 31),
+            end_date=datetime.date(2030, 8, 2),
+            unavail_statuses={"Reserved"},
+            metadata_map={},
+            avail_dto_map=avail_map,
+        )
+        provider._process_single_campsite(
+            campsite_id=1,
+            site_data=month2_site,
+            start_date=datetime.date(2030, 7, 31),
+            end_date=datetime.date(2030, 8, 2),
+            unavail_statuses={"Reserved"},
+            metadata_map={},
+            avail_dto_map=avail_map,
+        )
+        assert avail_map["1"].available_dates == [
+            datetime.date(2030, 7, 31),
+            datetime.date(2030, 8, 1),
+        ]
+
+        # Streamed offline export download path
+        monkeypatch.setattr(
+            "camply.providers.recreation_gov.provider.platformdirs.user_data_dir",
+            lambda **_kwargs: str(tmp_path),
+        )
+
+        class _FakeStreamResponse:
+            headers = {"Content-Length": "10"}
+            num_bytes_downloaded = 0
+
+            async def aiter_bytes(self):
+                for chunk in (b"hello", b"world"):
+                    self.num_bytes_downloaded += len(chunk)
+                    yield chunk
+
+        @asynccontextmanager
+        async def _fake_stream(*_args: object, **_kwargs: object):
+            yield _FakeStreamResponse()
+
+        monkeypatch.setattr(provider.async_client, "stream", _fake_stream)
+        downloaded = await provider.download_offline_data()
+        assert downloaded.read_bytes() == b"helloworld"
+    finally:
+        await provider.async_client.aclose()

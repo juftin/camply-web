@@ -227,3 +227,44 @@ def test_retry_execution_is_not_a_celery_failure() -> None:
             state="RETRY",
         )
     counter.labels.assert_called_once_with(task_name="synthetic.task", status="retry")
+
+
+def test_telemetry_provider_and_search_info_extraction_fallbacks() -> None:
+    """Provider and search extractors tolerate invalid IDs and fall back to notification kwargs."""
+    from camply.worker.telemetry import (
+        _extract_provider_info,
+        _extract_search_target_info,
+    )
+
+    # Non-numeric provider_id in retval falls back to kwargs provider_id=1 -> Recreation.gov
+    pid, pname = _extract_provider_info(
+        retval={"provider_id": "not-an-int"},
+        kwargs_dict={"provider_id": "1"},
+        task_name="search.check_availability",
+    )
+    assert pid == 1
+    assert pname == "Recreation.gov"
+
+    # Non-numeric provider_id in both retval and kwargs returns None cleanly
+    pid2, pname2 = _extract_provider_info(
+        retval={"provider_id": "bad"},
+        kwargs_dict={"provider_id": "also-bad"},
+        task_name="search.check_availability",
+    )
+    assert pid2 is None
+    assert pname2 is None
+
+    # Notification kwargs populate search_name and search_dates when retval omits them
+    sname, sdates = _extract_search_target_info(
+        retval={"status": "success"},
+        kwargs_dict={
+            "notification": {
+                "park_name": "Yosemite",
+                "campsite_name": "Site 12",
+                "start_date": "2026-07-01",
+                "end_date": "2026-07-04",
+            }
+        },
+    )
+    assert sname == "Yosemite"
+    assert sdates == "2026-07-01 → 2026-07-04"

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FoundCampsites } from "./FoundCampsites";
 import type { ScanDetailResponse } from "@/lib/structs";
 
@@ -344,5 +344,80 @@ describe("FoundCampsites", () => {
     expect(
       screen.getByRole("button", { name: /Loop A Site 10.*Aug 14, 2027/i }),
     ).toBeInTheDocument();
+  });
+
+  it("handles #results scroll, recreation area multi-campground display, month/grid navigation, and out-of-window date reset", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    const areaScan: ScanDetailResponse = {
+      ...baseScan,
+      destination_type: "recreation_area",
+      start_date: "2027-07-01",
+      end_date: "2027-08-31",
+      found_count: 12,
+      results: Array.from({ length: 12 }, (_, idx) => ({
+        ...baseScan.results[0],
+        campground_id: idx % 2 === 0 ? "cg-1" : "cg-2",
+        campground_name: idx % 2 === 0 ? "Upper Pines" : "Lower Pines",
+        campsite_id: `area-${idx + 1}`,
+        campsite_name: `Area Site ${idx + 1}`,
+        available_dates: [
+          "2027-07-02",
+          "2027-07-03",
+          "2027-08-05",
+          "2027-08-06",
+        ],
+      })),
+    };
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={["/dashboard/scans/scan-1#results"]}>
+        <FoundCampsites scan={areaScan} />
+      </MemoryRouter>,
+    );
+    expect(scrollIntoView).toHaveBeenCalled();
+
+    // Paginate forward and back
+    await user.click(screen.getByRole("button", { name: "Next campsites" }));
+    await user.click(
+      screen.getByRole("button", { name: "Previous campsites" }),
+    );
+    expect(screen.getByText("1–10 of 12 sites")).toBeInTheDocument();
+
+    // Navigate calendar month forward & select a date
+    const calendar = screen.getByRole("region", {
+      name: "Availability calendar",
+    });
+    await user.click(
+      within(calendar).getByRole("button", { name: "Next month" }),
+    );
+    await user.click(
+      within(calendar).getByRole("button", { name: /Aug 5, 2027/i }),
+    );
+
+    // Switch to Grid view and step grid forward
+    await user.click(screen.getByRole("button", { name: "Grid" }));
+
+    // Edit scan window to September so August selection and gridStartDate become out-of-window
+    rerender(
+      <MemoryRouter initialEntries={["/dashboard/scans/scan-1#results"]}>
+        <FoundCampsites
+          scan={{
+            ...areaScan,
+            start_date: "2027-09-01",
+            end_date: "2027-09-15",
+            results: [
+              {
+                ...baseScan.results[0],
+                available_dates: ["2027-09-02", "2027-09-03"],
+              },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText(/Filtered dates:/i)).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,7 @@ import { AdminOverview } from "./AdminOverview";
 import { AdminUsers } from "./AdminUsers";
 import { AdminScans } from "./AdminScans";
 import { AdminScanDetail } from "./AdminScanDetail";
+import { AdminTargetDetail } from "./AdminTargetDetail";
 import { AdminAudit } from "./AdminAudit";
 import * as api from "@/lib/api";
 
@@ -39,6 +40,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
     listAdminUsers: vi.fn(),
     listAdminScans: vi.fn(),
     getAdminScan: vi.fn(),
+    getAdminTarget: vi.fn(),
+    updateAdminScan: vi.fn(),
     listAdminAudit: vi.fn(),
     getAdminTrends: vi.fn(),
   };
@@ -106,7 +109,7 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   vi.clearAllMocks();
   vi.mocked(api.getAdminOperations).mockResolvedValue({
@@ -384,5 +387,492 @@ describe("AdminScans", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("001")).toBeInTheDocument();
     });
+  });
+
+  it("toggles scan active state and blocks resuming scans for suspended owners in AdminScans and AdminScanDetail", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+
+    vi.mocked(api.listAdminScans).mockResolvedValue({
+      scans: [
+        {
+          id: "scan-active",
+          user_id: "u-1",
+          user_email: "active@example.test",
+          target_id: "t-1",
+          provider_id: 1,
+          campground_id: "cg-1",
+          campground_name: "Upper Pines",
+          start_date: "2027-07-01",
+          end_date: "2027-07-03",
+          is_active: true,
+          is_eligible: true,
+          user_scanning_enabled: true,
+          last_checked_at: null,
+          found_count: 0,
+          created_at: "2026-10-01T00:00:00Z",
+        },
+        {
+          id: "scan-suspended",
+          user_id: "u-2",
+          user_email: "suspended@example.test",
+          target_id: "t-2",
+          provider_id: 1,
+          campground_id: "cg-2",
+          campground_name: "Lower Pines",
+          start_date: "2027-07-01",
+          end_date: "2027-07-03",
+          is_active: false,
+          is_eligible: false,
+          user_scanning_enabled: false,
+          last_checked_at: null,
+          found_count: 0,
+          created_at: "2026-10-01T00:00:00Z",
+        },
+      ],
+      total: 2,
+    });
+    vi.mocked(api.updateAdminScan).mockResolvedValue({} as never);
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminScans />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const activeSwitch = await screen.findByRole("switch", {
+      name: /active@example\.test at Upper Pines/i,
+    });
+    await user.click(activeSwitch);
+    await waitFor(() => {
+      expect(api.updateAdminScan).toHaveBeenCalledWith("scan-active", {
+        is_active: false,
+      });
+    });
+    expect(await screen.findByText("Scan paused.")).toBeInTheDocument();
+
+    // Suspended owner's paused scan cannot be resumed
+    vi.mocked(api.updateAdminScan).mockClear();
+    const suspendedSwitch = screen.getByRole("switch", {
+      name: /suspended@example\.test at Lower Pines/i,
+    });
+    await user.click(suspendedSwitch);
+    expect(
+      await screen.findByText(/owner’s scanning access is suspended/i),
+    ).toBeInTheDocument();
+    expect(api.updateAdminScan).not.toHaveBeenCalled();
+    unmount();
+
+    // AdminScanDetail error fallback when scan fetch fails
+    const notFoundClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+    });
+    vi.mocked(api.getAdminScan).mockRejectedValue(new Error("Not found"));
+    const detailView = render(
+      <QueryClientProvider client={notFoundClient}>
+        <MemoryRouter initialEntries={["/admin/scans/missing-scan"]}>
+          <Routes>
+            <Route path="/admin/scans/:scanId" element={<AdminScanDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(/Scan not found or error loading scan/i),
+    ).toBeInTheDocument();
+    detailView.unmount();
+
+    // AdminScanDetail toggle active and suspended-owner guard
+    vi.mocked(api.getAdminScan).mockReset();
+    vi.mocked(api.getAdminScan).mockResolvedValue({
+      id: "detail-scan-1",
+      user_id: "u-2",
+      user_email: "suspended@example.test",
+      target_id: "t-2",
+      provider_id: 1,
+      destination_type: "campground",
+      destination_name: "Lower Pines",
+      campground_id: "cg-2",
+      campground_name: "Lower Pines",
+      recreation_area_id: null,
+      recreation_area_name: "Yosemite National Park",
+      coverage_mode: null,
+      destination_available: true,
+      eligible_campground_count: 1,
+      unavailable_selection_count: 0,
+      matching_campground_count: 0,
+      checked_campground_count: 0,
+      pending_campground_count: 0,
+      failed_campground_count: 0,
+      coverage_status: "complete",
+      row_version: 1,
+      start_date: "2027-07-01",
+      end_date: "2027-07-03",
+      is_active: false,
+      is_eligible: false,
+      user_scanning_enabled: false,
+      min_stay_length: 1,
+      preferred_types: [],
+      require_electric: false,
+      require_accessible: false,
+      last_checked_at: null,
+      found_count: 0,
+      created_at: "2026-10-01T00:00:00Z",
+      campgrounds: [],
+      results: [],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/scans/detail-scan-1"]}>
+          <Routes>
+            <Route path="/admin/scans/:scanId" element={<AdminScanDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const detailSwitch = await screen.findByRole("switch", {
+      name: "Saved active scan",
+    });
+    await user.click(detailSwitch);
+    expect(
+      await screen.findByText(/owner’s scanning access is suspended/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(
+      screen.queryByText(/owner’s scanning access is suspended/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("applies target-status filters in AdminScans and pauses/errors enabled scans in AdminScanDetail", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+
+    vi.mocked(api.listAdminScans).mockResolvedValue({ scans: [], total: 0 });
+    const scansView = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/scans"]}>
+          <AdminScans />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole("button", { name: "Overdue for check" });
+    await user.click(screen.getByRole("button", { name: "Overdue for check" }));
+    await waitFor(() => {
+      expect(api.listAdminScans).toHaveBeenLastCalledWith(
+        expect.objectContaining({ target_status: "overdue" }),
+      );
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Dormant (no eligible scans)" }),
+    );
+    await waitFor(() => {
+      expect(api.listAdminScans).toHaveBeenLastCalledWith(
+        expect.objectContaining({ target_status: "dormant" }),
+      );
+    });
+    scansView.unmount();
+
+    // AdminScanDetail: pause active scan for enabled owner (success then API error)
+    vi.mocked(api.getAdminScan).mockResolvedValue({
+      id: "detail-enabled-1",
+      user_id: "u-1",
+      user_email: "active@example.test",
+      target_id: "t-1",
+      provider_id: 1,
+      destination_type: "campground",
+      destination_name: "Upper Pines",
+      campground_id: "cg-1",
+      campground_name: "Upper Pines",
+      recreation_area_id: null,
+      recreation_area_name: "Yosemite National Park",
+      coverage_mode: null,
+      destination_available: true,
+      eligible_campground_count: 1,
+      unavailable_selection_count: 0,
+      matching_campground_count: 0,
+      checked_campground_count: 0,
+      pending_campground_count: 0,
+      failed_campground_count: 0,
+      coverage_status: "complete",
+      row_version: 1,
+      start_date: "2027-07-01",
+      end_date: "2027-07-03",
+      is_active: true,
+      is_eligible: true,
+      user_scanning_enabled: true,
+      min_stay_length: 1,
+      preferred_types: ["TENT"],
+      require_electric: true,
+      require_accessible: false,
+      last_checked_at: "2027-01-01T12:00:00Z",
+      found_count: 0,
+      created_at: "2026-10-01T00:00:00Z",
+      campgrounds: [],
+      results: [],
+    });
+    vi.mocked(api.updateAdminScan)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error("Server busy"));
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/scans/detail-enabled-1"]}>
+          <Routes>
+            <Route path="/admin/scans/:scanId" element={<AdminScanDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const detailSwitch = await screen.findByRole("switch", {
+      name: "Saved active scan",
+    });
+    await user.click(detailSwitch);
+    await waitFor(() => {
+      expect(api.updateAdminScan).toHaveBeenCalledWith("detail-enabled-1", {
+        is_active: false,
+      });
+    });
+    expect(await screen.findByText("Scan paused.")).toBeInTheDocument();
+
+    await user.click(detailSwitch);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server busy");
+  });
+});
+
+describe("AdminAudit", () => {
+  it("formats admin privilege, access request, and fallback actions, plus empty/error/pagination states", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+
+    vi.mocked(api.listAdminAudit)
+      .mockRejectedValueOnce(new Error("Audit store offline"))
+      .mockRejectedValueOnce(new Error("Audit store offline"))
+      .mockResolvedValueOnce({
+        events: [
+          {
+            id: "audit-admin",
+            actor_id: "admin-1",
+            actor_email: "admin@example.test",
+            action: "user.is_admin",
+            subject_type: "user",
+            subject_id: "user-2",
+            prev_value: false,
+            new_value: true,
+            created_at: "2026-10-09T00:00:00Z",
+          },
+          {
+            id: "audit-approve",
+            actor_id: "admin-1",
+            actor_email: "admin@example.test",
+            action: "access_request.approve",
+            subject_type: "access_request",
+            subject_id: "req-1",
+            prev_value: false,
+            new_value: true,
+            created_at: "2026-10-09T01:00:00Z",
+          },
+          {
+            id: "audit-reject",
+            actor_id: "admin-1",
+            actor_email: "admin@example.test",
+            action: "access_request.reject",
+            subject_type: "access_request",
+            subject_id: "req-2",
+            prev_value: true,
+            new_value: false,
+            created_at: "2026-10-09T02:00:00Z",
+          },
+          {
+            id: "audit-custom",
+            actor_id: "admin-1",
+            actor_email: "",
+            action: "custom.action",
+            subject_type: "system",
+            subject_id: "sys-1",
+            prev_value: false,
+            new_value: true,
+            created_at: "2026-10-09T03:00:00Z",
+          },
+        ],
+        total: 60,
+      })
+      .mockResolvedValueOnce({ events: [], total: 0 });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminAudit />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(/Failed to load audit records/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Administrator access")).toBeInTheDocument();
+    expect(screen.getByText("Admin")).toBeInTheDocument();
+    expect(screen.getByText("User")).toBeInTheDocument();
+    expect(screen.getAllByText("Invitation request")).toHaveLength(2);
+    expect(screen.getAllByText("Approved")).toHaveLength(2);
+    expect(screen.getAllByText("Not approved")).toHaveLength(2);
+    expect(screen.getByText("custom.action")).toBeInTheDocument();
+    expect(screen.getByText("true")).toBeInTheDocument();
+    expect(screen.getByText("false")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(
+      await screen.findByText("No audit events recorded yet."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("AdminTargetDetail", () => {
+  it("renders active, overdue, and dormant targets with subscribers and handles fetch error Retry", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+
+    vi.mocked(api.getAdminTarget)
+      .mockRejectedValueOnce(new Error("Target lookup failed"))
+      .mockRejectedValueOnce(new Error("Target lookup failed"))
+      .mockResolvedValueOnce({
+        id: "target-1",
+        provider_id: 1,
+        campground_id: "232447",
+        campground_name: "Upper Pines",
+        start_date: "2027-07-01",
+        end_date: "2027-07-04",
+        hash: "hash-abc123",
+        last_checked_at: "2027-06-01T12:00:00Z",
+        created_at: "2027-01-01T00:00:00Z",
+        status: "active",
+        overdue_threshold_seconds: 180,
+        total_subscribers: 2,
+        eligible_subscribers: 1,
+        subscribers_total: 2,
+        subscribers: [
+          {
+            scan_id: "scan-1",
+            user_id: "user-1",
+            user_email: "alice@example.test",
+            is_active: true,
+            user_scanning_enabled: true,
+            is_eligible: true,
+            created_at: "2027-01-02T00:00:00Z",
+          },
+          {
+            scan_id: "scan-2",
+            user_id: "user-2",
+            user_email: "bob@example.test",
+            is_active: false,
+            user_scanning_enabled: false,
+            is_eligible: false,
+            created_at: "2027-01-03T00:00:00Z",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        id: "target-2",
+        provider_id: 2,
+        campground_id: "99",
+        campground_name: "Lower Pines",
+        start_date: "2027-07-01",
+        end_date: "2027-07-04",
+        hash: "hash-def456",
+        last_checked_at: null,
+        created_at: "2027-01-01T00:00:00Z",
+        status: "overdue",
+        overdue_threshold_seconds: 180,
+        total_subscribers: 0,
+        eligible_subscribers: 0,
+        subscribers_total: 0,
+        subscribers: [],
+      })
+      .mockResolvedValueOnce({
+        id: "target-3",
+        provider_id: 1,
+        campground_id: "100",
+        campground_name: "North Pines",
+        start_date: "2027-07-01",
+        end_date: "2027-07-04",
+        hash: "hash-ghi789",
+        last_checked_at: null,
+        created_at: "2027-01-01T00:00:00Z",
+        status: "dormant",
+        overdue_threshold_seconds: 180,
+        total_subscribers: 0,
+        eligible_subscribers: 0,
+        subscribers_total: 0,
+        subscribers: [],
+      });
+
+    const view1 = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/targets/target-1"]}>
+          <Routes>
+            <Route
+              path="/admin/targets/:targetId"
+              element={<AdminTargetDetail />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(/Target not found or error loading target/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Upper Pines")).toBeInTheDocument();
+    expect(screen.getByText("Eligible for checks")).toBeInTheDocument();
+    expect(screen.getByText("Recreation.gov")).toBeInTheDocument();
+    expect(screen.getByText("alice@example.test")).toBeInTheDocument();
+    expect(screen.getByText("bob@example.test")).toBeInTheDocument();
+    expect(screen.getByText("Suspended")).toBeInTheDocument();
+    expect(screen.getByText("Ineligible")).toBeInTheDocument();
+    view1.unmount();
+
+    const view2 = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/targets/target-2"]}>
+          <Routes>
+            <Route
+              path="/admin/targets/:targetId"
+              element={<AdminTargetDetail />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Overdue for check")).toBeInTheDocument();
+    expect(screen.getByText("Provider 2")).toBeInTheDocument();
+    expect(screen.getByText("Never")).toBeInTheDocument();
+    expect(
+      screen.getByText("No scans attached to this target."),
+    ).toBeInTheDocument();
+    view2.unmount();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/targets/target-3"]}>
+          <Routes>
+            <Route
+              path="/admin/targets/:targetId"
+              element={<AdminTargetDetail />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText("Dormant (no eligible scans)"),
+    ).toBeInTheDocument();
   });
 });

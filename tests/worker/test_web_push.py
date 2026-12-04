@@ -571,3 +571,176 @@ def test_celery_web_push_task_retries_transient_only(
         )
     assert result == {"status": "error", "reason": "web_push_rejected"}
     mock_self.retry.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_web_push_provider_send_alert_and_empty_subscriptions() -> None:
+    """WebPushProvider.send_alert distinguishes accepted, transient, and permanent outcomes."""
+    from camply.notifications.web_push import (
+        WebPushDeliveryResult,
+        WebPushPermanentError,
+    )
+
+    provider = WebPushProvider()
+    assert provider.provider_id == "web_push"
+
+    vapid = generate_vapid_keypair(subject="mailto:ops@camply.rocks")
+    payload = NotificationDTO(
+        title="Alert",
+        message="Site open",
+        booking_url="https://example.test/book",
+        park_name="Park",
+        campsite_name="Site 1",
+        start_date=dt.date(2027, 7, 1),
+        end_date=dt.date(2027, 7, 2),
+    )
+
+    # Empty subscriptions list returns immediately without HTTP calls
+    empty_res = await provider.send_to_subscriptions([], vapid, payload)
+    assert not empty_res.accepted
+    assert not empty_res.should_retry
+
+    user_cfg = {"subscriptions": [], "vapid_keys": vapid, "scan_id": "scan-1"}
+    with patch.object(
+        provider,
+        "send_to_subscriptions",
+        new=AsyncMock(return_value=WebPushDeliveryResult(sent_ids=[uuid.uuid4()])),
+    ):
+        await provider.send_alert(user_cfg, payload)
+
+    with (
+        patch.object(
+            provider,
+            "send_to_subscriptions",
+            new=AsyncMock(return_value=WebPushDeliveryResult(transient_failures=1)),
+        ),
+        pytest.raises(WebPushTransientError),
+    ):
+        await provider.send_alert(user_cfg, payload)
+
+    with (
+        patch.object(
+            provider,
+            "send_to_subscriptions",
+            new=AsyncMock(return_value=WebPushDeliveryResult(permanent_failures=1)),
+        ),
+        pytest.raises(WebPushPermanentError),
+    ):
+        await provider.send_alert(user_cfg, payload)
+
+
+@pytest.mark.anyio
+async def test_web_push_crypto_validation_and_delivery_edge_cases(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cover VAPID/key validation, route normalization, and permanent-failure classification."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from camply.notifications import web_push as wp
+
+    WebPushConfig = wp.WebPushConfig
+
+    # Missing optional cryptography raises RuntimeError
+    monkeypatch.setattr(wp, "_HAS_CRYPTOGRAPHY", False)
+    with pytest.raises(RuntimeError, match="camply-web"):
+        wp._require_cryptography()
+    monkeypatch.setattr(wp, "_HAS_CRYPTOGRAPHY", True)
+
+    # Base64url & key validation errors
+    with pytest.raises(ValueError, match="must not be empty"):
+        wp.b64url_decode("   ")
+    off_curve = wp.b64url_encode(b"\x04" + b"\x00" * 64)
+    with pytest.raises(ValueError, match="valid P-256 curve point"):
+        wp.validate_p256_public_key(off_curve)
+    with pytest.raises(ValueError, match="exactly 16 bytes"):
+        wp.validate_auth_secret(wp.b64url_encode(b"short"))
+
+    # Non-P256 PEM, wrong scalar length, and zero scalar are rejected
+    p384_pem = (
+        ec.generate_private_key(ec.SECP384R1())
+        .private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        .decode("utf-8")
+    )
+    with pytest.raises(ValueError, match="SECP256R1"):
+        wp.load_vapid_private_key(p384_pem)
+    with pytest.raises(ValueError, match="32-byte"):
+        wp.load_vapid_private_key(wp.b64url_encode(b"\x01" * 16))
+    with pytest.raises(ValueError, match="Invalid P-256 private scalar"):
+        wp.load_vapid_private_key(wp.b64url_encode(b"\x00" * 32))
+
+    # Half-configured env VAPID keys fail; complete env keys bypass DB lookup
+    vapid = generate_vapid_keypair(subject="mailto:ops@camply.rocks")
+    with pytest.raises(ValueError, match="Set both"):
+        wp.resolve_env_vapid_keys(
+            WebPushConfig(public_key=vapid.public_key, private_key=None)
+        )
+    database, _, _ = local_data
+    async with database.get_session() as session:
+        env_resolved = await get_or_create_vapid_keys(
+            session,
+            config=WebPushConfig(
+                public_key=vapid.public_key,
+                private_key=vapid.private_key,
+                subject="mailto:ops@camply.rocks",
+            ),
+        )
+    assert env_resolved.public_key == vapid.public_key
+
+    # Salt length guard, IPv6/port audience, truncation, and route resolution
+    _, p256dh, auth = _make_client_subscription_keys()
+    with pytest.raises(ValueError, match="Salt must be exactly 16 bytes"):
+        wp.encrypt_web_push_payload(b"hello", p256dh=p256dh, auth=auth, salt=b"bad")
+    assert wp._vapid_audience("https://[2001:db8::1]:8443/send") == (
+        "https://[2001:db8::1]:8443"
+    )
+    assert wp._truncate("abcdefghij", 6) == "abcde…"
+
+    base = NotificationDTO(
+        title="Alert",
+        message="Opening",
+        booking_url="/dashboard/scans/rel-1",
+        park_name="Park",
+        campsite_name="Site",
+        start_date=dt.date(2027, 7, 1),
+        end_date=dt.date(2027, 7, 2),
+    )
+    assert resolve_notification_route(base) == "/dashboard/scans/rel-1"
+    abs_dash = base.model_copy(
+        update={
+            "booking_url": "https://camply.rocks/dashboard/scans/abs-2?tab=grid#results"
+        }
+    )
+    assert (
+        resolve_notification_route(abs_dash)
+        == "/dashboard/scans/abs-2?tab=grid#results"
+    )
+
+    # Invalid subscription key material and 400 upstream rejection count as permanent failures
+    bad_sub = WebPushTarget(
+        id=uuid.uuid4(),
+        endpoint="https://push.example.test/bad-key",
+        p256dh="not-valid-key",
+        auth=auth,
+    )
+    rejected_sub = WebPushTarget(
+        id=uuid.uuid4(),
+        endpoint="https://push.example.test/bad-req",
+        p256dh=p256dh,
+        auth=auth,
+    )
+    client = AsyncMock()
+    client.post.return_value = httpx2.Response(
+        400, request=httpx2.Request("POST", "https://push.example.test/bad-req")
+    )
+    delivery = await WebPushProvider(client).send_to_subscriptions(
+        [bad_sub, rejected_sub], vapid, base
+    )
+    assert delivery.permanent_failures == 2
+    assert not delivery.accepted
+    assert not delivery.should_retry
