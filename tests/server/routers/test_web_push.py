@@ -323,3 +323,69 @@ def test_access_request_notifies_web_push_admins(test_client: TestClient) -> Non
     ]
     assert len(matching_calls) == 1
     assert matching_calls[0].kwargs["payload"].metadata["route"] == "/admin/invitations"
+
+
+def test_web_push_device_label_fallbacks_and_concurrent_integrity_recovery(
+    test_client: TestClient,
+) -> None:
+    """Fallback device labels handle empty/unknown UAs and concurrent endpoint inserts recover cleanly."""
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from camply.server.routers.me import _derive_device_label
+
+    assert _derive_device_label(None) == "Browser"
+    assert _derive_device_label("") == "Browser"
+    assert _derive_device_label("CustomAgent/1.0") == "Browser"
+
+    _clear_web_push_tables()
+    p256dh_1, auth_1 = _synthetic_keys()
+    p256dh_2, auth_2 = _synthetic_keys()
+    endpoint = f"https://push.example.test/race/{uuid.uuid4().hex}"
+
+    # Seed the subscription first so the row already exists when the race fallback queries it
+    created = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={"endpoint": endpoint, "p256dh": p256dh_1, "auth": auth_1},
+    )
+    assert created.status_code == 201
+    existing_id = created.json()["id"]
+
+    # Simulate a concurrent insert race: first scalar lookup returns None, first commit raises IntegrityError
+    original_scalar = AsyncSession.scalar
+    original_commit = AsyncSession.commit
+    scalar_calls = 0
+    commit_calls = 0
+
+    async def _racing_scalar(
+        self: AsyncSession, *args: object, **kwargs: object
+    ) -> object:
+        nonlocal scalar_calls
+        scalar_calls += 1
+        if scalar_calls == 1:
+            return None
+        return await original_scalar(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    async def _racing_commit(self: AsyncSession) -> None:
+        nonlocal commit_calls
+        commit_calls += 1
+        if commit_calls == 1:
+            raise IntegrityError("INSERT", {}, Exception("unique endpoint"))
+        await original_commit(self)
+
+    with (
+        patch.object(AsyncSession, "scalar", _racing_scalar),
+        patch.object(AsyncSession, "commit", _racing_commit),
+    ):
+        raced = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": endpoint,
+                "p256dh": p256dh_2,
+                "auth": auth_2,
+                "device_label": "Recovered Device",
+            },
+        )
+    assert raced.status_code == 201
+    assert raced.json()["id"] == existing_id
+    assert raced.json()["device_label"] == "Recovered Device"

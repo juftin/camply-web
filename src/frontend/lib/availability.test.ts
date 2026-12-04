@@ -401,4 +401,105 @@ describe("buildGridWindow & formatting", () => {
       formatDateSelectionSummary({ start: "2027-07-02", end: "2027-07-04" }),
     ).toContain("2 nights");
   });
+
+  it("shifts, clamps, and compares months cleanly across year boundaries and inverted bounds", async () => {
+    const { clampMonth, compareMonths, shiftMonth } =
+      await import("./availability");
+    expect(shiftMonth({ year: 2027, month: 11 }, 1)).toEqual({
+      year: 2028,
+      month: 0,
+    });
+    expect(shiftMonth({ year: 2027, month: 0 }, -1)).toEqual({
+      year: 2026,
+      month: 11,
+    });
+    const min = { year: 2027, month: 5 };
+    const max = { year: 2027, month: 8 };
+    expect(clampMonth({ year: 2027, month: 2 }, min, max)).toEqual(min);
+    expect(clampMonth({ year: 2027, month: 10 }, min, max)).toEqual(max);
+    expect(clampMonth({ year: 2027, month: 6 }, min, max)).toEqual({
+      year: 2027,
+      month: 6,
+    });
+    expect(compareMonths({ year: 2026, month: 11 }, min)).toBeLessThan(0);
+    expect(getCalendarMonthBounds("2027-09-10", "2027-06-01")).toEqual({
+      min: { year: 2027, month: 8 },
+      max: { year: 2027, month: 8 },
+    });
+  });
+
+  it("applies deterministic tie-breakers across all sort modes and multi-campground names", () => {
+    const sites = normalizeFoundSites(
+      [
+        makeResult({
+          campground_id: "cg-b",
+          campground_name: "Upper Pines",
+          campsite_id: "20",
+          campsite_name: "Site A",
+          available_dates: ["2027-07-02", "2027-07-03"],
+        }),
+        makeResult({
+          campground_id: "cg-a",
+          campground_name: "Lower Pines",
+          campsite_id: "10",
+          campsite_name: "Site A",
+          available_dates: ["2027-07-02", "2027-07-03"],
+        }),
+        makeResult({
+          campground_id: "cg-a",
+          campground_name: "Lower Pines",
+          campsite_id: "5",
+          campsite_name: "Site A",
+          available_dates: ["2027-07-02", "2027-07-03"],
+        }),
+      ],
+      2,
+    );
+
+    const byLongest = filterAndSortSites(sites, "", null, "longest", true);
+    expect(byLongest.map((e) => e.site.campsiteId)).toEqual(["5", "10", "20"]);
+
+    const byMostNights = filterAndSortSites(
+      sites,
+      "",
+      null,
+      "most_nights",
+      true,
+    );
+    expect(byMostNights.map((e) => e.site.campsiteId)).toEqual([
+      "5",
+      "10",
+      "20",
+    ]);
+
+    const bySoonest = filterAndSortSites(sites, "", null, "soonest", false);
+    expect(bySoonest.map((e) => e.site.campsiteId)).toEqual(["5", "10", "20"]);
+
+    // applyCalendarDayClick handles out-of-window clicks cleanly without mutating selection
+    expect(
+      applyCalendarDayClick(
+        { start: "2027-07-05", end: null },
+        "2027-07-02",
+        "2027-07-01",
+        "2027-07-10",
+      ),
+    ).toEqual({ start: "2027-07-02", end: "2027-07-05" });
+    expect(
+      applyCalendarDayClick(
+        { start: "2027-07-05", end: null },
+        "2027-06-29",
+        "2027-07-01",
+        "2027-07-10",
+      ),
+    ).toEqual({ start: "2027-07-05", end: null });
+    expect(
+      applyCalendarDayClick(
+        { start: "2027-07-02", end: "2027-07-05" },
+        "2027-07-12",
+        "2027-07-01",
+        "2027-07-10",
+      ),
+    ).toEqual({ start: "2027-07-02", end: "2027-07-05" });
+    expect(stayMatchesSelection(sites[0].stays[0], null)).toBe(true);
+  });
 });

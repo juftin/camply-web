@@ -208,6 +208,14 @@ asyncio_default_fixture_loop_scope = "function"
 # Alembic migration scripts are historical DDL verified by dedicated migration test suites.
 omit = ["src/camply/db/migrations/*"]
 
+[tool.coverage.report]
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "if __name__ == .__main__.:",
+  "@overload",
+  "raise NotImplementedError"
+]
+
 [tool.importlinter]
 root_package = "camply"
 include_external_packages = true

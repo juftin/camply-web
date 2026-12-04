@@ -8,6 +8,7 @@ import {
   detectDeviceLabel,
   detectWebPushEnvironment,
   getCurrentPushSubscription,
+  getNotificationPermissionState,
   getWebPushSupportState,
   hasPwaInstallPrompt,
   initPwaInstallCapture,
@@ -79,7 +80,52 @@ describe("web-push helpers", () => {
         "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
       ),
     ).toBe("Firefox on Linux");
+    expect(
+      detectDeviceLabel(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Edg/131.0",
+      ),
+    ).toBe("Edge on Windows");
+    expect(
+      detectDeviceLabel(
+        "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Safari/604.1",
+      ),
+    ).toBe("Safari on iPad");
+    expect(
+      detectWebPushEnvironment(
+        "Mozilla/5.0 (Linux; Android 14) Gecko/131.0 Firefox/131.0",
+        5,
+        true,
+      ),
+    ).toEqual({
+      browser: "firefox",
+      platform: "android",
+      deviceLabel: "Firefox on Android",
+      isStandalone: true,
+    });
+    expect(
+      detectWebPushEnvironment(
+        "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Edg/131.0",
+        0,
+        false,
+      ),
+    ).toEqual({
+      browser: "edge",
+      platform: "windows",
+      deviceLabel: "Edge on Windows",
+      isStandalone: false,
+    });
     expect(detectDeviceLabel("")).toBe("Browser");
+  });
+
+  it("detects iOS navigator.standalone display mode", () => {
+    const nav = navigator as Navigator & { standalone?: boolean };
+    const originalStandalone = nav.standalone;
+    try {
+      nav.standalone = true;
+      expect(isStandaloneDisplayMode()).toBe(true);
+    } finally {
+      nav.standalone = originalStandalone;
+    }
   });
 
   it("reports ios_needs_install on non-standalone iOS Safari", () => {
@@ -167,6 +213,14 @@ describe("web-push helpers", () => {
     const outcome = await triggerPwaInstallPrompt();
     expect(outcome).toBe("accepted");
     expect(prompt).toHaveBeenCalledOnce();
+    expect(hasPwaInstallPrompt()).toBe(false);
+
+    // appinstalled clears any newly captured deferred prompt
+    window.dispatchEvent(
+      new Event("beforeinstallprompt", { cancelable: true }),
+    );
+    expect(hasPwaInstallPrompt()).toBe(true);
+    window.dispatchEvent(new Event("appinstalled"));
     expect(hasPwaInstallPrompt()).toBe(false);
 
     unsub();
@@ -349,6 +403,60 @@ describe("web-push helpers", () => {
       expect(await registerWebPushServiceWorker()).toBeNull();
       getRegistration.mockRejectedValueOnce(new Error("blocked"));
       expect(await getCurrentPushSubscription()).toBeNull();
+
+      // Denied permission reflects in getWebPushSupportState and getNotificationPermissionState
+      expect(getWebPushSupportState()).toBe("denied");
+      expect(getNotificationPermissionState()).toBe("denied");
+
+      // Service worker registration without pushManager throws descriptive error
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: { permission: "granted", requestPermission },
+      });
+      register.mockResolvedValueOnce({});
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: {
+          register,
+          getRegistration: vi.fn().mockResolvedValue({}),
+          ready: Promise.resolve({}),
+        },
+      });
+      expect(await getCurrentPushSubscription()).toBeNull();
+      await expect(subscribeCurrentBrowser(vapidKey)).rejects.toThrow(
+        /Could not initialize the notification service worker/i,
+      );
+
+      // Missing applicationServerKey or different key length triggers resubscribe
+      const shortKeyBytes = new Uint8Array([1, 2]);
+      const noKeySub = makeSub("https://push.example/nokey", null);
+      const shortKeySub = makeSub(
+        "https://push.example/short",
+        shortKeyBytes.buffer,
+      );
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: {
+          register: vi.fn().mockResolvedValue(registration),
+          getRegistration,
+          ready: Promise.resolve(registration),
+        },
+      });
+      getSubscription.mockResolvedValueOnce(noKeySub);
+      subscribe.mockResolvedValueOnce(freshSub);
+      await subscribeCurrentBrowser(vapidKey);
+      expect(noKeySub.unsubscribe).toHaveBeenCalledOnce();
+
+      getSubscription.mockResolvedValueOnce(shortKeySub);
+      subscribe.mockResolvedValueOnce(freshSub);
+      await subscribeCurrentBrowser(vapidKey);
+      expect(shortKeySub.unsubscribe).toHaveBeenCalledOnce();
+
+      // Missing PushManager throws unsupported error
+      delete (window as { PushManager?: unknown }).PushManager;
+      await expect(subscribeCurrentBrowser(vapidKey)).rejects.toThrow(
+        /does not support Web Push/i,
+      );
     } finally {
       if (originalSW) {
         Object.defineProperty(navigator, "serviceWorker", originalSW);

@@ -738,4 +738,115 @@ describe("Token acquisition classification and bounded 401 renewal", () => {
     ).toBe(true);
     expect(api.shouldRetryProtectedQuery(0, new Error("generic"))).toBe(true);
   });
+
+  it("classifies auth_failure descriptions, formats all getApiErrorMessage shapes, and handles null 401 refresh tokens", async () => {
+    vi.resetModules();
+    const api = await import("@/lib/api");
+
+    // classifyTokenAcquisitionError branches
+    expect(
+      api.classifyTokenAcquisitionError({ error: "invalid_scope" }),
+    ).toMatchObject({
+      kind: "auth_failure",
+      message: "Authentication permissions could not be verified.",
+    });
+    expect(
+      api.classifyTokenAcquisitionError({
+        error: "unknown_code",
+        error_description: "Custom IdP message",
+      }),
+    ).toMatchObject({ kind: "auth_failure", message: "Custom IdP message" });
+    expect(
+      api.classifyTokenAcquisitionError("plain failure string"),
+    ).toMatchObject({ kind: "auth_failure", message: "plain failure string" });
+    expect(api.classifyTokenAcquisitionError(new Error("boom"))).toMatchObject({
+      kind: "auth_failure",
+      message: "boom",
+    });
+
+    // getApiErrorMessage branches
+    expect(
+      api.getApiErrorMessage(
+        makeAxiosHttpError(400, "POST", { detail: "Bad input" }),
+      ),
+    ).toBe("Bad input");
+    expect(api.getApiErrorMessage(makeAxiosHttpError(401, "GET", {}))).toMatch(
+      /session has expired/i,
+    );
+    expect(api.getApiErrorMessage(new AxiosError("Network Error"))).toBe(
+      "Network Error",
+    );
+    expect(api.getApiErrorMessage(new Error("Plain error"))).toBe(
+      "Plain error",
+    );
+    expect(api.getApiErrorMessage({ unexpected: true })).toBe(
+      "An unexpected error occurred",
+    );
+
+    // 401 refresh returning null notifies onSessionExpired and rejects with expired error
+    const onSessionExpired = vi.fn();
+    const provider = vi.fn().mockResolvedValue(null);
+    api.setApiAuthMode("auth0");
+    api.setAccessTokenProvider(provider, { onSessionExpired });
+    const responseErrorHandler = mockResponseUseFn.mock.calls.at(-1)?.[1];
+    await expect(
+      responseErrorHandler(makeAxiosHttpError(401, "GET")),
+    ).rejects.toMatchObject({ kind: "expired" });
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+
+    // Request interceptor with plain object headers skips token acquisition if already retried with Authorization
+    const requestHandler = mockUseFn.mock.calls.at(-1)?.[0];
+    provider.mockClear();
+    const alreadyRetriedConfig = {
+      method: "GET",
+      _retried: true,
+      headers: { Authorization: "Bearer existing" },
+    };
+    const out = await requestHandler(alreadyRetriedConfig);
+    expect(out.headers.Authorization).toBe("Bearer existing");
+    expect(provider).not.toHaveBeenCalled();
+
+    // Remaining API endpoint wrappers forward paths and payloads accurately
+    mockGet.mockResolvedValue({ data: { ok: true } });
+    mockPost.mockResolvedValue({ data: { ok: true } });
+    mockPatch.mockResolvedValue({ data: { ok: true } });
+    mockDelete.mockResolvedValue({ data: {} });
+
+    await api.fetchAuthConfig();
+    await api.listProviders();
+    await api.updateMe({ notification_provider: "pushover" });
+    await api.createScan({
+      provider_id: 1,
+      campground_id: "cg-1",
+      start_date: "2027-07-01",
+      end_date: "2027-07-03",
+    });
+    await api.getScan("scan-1");
+    await api.updateScan("scan-1", { is_active: false });
+    await api.deleteScan("scan-1");
+    await api.listAdminUsers({ search: "a" });
+    await api.getAdminUser("u-1");
+    await api.createAdminUser({
+      email: "new@example.test",
+      password: "synthetic-password-123",
+      is_admin: false,
+      must_change_password: false,
+      is_invited: true,
+      scanning_enabled: true,
+    });
+    await api.updateAdminUser("u-1", { is_admin: true });
+    await api.listAdminScans({ is_active: true });
+    await api.getAdminScan("scan-1");
+    await api.updateAdminScan("scan-1", { is_active: false });
+    await api.listAdminAudit({ limit: 10 });
+    await api.getAdminOperations();
+    await api.listAdminOperationsTasks({ outcome: "error" });
+
+    expect(mockGet).toHaveBeenCalledWith("/auth-config");
+    expect(mockGet).toHaveBeenCalledWith("/providers");
+    expect(mockDelete).toHaveBeenCalledWith("/scans/scan-1");
+    expect(mockPatch).toHaveBeenCalledWith("/admin/users/u-1", {
+      is_admin: true,
+    });
+  });
 });

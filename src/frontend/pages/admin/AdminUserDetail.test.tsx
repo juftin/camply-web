@@ -418,10 +418,129 @@ describe("AdminUserDetail Permissions", () => {
   });
 
   it("renders error fallback when the requested user cannot be loaded", async () => {
-    vi.mocked(api.getAdminUser).mockRejectedValue(new Error("User not found"));
-    setup("missing-user");
+    const notFoundErr = new AxiosError(
+      "Not Found",
+      "ERR_BAD_REQUEST",
+      undefined,
+      undefined,
+      {
+        status: 404,
+        data: { detail: "User not found" },
+        statusText: "Not Found",
+        headers: {},
+        config: {} as never,
+      },
+    );
+    vi.mocked(api.getAdminUser)
+      .mockRejectedValueOnce(notFoundErr)
+      .mockResolvedValueOnce(otherUser);
+    const user = setup("missing-user");
+    await waitFor(() => expect(api.getAdminUser).toHaveBeenCalledTimes(1));
     expect(
       await screen.findByText(/User not found or error loading user/i),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByRole("heading", { name: /target_user@example.com/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("handles revoking admin, enabling suspended user, toggling invite access, scan list errors, and resuming a scan", async () => {
+    const scansErr = new AxiosError(
+      "Bad Request",
+      "ERR_BAD_REQUEST",
+      undefined,
+      undefined,
+      {
+        status: 400,
+        data: { detail: "Scans query failed" },
+        statusText: "Bad Request",
+        headers: {},
+        config: {} as never,
+      },
+    );
+    const suspendedAdmin: AdminUserDetailResponse = {
+      ...otherUser,
+      is_admin: true,
+      is_invited: false,
+      scanning_enabled: false,
+      has_pushover_token: true,
+      must_change_password: true,
+      total_scans: 1,
+      active_scans: 0,
+    };
+    vi.mocked(api.getAdminUser).mockResolvedValue(suspendedAdmin);
+    vi.mocked(api.updateAdminUser).mockResolvedValue({
+      ...suspendedAdmin,
+      is_admin: false,
+      is_invited: true,
+      scanning_enabled: true,
+    });
+    vi.mocked(api.updateAdminScan).mockResolvedValue({} as never);
+    vi.mocked(api.listAdminScans)
+      .mockRejectedValueOnce(scansErr)
+      .mockResolvedValue({
+        scans: [
+          {
+            id: "u-scan-paused",
+            user_id: suspendedAdmin.id,
+            user_email: suspendedAdmin.email,
+            target_id: "t-2",
+            provider_id: 2,
+            destination_type: "recreation_area",
+            coverage_mode: "all",
+            campground_id: null,
+            campground_name: null,
+            destination_name: "Yosemite Area",
+            start_date: "2027-07-01",
+            end_date: "2027-07-03",
+            is_active: false,
+            is_eligible: false,
+            user_scanning_enabled: false,
+            last_checked_at: "2027-01-01T12:00:00Z",
+            found_count: 0,
+            created_at: "2026-10-01T00:00:00Z",
+          },
+        ],
+        total: 1,
+      });
+
+    const user = setup(suspendedAdmin.id);
+    expect(
+      await screen.findByText(/Failed to load user scans/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Yosemite Area")).toBeInTheDocument();
+
+    // Paused scan switch is disabled while user's scanning access is suspended
+    expect(
+      screen.getByRole("switch", { name: /Yosemite Area/i }),
+    ).toBeDisabled();
+
+    // Revoke admin, grant invite access, and re-enable scanning
+    await user.click(
+      screen.getByRole("switch", {
+        name: `Administrator privileges for ${suspendedAdmin.email}`,
+      }),
+    );
+    expect(
+      await screen.findByText(/Administrator privileges revoked/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("switch", {
+        name: `Invitation access for ${suspendedAdmin.email}`,
+      }),
+    );
+    expect(
+      await screen.findByText(/Invitation granted to/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("switch", {
+        name: `Scanning access for ${suspendedAdmin.email}`,
+      }),
+    );
+    expect(await screen.findByText(/Scanning enabled/i)).toBeInTheDocument();
   });
 });
