@@ -6,4 +6,6 @@ Use the locked Wrangler CLI through a Taskfile target. Pass Cloudflare credentia
 
 Post the Pages comment from the Pages integration job with a dedicated ID in the existing sticky-comment action. Use the same eligibility check for deployment and comment updates. Read the individual deployment URL from Wrangler's structured output and include the stable branch URL on success. Link to the workflow logs for both successful and failed deploys.
 
+Fetch the general CI status table from the current workflow run's GitHub check suite when replacing the failing Actions jobs query. Keep its job counts, durations, and direct log links scoped to that run.
+
 Verify the workflow with actionlint, cover deployment boundaries in the release regression suite, and run the existing Pages check against real local Wrangler. This follows the constitution's Taskfile and automated verification requirements.

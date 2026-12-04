@@ -443,7 +443,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /ci:\s*\n\s+name: ci\s*\n\s+permissions:\s*\n\s+actions: read\s*\n\s+contents: read\s*\n\s+id-token: write\s*\n\s+pull-requests: write/,
+    /ci:\s*\n\s+name: ci\s*\n\s+permissions:\s*\n\s+actions: read\s*\n\s+checks: read\s*\n\s+contents: read\s*\n\s+id-token: write\s*\n\s+pull-requests: write/,
   );
   assert.match(
     release,
@@ -458,6 +458,7 @@ test("reusable workflow calls grant all required permissions", () => {
     /permissions:\s*\n\s+contents: read\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
   assert.doesNotMatch(ci, /^concurrency:/m);
 });
 
@@ -590,6 +591,7 @@ test("Pages posts and updates a dedicated sticky deployment comment", () => {
     assert.match(comment, /PUBLISH_PAGES_PREVIEW == 'true'/);
     assert.match(comment, /uses: mshick\/add-pr-comment@/);
     assert.match(comment, /message-id: camply-cloudflare-pages/);
+    assert.doesNotMatch(comment, /href="https:\/\/pages\.dev/);
     assert.match(comment, /<table>/);
     assert.match(
       comment,
@@ -609,6 +611,65 @@ test("Pages posts and updates a dedicated sticky deployment comment", () => {
   assert.match(complete, /<a href="\{1\}">\{1\}<\/a>/);
   assert.match(status, /message-id: camply-ci-status/);
   assert.doesNotMatch(status, /Cloudflare Pages/);
+});
+
+test("CI status renders the current workflow's check suite", (t) => {
+  if (spawnSync("jq", ["--version"]).error?.code === "ENOENT") {
+    t.skip("jq is unavailable locally");
+    return;
+  }
+  const action = readFileSync(
+    join(root, ".github/actions/ci-status-comment/action.yaml"),
+    "utf8",
+  );
+  const render = action.match(/^ +run: \|\n([\s\S]*?)\n\n/m)?.[1];
+  assert.ok(render);
+  const directory = mkdtempSync(join(tmpdir(), "camply-ci-comment-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const log = "https://github.com/example/camply/actions/runs/42/job/7";
+  const check = {
+    name: "frontend - test",
+    details_url: log,
+    status: "completed",
+    conclusion: "success",
+    started_at: "2026-01-01T00:00:00Z",
+    completed_at: "2026-01-01T00:01:02Z",
+  };
+  const mock = `gh() {
+    case "$*" in
+      'api repos/example/camply/actions/runs/42 --jq .check_suite_id') printf '101\\n' ;;
+      'api --paginate repos/example/camply/check-suites/101/check-runs?per_page=100') cat ;;
+      *) return 1 ;;
+    esac
+  }`;
+  const result = spawnSync("bash", ["-c", `${mock}\n${render}`], {
+    input: [
+      { check_runs: [check, { ...check, name: "ci - status (start)" }] },
+      {
+        check_runs: [
+          { ...check, name: "backend - test", conclusion: "failure" },
+        ],
+      },
+    ]
+      .map((page) => JSON.stringify(page))
+      .join("\n"),
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      STAGE: "complete",
+      COMMIT_SHA: "0123456789abcdef",
+      GITHUB_REPOSITORY: "example/camply",
+      GITHUB_RUN_ID: "42",
+      RUN_URL: "https://github.com/example/camply/actions/runs/42",
+      RUN_NUMBER: "12",
+      RUNNER_TEMP: directory,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const comment = readFileSync(join(directory, "ci-status-comment.md"), "utf8");
+  assert.match(comment, /1 failed, 1 passed/);
+  assert.ok(comment.includes(`[frontend - test](${log}) | ✅ success | 1m 2s`));
+  assert.doesNotMatch(comment, /ci - status/);
 });
 
 test("distributed Compose retains services, persistent storage, and API relationships", () => {

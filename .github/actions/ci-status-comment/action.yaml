@@ -21,13 +21,15 @@ runs:
         RUN_NUMBER: ${{ github.run_number }}
       run: |
         set -euo pipefail
-        gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
+        check_suite_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .check_suite_id)
+        check_runs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/check-suites/${check_suite_id}/check-runs?per_page=100")
+        printf '%s\n' "$check_runs" \
           | jq -rs \
               --arg stage "$STAGE" \
               --arg sha "${COMMIT_SHA:0:7}" \
               --arg run_url "$RUN_URL" \
               --arg run_num "$RUN_NUMBER" '
-              [.[].jobs[] | select((.name | startswith("ci - status") | not) and .name != "verification")]
+              [.[].check_runs[] | select((.name | startswith("ci - status") | not) and .name != "verification")]
               | sort_by(.name) as $jobs
               | ($jobs | map(select(.conclusion == "success")) | length) as $passed
               | ($jobs | map(select(.conclusion == "failure" or .conclusion == "timed_out")) | length) as $failed
@@ -75,7 +77,7 @@ runs:
                   "| Job | Status | Duration |",
                   "| :--- | :--- | ---: |"
                 ]
-                + ($jobs | map("| [\(.name)](\(.html_url)) | \(icon) \(status_label) | \(fmt_dur) |"))
+                + ($jobs | map("| [\(.name)](\(.details_url // .html_url)) | \(icon) \(status_label) | \(fmt_dur) |"))
                 + [
                   "",
                   "</details>",

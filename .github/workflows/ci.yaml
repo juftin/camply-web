@@ -9,6 +9,7 @@ on:
 
 permissions:
   actions: read
+  checks: read
   contents: read
   id-token: write
   pull-requests: write
@@ -188,7 +189,7 @@ jobs:
         with:
           message-id: camply-cloudflare-pages
           message: |
-            ## Deploying camply with <a href="https://pages.dev"><img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages</a>
+            ## Deploying camply with <img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages
 
             <table>
             <tr><td><strong>Latest commit</strong></td><td><code>${{ steps.pages-preview-details.outputs.short-sha }}</code></td></tr>
@@ -229,7 +230,7 @@ jobs:
         with:
           message-id: camply-cloudflare-pages
           message: |
-            ## Deploying camply with <a href="https://pages.dev"><img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages</a>
+            ## Deploying camply with <img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages
 
             <table>
             <tr><td><strong>Latest commit</strong></td><td><code>${{ steps.pages-preview-details.outputs.short-sha }}</code></td></tr>

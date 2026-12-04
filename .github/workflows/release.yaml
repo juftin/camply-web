@@ -26,6 +26,7 @@ jobs:
     name: ci
     permissions:
       actions: read
+      checks: read
       contents: read
       id-token: write
       pull-requests: write
