@@ -229,7 +229,7 @@ importers:
         version: 8.6.0(react@19.3.1)
       lucide-react:
         specifier: ^1.0.0
-        version: 1.86.0(@types/react@19.3.0)(react@19.3.1)
+        version: 1.87.0(@types/react@19.3.0)(react@19.3.1)
       maplibre-gl:
         specifier: 6.19.0
         version: 6.19.0(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -3690,8 +3690,8 @@ packages:
     resolution: {integrity: sha512-jumlc0BIUrS3qJGgIkWZsyfAM7NCWiBcCDhnd+3NNM5KbBmLTgHVfWBcg6W+rLUsIpzpERPsvwUP7CckAQSOoA==}
     engines: {node: '>=12'}
 
-  lucide-react@1.86.0:
-    resolution: {integrity: sha512-sz3CEWXJFforErVZRHQ6mRG0v7DNHt/mW9eFwb+aURJQN963zxloYr+Qeqr2yQJeKopxVPZHQmAb2esyXG05Fw==}
+  lucide-react@1.87.0:
+    resolution: {integrity: sha512-SknCZh7z3kMrElgPqccejETuS8GQwm69UoISu9XyeyXZIXdVUmrBukvbfAsy81JwrrojoiyZmnYRo/uzABIpFw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -7602,7 +7602,7 @@ snapshots:
 
   lru-cache@7.18.3: {}
 
-  lucide-react@1.86.0(@types/react@19.3.0)(react@19.3.1):
+  lucide-react@1.87.0(@types/react@19.3.0)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
