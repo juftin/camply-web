@@ -719,3 +719,76 @@ def test_deduplication_survives_transient_provider_error(
     assert step == 4
     assert len(sent) == 1
     assert "Provider request failed (RuntimeError); retrying" in result.stderr
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("provider_cls", "expected_id", "cfg"),
+    [
+        (
+            "DiscordProvider",
+            "discord",
+            {"webhook_url": "https://discord.example.test/api/webhooks/1/tok"},
+        ),
+        (
+            "SlackProvider",
+            "slack",
+            {"webhook_url": "https://hooks.slack.example.test/services/T/B/X"},
+        ),
+        (
+            "TelegramProvider",
+            "telegram",
+            {"bot_token": "123456:synthetic-token", "chat_id": "99999"},
+        ),
+        (
+            "WebhookProvider",
+            "webhook",
+            {"url": "https://hooks.example.test/camply"},
+        ),
+    ],
+)
+async def test_notification_providers_send_alert_rejects_non_2xx_and_exposes_id(
+    provider_cls: str,
+    expected_id: str,
+    cfg: dict[str, str],
+) -> None:
+    """Every webhook/chat notification provider exposes provider_id and raises ValueError on rejection."""
+    from unittest.mock import patch
+
+    import httpx2
+
+    from camply.notifications import discord, slack, telegram, webhook
+
+    cls_map = {
+        "DiscordProvider": discord.DiscordProvider,
+        "SlackProvider": slack.SlackProvider,
+        "TelegramProvider": telegram.TelegramProvider,
+        "WebhookProvider": webhook.WebhookProvider,
+    }
+    transport = httpx2.MockTransport(
+        lambda _req: httpx2.Response(
+            status_code=302, headers={"Location": "https://other"}
+        )
+    )
+    async with httpx2.AsyncClient(transport=transport) as client:
+        provider = cls_map[provider_cls](client=client)
+        assert provider.provider_id == expected_id
+        payload = NotificationDTO(
+            title="Site open",
+            message="Site 42 available",
+            booking_url="https://example.test/book",
+            park_name="Yosemite",
+            campsite_name="Site 42",
+            start_date=date(2027, 7, 10),
+            end_date=date(2027, 7, 12),
+        )
+        # Redirects are not followed and raise HTTPStatusError rather than leaking tokens
+        with pytest.raises(httpx2.HTTPStatusError):
+            await provider.send_alert(cfg, payload)
+
+        # Unaccepted delivery raises ValueError
+        with (
+            patch.object(provider, "send_accepted", new=AsyncMock(return_value=False)),
+            pytest.raises(ValueError, match="did not accept"),
+        ):
+            await provider.send_alert(cfg, payload)

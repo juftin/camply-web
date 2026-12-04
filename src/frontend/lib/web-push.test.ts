@@ -7,14 +7,18 @@ import {
   arrayBufferToBase64Url,
   detectDeviceLabel,
   detectWebPushEnvironment,
+  getCurrentPushSubscription,
   getWebPushSupportState,
   hasPwaInstallPrompt,
   initPwaInstallCapture,
   isIosBrowser,
   isStandaloneDisplayMode,
+  registerWebPushServiceWorker,
   resetPwaInstallPromptForTests,
+  subscribeCurrentBrowser,
   subscribePwaInstallPrompt,
   triggerPwaInstallPrompt,
+  unsubscribeCurrentBrowser,
   urlBase64ToUint8Array,
   watchNotificationPermission,
 } from "./web-push";
@@ -201,6 +205,168 @@ describe("web-push helpers", () => {
         configurable: true,
         value: originalPermissions,
       });
+    }
+  });
+
+  it("returns unavailable when triggering PWA install prompt before capture", async () => {
+    resetPwaInstallPromptForTests();
+    expect(await triggerPwaInstallPrompt()).toBe("unavailable");
+  });
+
+  it("handles service worker registration, lookup, subscription lifecycle, VAPID rotation, and unsubscribe", async () => {
+    const originalSW = Object.getOwnPropertyDescriptor(
+      navigator,
+      "serviceWorker",
+    );
+    const originalNotification = globalThis.Notification;
+    const originalPushManager = (window as { PushManager?: unknown })
+      .PushManager;
+    const originalSecure = Object.getOwnPropertyDescriptor(
+      window,
+      "isSecureContext",
+    );
+
+    const vapidBytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const otherVapidBytes = new Uint8Array([9, 9, 9, 9, 9, 9, 9, 9]);
+    const vapidKey = arrayBufferToBase64Url(vapidBytes.buffer);
+    const p256dhBytes = new Uint8Array([10, 20, 30, 40]);
+    const authBytes = new Uint8Array([50, 60, 70, 80]);
+
+    const makeSub = (
+      endpoint: string,
+      serverKey: ArrayBuffer | null,
+      withKeys = true,
+    ) => ({
+      endpoint,
+      options: { applicationServerKey: serverKey },
+      unsubscribe: vi.fn().mockResolvedValue(true),
+      getKey: vi.fn((name: string) => {
+        if (!withKeys) return null;
+        return name === "p256dh" ? p256dhBytes.buffer : authBytes.buffer;
+      }),
+    });
+
+    try {
+      // Insecure context skips service worker registration and reports unsupported
+      Object.defineProperty(window, "isSecureContext", {
+        configurable: true,
+        value: false,
+      });
+      expect(await registerWebPushServiceWorker()).toBeNull();
+      expect(getWebPushSupportState()).toBe("unsupported");
+
+      // Secure context with full Web Push support
+      Object.defineProperty(window, "isSecureContext", {
+        configurable: true,
+        value: true,
+      });
+      const getSubscription = vi.fn().mockResolvedValue(null);
+      const subscribe = vi.fn();
+      const registration = {
+        pushManager: { getSubscription, subscribe },
+      };
+      const register = vi.fn().mockResolvedValue(registration);
+      const getRegistration = vi.fn().mockResolvedValue(registration);
+
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: {
+          register,
+          getRegistration,
+          ready: Promise.resolve(registration),
+        },
+      });
+      (window as { PushManager?: unknown }).PushManager = function () {};
+      const requestPermission = vi.fn().mockResolvedValue("granted");
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: { permission: "default", requestPermission },
+      });
+
+      expect(getWebPushSupportState()).toBe("supported");
+      expect(await registerWebPushServiceWorker()).toBe(registration);
+      expect(await getCurrentPushSubscription()).toBeNull();
+
+      // Re-subscribes when existing subscription has a mismatched VAPID key
+      const staleSub = makeSub(
+        "https://push.example/old",
+        otherVapidBytes.buffer,
+      );
+      const freshSub = makeSub("https://push.example/new", vapidBytes.buffer);
+      getSubscription.mockResolvedValueOnce(staleSub);
+      subscribe.mockResolvedValueOnce(freshSub);
+
+      const created = await subscribeCurrentBrowser(vapidKey);
+      expect(requestPermission).toHaveBeenCalledOnce();
+      expect(staleSub.unsubscribe).toHaveBeenCalledOnce();
+      expect(subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ userVisibleOnly: true }),
+      );
+      expect(created).toEqual({
+        endpoint: "https://push.example/new",
+        p256dh: arrayBufferToBase64Url(p256dhBytes.buffer),
+        auth: arrayBufferToBase64Url(authBytes.buffer),
+        device_label: expect.any(String),
+      });
+
+      // Reuses existing subscription when VAPID key matches
+      subscribe.mockClear();
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: { permission: "granted", requestPermission },
+      });
+      getSubscription.mockResolvedValueOnce(freshSub);
+      const reused = await subscribeCurrentBrowser(vapidKey);
+      expect(reused.endpoint).toBe("https://push.example/new");
+      expect(subscribe).not.toHaveBeenCalled();
+
+      // Throws when browser omits encryption keys
+      getSubscription.mockResolvedValueOnce(
+        makeSub("https://push.example/nokeys", vapidBytes.buffer, false),
+      );
+      await expect(subscribeCurrentBrowser(vapidKey)).rejects.toThrow(
+        /encryption keys/i,
+      );
+
+      // Throws when permission is denied
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: { permission: "denied", requestPermission },
+      });
+      await expect(subscribeCurrentBrowser(vapidKey)).rejects.toThrow(
+        /permission was denied/i,
+      );
+
+      // Unsubscribes current browser and tolerates local unsubscribe failures
+      const failingSub = makeSub("https://push.example/err", vapidBytes.buffer);
+      failingSub.unsubscribe.mockRejectedValueOnce(new Error("sw error"));
+      getSubscription.mockResolvedValueOnce(failingSub);
+      await expect(unsubscribeCurrentBrowser()).resolves.toBeUndefined();
+      expect(failingSub.unsubscribe).toHaveBeenCalledOnce();
+
+      // Registration errors return null cleanly
+      register.mockRejectedValueOnce(new Error("blocked"));
+      expect(await registerWebPushServiceWorker()).toBeNull();
+      getRegistration.mockRejectedValueOnce(new Error("blocked"));
+      expect(await getCurrentPushSubscription()).toBeNull();
+    } finally {
+      if (originalSW) {
+        Object.defineProperty(navigator, "serviceWorker", originalSW);
+      } else {
+        delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+      }
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: originalNotification,
+      });
+      if (originalPushManager === undefined) {
+        delete (window as { PushManager?: unknown }).PushManager;
+      } else {
+        (window as { PushManager?: unknown }).PushManager = originalPushManager;
+      }
+      if (originalSecure) {
+        Object.defineProperty(window, "isSecureContext", originalSecure);
+      }
     }
   });
 });

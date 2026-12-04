@@ -394,3 +394,96 @@ async def test_current_subscription_eligibility(
     result = await deliver_next(database, send=send, invite_only=True)
     assert result is not None and result["outcome"] == "skipped"
     send.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_outbox_marks_corrupt_payload_as_permanent_failure(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+) -> None:
+    """Corrupted stored outbox JSON fails permanently as invalid_payload instead of retrying forever."""
+    import uuid
+
+    database, target, scan = local_data
+    now = dt.datetime.now(dt.timezone.utc)
+    async with database.get_session() as session:
+        session.add(
+            NotificationOutbox(
+                detection_id=uuid.uuid4(),
+                user_id=scan.user_id,
+                scan_id=scan.id,
+                target_id=target.id,
+                delivery_key="corrupt-payload-key",
+                channel="pushover",
+                payload={"broken": True},
+                status="pending",
+                next_attempt_at=now - dt.timedelta(seconds=1),
+                created_at=now,
+            )
+        )
+        await session.commit()
+
+    send = AsyncMock(return_value=True)
+    result = await deliver_next(database, send=send)
+    assert result is not None
+    assert result["outcome"] == "failure"
+    assert result["reason"] == "invalid_payload"
+    send.assert_not_awaited()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("effect", "expected"),
+    [
+        (TimeoutError(), ("retry", "transport_error")),
+        (RuntimeError("crypto error"), ("failure", "delivery_error")),
+        (
+            "transient",
+            ("retry", "upstream_transient"),
+        ),
+        (
+            "permanent",
+            ("failure", "upstream_rejected"),
+        ),
+    ],
+)
+async def test_deliver_outbox_payload_web_push_error_classification(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    effect: object,
+    expected: tuple[str, str],
+) -> None:
+    """Web Push outbox delivery maps timeout, exception, transient, and permanent outcomes accurately."""
+    from unittest.mock import patch
+
+    from camply.notifications.base import NotificationDTO
+    from camply.notifications.web_push import WebPushDeliveryResult
+    from camply.worker import outbox as outbox_mod
+
+    database, _target, scan = local_data
+    dto = NotificationDTO(
+        title="Alert",
+        message="Site open",
+        booking_url="https://example.test/book",
+        park_name="Park",
+        campsite_name="Site 1",
+        start_date=dt.date(2027, 7, 1),
+        end_date=dt.date(2027, 7, 2),
+    )
+
+    if effect == "transient":
+        mock_send = AsyncMock(return_value=WebPushDeliveryResult(transient_failures=1))
+    elif effect == "permanent":
+        mock_send = AsyncMock(return_value=WebPushDeliveryResult(permanent_failures=1))
+    else:
+        mock_send = AsyncMock(side_effect=effect)
+
+    with patch.object(outbox_mod.WebPushProvider, "send_to_subscriptions", mock_send):
+        outcome = await outbox_mod._deliver_outbox_payload(
+            database,
+            channel="web_push",
+            config={"targets": [], "vapid_keys": MagicMock()},
+            token=str(scan.user_id),
+            payload=dto,
+            scan_id=scan.id,
+            send=AsyncMock(return_value=True),
+        )
+    assert outcome == expected

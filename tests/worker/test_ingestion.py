@@ -131,3 +131,51 @@ async def test_populate_provider_with_missing_optional_enrichment_retains_catalo
     provider.populate_database.assert_awaited_once()
     provider.enrich_metadata.assert_awaited_once()
     provider.async_client.aclose.assert_awaited_once()
+
+
+def test_populate_provider_database_unknown_success_and_retry() -> None:
+    """populate_provider_database handles unknown IDs, returns async results, and retries on failure."""
+    from unittest.mock import AsyncMock, patch
+
+    import pytest
+
+    from camply.worker.tasks import ingestion
+
+    # Unknown provider returns structured error without retry
+    unknown = ingestion.populate_provider_database.run(99999)
+    assert unknown == {
+        "status": "error",
+        "provider_id": 99999,
+        "reason": "unknown_provider",
+    }
+
+    # Known provider delegates to _populate_provider_async
+    with patch.object(
+        ingestion,
+        "_populate_provider_async",
+        new=AsyncMock(return_value={"status": "success", "provider_id": 1}),
+    ) as mock_pop:
+        ok = ingestion.populate_provider_database.run(1)
+    assert ok == {"status": "success", "provider_id": 1}
+    mock_pop.assert_awaited_once()
+
+    # Failure invokes Celery self.retry(exc=exc)
+    class _RetryCalled(Exception):
+        pass
+
+    with (
+        patch.object(
+            ingestion,
+            "_populate_provider_async",
+            new=AsyncMock(side_effect=RuntimeError("catalog download failed")),
+        ),
+        patch.object(
+            ingestion.populate_provider_database,
+            "retry",
+            side_effect=_RetryCalled("retrying"),
+        ) as mock_retry,
+    ):
+        with pytest.raises(_RetryCalled):
+            ingestion.populate_provider_database.run(1)
+    assert mock_retry.call_count == 1
+    assert isinstance(mock_retry.call_args.kwargs["exc"], RuntimeError)

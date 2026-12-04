@@ -591,4 +591,151 @@ describe("Token acquisition classification and bounded 401 renewal", () => {
       ),
     ).toBe("IdP down");
   });
+
+  it("extracts server detail or falls back cleanly when sendTestNotification fails", async () => {
+    const api = await import("@/lib/api");
+
+    mockPost.mockResolvedValueOnce({ data: { status: "ok", message: "Sent" } });
+    expect(
+      await api.sendTestNotification({ notification_provider: "ntfy" }),
+    ).toEqual({ status: "ok", message: "Sent" });
+    expect(mockPost).toHaveBeenCalledWith(
+      "/me/notifications/test",
+      { notification_provider: "ntfy" },
+      { timeout: 30000 },
+    );
+
+    mockPost.mockRejectedValueOnce(
+      makeAxiosHttpError(400, "POST", { detail: "Invalid Pushover key" }),
+    );
+    await expect(
+      api.sendTestNotification({ pushover_token: "bad" }),
+    ).rejects.toThrow("Invalid Pushover key");
+
+    mockPost.mockRejectedValueOnce(new Error("timeout"));
+    await expect(
+      api.sendTestNotification({ pushover_token: "bad" }),
+    ).rejects.toThrow(/Could not send the test notification/i);
+  });
+
+  it("serializes explore filters, map search, monitoring campgrounds, sessions, web push, and admin calls", async () => {
+    const api = await import("@/lib/api");
+    mockGet.mockResolvedValue({ data: { ok: true } });
+    mockPost.mockResolvedValue({ data: { ok: true } });
+    mockPatch.mockResolvedValue({ data: { ok: true } });
+    mockDelete.mockResolvedValue({ data: {} });
+
+    const params = api.exploreQueryParams({
+      query: "  pines ",
+      providerId: 1,
+      entityType: "Campground",
+      state: "CA",
+      hasElectric: true,
+      petsAllowed: false,
+      adaAccessible: true,
+      minRvLength: 30,
+      lat: 37.7,
+      lng: -119.5,
+      radiusMiles: 50,
+    });
+    expect(params).toEqual({
+      q: "pines",
+      provider_id: 1,
+      entity_type: "Campground",
+      state: "CA",
+      has_electric: true,
+      pets_allowed: false,
+      ada_accessible: true,
+      min_rv_length: 30,
+      lat: 37.7,
+      lng: -119.5,
+      radius_miles: 50,
+    });
+
+    await api.searchMap(
+      { query: "pines" },
+      { west: -120, south: 37, east: -119, north: 38 },
+      9,
+    );
+    expect(mockGet).toHaveBeenCalledWith("/search/map", {
+      params: {
+        q: "pines",
+        west: -120,
+        south: 37,
+        east: -119,
+        north: 38,
+        zoom: 9,
+      },
+      signal: undefined,
+    });
+
+    await api.getMonitoringCampgrounds(1, "area/with space", {
+      query: "lake",
+      limit: 20,
+      offset: 10,
+    });
+    expect(mockGet).toHaveBeenCalledWith(
+      "/rec-area/1/area%2Fwith%20space/monitoring-campgrounds",
+      { params: { query: "lake", limit: 20, offset: 10 } },
+    );
+
+    await api.listMySessions();
+    await api.revokeMySession("sess-1");
+    await api.getWebPushConfig();
+    await api.listWebPushSubscriptions();
+    await api.registerWebPushSubscription({
+      endpoint: "https://push.example/1",
+      p256dh: "k1",
+      auth: "a1",
+      device_label: "Chrome",
+    });
+    await api.deleteWebPushSubscription("sub-1");
+    await api.submitAccessRequest({ email: "user@example.test", name: "Test" });
+    await api.logoutSession();
+    await api.changePassword({
+      current_password: "old",
+      new_password: "new-password-123",
+    });
+    await api.listAdminAccessRequests({ status: "pending" });
+    await api.updateAdminAccessRequest("req-1", { status: "approved" });
+    await api.getAdminTarget("target-1", { limit: 10, offset: 0 });
+    await api.getAdminOperationsTask("task-9");
+    await api.syncAdminProviders();
+    await api.getAdminTrends({ group: "worker", range: "7d" });
+
+    expect(mockDelete).toHaveBeenCalledWith("/me/sessions/sess-1");
+    expect(mockDelete).toHaveBeenCalledWith("/me/web-push/subscriptions/sub-1");
+    expect(mockPost).toHaveBeenCalledWith("/admin/operations/sync-providers");
+  });
+
+  it("guards protected queries from retrying 401/403/409 or expired/auth_failure errors", async () => {
+    const api = await import("@/lib/api");
+
+    expect(api.shouldRetryProtectedQuery(1, new Error("network"))).toBe(false);
+    expect(
+      api.shouldRetryProtectedQuery(
+        0,
+        new api.TokenAcquisitionError("outage", "down"),
+      ),
+    ).toBe(true);
+    expect(
+      api.shouldRetryProtectedQuery(
+        0,
+        new api.TokenAcquisitionError("expired", "expired"),
+      ),
+    ).toBe(false);
+    expect(
+      api.shouldRetryProtectedQuery(0, makeAxiosHttpError(401, "GET")),
+    ).toBe(false);
+    expect(
+      api.shouldRetryProtectedQuery(0, makeAxiosHttpError(403, "GET")),
+    ).toBe(false);
+    expect(
+      api.shouldRetryProtectedQuery(0, makeAxiosHttpError(409, "GET")),
+    ).toBe(false);
+    expect(
+      api.shouldRetryProtectedQuery(0, makeAxiosHttpError(503, "GET")),
+    ).toBe(true);
+    expect(api.shouldRetryProtectedQuery(0, new Error("generic"))).toBe(true);
+  });
 });

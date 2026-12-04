@@ -204,6 +204,10 @@ testpaths = ["tests"]
 addopts = "--import-mode=importlib"
 asyncio_default_fixture_loop_scope = "function"
 
+[tool.coverage.run]
+# Alembic migration scripts are historical DDL verified by dedicated migration test suites.
+omit = ["src/camply/db/migrations/*"]
+
 [tool.importlinter]
 root_package = "camply"
 include_external_packages = true

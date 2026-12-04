@@ -17,6 +17,7 @@ vi.mock("@/lib/api", async (original) => ({
   getAdminUser: vi.fn(),
   updateAdminUser: vi.fn(),
   listAdminScans: vi.fn(),
+  updateAdminScan: vi.fn(),
   getMe: vi.fn(),
 }));
 
@@ -348,5 +349,79 @@ describe("AdminUserDetail Permissions", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You cannot revoke the invitation of your own or the bootstrap administrator account.",
     );
+  });
+
+  it("toggles user scanning access and individual scan active state, surfacing errors cleanly", async () => {
+    vi.mocked(api.updateAdminUser)
+      .mockResolvedValueOnce({ ...otherUser, scanning_enabled: false })
+      .mockRejectedValueOnce(new Error("Scanning toggle failed"));
+    vi.mocked(api.listAdminScans).mockResolvedValue({
+      scans: [
+        {
+          id: "u-scan-1",
+          user_id: otherUser.id,
+          user_email: otherUser.email,
+          target_id: "t-1",
+          provider_id: 1,
+          campground_id: "cg-1",
+          campground_name: "Upper Pines",
+          start_date: "2027-07-01",
+          end_date: "2027-07-03",
+          is_active: true,
+          is_eligible: true,
+          user_scanning_enabled: true,
+          last_checked_at: null,
+          found_count: 1,
+          created_at: "2026-10-01T00:00:00Z",
+        },
+      ],
+      total: 1,
+    });
+    vi.mocked(api.updateAdminScan)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error("Scan pause failed"));
+
+    const user = setup();
+    const scanningSwitch = await screen.findByRole("switch", {
+      name: `Scanning access for ${otherUser.email}`,
+    });
+    await user.click(scanningSwitch);
+    await waitFor(() => {
+      expect(api.updateAdminUser).toHaveBeenCalledWith(otherUser.id, {
+        scanning_enabled: false,
+      });
+    });
+    expect(await screen.findByText(/Scanning suspended/i)).toBeInTheDocument();
+
+    // Error on scanning toggle surfaces alert
+    await user.click(scanningSwitch);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Scanning toggle failed",
+    );
+
+    // Toggle individual scan from user detail page (success then error)
+    const scanSwitch = screen.getByRole("switch", {
+      name: /Upper Pines/i,
+    });
+    await user.click(scanSwitch);
+    await waitFor(() => {
+      expect(api.updateAdminScan).toHaveBeenCalledWith("u-scan-1", {
+        is_active: false,
+      });
+    });
+    expect(await screen.findByText("Scan paused.")).toBeInTheDocument();
+
+    await user.click(scanSwitch);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Scan pause failed",
+    );
+  });
+
+  it("renders error fallback when the requested user cannot be loaded", async () => {
+    vi.mocked(api.getAdminUser).mockRejectedValue(new Error("User not found"));
+    setup("missing-user");
+    expect(
+      await screen.findByText(/User not found or error loading user/i),
+    ).toBeInTheDocument();
   });
 });

@@ -571,3 +571,59 @@ def test_celery_web_push_task_retries_transient_only(
         )
     assert result == {"status": "error", "reason": "web_push_rejected"}
     mock_self.retry.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_web_push_provider_send_alert_and_empty_subscriptions() -> None:
+    """WebPushProvider.send_alert distinguishes accepted, transient, and permanent outcomes."""
+    from camply.notifications.web_push import (
+        WebPushDeliveryResult,
+        WebPushPermanentError,
+    )
+
+    provider = WebPushProvider()
+    assert provider.provider_id == "web_push"
+
+    vapid = generate_vapid_keypair(subject="mailto:ops@camply.rocks")
+    payload = NotificationDTO(
+        title="Alert",
+        message="Site open",
+        booking_url="https://example.test/book",
+        park_name="Park",
+        campsite_name="Site 1",
+        start_date=dt.date(2027, 7, 1),
+        end_date=dt.date(2027, 7, 2),
+    )
+
+    # Empty subscriptions list returns immediately without HTTP calls
+    empty_res = await provider.send_to_subscriptions([], vapid, payload)
+    assert not empty_res.accepted
+    assert not empty_res.should_retry
+
+    user_cfg = {"subscriptions": [], "vapid_keys": vapid, "scan_id": "scan-1"}
+    with patch.object(
+        provider,
+        "send_to_subscriptions",
+        new=AsyncMock(return_value=WebPushDeliveryResult(sent_ids=[uuid.uuid4()])),
+    ):
+        await provider.send_alert(user_cfg, payload)
+
+    with (
+        patch.object(
+            provider,
+            "send_to_subscriptions",
+            new=AsyncMock(return_value=WebPushDeliveryResult(transient_failures=1)),
+        ),
+        pytest.raises(WebPushTransientError),
+    ):
+        await provider.send_alert(user_cfg, payload)
+
+    with (
+        patch.object(
+            provider,
+            "send_to_subscriptions",
+            new=AsyncMock(return_value=WebPushDeliveryResult(permanent_failures=1)),
+        ),
+        pytest.raises(WebPushPermanentError),
+    ):
+        await provider.send_alert(user_cfg, payload)

@@ -1,0 +1,288 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Header } from "@/components/Header";
+import type { AuthState } from "@/hooks/useAuth";
+
+let mockAuthState: AuthState;
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => mockAuthState,
+}));
+
+function LocationDisplay() {
+  const location = useLocation();
+  return (
+    <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+  );
+}
+
+function renderHeader(initialEntry = "/", showLogo = true) {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <Header showLogo={showLogo} />
+      <Routes>
+        <Route path="*" element={<LocationDisplay />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("Header", () => {
+  const scrollToMock = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.scrollTo = scrollToMock;
+    mockAuthState = {
+      user: null,
+      isLoading: false,
+      error: null,
+      isInvited: true,
+      isAdmin: false,
+      isScanningEnabled: true,
+      isReady: true,
+      refresh: vi.fn(),
+      updatePushoverToken: vi.fn(),
+      signOut: vi.fn(),
+      login: vi.fn(),
+      authMode: "auth0",
+      inviteOnly: false,
+      autoLogin: false,
+      signupEnabled: true,
+      accountPath: "/profile",
+    };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("navigates to Sign In and Sign Up, preserving existing /auth query params when toggling modes", async () => {
+    const user = userEvent.setup();
+    renderHeader("/search");
+
+    await user.click(screen.getByRole("button", { name: "Sign Up" }));
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/auth?mode=signup",
+    );
+
+    // Clicking Sign In while already on /auth clears mode without losing other params
+    const { unmount } = renderHeader("/auth?returnTo=%2Fdashboard");
+    unmount();
+
+    const view2 = renderHeader("/auth?returnTo=%2Fdashboard");
+    await user.click(
+      within(view2.container).getByRole("button", { name: "Sign Up" }),
+    );
+    expect(within(view2.container).getByTestId("location")).toHaveTextContent(
+      "/auth?returnTo=%2Fdashboard&mode=signup",
+    );
+    await user.click(
+      within(view2.container).getByRole("button", { name: "Sign In" }),
+    );
+    expect(within(view2.container).getByTestId("location")).toHaveTextContent(
+      "/auth?returnTo=%2Fdashboard",
+    );
+  });
+
+  it("hides Sign Up when signupEnabled is false and hides all auth buttons under autoLogin", () => {
+    mockAuthState = { ...mockAuthState, signupEnabled: false };
+    const { rerender } = render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sign Up" }),
+    ).not.toBeInTheDocument();
+
+    mockAuthState = { ...mockAuthState, autoLogin: true };
+    rerender(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Sign In" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders Dashboard/Profile for signed-in users and Admin button only for admins", async () => {
+    const user = userEvent.setup();
+    mockAuthState = {
+      ...mockAuthState,
+      isAdmin: true,
+      user: {
+        id: "admin-1",
+        email: "admin@example.test",
+        is_invited: true,
+        is_admin: true,
+        scanning_enabled: true,
+        pushover_token: null,
+      },
+    };
+    renderHeader("/");
+
+    await user.click(screen.getByRole("button", { name: "Admin" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/admin");
+
+    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
+
+    await user.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/profile");
+  });
+
+  it("opens mobile sheet navigation, executes mobile actions, and closes on desktop breakpoint change", async () => {
+    const user = userEvent.setup();
+    let mediaChangeListener: ((e: MediaQueryListEvent) => void) | null = null;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(
+        (event: string, fn: (e: MediaQueryListEvent) => void) => {
+          if (query.includes("768px") && event === "change") {
+            mediaChangeListener = fn;
+          }
+        },
+      ),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      mockAuthState = {
+        ...mockAuthState,
+        isAdmin: true,
+        user: {
+          id: "admin-2",
+          email: "admin2@example.test",
+          is_invited: true,
+          is_admin: true,
+          scanning_enabled: true,
+          pushover_token: null,
+        },
+      };
+      renderHeader("/", false);
+
+      // Open mobile menu
+      await user.click(
+        screen.getByRole("button", { name: "Toggle mobile menu" }),
+      );
+      const mobileNav = screen.getByRole("navigation", {
+        name: "Mobile navigation",
+      });
+      expect(mobileNav).toBeVisible();
+
+      // Clicking mobile Admin navigates and closes menu
+      await user.click(
+        within(mobileNav).getByRole("button", { name: "Admin" }),
+      );
+      expect(screen.getByTestId("location")).toHaveTextContent("/admin");
+
+      // Reopen and resize to desktop -> menu closes automatically
+      await user.click(
+        screen.getByRole("button", { name: "Toggle mobile menu" }),
+      );
+      expect(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).toBeVisible();
+      act(() => {
+        mediaChangeListener?.({ matches: true } as MediaQueryListEvent);
+      });
+      expect(
+        screen.queryByRole("navigation", { name: "Mobile navigation" }),
+      ).not.toBeInTheDocument();
+
+      // Reopen mobile menu and click Dashboard and Profile actions
+      await user.click(
+        screen.getByRole("button", { name: "Toggle mobile menu" }),
+      );
+      await user.click(
+        within(
+          screen.getByRole("navigation", { name: "Mobile navigation" }),
+        ).getByRole("button", { name: "Dashboard" }),
+      );
+      expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
+
+      await user.click(
+        screen.getByRole("button", { name: "Toggle mobile menu" }),
+      );
+      await user.click(
+        within(
+          screen.getByRole("navigation", { name: "Mobile navigation" }),
+        ).getByRole("button", { name: "Profile" }),
+      );
+      expect(screen.getByTestId("location")).toHaveTextContent("/profile");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("navigates via mobile Sign In and Sign Up buttons when unauthenticated", async () => {
+    const user = userEvent.setup();
+    renderHeader("/");
+
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getByRole("button", { name: "Sign Up" }),
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/auth?mode=signup",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getByRole("button", { name: "Sign In" }),
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
+  });
+
+  it("scrolls to hash targets respecting prefers-reduced-motion", () => {
+    vi.useFakeTimers();
+    const target = document.createElement("div");
+    target.id = "faq-alerts";
+    const scrollIntoView = vi.fn();
+    target.scrollIntoView = scrollIntoView;
+    document.body.appendChild(target);
+
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({
+      matches: true,
+      media: "(prefers-reduced-motion: reduce)",
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      renderHeader("/how-it-works#faq-alerts");
+      act(() => {
+        vi.advanceTimersByTime(120);
+      });
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "instant" });
+    } finally {
+      target.remove();
+      window.matchMedia = originalMatchMedia;
+      vi.useRealTimers();
+    }
+  });
+});
