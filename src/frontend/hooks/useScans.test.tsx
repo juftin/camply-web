@@ -3,8 +3,21 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getScan, listScans, TokenAcquisitionError } from "@/lib/api";
-import { useScanDetail, useScans } from "./useScans";
+import {
+  createScan,
+  deleteScan,
+  getScan,
+  listScans,
+  TokenAcquisitionError,
+  updateScan,
+} from "@/lib/api";
+import {
+  useCreateScan,
+  useDeleteScan,
+  useScanDetail,
+  useScans,
+  useUpdateScan,
+} from "./useScans";
 
 const mockAuthState = vi.hoisted(() => ({
   isReady: true,
@@ -35,6 +48,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
     ...actual,
     getScan: vi.fn(),
     listScans: vi.fn(),
+    createScan: vi.fn(),
+    updateScan: vi.fn(),
+    deleteScan: vi.fn(),
   };
 });
 
@@ -180,5 +196,50 @@ describe.each([
     rerender();
 
     await waitFor(() => expect(fetchScan).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("scan mutation hooks", () => {
+  it("creates, updates, and deletes scans while invalidating the scans cache", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(client, "invalidateQueries");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+
+    vi.mocked(createScan).mockResolvedValue({ id: "new-1" } as never);
+    vi.mocked(updateScan).mockResolvedValue({ id: "new-1" } as never);
+    vi.mocked(deleteScan).mockResolvedValue(undefined);
+
+    const { result: createHook } = renderHook(() => useCreateScan(), {
+      wrapper,
+    });
+    await createHook.current.mutateAsync({
+      provider_id: 1,
+      campground_id: "232447",
+      start_date: "2027-07-01",
+      end_date: "2027-07-03",
+    });
+    expect(createScan).toHaveBeenCalledOnce();
+
+    const { result: updateHook } = renderHook(() => useUpdateScan(), {
+      wrapper,
+    });
+    await updateHook.current.mutateAsync({
+      scanId: "new-1",
+      payload: { is_active: false },
+    });
+    expect(updateScan).toHaveBeenCalledWith("new-1", { is_active: false });
+
+    const { result: deleteHook } = renderHook(() => useDeleteScan(), {
+      wrapper,
+    });
+    await deleteHook.current.mutateAsync("new-1");
+    expect(deleteScan).toHaveBeenCalledWith("new-1");
+
+    expect(invalidateSpy).toHaveBeenCalledTimes(3);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["scans"] });
   });
 });

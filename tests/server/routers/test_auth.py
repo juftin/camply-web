@@ -686,3 +686,174 @@ class TestNtfySettings:
         response = test_client.patch("/api/me", json={"ntfy_topic": "already-claimed"})
         assert response.status_code == 409
         assert test_client.get("/api/me").json()["ntfy_topic"] == previous
+
+
+class TestAuthSecurityEdgeCases:
+    """Verify auth cache bounds, userinfo failure handling, password/session validation, and auto-login."""
+
+    def test_userinfo_cache_evicts_expired_and_enforces_max_entries(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Bounded userinfo cache drops expired entries first, then oldest entries at capacity."""
+        from camply.server import auth
+
+        monkeypatch.setattr(auth, "_userinfo_cache", {})
+        monkeypatch.setattr(auth, "_USERINFO_MAX_ENTRIES", 2)
+        monkeypatch.setattr(auth, "_USERINFO_CACHE_TTL", 60.0)
+
+        now = 1000.0
+        monkeypatch.setattr(auth.time, "monotonic", lambda: now)
+        auth._cache_userinfo("expired-token", {"email": "old@example.test"})
+        now = 1070.0
+        assert auth._get_cached_userinfo("expired-token") is None
+
+        # Refill to capacity with 1 expired + 1 live, then add a 3rd to trigger expired cleanup
+        auth._userinfo_cache["stale"] = auth._UserInfoCacheEntry(
+            claims={"email": "stale@example.test"}, expires_at=now - 1
+        )
+        auth._cache_userinfo("live-1", {"email": "one@example.test"})
+        auth._cache_userinfo("live-2", {"email": "two@example.test"})
+        assert "stale" not in auth._userinfo_cache
+        assert set(auth._userinfo_cache.keys()) == {"live-1", "live-2"}
+
+        # Adding a 3rd live entry evicts the oldest live entry (FIFO)
+        auth._cache_userinfo("live-3", {"email": "three@example.test"})
+        assert set(auth._userinfo_cache.keys()) == {"live-2", "live-3"}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("status_code", "body"),
+        [
+            (502, b"Bad Gateway"),
+            (200, b"not-json"),
+            (200, b'["list-instead-of-object"]'),
+        ],
+    )
+    async def test_fetch_userinfo_rejects_upstream_errors_and_invalid_payloads(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        status_code: int,
+        body: bytes,
+    ) -> None:
+        """Unexpected userinfo status codes or non-object JSON return 503."""
+        import httpx2
+        from fastapi import HTTPException
+
+        from camply.server import auth
+
+        monkeypatch.setattr(auth, "_userinfo_cache", {})
+        monkeypatch.setattr(
+            auth.backend_config, "auth0_domain", "tenant.example.auth0.com"
+        )
+        transport = httpx2.MockTransport(
+            lambda _req: httpx2.Response(status_code=status_code, content=body)
+        )
+        monkeypatch.setattr(auth, "_userinfo_transport", transport)
+
+        with pytest.raises(HTTPException) as exc_info:
+            await auth._fetch_userinfo("synthetic-bearer-token")
+        assert exc_info.value.status_code == 503
+
+    @pytest.mark.parametrize(
+        "malformed_hash",
+        ["", "plain-text", "pbkdf2_sha256$only-two", "md5$salt$digest"],
+    )
+    def test_verify_password_rejects_malformed_hashes(
+        self, malformed_hash: str
+    ) -> None:
+        """Malformed or wrong-algorithm password hashes fail closed."""
+        from camply.server.auth import verify_password
+
+        assert verify_password("any-password", malformed_hash) is False
+
+    def test_verify_session_rejects_non_string_jti(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Session cookies with a non-string jti claim are rejected with 401."""
+        import datetime as dt
+
+        import jwt
+        from fastapi import HTTPException
+        from starlette.requests import Request
+
+        from camply.server import auth
+
+        monkeypatch.setattr(
+            auth.backend_config, "session_secret", "test-secret-32chars"
+        )
+        monkeypatch.setattr(auth.backend_config, "login_username", "admin")
+        monkeypatch.setattr(auth.backend_config, "login_password", "test-pass")
+        token = jwt.encode(
+            {
+                "sub": str(uuid.uuid4()),
+                "csrf": "csrf-tok",
+                "credentials": "cred-v1",
+                "jti": 12345,
+                "exp": dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1),
+            },
+            auth.session_signing_key(),
+            algorithm="HS256",
+        )
+        request = Request(
+            {
+                "type": "http",
+                "method": "GET",
+                "path": "/api/me",
+                "headers": [(b"cookie", f"camply_session={token}".encode())],
+            }
+        )
+        with pytest.raises(HTTPException) as exc_info:
+            auth.verify_session(request)
+        assert exc_info.value.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_auto_login_restores_demoted_admin_flag(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """When auto_login is active, a demoted local admin user regains admin access."""
+        from camply.db.models import User
+        from camply.server import auth
+        from tests.server.conftest import maker
+
+        admin_email = f"demoted-{uuid.uuid4().hex[:8]}@camply.local"
+        monkeypatch.setattr(auth.backend_config, "admin_email", admin_email)
+        monkeypatch.setattr(auth.backend_config, "auth_mode", AuthMode.NONE)
+
+        async with maker() as session:
+            session.add(User(email=admin_email, is_invited=True, is_admin=False))
+            await session.commit()
+
+            restored = await auth._get_or_create_admin_user(session)
+            assert restored.email == admin_email
+            assert restored.is_admin is True
+
+    @pytest.mark.asyncio
+    async def test_sync_auth0_email_rolls_back_on_integrity_error(self) -> None:
+        """Concurrent email collision during Auth0 email sync rolls back and raises 409."""
+        from unittest.mock import MagicMock
+
+        from fastapi import HTTPException
+        from sqlalchemy.exc import IntegrityError
+
+        from camply.db.models import User
+        from camply.server import auth
+
+        user = User(
+            id=uuid.uuid4(),
+            auth0_id="auth0|sync-conflict",
+            email="before@example.test",
+            is_invited=True,
+        )
+        fake_session = AsyncMock()
+        conflict_result = MagicMock()
+        conflict_result.scalar_one_or_none.return_value = None
+        fake_session.execute.return_value = conflict_result
+        fake_session.commit.side_effect = IntegrityError("stmt", {}, Exception("dup"))
+
+        with pytest.raises(HTTPException) as exc_info:
+            await auth._sync_existing_auth0_user_email(
+                fake_session, user, "taken@example.test"
+            )
+        assert exc_info.value.status_code == 409
+        assert exc_info.value.detail["error"] == "ERR_EMAIL_CONFLICT"
+        fake_session.rollback.assert_awaited_once()

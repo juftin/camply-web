@@ -55,8 +55,6 @@ jobs:
             task: backend:test
             install: backend
             python: "3.13"
-            problem_matcher: pytest
-            coverage_comment: true
 
           - name: backend - test - 3.14
             task: backend:test
@@ -67,6 +65,8 @@ jobs:
             task: backend:test
             install: backend
             python: "3.15"
+            problem_matcher: pytest
+            coverage_comment: true
 
           - name: backend - packaging test
             task: backend:packaging:test

@@ -19,6 +19,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   searchMapMembers: vi.fn(),
   searchCampgrounds: vi.fn(),
   searchExplore: vi.fn(),
+  locateByIp: vi.fn(),
 }));
 
 function createWrapper() {
@@ -277,6 +278,44 @@ describe("map query lifecycles", () => {
       selection.cellId,
       "next",
       expect.any(AbortSignal),
+    );
+  });
+
+  it("fetches map features only when a viewport is provided and resolves IP location when enabled", async () => {
+    const { useMapFeatures, useIpLocation } = await import("./useSearch");
+    vi.mocked(api.searchMap).mockResolvedValue({
+      viewport: { west: -120, south: 37, east: -119, north: 38 },
+      grid_level: 8,
+      represented_total: 0,
+      features: [],
+    });
+    vi.mocked(api.locateByIp).mockResolvedValue({ lat: 37.8, lng: -119.5 });
+
+    const { result: nullResult } = renderHook(
+      () => useMapFeatures({ query: "Pines" }, null),
+      { wrapper: createWrapper() },
+    );
+    expect(nullResult.current.fetchStatus).toBe("idle");
+    expect(api.searchMap).not.toHaveBeenCalled();
+
+    const bounds = { west: -120, south: 37, east: -119, north: 38 };
+    const { result: activeResult } = renderHook(
+      () => useMapFeatures({ query: "Pines" }, { bounds, zoom: 8 }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(activeResult.current.isSuccess).toBe(true));
+    expect(api.searchMap).toHaveBeenCalledWith(
+      { query: "Pines" },
+      bounds,
+      8,
+      expect.any(AbortSignal),
+    );
+
+    const { result: ipResult } = renderHook(() => useIpLocation(true), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() =>
+      expect(ipResult.current.data).toEqual({ lat: 37.8, lng: -119.5 }),
     );
   });
 });

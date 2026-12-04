@@ -97,3 +97,40 @@ class TestCeleryTaskRegistration:
         assert schedule["schedule"] == worker_config.heartbeat_interval
         assert "catalog.enrich_all" in celery_app.tasks
         assert "catalog.enrich_provider" in celery_app.tasks
+
+
+class TestCeleryLifecycleSignals:
+    """Verify Celery logging configuration and worker_init metrics startup."""
+
+    def test_configure_celery_logging_rebinds_structlog(self) -> None:
+        """Celery setup_logging signal configures structlog with stdlib logger factory."""
+        from unittest.mock import patch
+
+        from camply.worker import celery_app as celery_mod
+
+        with patch.object(celery_mod.structlog, "configure") as mock_configure:
+            celery_mod.configure_celery_logging()
+        mock_configure.assert_called_once()
+        kwargs = mock_configure.call_args.kwargs
+        assert kwargs["cache_logger_on_first_use"] is True
+        assert len(kwargs["processors"]) >= 5
+
+    def test_on_worker_init_starts_metrics_only_when_port_positive(self) -> None:
+        """Worker init starts Prometheus HTTP server iff metrics_port > 0."""
+        from unittest.mock import patch
+
+        from camply.worker import celery_app as celery_mod
+
+        with (
+            patch.object(celery_mod.worker_config, "metrics_port", 9105),
+            patch("camply.worker.metrics.start_metrics_server") as start_srv,
+        ):
+            celery_mod._on_worker_init()
+            start_srv.assert_called_once_with(port=9105)
+
+        with (
+            patch.object(celery_mod.worker_config, "metrics_port", 0),
+            patch("camply.worker.metrics.start_metrics_server") as start_srv,
+        ):
+            celery_mod._on_worker_init()
+            start_srv.assert_not_called()

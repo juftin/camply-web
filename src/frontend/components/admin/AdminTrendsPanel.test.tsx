@@ -102,7 +102,7 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   vi.clearAllMocks();
 });
@@ -454,4 +454,96 @@ it("formats numeric provider ID '1' as Recreation.gov", async () => {
       name: "Recreation.gov · success (checks / minute)",
     }),
   ).toBeInTheDocument();
+});
+
+it("handles trend query error with Retry, task_name/provider labels, and source-rank disambiguation", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.getAdminTrends)
+    .mockRejectedValueOnce(new Error("Trends endpoint timeout"))
+    .mockRejectedValueOnce(new Error("Trends endpoint timeout"))
+    .mockResolvedValueOnce({
+      group: "worker",
+      range: "7d",
+      step_seconds: 3600,
+      start_time: "2026-10-03T00:00:00Z",
+      end_time: "2026-10-10T00:00:00Z",
+      timezone: "UTC",
+      available: true,
+      metrics: [
+        {
+          metric_id: "worker_tasks",
+          title: "Worker Tasks",
+          description: "Task completions.",
+          unit: "tasks/min",
+          chart_type: "line",
+          series: [
+            {
+              name: "Duplicate",
+              labels: { task_name: "search.check_availability" },
+              points: [{ timestamp: "2026-10-09T00:00:00Z", value: 5 }],
+            },
+            {
+              name: "Duplicate",
+              labels: { task_name: "search.check_availability" },
+              points: [{ timestamp: "2026-10-09T01:00:00Z", value: 7 }],
+            },
+            {
+              name: "Other Provider",
+              labels: { provider: "going_to_camp" },
+              points: [{ timestamp: "2026-10-09T00:00:00Z", value: 2 }],
+            },
+          ],
+        },
+        {
+          metric_id: "empty_metric",
+          title: "Empty Metric",
+          description: "No series yet.",
+          unit: "count",
+          chart_type: "bar",
+          series: [],
+        },
+      ],
+    });
+
+  render(
+    <MemoryRouter initialEntries={["/admin?worker_range=7d&worker_view=table"]}>
+      <QueryClientProvider client={queryClient}>
+        <AdminTrendsPanel group="worker" />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+
+  expect(
+    await screen.findByText(/Failed to load historical trends/i),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+
+  expect(
+    await screen.findByRole("columnheader", {
+      name: "Check availability · source 1 (tasks / minute)",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("columnheader", {
+      name: "Check availability · source 2 (tasks / minute)",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("columnheader", {
+      name: "going_to_camp (tasks / minute)",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("No measurements available for this time range."),
+  ).toBeInTheDocument();
+
+  // Refresh button triggers a refetch
+  const callsBefore = vi.mocked(api.getAdminTrends).mock.calls.length;
+  await user.click(screen.getByRole("button", { name: "Refresh trends" }));
+  await waitFor(() =>
+    expect(vi.mocked(api.getAdminTrends).mock.calls.length).toBeGreaterThan(
+      callsBefore,
+    ),
+  );
 });

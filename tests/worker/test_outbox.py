@@ -394,3 +394,209 @@ async def test_current_subscription_eligibility(
     result = await deliver_next(database, send=send, invite_only=True)
     assert result is not None and result["outcome"] == "skipped"
     send.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_outbox_marks_corrupt_payload_as_permanent_failure(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+) -> None:
+    """Corrupted stored outbox JSON fails permanently as invalid_payload instead of retrying forever."""
+    import uuid
+
+    database, target, scan = local_data
+    now = dt.datetime.now(dt.timezone.utc)
+    async with database.get_session() as session:
+        session.add(
+            NotificationOutbox(
+                detection_id=uuid.uuid4(),
+                user_id=scan.user_id,
+                scan_id=scan.id,
+                target_id=target.id,
+                delivery_key="corrupt-payload-key",
+                channel="pushover",
+                payload={"broken": True},
+                status="pending",
+                next_attempt_at=now - dt.timedelta(seconds=1),
+                created_at=now,
+            )
+        )
+        await session.commit()
+
+    send = AsyncMock(return_value=True)
+    result = await deliver_next(database, send=send)
+    assert result is not None
+    assert result["outcome"] == "failure"
+    assert result["reason"] == "invalid_payload"
+    send.assert_not_awaited()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("effect", "expected"),
+    [
+        (TimeoutError(), ("retry", "transport_error")),
+        (RuntimeError("crypto error"), ("failure", "delivery_error")),
+        (
+            "transient",
+            ("retry", "upstream_transient"),
+        ),
+        (
+            "permanent",
+            ("failure", "upstream_rejected"),
+        ),
+    ],
+)
+async def test_deliver_outbox_payload_web_push_error_classification(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    effect: object,
+    expected: tuple[str, str],
+) -> None:
+    """Web Push outbox delivery maps timeout, exception, transient, and permanent outcomes accurately."""
+    from unittest.mock import patch
+
+    from camply.notifications.base import NotificationDTO
+    from camply.notifications.web_push import WebPushDeliveryResult
+    from camply.worker import outbox as outbox_mod
+
+    database, _target, scan = local_data
+    dto = NotificationDTO(
+        title="Alert",
+        message="Site open",
+        booking_url="https://example.test/book",
+        park_name="Park",
+        campsite_name="Site 1",
+        start_date=dt.date(2027, 7, 1),
+        end_date=dt.date(2027, 7, 2),
+    )
+
+    if effect == "transient":
+        mock_send = AsyncMock(return_value=WebPushDeliveryResult(transient_failures=1))
+    elif effect == "permanent":
+        mock_send = AsyncMock(return_value=WebPushDeliveryResult(permanent_failures=1))
+    else:
+        mock_send = AsyncMock(side_effect=effect)
+
+    with patch.object(outbox_mod.WebPushProvider, "send_to_subscriptions", mock_send):
+        outcome = await outbox_mod._deliver_outbox_payload(
+            database,
+            channel="web_push",
+            config={"targets": [], "vapid_keys": MagicMock()},
+            token=str(scan.user_id),
+            payload=dto,
+            scan_id=scan.id,
+            send=AsyncMock(return_value=True),
+        )
+    assert outcome == expected
+
+
+@pytest.mark.anyio
+async def test_outbox_helpers_missing_row_non_busy_error_credentials_and_area_recovery(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+) -> None:
+    """Verify finish_delivery, send_accepted, next_area_due, recover_deliveries, and generic error handling."""
+    import uuid
+    from unittest.mock import patch
+
+    from sqlalchemy.exc import OperationalError
+
+    from camply.db.models import NotificationOutbox
+    from camply.notifications.base import NotificationDTO
+    from camply.worker import outbox as outbox_mod
+
+    database, target, scan = local_data
+
+    # finish_delivery returns False when the outbox row no longer exists
+    assert (
+        await outbox_mod.finish_delivery(
+            database, uuid.uuid4(), outcome="success", reason="accepted"
+        )
+        is False
+    )
+
+    # finish_delivery re-raises non-SQLite-busy OperationalError immediately
+    non_busy = OperationalError("SELECT 1", {}, Exception("disk full"))
+    with (
+        patch.object(type(database), "get_session", side_effect=non_busy),
+        pytest.raises(OperationalError),
+    ):
+        await outbox_mod.finish_delivery(
+            database, uuid.uuid4(), outcome="success", reason="accepted"
+        )
+
+    # send_accepted checks app_token and delegates when configured
+    dto = NotificationDTO(
+        title="Alert",
+        message="Site open",
+        booking_url="https://example.test/book",
+        park_name="Park",
+        campsite_name="Site 1",
+        start_date=dt.date(2027, 7, 1),
+        end_date=dt.date(2027, 7, 2),
+    )
+    fake_provider = MagicMock()
+    fake_provider.config.app_token = None
+    with (
+        patch.object(outbox_mod, "PushoverProvider", return_value=fake_provider),
+        pytest.raises(outbox_mod.MissingCredentials),
+    ):
+        await outbox_mod.send_accepted("user-key", dto)
+
+    fake_provider.config.app_token = "synthetic-app-token"
+    fake_provider.send_accepted = AsyncMock(return_value=True)
+    with patch.object(outbox_mod, "PushoverProvider", return_value=fake_provider):
+        assert await outbox_mod.send_accepted("user-key", dto) is True
+
+    # delivery_outcome classifies unexpected RuntimeError as delivery_error
+    async def _boom(_token: str, _payload: NotificationDTO) -> bool:
+        raise RuntimeError("unexpected boom")
+
+    assert await outbox_mod.delivery_outcome(_boom, "tok", dto) == (
+        "failure",
+        "delivery_error",
+    )
+
+    # next_area_due & recover_deliveries skip future-scheduled area rows in sending state
+    now = dt.datetime.now(dt.timezone.utc)
+    future_due = now + dt.timedelta(minutes=5)
+    async with database.get_session() as session:
+        area_pending = NotificationOutbox(
+            id=uuid.uuid4(),
+            detection_id=uuid.uuid4(),
+            delivery_key=f"area-pending-{uuid.uuid4().hex}",
+            user_id=scan.user_id,
+            scan_id=scan.id,
+            target_id=target.id,
+            channel="pushover",
+            payload_kind="area",
+            status="pending",
+            payload={},
+            attempt_count=0,
+            next_attempt_at=future_due,
+            created_at=now,
+        )
+        area_sending = NotificationOutbox(
+            id=uuid.uuid4(),
+            detection_id=uuid.uuid4(),
+            delivery_key=f"area-sending-{uuid.uuid4().hex}",
+            user_id=scan.user_id,
+            scan_id=scan.id,
+            target_id=target.id,
+            channel="pushover",
+            payload_kind="area",
+            status="sending",
+            payload={},
+            attempt_count=1,
+            next_attempt_at=future_due,
+            created_at=now,
+        )
+        session.add_all([area_pending, area_sending])
+        await session.commit()
+        sending_id = area_sending.id
+
+    due = await outbox_mod.next_area_due(database)
+    assert due is not None
+    await outbox_mod.recover_deliveries(database)
+    async with database.get_session() as session:
+        refreshed = await session.get(NotificationOutbox, sending_id)
+        assert refreshed is not None
+        assert refreshed.status == "sending"

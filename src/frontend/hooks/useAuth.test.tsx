@@ -579,4 +579,292 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
     expect(sessionStorage.length).toBe(0);
     expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
   });
+
+  it("supports Auth0 updatePushoverToken, refresh, login, auth0Error classification, and session drop", async () => {
+    let pushoverToken: string | null = null;
+    mockAdapter.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url === "/me" && config.method === "patch") {
+        const body = JSON.parse(String(config.data)) as {
+          pushover_token: string | null;
+        };
+        pushoverToken = body.pushover_token;
+        return makeAxiosResponse(
+          {
+            id: "user-a",
+            email: "a@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: pushoverToken,
+          },
+          config,
+        );
+      }
+      if (config.url === "/me") {
+        return makeAxiosResponse(
+          {
+            id: "user-a",
+            email: "a@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: pushoverToken,
+          },
+          config,
+        );
+      }
+      throw new Error(`Unexpected request: ${config.url}`);
+    });
+
+    const { client, Wrapper } = createHarness();
+    client.setQueryData(["scans", "list"], { scans: [], total: 0 });
+    const { result, rerender } = renderHook(() => useAuth(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("user-a"));
+    expect(result.current.accountPath).toBe("/dashboard");
+
+    await act(async () => {
+      await result.current.updatePushoverToken("synthetic-pushover-key");
+    });
+    await waitFor(() =>
+      expect(result.current.user?.pushover_token).toBe(
+        "synthetic-pushover-key",
+      ),
+    );
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    act(() => {
+      result.current.login();
+    });
+    expect(auth0.loginWithRedirect).toHaveBeenCalledTimes(1);
+
+    // Dropping Auth0 authentication clears cached user and protected caches
+    auth0.isAuthenticated = false;
+    auth0.user = undefined;
+    auth0.error = Object.assign(new Error("Access denied"), {
+      error: "access_denied",
+    });
+    rerender();
+
+    await waitFor(() => expect(result.current.user).toBeNull());
+    expect(result.current.error).toMatch(/sign in again|denied/i);
+    expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
+
+    // Re-authenticating clears the stale me=null entry and refetches /me
+    auth0.isAuthenticated = true;
+    auth0.user = { sub: "auth0|user-a" };
+    auth0.error = undefined;
+    rerender();
+    await waitFor(() => expect(result.current.user?.id).toBe("user-a"));
+  });
+
+  it("throws when useAuth is called outside an AuthProvider", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(() => renderHook(() => useAuth())).toThrow(
+        "useAuth must be used within an AuthProvider",
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
+  const sessionConfig: AuthConfig = {
+    auth_mode: "session",
+    auth0_domain: null,
+    auth0_client_id: null,
+    auth0_audience: null,
+    invite_only: false,
+    auto_login: false,
+    signup_enabled: true,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("treats 401 on /me as signed-out without surfacing an error and computes accountPath", async () => {
+    mockAdapter.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url === "/me") {
+        throw makeAxiosError(401, config, { detail: "Not authenticated" });
+      }
+      throw new Error(`Unexpected request: ${config.url}`);
+    });
+
+    const { Wrapper } = createHarness(sessionConfig);
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    expect(result.current.user).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(result.current.accountPath).toBe("/auth?mode=signup");
+
+    // When signup is disabled, accountPath points to /auth
+    const noSignup = createHarness({
+      ...sessionConfig,
+      signup_enabled: false,
+    });
+    const noSignupHook = renderHook(() => useAuth(), {
+      wrapper: noSignup.Wrapper,
+    });
+    await waitFor(() => expect(noSignupHook.result.current.isReady).toBe(true));
+    expect(noSignupHook.result.current.accountPath).toBe("/auth");
+  });
+
+  it("supports refresh, updatePushoverToken, signOut (200, 401, and 500 error), and scan 401 eviction", async () => {
+    let logoutBehavior: "ok" | "401" | "500" = "ok";
+    let pushoverToken: string | null = null;
+    let meFailsOnce = true;
+
+    mockAdapter.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url === "/me" && config.method === "patch") {
+        const body = JSON.parse(String(config.data)) as {
+          pushover_token: string | null;
+        };
+        pushoverToken = body.pushover_token;
+        return makeAxiosResponse(
+          {
+            id: "sess-1",
+            email: "session@example.test",
+            is_invited: true,
+            is_admin: true,
+            scanning_enabled: true,
+            pushover_token: pushoverToken,
+          },
+          config,
+        );
+      }
+      if (config.url === "/me") {
+        if (meFailsOnce) {
+          meFailsOnce = false;
+          throw makeAxiosError(503, config, { detail: "Backend starting" });
+        }
+        return makeAxiosResponse(
+          {
+            id: "sess-1",
+            email: "session@example.test",
+            is_invited: true,
+            is_admin: true,
+            scanning_enabled: true,
+            pushover_token: pushoverToken,
+          },
+          config,
+        );
+      }
+      if (config.url === "/logout") {
+        if (logoutBehavior === "401") {
+          throw makeAxiosError(401, config, { detail: "Already logged out" });
+        }
+        if (logoutBehavior === "500") {
+          throw makeAxiosError(500, config, { detail: "Logout failed" });
+        }
+        return makeAxiosResponse({ ok: true }, config);
+      }
+      if (config.url === "/scans") {
+        throw makeAxiosError(401, config, { detail: "Session expired" });
+      }
+      throw new Error(`Unexpected request: ${config.url}`);
+    });
+
+    const { client, Wrapper } = createHarness(sessionConfig);
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.error).toBe("Backend starting"));
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await waitFor(() => expect(result.current.user?.id).toBe("sess-1"));
+    expect(result.current.isAdmin).toBe(true);
+    expect(result.current.error).toBeNull();
+
+    await act(async () => {
+      await result.current.updatePushoverToken("tok-123");
+    });
+    await waitFor(() =>
+      expect(result.current.user?.pushover_token).toBe("tok-123"),
+    );
+
+    // 500 on logout surfaces error and keeps user cached
+    logoutBehavior = "500";
+    await act(async () => {
+      await result.current.signOut();
+    });
+    expect(result.current.error).toBe("Logout failed");
+    expect(result.current.user?.id).toBe("sess-1");
+
+    // 401 on logout still clears caches cleanly
+    client.setQueryData(["scans", "list"], { scans: [], total: 0 });
+    logoutBehavior = "401";
+    await act(async () => {
+      await result.current.signOut();
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
+
+    // Re-fetch user, then trigger a 401 on a scans query to verify cache eviction
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await waitFor(() => expect(result.current.user?.id).toBe("sess-1"));
+
+    await client
+      .fetchQuery({
+        queryKey: ["scans", "list"],
+        queryFn: async () => {
+          throw makeAxiosError(401, { url: "/scans" }, { detail: "Expired" });
+        },
+        retry: false,
+      })
+      .catch(() => {});
+
+    await waitFor(() => expect(result.current.user).toBeNull());
+    expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
+  });
+
+  it("treats signOut as a no-op when auto_login is enabled", async () => {
+    const autoLoginConfig: AuthConfig = {
+      auth_mode: "none",
+      auth0_domain: null,
+      auth0_client_id: null,
+      auth0_audience: null,
+      invite_only: false,
+      auto_login: true,
+      signup_enabled: false,
+    };
+    mockAdapter.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url === "/me") {
+        return makeAxiosResponse(
+          {
+            id: "local-admin",
+            email: "local@camply.test",
+            is_invited: true,
+            is_admin: true,
+            scanning_enabled: true,
+            pushover_token: null,
+          },
+          config,
+        );
+      }
+      throw new Error(`Unexpected request: ${config.url}`);
+    });
+
+    const { Wrapper } = createHarness(autoLoginConfig);
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("local-admin"));
+    await act(async () => {
+      await result.current.signOut();
+    });
+    expect(result.current.user?.id).toBe("local-admin");
+    expect(mockAdapter).toHaveBeenCalledTimes(1);
+  });
 });
