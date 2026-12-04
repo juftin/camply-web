@@ -508,6 +508,98 @@ test("required Docker checks share one build and reject unsuccessful build resul
   assert.match(ci, /buildx: \$\{\{ matrix\.buildx/);
 });
 
+test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.match(
+    ci,
+    /name: frontend - Pages integration\s+task: frontend:pages:check/,
+  );
+  const eligibility = ci.match(
+    /PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/,
+  )?.[1];
+  assert.ok(eligibility);
+  for (const condition of [
+    "matrix.task == 'frontend:pages:check'",
+    "github.event_name == 'pull_request'",
+    "github.repository == 'juftin/camply-web'",
+    "github.event.pull_request.head.repo.full_name == github.repository",
+    "github.actor != 'dependabot[bot]'",
+    "vars.CLOUDFLARE_ACCOUNT_ID != ''",
+  ]) {
+    assert.ok(eligibility.includes(condition), condition);
+  }
+  const preview = ci.match(
+    /- name: Publish Cloudflare Pages preview\n([\s\S]*?)\n\n/,
+  )?.[1];
+  assert.ok(preview);
+  assert.match(preview, /if: env\.PUBLISH_PAGES_PREVIEW == 'true'/);
+  assert.match(
+    preview,
+    /PREVIEW_BRANCH: pr-\$\{\{ github\.event\.pull_request\.number \}\}/,
+  );
+  assert.match(
+    preview,
+    /task frontend:pages:deploy -- --branch "\$PREVIEW_BRANCH"/,
+  );
+});
+
+test("Pages production deploys the verified static bundle after main CI", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const release = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
+  );
+  const upload = ci.match(
+    /- name: Upload verified Pages build\n([\s\S]*?)\n\n/,
+  )?.[1];
+  const deploy = release.match(/^  cloudflare-pages:\n([\s\S]*?)\n\n/m)?.[1];
+  assert.ok(upload);
+  assert.ok(deploy);
+  assert.match(upload, /matrix\.task == 'frontend:pages:check'/);
+  assert.match(
+    upload,
+    /github\.event_name == 'push' &&\s+github\.ref == 'refs\/heads\/main'/,
+  );
+  const bundle = /name: cloudflare-pages\s+path: src\/frontend\/dist/;
+  assert.match(upload, bundle);
+  assert.match(release, /on:\s+push:\s+branches: \[main\]/);
+  assert.match(deploy, /needs: \[ci\]/);
+  assert.match(
+    deploy,
+    /if: github\.repository == 'juftin\/camply-web' && vars\.CLOUDFLARE_ACCOUNT_ID != ''/,
+  );
+  assert.match(deploy, bundle);
+  assert.match(deploy, /task frontend:pages:deploy -- --branch main/);
+});
+
+test("Pages posts and updates a dedicated sticky deployment comment", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const status = readFileSync(
+    join(root, ".github/actions/ci-status-comment/action.yaml"),
+    "utf8",
+  );
+  const pending = ci.match(
+    /- name: Start Pages preview comment\n([\s\S]*?)\n      - name:/,
+  )?.[1];
+  const complete = ci.match(
+    /- name: Update Pages preview comment\n([\s\S]*?)\n      - name:/,
+  )?.[1];
+  assert.ok(pending);
+  assert.ok(complete);
+  for (const comment of [pending, complete]) {
+    assert.match(comment, /PUBLISH_PAGES_PREVIEW == 'true'/);
+    assert.match(comment, /uses: mshick\/add-pr-comment@/);
+    assert.match(comment, /message-id: camply-cloudflare-pages/);
+  }
+  assert.match(pending, /Preview deployment in progress/);
+  assert.match(complete, /!cancelled\(\)/);
+  assert.match(complete, /Preview deployment failed/);
+  assert.match(complete, /steps\.pages-preview\.outputs\.deployment-url/);
+  assert.match(complete, /steps\.pages-preview\.outputs\.branch-url/);
+  assert.match(status, /message-id: camply-ci-status/);
+  assert.doesNotMatch(status, /Cloudflare Pages/);
+});
+
 test("distributed Compose retains services, persistent storage, and API relationships", () => {
   const rendered = spawnSync(
     "docker",

@@ -17,6 +17,7 @@ flowchart LR
     Push[Push to main] --> CI[Complete CI suite]
     CI --> Analyze[Analyze Gitmoji commits]
     CI --> Docs[Publish docs to GitHub Pages]
+    CI --> Pages[Publish verified frontend to Cloudflare Pages]
     Analyze -->|Release needed| Source[Stamp versions and build wheel/sdist]
     Source --> Release[App creates GitHub release]
     Release -->|release published| Tagged[Publish exact release tag]
@@ -33,7 +34,9 @@ Open the workflow run's **Summary** from the pull request's **Checks** tab or th
 
 The **Artifacts** list provides downloadable JUnit reports for each Python version, backend packaging, and frontend tests, even when tests fail or run on fork pull requests. The frontend artifact includes a browsable HTML coverage report (`coverage/index.html`) alongside Cobertura XML (`coverage/coverage.xml`). On same-repository pull requests, CI posts and updates matching coverage and test-count comments for both backend (Python 3.13) and frontend via `MishaKav/pytest-coverage-comment`, plus a live CI status comment (`mshick/add-pr-comment`) that updates across workflow stages.
 
-Run `CI=true task frontend:test` or `CI=true task backend:test` locally to produce the corresponding reports in `tmp/ci-reports`. The **frontend - Pages integration** check exercises the built frontend and its API proxy against a local stand-in backend.
+Run `CI=true task frontend:test` or `CI=true task backend:test` locally to produce the corresponding reports in `tmp/ci-reports`. The **frontend - Pages integration** check builds the frontend and exercises its API proxy locally.
+
+With Cloudflare configured, the Pages check publishes a stable `pr-<number>.camply-81r.pages.dev` preview for same-repository pull requests. A dedicated sticky Cloudflare Pages comment shows the latest commit, deployment status, and workflow logs. On success it links both the individual deployment and the stable PR preview. The stable link also appears in the workflow run summary. Fork and Dependabot PRs run the build and integration checks without deployment credentials. The main-branch release workflow publishes the CI-built bundle and matching Pages Functions after CI succeeds. [Cloudflare Pages cutover](CONFIGURATION.md#switch-the-existing-project-to-github-actions)
 
 The release preparation hook runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist`. Preparation stamps the `camply-web` backend distribution, updates `uv.lock`, and sets the frontend package version. Those changes exist only in the runner; development version files remain unchanged in Git. The publisher repeats version preparation at the full release tag so installed application metadata matches the image version. Tags identify the exact source commit.
 

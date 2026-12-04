@@ -165,7 +165,31 @@ jobs:
           - name: api - contract check
             task: api:check
             install: all
+    env:
+      PUBLISH_PAGES_PREVIEW: >-
+        ${{ matrix.task == 'frontend:pages:check' &&
+            github.event_name == 'pull_request' &&
+            github.repository == 'juftin/camply-web' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            github.actor != 'dependabot[bot]' &&
+            vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
+      - name: Start Pages preview comment
+        if: env.PUBLISH_PAGES_PREVIEW == 'true'
+        continue-on-error: true
+        uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
+        with:
+          message-id: camply-cloudflare-pages
+          message: |
+            ## Deploying camply with Cloudflare Pages
+
+            | | |
+            | --- | --- |
+            | Latest commit | `${{ github.event.pull_request.head.sha }}` |
+            | Status | ⏳ Preview deployment in progress |
+
+            [View workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,6 +199,54 @@ jobs:
         with:
           task: ${{ matrix.task }}
           install: ${{ matrix.install || 'none' }}
+
+      - name: Publish Cloudflare Pages preview
+        id: pages-preview
+        if: env.PUBLISH_PAGES_PREVIEW == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIEW_BRANCH: pr-${{ github.event.pull_request.number }}
+        run: |
+          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/pages-preview.jsonl"
+          task frontend:pages:deploy -- --branch "$PREVIEW_BRANCH"
+          deployment_url=$(jq -er 'select(.type == "pages-deploy" and .version == 1) | .url | strings' "$WRANGLER_OUTPUT_FILE_PATH")
+          branch_url="https://$PREVIEW_BRANCH.camply-81r.pages.dev/"
+          printf 'deployment-url=%s\nbranch-url=%s\n' "$deployment_url" "$branch_url" >> "$GITHUB_OUTPUT"
+          printf '[Cloudflare Pages preview](%s)\n' "$branch_url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update Pages preview comment
+        if: ${{ !cancelled() && env.PUBLISH_PAGES_PREVIEW == 'true' }}
+        continue-on-error: true
+        uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
+        with:
+          message-id: camply-cloudflare-pages
+          message: |
+            ## Deploying camply with Cloudflare Pages
+
+            | | |
+            | --- | --- |
+            | Latest commit | `${{ github.event.pull_request.head.sha }}` |
+            | Status | ${{ steps.pages-preview.outcome == 'success' && '✅ Preview published' || '❌ Preview deployment failed' }} |
+            ${{ steps.pages-preview.outcome == 'success' && format('| Preview URL | [Open this deployment]({0}) |', steps.pages-preview.outputs.deployment-url) || '' }}
+            ${{ steps.pages-preview.outcome == 'success' && format('| Branch preview URL | [Open latest PR preview]({0}) |', steps.pages-preview.outputs.branch-url) || '' }}
+
+            [View workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
+      - name: Upload verified Pages build
+        if: >-
+          matrix.task == 'frontend:pages:check' &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          github.repository == 'juftin/camply-web' &&
+          vars.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloudflare-pages
+          path: src/frontend/dist
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
 
   build:
     name: ${{ matrix.name }}
