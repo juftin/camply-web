@@ -187,3 +187,9 @@ tasks:
     deps: [build:standalone]
     cmds:
       - pnpm exec wrangler --cwd src/frontend pages dev
+
+  pages:deploy:
+    summary: Publish the built frontend and Functions to Cloudflare Pages
+    dir: src/frontend
+    cmds:
+      - pnpm exec wrangler pages deploy {{.CLI_ARGS}}
