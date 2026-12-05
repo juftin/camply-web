@@ -1,7 +1,15 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Mountain, Tent, Trees } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DismissibleBanner } from "@/components/DismissibleBanner";
 import { SearchBar } from "@/components/SearchBar";
+import { Button } from "@/components/ui/button";
+
+const heroImage = `${import.meta.env.BASE_URL}images/yosemite-tunnel-view`;
+const browseLinks = [
+  { label: "National parks", to: "/search?q=National+Park", icon: Mountain },
+  { label: "State parks", to: "/search?q=State+Park", icon: Trees },
+  { label: "All campgrounds", to: "/search", icon: Tent },
+];
 
 export function Home() {
   return (
@@ -25,81 +33,99 @@ export function Home() {
 
       <section className="home-hero relative isolate bg-[#132b25] text-[#fffdf4]">
         <img
-          src={`${import.meta.env.BASE_URL}images/yosemite-tunnel-view.jpg`}
+          src={`${heroImage}-1920.webp`}
+          srcSet={`${heroImage}-960.webp 960w, ${heroImage}-1920.webp 1920w, ${heroImage}-3840.webp 3840w`}
+          sizes="(max-width: 720px) 720px, 100vw"
           alt=""
-          width={1280}
-          height={856}
+          width={1920}
+          height={1280}
           fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-[58%_center] md:object-[center_56%]"
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
         />
         <div
           aria-hidden="true"
           className="home-hero-shade absolute inset-0 -z-10"
         />
 
-        <div className="container py-10 sm:py-14 lg:pt-16">
-          <h1 className="max-w-[19ch] text-[clamp(2.125rem,5.6vw,4.125rem)] leading-[1.06] font-bold tracking-tight text-balance">
+        <div className="container py-10 text-center sm:py-14 lg:py-20">
+          <h1 className="mx-auto max-w-[23ch] text-[clamp(2.125rem,5.6vw,4.125rem)] leading-[1.06] font-bold tracking-tight text-balance">
             Find Campsites at{" "}
             <span className="whitespace-nowrap text-[#ffbf68]">Sold-Out</span>{" "}
             Campgrounds
           </h1>
-          <p className="mt-4 max-w-[44ch] text-lg leading-snug text-[#f3f5eb] lg:text-xl">
+          <p className="mx-auto mt-4 max-w-[55ch] text-lg leading-snug text-[#f3f5eb] lg:text-xl">
             Never miss out on your dream camping spot again. camply monitors
             availability and alerts you when cancellations open up at popular
             campgrounds.
           </p>
 
           <SearchBar
-            className="mt-6 max-w-xl"
+            className="mx-auto mt-6 max-w-xl text-left"
             placeholder="Search by name"
             submitLabel="Search"
           />
 
-          <Link
-            to="/search"
-            className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4 focus-visible:outline-[#ffbf68]"
-          >
-            Explore the map <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
+          <nav aria-label="Browse campgrounds" className="mt-2">
+            <ul className="flex flex-wrap justify-center gap-x-4 sm:gap-x-7">
+              {browseLinks.map(({ label, to, icon: Icon }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </section>
 
-      <section className="container grid items-start gap-8 py-9 sm:py-11 md:grid-cols-[1.2fr_1fr] md:gap-x-12">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Scan for the nights you can go
+      <section className="container max-w-5xl py-10 sm:py-14">
+        <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
+          Why Choose camply?
+        </h2>
+        <ul className="mt-6 grid gap-5 md:grid-cols-3 md:gap-8">
+          <li className="border-t pt-3">
+            <h3 className="text-lg font-semibold">
+              Scan for the nights you can go
+            </h3>
+            <p className="mt-1 text-muted-foreground">
+              Watch one campground or several in a recreation area. Set a
+              minimum stay and filter for electric hookups, accessibility, or RV
+              length.
+            </p>
+          </li>
+          <li className="border-t pt-3">
+            <h3 className="text-lg font-semibold">Book with the campground</h3>
+            <p className="mt-1 text-muted-foreground">
+              When a scan finds a match, see which sites and nights opened up.
+              Follow the link to reserve on the provider’s site.
+            </p>
+          </li>
+          <li className="border-t pt-3">
+            <h3 className="text-lg font-semibold">Free and open source</h3>
+            <p className="mt-1 text-muted-foreground">
+              Use the hosted app or run camply on your own server.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section className="border-t bg-muted/40">
+        <div className="container py-9 text-center sm:py-12">
+          <h2 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">
+            Ready to Find Your Perfect Campsite?
           </h2>
-          <p className="mt-3 max-w-[52ch] text-muted-foreground">
-            Watch a single campground or several in a recreation area. Set a
-            minimum stay, pick which nights to include, and filter for electric
-            hookups, accessibility, or RV length.
-          </p>
+          <Button asChild className="mt-4 min-h-11">
+            <Link to="/search">
+              Search campgrounds{" "}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
         </div>
-        <nav aria-labelledby="home-browse-heading">
-          <h2 id="home-browse-heading" className="mb-2 text-xl font-semibold">
-            Browse campgrounds
-          </h2>
-          <ul className="divide-y border-y">
-            <li>
-              <Link
-                to="/search?q=National+Park"
-                className="flex min-h-11 items-center justify-between gap-3 py-2 font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                National parks{" "}
-                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-              </Link>
-            </li>
-            <li>
-              <Link
-                to="/search?q=State+Park"
-                className="flex min-h-11 items-center justify-between gap-3 py-2 font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                State parks{" "}
-                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-              </Link>
-            </li>
-          </ul>
-        </nav>
       </section>
     </>
   );

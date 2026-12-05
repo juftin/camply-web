@@ -383,7 +383,7 @@ describe("Application authentication", () => {
     expect(
       screen.queryByRole("link", { name: "Open My Scans" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/Ted Wakabayashi/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Levi Bare/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "National parks" }),
     ).toHaveAttribute("href", appPath("/search?q=National+Park"));
@@ -391,6 +391,20 @@ describe("Application authentication", () => {
       "href",
       appPath("/search?q=State+Park"),
     );
+    expect(
+      screen.getByRole("link", { name: "All campgrounds" }),
+    ).toHaveAttribute("href", appPath("/search"));
+    expect(
+      screen.getByRole("heading", { name: "Why Choose camply?" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: "Ready to Find Your Perfect Campsite?",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Search campgrounds" }),
+    ).toHaveAttribute("href", appPath("/search"));
   });
 
   it.each(["/dashboard", "/dashboard/scans/test"])(

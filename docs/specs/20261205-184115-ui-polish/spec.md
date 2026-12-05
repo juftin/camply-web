@@ -7,7 +7,8 @@
 
 - Preserve the existing headline and introductory paragraph verbatim and highlight “Sold-Out.”
 - Give campground search a visible submit action near the top of the homepage on desktop and mobile. Keep autocomplete and keyboard navigation.
-- Use a Yosemite photograph with attribution in the frontend architecture docs. Add a short explanation of scan preferences and links to browse national and state parks. Keep How It Works and My Scans in the header. Put setup instructions and the explicitly labeled example opening alert on How It Works.
+- Center the hero over a high-resolution Yosemite photograph with attribution in the frontend architecture docs. Put shortcuts with small icons for national parks, state parks, and all campgrounds below the search. Explain scan preferences, booking, and open-source access in Why Choose camply? and end with a link to campground search.
+- Keep How It Works and My Scans in the header. Put setup instructions and the explicitly labeled example opening alert on How It Works.
 - Replace repetitive marketing copy with direct descriptions of what Camply does and where users can act.
 
 ## Explore

@@ -5,6 +5,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 ## Camply UI polish
 
 - [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).
+- [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Yosemite photograph.
 
 ## PWA Web Push notifications
 
