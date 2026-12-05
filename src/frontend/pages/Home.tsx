@@ -4,7 +4,7 @@ import { DismissibleBanner } from "@/components/DismissibleBanner";
 import { SearchBar } from "@/components/SearchBar";
 import { Button } from "@/components/ui/button";
 
-const heroImage = `${import.meta.env.BASE_URL}images/yosemite-valley-sunrise`;
+const heroImage = `${import.meta.env.BASE_URL}images/swiftcurrent-lake`;
 const browseLinks = [
   { label: "National parks", to: "/search?q=National+Park", icon: Mountain },
   { label: "State parks", to: "/search?q=State+Park", icon: Trees },
@@ -40,7 +40,7 @@ export function Home() {
           width={1920}
           height={1280}
           fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_56%]"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
         />
         <div
           aria-hidden="true"
