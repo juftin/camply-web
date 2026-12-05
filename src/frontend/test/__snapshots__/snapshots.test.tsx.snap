@@ -2336,7 +2336,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
               y="16"
             />
           </svg>
-          Dashboard
+          My Scans
         </button>
         <button
           aria-label="Profile"
@@ -2570,7 +2570,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
               y="16"
             />
           </svg>
-          Dashboard
+          My Scans
         </button>
         <button
           aria-label="Profile"

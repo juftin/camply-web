@@ -1,11 +1,4 @@
-import {
-  ExternalLink,
-  MapPin,
-  Users,
-  Calendar,
-  Star,
-  Caravan,
-} from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -290,34 +283,14 @@ const providers: Provider[] = [
 export function Providers() {
   return (
     <div className="container mx-auto py-12 px-4 max-w-6xl">
-      {/* Hero Section */}
-      <div className="text-center mb-16">
-        <div className="mb-6">
-          <Caravan className="h-16 w-16 text-primary mx-auto mb-4" />
-        </div>
-        <h1 className="text-4xl font-bold mb-6 sm:text-5xl">
-          Supported <span className="text-primary">Providers</span>
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          Supported Providers
         </h1>
-        <p className="text-xl text-muted-foreground mb-8 max-w-4xl mx-auto leading-relaxed">
-          camply monitors availability across major booking platforms and
-          recreation systems. Find campsites from thousands of campgrounds
-          nationwide.
+        <p className="mt-2 text-muted-foreground">
+          Camply checks availability on {providers.length} booking platforms.
+          Reserve your campsite with the provider.
         </p>
-
-        <div className="flex flex-wrap justify-center gap-6 text-sm text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <MapPin className="h-4 w-4" />
-            26 Booking Platforms
-          </span>
-          <span className="flex items-center gap-2">
-            <Users className="h-4 w-4" />
-            Federal, State & Provincial Parks
-          </span>
-          <span className="flex items-center gap-2">
-            <Calendar className="h-4 w-4" />
-            Real-time Availability
-          </span>
-        </div>
       </div>
 
       <div className="mb-8">
@@ -327,29 +300,16 @@ export function Providers() {
         />
       </div>
 
-      {/* Popular Providers */}
       <section className="mb-16">
         <h2 className="text-3xl font-bold text-center mb-4">
-          Most Popular Providers
+          Featured providers
         </h2>
-        <p className="text-muted-foreground text-center mb-12 max-w-2xl mx-auto">
-          These platforms offer the largest selection of campgrounds and are
-          monitored most frequently by camply.
-        </p>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
           {providers
             .filter((p) => p.popular)
             .map((provider) => (
-              <Card key={provider.name} className="relative">
-                {provider.popular && (
-                  <div className="absolute -top-3 left-4">
-                    <span className="bg-primary text-primary-foreground px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1">
-                      <Star className="h-3 w-3" />
-                      Popular
-                    </span>
-                  </div>
-                )}
+              <Card key={provider.name}>
                 <CardHeader>
                   {provider.logo && (
                     <img

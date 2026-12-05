@@ -129,7 +129,7 @@ describe("Header", () => {
     await user.click(screen.getByRole("button", { name: "Admin" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/admin");
 
-    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    await user.click(screen.getByRole("button", { name: "My Scans" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
 
     await user.click(screen.getByRole("button", { name: "Profile" }));
@@ -201,14 +201,14 @@ describe("Header", () => {
         screen.queryByRole("navigation", { name: "Mobile navigation" }),
       ).not.toBeInTheDocument();
 
-      // Reopen mobile menu and click Dashboard and Profile actions
+      // Reopen mobile menu and click My Scans and Profile actions
       await user.click(
         screen.getByRole("button", { name: "Toggle mobile menu" }),
       );
       await user.click(
         within(
           screen.getByRole("navigation", { name: "Mobile navigation" }),
-        ).getByRole("button", { name: "Dashboard" }),
+        ).getByRole("button", { name: "My Scans" }),
       );
       expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
 

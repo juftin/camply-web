@@ -234,9 +234,9 @@ describe("SearchPage", () => {
     expect(screen.getByRole("link", { name: "Upper Pines" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByPlaceholderText(/Search by campground/)).toHaveValue(
-      "First",
-    );
+    expect(
+      screen.getByRole("searchbox", { name: "Search campgrounds" }),
+    ).toHaveValue("First");
     expect(screen.getByTestId("location")).toHaveTextContent("page=2");
     expect(screen.getByTestId("explore-map")).toBeVisible();
     expect(screen.getByRole("link", { name: "Upper Pines" })).toBeVisible();
@@ -390,9 +390,12 @@ describe("live Explore", () => {
     vi.useFakeTimers();
     try {
       renderSearchPage(["/search?q=Upper&page=3"]);
-      fireEvent.change(screen.getByPlaceholderText(/Search by campground/), {
-        target: { value: "Pines" },
-      });
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search campgrounds" }),
+        {
+          target: { value: "Pines" },
+        },
+      );
       expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
         expect.objectContaining({ query: "Upper", page: 3 }),
         true,
@@ -411,9 +414,12 @@ describe("live Explore", () => {
 
   it("applies filters to the pending query immediately", () => {
     renderSearchPage();
-    fireEvent.change(screen.getByPlaceholderText(/Search by campground/), {
-      target: { value: "Pines" },
-    });
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search campgrounds" }),
+      {
+        target: { value: "Pines" },
+      },
+    );
     fireEvent.click(screen.getByRole("switch", { name: "Electric Hookups" }));
     expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: "Pines", hasElectric: true, page: 1 }),
@@ -441,16 +447,19 @@ describe("live Explore", () => {
     vi.useFakeTimers();
     try {
       renderSearchPage(["/search?q=Upper&electric=true&page=2"]);
-      fireEvent.change(screen.getByPlaceholderText(/Search by campground/), {
-        target: { value: "Pines" },
-      });
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search campgrounds" }),
+        {
+          target: { value: "Pines" },
+        },
+      );
       fireEvent.click(screen.getByRole("button", { name: "Reset" }));
       await act(async () => {
         vi.advanceTimersByTime(300);
       });
-      expect(screen.getByPlaceholderText(/Search by campground/)).toHaveValue(
-        "",
-      );
+      expect(
+        screen.getByRole("searchbox", { name: "Search campgrounds" }),
+      ).toHaveValue("");
       expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
         expect.objectContaining({
           query: undefined,

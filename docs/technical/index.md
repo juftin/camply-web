@@ -7,7 +7,6 @@ This section covers how camply is built, how to set up a local development envir
 - [Contributing](../CONTRIBUTING.md) — Pull requests, worktrees, and commit conventions.
 - [Developer Guide](../development/DEVELOPER_GUIDE.md) — Local environment, Task workflows, tests, and editing docs.
 - [Style Guide](../development/STYLE_GUIDE.md) — Backend, frontend, testing, and documentation standards.
-- [Design Mockups](../development/design-mockups.md) — Interactive homepage and scan dashboard concepts.
 
 ## System architecture
 

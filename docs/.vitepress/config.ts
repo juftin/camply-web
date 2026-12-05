@@ -33,7 +33,6 @@ const sidebar = [
       { text: "Contributing", link: "/CONTRIBUTING" },
       { text: "Developer Guide", link: "/development/DEVELOPER_GUIDE" },
       { text: "Style Guide", link: "/development/STYLE_GUIDE" },
-      { text: "Design Mockups", link: "/development/design-mockups" },
       {
         text: "Architecture",
         collapsed: true,

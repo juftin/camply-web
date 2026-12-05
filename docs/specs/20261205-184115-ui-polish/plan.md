@@ -1,0 +1,13 @@
+# Implementation plan
+
+## Decisions
+
+- Compose the homepage from the existing banner, autocomplete, buttons, and brand type. Bundle the public-domain Yosemite photograph locally and credit its photographer in the page.
+- Put the opening example next to the steps on How It Works. Replace unsupported promises about check frequency and notifications with guidance tied to the instance's settings.
+- Reflow the existing Explore map and search results using the current MapLibre component and responsive CSS. Preserve query parameters, filters, map camera, marker selection, and the list-only state.
+- Filter dashboard scans before grouping, using the same opening count displayed on scan details. Keep native disclosures, destination grouping, and ScanCard actions.
+- Use the existing signed-in navigation and protected routes for Admin. Put links to overdue scans and access requests immediately below Admin navigation.
+
+## Constitution check
+
+Frontend presentation and existing typed application data cover the requirements. Tests exercise the actual route components and existing integrations. Task handles the frontend suite, lint, and build.

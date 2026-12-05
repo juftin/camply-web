@@ -161,6 +161,25 @@ describe("Dashboard campground groups", () => {
     );
   });
 
+  it("filters scans with openings within a destination and restores the original group", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /With openings/ }));
+    await user.click(screen.getByText("Synthetic Pines"));
+    expect(screen.getByRole("link", { name: "Scan one" })).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Scan two", hidden: true }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /All scans/ }));
+    expect(screen.getByRole("link", { name: "Scan two" })).toBeVisible();
+  });
+
   it("groups recreation area scans separately from campgrounds and across providers", () => {
     vi.mocked(useScans).mockReturnValue({
       data: {
@@ -214,7 +233,9 @@ describe("Dashboard campground groups", () => {
         <Dashboard />
       </MemoryRouter>,
     );
-    expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "My Scans" }),
+    ).not.toBeInTheDocument();
 
     // Scans error displays message and Retry invokes refetch
     mockAuth.isReady = true;

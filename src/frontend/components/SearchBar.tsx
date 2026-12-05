@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { SearchDropdown } from "@/components/SearchDropdown";
 import { useSearch } from "@/hooks/useSearch";
@@ -10,11 +11,13 @@ import { SearchResult } from "@/lib/structs.ts";
 interface SearchBarProps {
   placeholder?: string;
   className?: string;
+  submitLabel?: string;
 }
 
 export function SearchBar({
   placeholder = "Search campgrounds...",
   className = "max-w-2xl mx-auto",
+  submitLabel,
 }: SearchBarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -93,9 +96,10 @@ export function SearchBar({
   };
 
   const handleViewAll = () => {
-    if (searchQuery.trim()) {
+    const query = searchQuery.trim();
+    if (query || submitLabel) {
       setIsDropdownOpen(false);
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      navigate(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
     }
   };
 
@@ -104,7 +108,7 @@ export function SearchBar({
       event.preventDefault();
       if (selectedIndex >= 0 && selectedIndex < searchResults.length) {
         handleSearchResultSelect(searchResults[selectedIndex]);
-      } else if (searchQuery.trim()) {
+      } else {
         handleViewAll();
       }
       return;
@@ -137,12 +141,23 @@ export function SearchBar({
   return (
     <div className={className}>
       <div className="relative" ref={searchRef}>
-        <div className="flex gap-3">
+        <form
+          role="search"
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleViewAll();
+          }}
+        >
           <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-muted-foreground h-5 w-5" />
+            <Search
+              aria-hidden="true"
+              className="absolute left-4 top-1/2 transform -translate-y-1/2 text-muted-foreground h-5 w-5"
+            />
             <Input
               ref={inputRef}
               placeholder={placeholder}
+              aria-label={placeholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -151,10 +166,15 @@ export function SearchBar({
                   setIsDropdownOpen(true);
                 }
               }}
-              className="pl-12 h-12 text-lg sm:h-12 sm:text-lg bg-gray-50 border-gray-300 dark:bg-background dark:border-border"
+              className="pl-12 h-12 text-lg sm:h-12 sm:text-lg bg-gray-50 text-foreground border-gray-300 dark:bg-background dark:border-border"
             />
           </div>
-        </div>
+          {submitLabel && (
+            <Button type="submit" className="h-12 px-4">
+              {submitLabel}
+            </Button>
+          )}
+        </form>
 
         {/* Search Dropdown */}
         <SearchDropdown

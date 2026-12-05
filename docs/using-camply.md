@@ -17,7 +17,7 @@ By default, scans match **Any night**. To watch only specific nights of the week
 - Choose **Weekends** to match Friday and Saturday occupied nights (Sunday checkout for a 2-night stay).
 - Choose individual weekdays in any combination (for example, Friday through Sunday) to match only consecutive stays on those nights.
 
-Save the scan to monitor openings from your dashboard. You can edit dates, stay length, nights of the week, or site filters anytime without recreating the scan.
+Save the scan to monitor openings from **My Scans**. Select **With openings** to find scans with matches. You can edit dates, stay length, nights of the week, or site filters anytime without recreating the scan.
 
 ## Receive alerts
 

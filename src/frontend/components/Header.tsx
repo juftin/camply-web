@@ -160,7 +160,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                   onClick={() => navigate("/dashboard")}
                 >
                   <LayoutDashboard className="hidden h-4 w-4 mr-1 lg:block" />
-                  Dashboard
+                  My Scans
                 </Button>
                 <Button
                   variant="ghost"
@@ -274,7 +274,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                     }}
                   >
                     <LayoutDashboard className="h-4 w-4 mr-1" />
-                    Dashboard
+                    My Scans
                   </Button>
                   <Button
                     variant="outline"

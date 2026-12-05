@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
 
+## Camply UI polish
+
+- [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).
+
 ## PWA Web Push notifications
 
 - [x] Specify, plan, task out, and implement end-to-end PWA Web Push notifications with zero-config auto-generated VAPID keys: installable `manifest.webmanifest` with generated Camply PWA/Apple icons, non-intrusive `sw.js` Service Worker (no `fetch` interception, same-origin click navigation), `web_push_vapid_keys` & `web_push_subscriptions` models + SQLite/PostgreSQL Alembic migration, optional `CAMPLY_VAPID_*` overrides, RFC 8291 (`aes128gcm`) + RFC 8292 (VAPID ES256) `WebPushProvider` with multi-device fan-out and `404`/`410` auto-pruning, full standalone/outbox/Celery/test/admin integration, `/api/me/web-push/*` endpoints, updated `NotificationSettings` UI with iOS Safari 2-step Add to Home Screen instructions, regenerated OpenAPI TypeScript schema, and full backend/frontend/packaging/docs verification. [Spec](specs/20261202-024400-pwa-web-push/spec.md) | [Plan](specs/20261202-024400-pwa-web-push/plan.md) | [Tasks](specs/20261202-024400-pwa-web-push/tasks.md).
@@ -22,7 +26,6 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 ## Documentation rework
 
-- [x] Add [design mockups](development/design-mockups.md) for two homepage directions and a scan dashboard focused on openings.
 - [x] Specify, clarify, plan, and task out the four-perspective documentation rework (`User Documentation`, `Self-Hosting`, `Technical and Architectural Documentation`, `Technical Reference`) with a collapsible sidebar (User and Self-Hosting expanded by default) and human-readable editorial standard in [the documentation rework spec](specs/20261116-171913-docs-rework/spec.md).
 - [x] Reorganize `docs/.vitepress/config.ts` with a 4-item navbar, unified collapsible sidebar, client-side Mermaid diagram rendering, dedicated [license](license.md) page, and search exclusion/ranking for internal specs/checklists/agent docs; consolidate and rewrite User Documentation, Self-Hosting, Technical & Architectural Documentation, Technical Reference, and `README.md`; verify link/editorial/search hygiene and bundled `/docs/` packaging checks.
 

@@ -48,6 +48,6 @@ describe("Providers", () => {
       expect(within(title!).getByRole("link")).toHaveAttribute("href", url);
     }
 
-    expect(screen.getByText("26 Booking Platforms")).toBeInTheDocument();
+    expect(screen.getByText(/26 booking platforms/)).toBeInTheDocument();
   });
 });

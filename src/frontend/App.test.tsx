@@ -175,7 +175,7 @@ describe("Community pages feature flag", () => {
   });
 
   it.each([
-    ["/ethos", "Making the Great Outdoors Accessible to All"],
+    ["/ethos", "Why camply exists"],
     ["/contribute", "Contribute to camply"],
   ])(
     `${enabled ? "serves" : "redirects"} direct visits to %s`,
@@ -220,32 +220,16 @@ describe("Community pages feature flag", () => {
     ).toBeGreaterThan(0);
   });
 
-  it(`${enabled ? "shows hosted-service details" : "describes configured app behavior"} on How It Works`, async () => {
+  it("explains the configured check schedule and shows the example alert on How It Works", async () => {
     renderApp(localConfig, "/how-it-works");
     expect(
-      await screen.findAllByRole("heading", {
-        name: enabled ? "We Monitor 24/7" : "Check Availability",
-      }),
-    ).toHaveLength(enabled ? 1 : 2);
-
-    if (enabled) {
-      expect(screen.getByText("Reliable Infrastructure")).toBeVisible();
-      expect(screen.getByText("Checks every 2-5 minutes")).toBeVisible();
-    } else {
-      expect(screen.getByText("What the App Does")).toBeVisible();
-      expect(
-        screen.getAllByText("Checks on the configured schedule"),
-      ).toHaveLength(2);
-      expect(
-        screen.getAllByText(/review matching availability in your dashboard/i),
-      ).toHaveLength(2);
-      expect(
-        screen.queryByText(/redundancy and failover systems/i),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByText(/checks every 2-5 minutes, 24\/7/i),
-      ).not.toBeInTheDocument();
-    }
+      await screen.findByRole("heading", { name: "How camply works" }),
+    ).toBeVisible();
+    expect(screen.getByText(/this instance's schedule/)).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Example opening alert" }),
+    ).toBeVisible();
+    expect(screen.getByText("Upper Pines Campground")).toBeVisible();
   });
 });
 
@@ -287,7 +271,7 @@ describe("Application authentication", () => {
   it("hides login and signup on desktop and mobile during local auto-login", async () => {
     vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
     renderApp();
-    await screen.findByRole("button", { name: "Dashboard" });
+    await screen.findByRole("button", { name: "My Scans" });
     fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
     expect(
       screen.queryByRole("button", { name: "Sign In" }),
@@ -296,10 +280,9 @@ describe("Application authentication", () => {
       screen.queryByRole("button", { name: "Sign Up" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute(
-      "href",
-      appPath("/dashboard"),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "My Scans" }));
+    await screen.findByText("Scan dashboard");
+    expect(window.location.pathname).toBe(appPath("/dashboard"));
   });
 
   it("uses the application sign-in page without a Basic credential form", async () => {
@@ -373,12 +356,33 @@ describe("Application authentication", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("local marketing links lead directly to the dashboard", async () => {
+  it("keeps the homepage copy and leaves account and help navigation in the header", async () => {
     vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
     renderApp({ ...localConfig, auto_login: true });
     expect(
-      await screen.findByRole("link", { name: "Get Started" }),
-    ).toHaveAttribute("href", appPath("/dashboard"));
+      await screen.findByRole("heading", {
+        name: "Find Campsites at Sold-Out Campgrounds",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Never miss out on your dream camping spot again. camply monitors availability and alerts you when cancellations open up at popular campgrounds.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText("Example opening alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How It Works" })).toHaveAttribute(
+      "href",
+      appPath("/how-it-works"),
+    );
+    expect(
+      await screen.findByRole("button", { name: "My Scans" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "How camply works" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Open My Scans" }),
+    ).not.toBeInTheDocument();
   });
 
   it.each(["/dashboard", "/dashboard/scans/test"])(

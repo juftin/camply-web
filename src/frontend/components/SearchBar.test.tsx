@@ -46,10 +46,10 @@ function LocationDisplay() {
   );
 }
 
-function renderSearchBar(initialEntry = "/") {
+function renderSearchBar(initialEntry = "/", submitLabel?: string) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <SearchBar />
+      <SearchBar submitLabel={submitLabel} />
       <Routes>
         <Route path="*" element={<LocationDisplay />} />
       </Routes>
@@ -84,6 +84,21 @@ describe("SearchBar and SearchDropdown", () => {
     window.matchMedia = originalMatchMedia;
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("submits the typed query with the visible search button", async () => {
+    const user = userEvent.setup();
+    renderSearchBar("/", "Search");
+
+    await user.type(
+      screen.getByPlaceholderText("Search campgrounds..."),
+      "Yosemite",
+    );
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/search?q=Yosemite",
+    );
   });
 
   it("debounces input before querying and keeps dropdown hidden below 2 characters", () => {

@@ -49,7 +49,7 @@ export function Layout({ children }: LayoutProps) {
                 className="flex items-center gap-1 hover:text-foreground"
               >
                 <GitHubIcon className="h-4 w-4" />
-                Built in Public
+                Source code
               </a>
             </div>
           </div>

@@ -200,3 +200,35 @@
 .camply-map-tooltip.maplibregl-popup-anchor-right .maplibregl-popup-tip {
   border-left-color: hsl(var(--card));
 }
+
+.home-hero-shade {
+  background:
+    linear-gradient(90deg, #0a1c19eb, #0b1f1bcb 32%, #0d211d47 65%, #0c1e1a0a),
+    linear-gradient(0deg, #0c1e1980, transparent 45%);
+}
+
+.home-hero form > button {
+  background: #ffbf68;
+  color: #192e27;
+}
+
+.home-hero form > button:hover {
+  background: #ffce8e;
+}
+
+.home-hero :focus-visible {
+  outline: 2px solid #ffca85;
+  outline-offset: 2px;
+}
+
+@media (width < 48rem) {
+  .home-hero form input {
+    font-size: 1rem;
+  }
+
+  .home-hero-shade {
+    background:
+      linear-gradient(105deg, #0a211de6, #102e28bd 61%, #102e288a),
+      linear-gradient(0deg, #0a211d55, transparent 45%);
+  }
+}
