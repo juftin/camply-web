@@ -262,16 +262,16 @@ a {
   padding-block: 66px 46px;
 }
 .trail-intro h1 {
-  max-width: 12.8ch;
+  max-width: 15.5ch;
   font:
-    690 clamp(44px, 6.45cqw, 87px)/1.015 Bitter,
+    690 clamp(42px, 6cqw, 76px)/1.015 Bitter,
     Georgia,
     serif;
   letter-spacing: -0.036em;
   text-wrap: balance;
 }
 .trail-intro p {
-  max-width: 37ch;
+  max-width: 42ch;
   font-size: clamp(17px, 1.75cqw, 22px);
   margin-top: 16px;
   color: #f3f5eb;
@@ -396,15 +396,17 @@ a {
   padding-block: 32px 22px;
 }
 .atlas-head h1 {
-  font-size: clamp(40px, 6cqw, 77px);
+  max-width: 17ch;
+  font-size: clamp(38px, 5cqw, 65px);
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 0.98;
+  text-wrap: balance;
 }
 .atlas-head p {
   font-size: clamp(16px, 1.55cqw, 19px);
   color: var(--muted);
-  max-width: 36ch;
+  max-width: 42ch;
   padding-bottom: 1px;
 }
 .atlas-tools {
@@ -825,10 +827,10 @@ dialog select {
     padding-block: 39px 46px;
   }
   .trail-intro h1 {
-    font-size: clamp(36px, 10cqw, 54px);
+    font-size: clamp(33px, 8.8cqw, 43px);
   }
   .trail-intro p {
-    max-width: 30ch;
+    max-width: 34ch;
     margin-top: 13px;
   }
   .trail-intro .search {
@@ -862,7 +864,7 @@ dialog select {
     padding-block: 23px 15px;
   }
   .atlas-head h1 {
-    font-size: clamp(35px, 10.2cqw, 54px);
+    font-size: clamp(31px, 8.9cqw, 38px);
   }
   .atlas-tools .location {
     display: none;
