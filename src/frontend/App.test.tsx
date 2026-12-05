@@ -383,7 +383,7 @@ describe("Application authentication", () => {
     expect(
       screen.queryByRole("link", { name: "Open My Scans" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/Levi Bare/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Jeremy Bishop/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "National parks" }),
     ).toHaveAttribute("href", appPath("/search?q=National+Park"));
