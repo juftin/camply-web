@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Camply design mockups</title>
+    <link rel="stylesheet" href="./camply.css" />
+  </head>
+  <body>
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      style="position: absolute"
+    >
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m16 16 4 4" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M4 12h15m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="bell" viewBox="0 0 24 24">
+        <path
+          d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 9h16c0-3-2-3-2-9m-8 12a2 2 0 0 0 4 0"
+        />
+      </symbol>
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.5" />
+      </symbol>
+      <symbol id="tent" viewBox="0 0 24 24">
+        <path d="M3 20 12 4l9 16Zm5 0 4-7 4 7M9.5 3l2.5 3 2.5-3" />
+      </symbol>
+      <symbol id="chevron" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+    </svg>
+    <main class="gallery">
+      <div class="picker" role="tablist" aria-label="Camply design concepts">
+        <button
+          class="tab"
+          type="button"
+          id="tab-trail"
+          role="tab"
+          aria-controls="trail"
+          aria-selected="true"
+        >
+          Trailhead
+        </button>
+        <button
+          class="tab"
+          type="button"
+          id="tab-atlas"
+          role="tab"
+          aria-controls="atlas"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Park Atlas
+        </button>
+        <button
+          class="tab"
+          type="button"
+          id="tab-scans"
+          role="tab"
+          aria-controls="scans"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          My Scans
+        </button>
+      </div>
+
+      <article
+        id="trail"
+        class="surface trail"
+        role="tabpanel"
+        aria-labelledby="tab-trail"
+      >
+        <header class="site-header">
+          <div class="shell">
+            <a href="#trail" class="brand" aria-current="page"
+              ><img
+                src="../branding/camply-horizontal.svg"
+                alt="camply"
+                width="121"
+                height="36"
+            /></a>
+            <nav aria-label="Camply">
+              <div class="site-nav">
+                <a href="#atlas" data-go="atlas">Explore</a>
+                <a href="#trail-guide" class="desktop">How it works</a>
+                <a href="#scans" data-go="scans" class="account">My scans</a>
+              </div>
+            </nav>
+          </div>
+        </header>
+        <div class="prelaunch">
+          Camply is in development.
+          <a href="https://github.com/juftin/camply-web">Follow on GitHub</a>
+        </div>
+        <div class="trail-hero">
+          <img src="./yosemite.jpg" class="hero-photo" alt="" />
+          <div class="photo-shade"></div>
+          <div class="trail-intro shell">
+            <h1>Get an alert when a campsite opens.</h1>
+            <p>
+              Choose a campground and your dates. Camply keeps checking for
+              cancellations while you plan the rest of your trip.
+            </p>
+            <form
+              class="search"
+              id="trail-search"
+              role="search"
+              aria-label="Find a campground"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#search" /></svg
+              ><input
+                type="search"
+                name="query"
+                aria-label="Campground or park"
+                placeholder="Campground or park"
+              />
+              <button class="primary" type="submit">Search</button>
+            </form>
+            <a class="explore-link" href="#atlas" data-go="atlas"
+              >Explore the map
+              <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg
+            ></a>
+          </div>
+          <a
+            class="photo-credit"
+            href="https://commons.wikimedia.org/wiki/File:Tunnel_view,_Yosemite.jpg"
+            >Tunnel View, Yosemite · Ted Wakabayashi</a
+          >
+        </div>
+        <section class="trail-next shell" id="trail-guide">
+          <div>
+            <h2>See which sites opened</h2>
+            <p>
+              Open a match to see the available campsites and nights.
+              Reservations go through the campground’s booking provider.
+            </p>
+          </div>
+          <div class="alert">
+            <p class="alert-type">
+              <svg class="icon" aria-hidden="true"><use href="#bell" /></svg>
+              Sample opening alert
+            </p>
+            <strong>Upper Pines Campground</strong>
+            <p class="alert-meta">Yosemite National Park · Jun 12–14</p>
+            <a href="#scans" data-go="scans" data-open="upper-scan"
+              >See the example scan
+              <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg
+            ></a>
+          </div>
+        </section>
+        <footer class="mock-footer shell">
+          <span>Free and open source</span
+          ><a href="https://github.com/juftin/camply-web">Camply on GitHub</a>
+        </footer>
+      </article>
+
+      <article
+        id="atlas"
+        class="surface atlas"
+        role="tabpanel"
+        aria-labelledby="tab-atlas"
+        hidden
+      >
+        <header class="site-header">
+          <div class="shell">
+            <a href="#trail" data-go="trail" class="brand"
+              ><img
+                src="../branding/camply-horizontal.svg"
+                alt="camply"
+                width="121"
+                height="36"
+            /></a>
+            <nav aria-label="Camply">
+              <div class="site-nav">
+                <a href="#atlas" aria-current="page">Explore</a>
+                <a
+                  href="#trail-guide"
+                  data-go="trail"
+                  data-target="trail-guide"
+                  class="desktop"
+                  >How it works</a
+                >
+                <a href="#scans" data-go="scans" class="account">My scans</a>
+              </div>
+            </nav>
+          </div>
+        </header>
+        <div class="prelaunch">
+          Camply is in development.
+          <a href="https://github.com/juftin/camply-web">Follow on GitHub</a>
+        </div>
+        <div class="shell">
+          <div class="atlas-head">
+            <h1>Find a campground</h1>
+            <p>
+              Explore by park or campground, then set an alert for the nights
+              you want.
+            </p>
+          </div>
+          <div class="atlas-tools">
+            <form
+              class="search"
+              id="atlas-search"
+              role="search"
+              aria-label="Filter example campgrounds"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#search" /></svg
+              ><input
+                type="search"
+                name="query"
+                aria-label="Campground or park"
+                placeholder="Campground or park"
+                value="Yosemite"
+              />
+              <button class="primary" type="submit">Search</button>
+            </form>
+            <span class="location"
+              ><svg class="icon" aria-hidden="true"><use href="#pin" /></svg>
+              Yosemite Valley, CA</span
+            >
+          </div>
+          <div class="workspace">
+            <figure
+              class="map-panel"
+              aria-label="Illustrative map of Yosemite Valley campgrounds"
+            >
+              <div class="map-window">
+                <img src="./yosemite-map.jpg" class="map-art" alt="" />
+                <button
+                  class="map-pin"
+                  type="button"
+                  data-place="camp4"
+                  aria-label="Select Camp 4 on the map"
+                  aria-pressed="false"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#tent" />
+                  </svg>
+                </button>
+                <button
+                  class="map-pin"
+                  type="button"
+                  data-place="upper"
+                  aria-label="Select Upper Pines on the map"
+                  aria-pressed="true"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#tent" />
+                  </svg>
+                </button>
+              </div>
+              <figcaption class="map-credit">
+                <a
+                  href="https://npgallery.nps.gov/HFC/AssetDetail/27d2a40e-1e0a-4148-b7fb-a82191fc67b3"
+                  >Map · National Park Service</a
+                >
+              </figcaption>
+            </figure>
+            <aside class="results" aria-label="Example campground results">
+              <h2>Yosemite Valley</h2>
+              <p class="result-count" id="result-count" aria-live="polite">
+                2 example campgrounds
+              </p>
+              <button
+                class="place"
+                type="button"
+                data-place="upper"
+                aria-pressed="true"
+              >
+                <span
+                  ><strong>Upper Pines</strong
+                  ><small>Yosemite National Park</small></span
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#arrow" />
+                </svg>
+              </button>
+              <button
+                class="place"
+                type="button"
+                data-place="camp4"
+                aria-pressed="false"
+              >
+                <span
+                  ><strong>Camp 4</strong
+                  ><small>Yosemite National Park</small></span
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#arrow" />
+                </svg>
+              </button>
+              <div class="place-selection" id="place-selection">
+                <p id="selected-place" aria-live="polite">
+                  Selected campground: Upper Pines
+                </p>
+                <button class="primary" type="button" data-new-scan>
+                  Set an alert
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#arrow" />
+                  </svg>
+                </button>
+              </div>
+            </aside>
+          </div>
+          <footer class="mock-footer">
+            <span>Free and open source</span
+            ><a href="https://github.com/juftin/camply-web">Camply on GitHub</a>
+          </footer>
+        </div>
+      </article>
+
+      <article
+        id="scans"
+        class="surface dashboard"
+        role="tabpanel"
+        aria-labelledby="tab-scans"
+        hidden
+      >
+        <header class="site-header">
+          <div class="shell">
+            <a href="#trail" data-go="trail" class="brand"
+              ><img
+                src="../branding/camply-horizontal.svg"
+                alt="camply"
+                width="121"
+                height="36"
+            /></a>
+            <nav aria-label="Camply">
+              <div class="site-nav">
+                <a href="#atlas" data-go="atlas">Explore</a>
+                <a href="#scans" aria-current="page" class="account"
+                  >My scans</a
+                >
+              </div>
+            </nav>
+          </div>
+        </header>
+        <div class="shell scans-inner">
+          <div class="scans-head">
+            <div>
+              <h1>My scans</h1>
+              <p>2 watching for openings</p>
+            </div>
+            <button class="primary" type="button" data-new-scan>
+              <svg class="icon" aria-hidden="true"><use href="#plus" /></svg>
+              New scan
+            </button>
+          </div>
+          <div class="filters" role="group" aria-label="Filter scans">
+            <button type="button" data-filter="all" aria-pressed="true">
+              All scans <span>3</span>
+            </button>
+            <button type="button" data-filter="found" aria-pressed="false">
+              With openings <span>1</span>
+            </button>
+            <button type="button" data-filter="paused" aria-pressed="false">
+              Paused <span>1</span>
+            </button>
+          </div>
+          <div class="scan-list" id="scan-list">
+            <details data-state="found" id="upper-scan" open>
+              <summary>
+                <span class="scan-name"
+                  ><strong>Upper Pines Campground</strong
+                  ><small>Yosemite National Park</small></span
+                ><span class="scan-dates">Jun 12–14</span
+                ><span class="scan-state found"
+                  ><span class="state-dot"></span>2 sites found</span
+                ><svg class="icon scan-arrow" aria-hidden="true">
+                  <use href="#chevron" />
+                </svg>
+              </summary>
+              <div class="scan-detail">
+                <div>
+                  <strong>Jun 12–14 · 2 nights</strong>
+                  <p>Sites 046 and 052 · Recreation.gov</p>
+                </div>
+                <a href="#atlas" data-go="atlas" data-select="upper"
+                  >On the map
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#arrow" /></svg
+                ></a>
+              </div>
+            </details>
+            <details data-state="watching">
+              <summary>
+                <span class="scan-name"
+                  ><strong>Camp 4</strong
+                  ><small>Yosemite National Park</small></span
+                ><span class="scan-dates">Jul 10–12</span
+                ><span class="scan-state">Watching</span
+                ><svg class="icon scan-arrow" aria-hidden="true">
+                  <use href="#chevron" />
+                </svg>
+              </summary>
+              <div class="scan-detail">
+                <div>
+                  <strong>No matching openings yet</strong>
+                  <p>Camply is watching for Jul 10–12.</p>
+                </div>
+                <a href="#atlas" data-go="atlas" data-select="camp4"
+                  >On the map
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#arrow" /></svg
+                ></a>
+              </div>
+            </details>
+            <details data-state="paused">
+              <summary>
+                <span class="scan-name"
+                  ><strong>Lower Pines</strong
+                  ><small>Yosemite National Park</small></span
+                ><span class="scan-dates">Aug 21–23</span
+                ><span class="scan-state">Paused</span
+                ><svg class="icon scan-arrow" aria-hidden="true">
+                  <use href="#chevron" />
+                </svg>
+              </summary>
+              <div class="scan-detail">
+                <div>
+                  <strong>This scan is paused</strong>
+                  <p>Camply is no longer checking these dates.</p>
+                </div>
+              </div>
+            </details>
+            <p class="empty" id="scan-empty" hidden>
+              No scans match this filter.
+            </p>
+          </div>
+          <p class="prototype-note" id="scan-note" role="status">
+            Example scans and openings.
+          </p>
+        </div>
+      </article>
+    </main>
+
+    <dialog id="scan-dialog" aria-labelledby="new-scan-title">
+      <form id="new-scan">
+        <h2 id="new-scan-title">New scan</h2>
+        <p>Choose a campground and dates to preview an alert.</p>
+        <label for="scan-campground">Campground</label>
+        <select id="scan-campground" name="campground">
+          <option value="upper">Upper Pines Campground</option>
+          <option value="camp4">Camp 4</option>
+        </select>
+        <div class="date-inputs">
+          <label
+            >Check-in
+            <input type="date" name="arrival" required value="2027-06-12"
+          /></label>
+          <label
+            >Check-out
+            <input type="date" name="departure" required value="2027-06-14"
+          /></label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" id="close-scan">Cancel</button
+          ><button class="primary" type="submit">Preview scan</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./camply.js" type="module"></script>
+  </body>
+</html>
