@@ -383,6 +383,14 @@ describe("Application authentication", () => {
     expect(
       screen.queryByRole("link", { name: "Open My Scans" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ted Wakabayashi/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "National parks" }),
+    ).toHaveAttribute("href", appPath("/search?q=National+Park"));
+    expect(screen.getByRole("link", { name: "State parks" })).toHaveAttribute(
+      "href",
+      appPath("/search?q=State+Park"),
+    );
   });
 
   it.each(["/dashboard", "/dashboard/scans/test"])(

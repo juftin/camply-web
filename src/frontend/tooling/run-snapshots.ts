@@ -1676,17 +1676,26 @@ for (const viewport of [compactPhone, phone]) {
     reducedMotion: true,
     touch: true,
     action: async (page) => {
-      const input = page.getByPlaceholder("Search campgrounds...");
+      const input = page.getByRole("textbox", { name: "Search by name" });
       const panel = page.locator("[data-search-suggestions]");
       await input.fill("Yosemite".repeat(24));
       const first = panel.getByText("Synthetic Camp 1", { exact: true });
       const last = panel.getByText("Synthetic Camp 8", { exact: true });
       await first.waitFor();
-      // Put the search field near the bottom of the visible viewport.
-      await input.evaluate((element) => {
-        const bottom = element.getBoundingClientRect().bottom;
-        window.scrollBy(0, bottom - (innerHeight - 24));
+      // Simulate the reduced space available with the keyboard open.
+      const viewportSize = page.viewportSize()!;
+      const fieldBottom = await input.evaluate(
+        (element) => element.getBoundingClientRect().bottom,
+      );
+      await page.setViewportSize({
+        width: viewportSize.width,
+        height: Math.min(viewportSize.height, Math.ceil(fieldBottom) + 24),
       });
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector<HTMLElement>("[data-search-suggestions]")
+            ?.style.bottom,
+      );
       await assertViewportBounds(panel);
       const anchorBounds = (await input.boundingBox())!;
       const panelBounds = (await panel.boundingBox())!;
@@ -1734,14 +1743,26 @@ for (const viewport of [compactPhone, phone]) {
           `Autocomplete overflows or animates with reduced motion: ${JSON.stringify(styles)}`,
         );
       }
-      const visible = await last.evaluate((element) => {
-        const panel = element
-          .closest("[data-search-suggestions]")!
-          .getBoundingClientRect();
+      const bounds = await last.evaluate((element) => {
+        const container = element.closest("[data-search-suggestions]")!;
+        const panel = container.getBoundingClientRect();
         const row = element.getBoundingClientRect();
-        return row.top >= panel.top && row.bottom <= panel.bottom;
+        return {
+          panelTop: panel.top,
+          panelBottom: panel.bottom,
+          rowTop: row.top,
+          rowBottom: row.bottom,
+          scrollTop: container.scrollTop,
+        };
       });
-      if (!visible) throw new Error("Keyboard-selected result is clipped");
+      if (
+        bounds.rowTop < bounds.panelTop ||
+        bounds.rowBottom > bounds.panelBottom
+      ) {
+        throw new Error(
+          `Keyboard-selected result is clipped: ${JSON.stringify(bounds)}`,
+        );
+      }
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await panel.waitFor({ state: "hidden" });
       await input.scrollIntoViewIfNeeded();
