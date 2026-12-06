@@ -220,9 +220,11 @@ describe("Community pages feature flag", () => {
 
   it(`${enabled ? "shows" : "hides"} the FAQ contribution link`, async () => {
     renderApp(localConfig, "/faq");
-    await screen.findByRole("heading", {
-      name: "How can I contribute to camply?",
-    });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "How can I contribute to camply?",
+      }),
+    );
     expect(
       screen.queryAllByRole("link", { name: "Contribute page" }),
     ).toHaveLength(enabled ? 1 : 0);
@@ -273,7 +275,15 @@ describe("Community pages feature flag", () => {
     ).toBeVisible();
     expect(
       screen.getByText("Yes. Camply is free and open source."),
+    ).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(
+      screen.getByText("Yes. Camply is free and open source."),
     ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(
+      screen.getByText("Yes. Camply is free and open source."),
+    ).not.toBeVisible();
     expect(window.location.pathname).toBe(appPath("/faq"));
     fireEvent.click(screen.getByRole("link", { name: "Ethos" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(

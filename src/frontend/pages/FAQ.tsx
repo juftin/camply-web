@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { communityPagesEnabled } from "@/lib/features";
 
 interface FAQItem {
@@ -161,24 +163,71 @@ const faqs: FAQItem[] = [
 ];
 
 export function FAQ() {
+  const [openItems, setOpenItems] = useState<Set<string>>(() => new Set());
+  const allOpen = openItems.size === faqs.length;
+
+  function toggleItem(id: string) {
+    setOpenItems((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   return (
     <section
       aria-labelledby="faq-heading"
       className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12"
     >
-      <h1
-        id="faq-heading"
-        className="text-3xl font-bold tracking-tight sm:text-4xl"
-      >
-        Frequently Asked Questions
-      </h1>
-      <div className="mt-5 grid gap-x-10 gap-y-5 md:grid-cols-2">
-        {faqs.map(({ id, question, answer }) => (
-          <div key={id} id={id} className="scroll-mt-24 border-t pt-3">
-            <h2 className="text-lg font-semibold">{question}</h2>
-            <p className="mt-1 max-w-[62ch] text-muted-foreground">{answer}</p>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1
+          id="faq-heading"
+          className="text-3xl font-bold tracking-tight sm:text-4xl"
+        >
+          Frequently Asked Questions
+        </h1>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() =>
+            setOpenItems(new Set(allOpen ? [] : faqs.map(({ id }) => id)))
+          }
+        >
+          {allOpen ? "Collapse all" : "Expand all"}
+        </Button>
+      </div>
+      <div className="mt-5 divide-y border-y">
+        {faqs.map(({ id, question, answer }) => {
+          const expanded = openItems.has(id);
+          return (
+            <div key={id} id={id} className="scroll-mt-24">
+              <h2 className="text-lg font-semibold">
+                <button
+                  type="button"
+                  className="group flex min-h-11 w-full items-center justify-between gap-4 py-3 text-left hover:text-primary"
+                  aria-expanded={expanded}
+                  aria-controls={`faq-answer-${id}`}
+                  onClick={() => toggleItem(id)}
+                >
+                  {question}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground group-aria-expanded:rotate-180"
+                  />
+                </button>
+              </h2>
+              <p
+                id={`faq-answer-${id}`}
+                hidden={!expanded}
+                className="max-w-[62ch] pb-4 text-muted-foreground"
+              >
+                {answer}
+              </p>
+            </div>
+          );
+        })}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-primary">

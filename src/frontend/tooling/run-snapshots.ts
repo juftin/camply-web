@@ -598,7 +598,7 @@ const SCENARIOS: Scenario[] = [
     route: "/faq",
     viewport: { width: 1280, height: 800 },
     theme,
-    description: `FAQ with answers visible (Desktop, ${theme})`,
+    description: `FAQ with collapsed answers (Desktop, ${theme})`,
   })),
   {
     name: "profile-desktop-dark",
