@@ -361,7 +361,10 @@ const SCENARIOS: Scenario[] = [
         .getByRole("button", { name: "Edit scan", exact: true })
         .first()
         .click();
-      await page.getByRole("dialog", { name: "Edit Scan" }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Edit Scan" })
+        .getByText(/Provider: Recreation\.gov/)
+        .waitFor();
     },
   },
   {
@@ -376,7 +379,10 @@ const SCENARIOS: Scenario[] = [
         .getByRole("button", { name: "Edit scan", exact: true })
         .first()
         .click();
-      await page.getByRole("dialog", { name: "Edit Scan" }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Edit Scan" })
+        .getByText(/Provider: Recreation\.gov/)
+        .waitFor();
     },
   },
   {
