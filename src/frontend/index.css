@@ -201,10 +201,6 @@
   border-left-color: hsl(var(--card));
 }
 
-.home-hero {
-  --home-hero-highlight: color-mix(in oklab, var(--color-primary) 45%, white);
-}
-
 .home-hero-shade {
   background:
     radial-gradient(ellipse at 50% 42%, #0a1c1973, transparent 82%),
@@ -212,7 +208,7 @@
 }
 
 .home-hero :focus-visible {
-  outline: 2px solid var(--home-hero-highlight);
+  outline: 2px solid color-mix(in oklab, var(--color-primary) 45%, white);
   outline-offset: 2px;
 }
 

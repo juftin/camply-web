@@ -50,7 +50,7 @@ export function Home() {
         <div className="container py-10 text-center sm:py-14 lg:py-20">
           <h1 className="mx-auto max-w-[23ch] text-[clamp(2.125rem,5.6vw,4.125rem)] leading-[1.06] font-bold tracking-tight text-balance">
             Find Campsites at{" "}
-            <span className="whitespace-nowrap text-[color:var(--home-hero-highlight)]">
+            <span className="rounded-sm bg-background px-[0.12em] whitespace-nowrap text-primary">
               Sold-Out
             </span>{" "}
             Campgrounds
