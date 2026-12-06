@@ -8,4 +8,4 @@
 - [x] T006 Verify the frontend suite, code checks, and build. Document the updated journeys.
 - [x] T007 Expand How It Works and add a read-only Many Glacier example with shared scan components.
 - [x] T008 Match the hero accent to the theme, rename the footer link, and verify the public example in the frontend suite.
-- [ ] T009 Review the affected desktop and mobile visual captures and refresh their baselines.
+- [x] T009 Review the affected desktop and mobile visual captures and refresh their baselines.
