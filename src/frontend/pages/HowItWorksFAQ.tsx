@@ -1,14 +1,11 @@
-import * as React from "react";
-import { ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { communityPagesEnabled } from "@/lib/features";
 
 interface FAQItem {
   id: string;
   question: string;
-  answer: string | React.ReactNode;
+  answer: ReactNode;
 }
 
 const faqs: FAQItem[] = [
@@ -163,104 +160,44 @@ const faqs: FAQItem[] = [
   },
 ];
 
-export function FAQ() {
-  const [openItems, setOpenItems] = React.useState<Set<string>>(new Set());
-
-  const toggleItem = (id: string) => {
-    const newOpenItems = new Set(openItems);
-    if (newOpenItems.has(id)) {
-      newOpenItems.delete(id);
-    } else {
-      newOpenItems.add(id);
-    }
-    setOpenItems(newOpenItems);
-  };
-
-  const toggleAll = () => {
-    if (openItems.size === faqs.length) {
-      setOpenItems(new Set());
-    } else {
-      setOpenItems(new Set(faqs.map((faq) => faq.id)));
-    }
-  };
-
+export function HowItWorksFAQ() {
   return (
-    <div className="container mx-auto py-12 px-4 max-w-4xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-4 sm:text-4xl">
-          Frequently Asked Questions
-        </h1>
+    <section
+      id="faq"
+      aria-labelledby="faq-heading"
+      className="scroll-mt-24 border-t pt-8 sm:pt-10"
+    >
+      <h2
+        id="faq-heading"
+        className="text-2xl font-bold tracking-tight sm:text-3xl"
+      >
+        Frequently Asked Questions
+      </h2>
+      <div className="mt-5 grid gap-x-10 gap-y-5 md:grid-cols-2">
+        {faqs.map(({ id, question, answer }) => (
+          <div key={id} id={id} className="scroll-mt-24 border-t pt-3">
+            <h3 className="text-lg font-semibold">{question}</h3>
+            <p className="mt-1 max-w-[62ch] text-muted-foreground">{answer}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="mb-8 flex justify-center">
-        <Button
-          variant="outline"
-          onClick={toggleAll}
-          className="min-h-11 gap-2 sm:min-h-0"
+      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-primary">
+        <a
+          href="https://github.com/juftin/camply-web/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center underline underline-offset-4"
         >
-          <HelpCircle className="h-4 w-4" />
-          {openItems.size === faqs.length ? "Collapse All" : "Expand All"}
-        </Button>
+          Report an issue
+        </a>
+        <Link
+          to="/contact"
+          className="inline-flex min-h-11 items-center underline underline-offset-4"
+        >
+          Contact us
+        </Link>
       </div>
-
-      <div className="space-y-4">
-        {faqs.map((faq) => {
-          const isOpen = openItems.has(faq.id);
-          return (
-            <Card key={faq.id} className="transition-all duration-200">
-              <CardHeader className="p-0">
-                <CardTitle>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg p-4 text-left hover:bg-muted/50 transition-colors sm:p-6"
-                    onClick={() => toggleItem(faq.id)}
-                  >
-                    <span className="text-lg font-medium">{faq.question}</span>
-                    {isOpen ? (
-                      <ChevronUp className="h-5 w-5 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" />
-                    )}
-                  </button>
-                </CardTitle>
-              </CardHeader>
-              {isOpen && (
-                <CardContent className="pt-0">
-                  <div className="text-muted-foreground leading-relaxed">
-                    {faq.answer}
-                  </div>
-                </CardContent>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Still have questions section */}
-      <section className="mt-16">
-        <Card className="bg-primary/5 border-primary/20">
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Support</CardTitle>
-          </CardHeader>
-          <CardContent className="text-center space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button variant="outline" asChild>
-                <a
-                  href="https://github.com/juftin/camply-web/issues"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View GitHub Issues
-                </a>
-              </Button>
-              <Button asChild>
-                <Link to="/contact">Contact Us</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-    </div>
+    </section>
   );
 }

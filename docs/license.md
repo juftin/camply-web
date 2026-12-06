@@ -20,4 +20,4 @@ As stated in the license text, camply is provided "as is" without warranty.
 
 camply started with a simple goal: level the playing field so anyone can catch sold-out campsite cancellations without having to monitor booking sites around the clock or pay for a commercial alert service.
 
-We chose AGPL-3.0 to guarantee that camply stays free and 100% open source forever. Requiring anyone who builds on or hosts a modified version of camply to share their source code prevents closed-source forks—including proprietary hosted services—and ensures that every improvement remains available to the whole camping community. For related answers about how camply operates, see the [FAQ](https://camply.rocks/faq).
+We chose AGPL-3.0 to guarantee that camply stays free and 100% open source forever. Requiring anyone who builds on or hosts a modified version of camply to share their source code prevents closed-source forks—including proprietary hosted services—and ensures that every improvement remains available to the whole camping community. For related answers about how camply operates, see the [FAQ](https://camply.rocks/how-it-works#faq).

@@ -158,47 +158,45 @@ beforeEach(() => {
 describe("Community pages feature flag", () => {
   const enabled = import.meta.env.VITE_ENABLE_COMMUNITY_PAGES === "true";
 
-  it(`${enabled ? "shows" : "hides"} desktop and mobile navigation`, async () => {
+  it(`${enabled ? "shows" : "hides"} Contribute and always shows Ethos in navigation`, async () => {
     renderApp();
     await screen.findByRole("link", { name: "Explore" });
-    for (const name of ["Ethos", "Contribute"]) {
-      expect(screen.queryAllByRole("link", { name })).toHaveLength(
-        enabled ? 1 : 0,
-      );
-    }
+    expect(screen.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/how-it-works#ethos"),
+    );
+    expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
-    for (const name of ["Ethos", "Contribute"]) {
-      const links = screen.queryAllByRole("link", { name });
-      expect(links).toHaveLength(enabled ? 2 : 0);
-      for (const link of links) {
-        expect(link).toHaveAttribute("href", appPath(`/${name.toLowerCase()}`));
-      }
-    }
+    const drawer = within(
+      screen.getByRole("navigation", { name: "Mobile navigation" }),
+    );
+    expect(drawer.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/how-it-works#ethos"),
+    );
+    expect(drawer.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
   });
 
-  it.each([
-    ["/ethos", "Why camply exists"],
-    ["/contribute", "Contribute to camply"],
-  ])(
-    `${enabled ? "serves" : "redirects"} direct visits to %s`,
-    async (path, heading) => {
-      renderApp(localConfig, path);
-      await screen.findByRole("link", { name: "Explore" });
-      if (enabled) {
-        expect(
-          await screen.findByRole("heading", { name: heading }),
-        ).toBeVisible();
-        expect(window.location.pathname).toBe(appPath(path));
-      } else {
-        await waitFor(() =>
-          expect(window.location.pathname).toBe(appPath("/")),
-        );
-        expect(
-          screen.queryByRole("heading", { name: heading }),
-        ).not.toBeInTheDocument();
-      }
-    },
-  );
+  it(`${enabled ? "serves" : "redirects"} direct visits to /contribute`, async () => {
+    renderApp(localConfig, "/contribute");
+    await screen.findByRole("link", { name: "Explore" });
+    const heading = "Contribute to camply";
+    if (enabled) {
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeVisible();
+      expect(window.location.pathname).toBe(appPath("/contribute"));
+    } else {
+      await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+      expect(
+        screen.queryByRole("heading", { name: heading }),
+      ).not.toBeInTheDocument();
+    }
+  });
 
   it(`${enabled ? "shows" : "hides"} the Contact contribution card`, async () => {
     renderApp(localConfig, "/contact");
@@ -212,14 +210,47 @@ describe("Community pages feature flag", () => {
   });
 
   it(`${enabled ? "shows" : "hides"} the FAQ contribution link`, async () => {
-    renderApp(localConfig, "/faq");
-    fireEvent.click(await screen.findByText("How can I contribute to camply?"));
+    renderApp(localConfig, "/how-it-works");
+    await screen.findByRole("heading", {
+      name: "How can I contribute to camply?",
+    });
     expect(
       screen.queryAllByRole("link", { name: "Contribute page" }),
     ).toHaveLength(enabled ? 1 : 0);
     expect(
       screen.getAllByRole("link", { name: "GitHub repository" }).length,
     ).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["/ethos", "#ethos", "Why camply exists"],
+    ["/faq", "#faq", "Frequently Asked Questions"],
+  ])("keeps the old %s link working", async (path, hash, heading) => {
+    renderApp(localConfig, path);
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+    expect(window.location.pathname).toBe(appPath("/how-it-works"));
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it("shows Ethos and FAQ answers on How It Works and omits FAQ from the footer", async () => {
+    renderApp(localConfig, "/how-it-works");
+    expect(
+      await screen.findByRole("heading", { name: "Why camply exists" }),
+    ).toBeVisible();
+    const faq = within(
+      screen.getByRole("region", { name: "Frequently Asked Questions" }),
+    );
+    expect(faq.getByText("Yes. Camply is free and open source.")).toBeVisible();
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "On this page" }),
+      ).getByRole("link", { name: "FAQ" }),
+    ).toHaveAttribute("href", appPath("/how-it-works#faq"));
+    expect(
+      within(screen.getByRole("contentinfo")).queryByRole("link", {
+        name: "FAQ",
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens the read-only Many Glacier example from How It Works while signed out", async () => {

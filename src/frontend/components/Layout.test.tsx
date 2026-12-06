@@ -65,7 +65,7 @@ it("navigates without smooth scrolling when reduced motion is preferred", async 
         <Layout>Content</Layout>
       </MemoryRouter>,
     );
-    await user.click(screen.getByRole("link", { name: "FAQ" }));
+    await user.click(screen.getByRole("link", { name: "Contact" }));
     expect(window.scrollTo).toHaveBeenLastCalledWith({
       top: 0,
       behavior: "instant",

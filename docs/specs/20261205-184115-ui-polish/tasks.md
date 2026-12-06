@@ -9,3 +9,5 @@
 - [x] T007 Expand How It Works and add a read-only Many Glacier example with shared scan components.
 - [x] T008 Match the hero accent to the theme, rename the footer link, and verify the public example in the frontend suite.
 - [x] T009 Review the affected desktop and mobile visual captures and refresh their baselines.
+- [x] T010 Consolidate FAQ and Ethos under How It Works and verify navigation in both community settings.
+- [ ] T011 Review and refresh visual baselines for the guide and footer.

@@ -524,14 +524,6 @@ const SCENARIOS: Scenario[] = [
     description: "Design system catalog mobile layout (Mobile, Light)",
   },
   {
-    name: "ethos-desktop-light",
-    route: "/ethos",
-    viewport: { width: 1280, height: 800 },
-    theme: "light",
-    description:
-      "Project Ethos and open-source principles page (Desktop, Light)",
-  },
-  {
     name: "providers-desktop-light",
     route: "/providers",
     viewport: { width: 1280, height: 800 },
@@ -550,14 +542,16 @@ const SCENARIOS: Scenario[] = [
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description: "How It Works guide and example scan card (Desktop, Light)",
+    description:
+      "How It Works guide, example scan, FAQ, and Ethos (Desktop, Light)",
   },
   {
     name: "how-it-works-desktop-dark",
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
-    description: "How It Works guide and example scan card (Desktop, Dark)",
+    description:
+      "How It Works guide, example scan, FAQ, and Ethos (Desktop, Dark)",
   },
   {
     name: "example-scan-grid-desktop-light",
@@ -576,20 +570,6 @@ const SCENARIOS: Scenario[] = [
         .waitFor();
       await scrollToTop(page);
     },
-  },
-  {
-    name: "faq-desktop-light",
-    route: "/faq",
-    viewport: { width: 1280, height: 800 },
-    theme: "light",
-    description: "Frequently Asked Questions catalog (Desktop, Light)",
-  },
-  {
-    name: "faq-desktop-dark",
-    route: "/faq",
-    viewport: { width: 1280, height: 800 },
-    theme: "dark",
-    description: "Frequently Asked Questions catalog (Desktop, Dark)",
   },
   {
     name: "profile-desktop-light",
@@ -1176,8 +1156,6 @@ const desktopScenariosWithMobile = [
   ["providers", "light"],
   ["how-it-works", "dark"],
   ["example-scan-grid", "dark"],
-  ["faq", "light"],
-  ["ethos", "light"],
   ["home-search-dropdown", "light"],
   ["map-selected", "dark"],
   ["dashboard-empty", "light"],
@@ -1335,9 +1313,7 @@ const AUDIT_ROUTES = [
   ["/providers", "Supported Providers"],
   ["/how-it-works", "How camply works"],
   ["/how-it-works/example", "Many Glacier Campground"],
-  ["/faq", "Frequently Asked Questions"],
   ["/contact", "Get in Touch"],
-  ["/ethos", "Why camply exists"],
   ["/contribute", "Contribute to camply"],
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"],

@@ -466,7 +466,7 @@ export function Providers() {
             </a>
           </Button>
           <Button size="lg" variant="outline" asChild>
-            <Link to="/faq">View FAQ</Link>
+            <Link to="/how-it-works#faq">View FAQ</Link>
           </Button>
         </div>
       </section>

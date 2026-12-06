@@ -275,7 +275,7 @@ export function Contact() {
                 className="min-h-11 w-full sm:min-h-0"
                 asChild
               >
-                <Link to="/faq">View FAQ</Link>
+                <Link to="/how-it-works#faq">View FAQ</Link>
               </Button>
             </CardContent>
           </Card>
