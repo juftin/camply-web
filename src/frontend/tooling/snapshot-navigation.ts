@@ -139,7 +139,10 @@ export async function navigateToSnapshot(
   if (!hasMap) return;
 
   if (isSearch) {
-    await page.locator('main[aria-busy="false"]').waitFor();
+    await page
+      .getByRole("region", { name: "Explore results", exact: true })
+      .and(page.locator('[aria-busy="false"]'))
+      .waitFor();
     await page
       .getByRole("region", { name: "Search results", exact: true })
       .waitFor();

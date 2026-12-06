@@ -1,20 +1,11 @@
-import * as React from "react";
-import { ChevronDown, ChevronUp, HelpCircle, CircleHelp } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { communityPagesEnabled } from "@/lib/features";
 
 interface FAQItem {
   id: string;
   question: string;
-  answer: string | React.ReactNode;
+  answer: ReactNode;
 }
 
 const faqs: FAQItem[] = [
@@ -22,34 +13,36 @@ const faqs: FAQItem[] = [
     id: "how-it-works",
     question: "How does camply work?",
     answer:
-      "We monitor campsite availability across multiple booking platforms and send you instant notifications when your desired campsites become available. You can set up alerts for specific campgrounds, dates, and site types.",
+      "Save a scan with your campground, dates, and site preferences. Camply checks for openings that match.",
   },
   {
     id: "is-free",
     question: "Is camply free to use?",
-    answer:
-      "Yes! camply is completely free and open-source, supported by community contributions. There are no hidden fees or premium subscriptions.",
+    answer: "Yes. Camply is free and open source.",
   },
   {
     id: "make-reservations",
     question: "Do you make reservations for me?",
     answer:
-      "No, we don't make reservations. We notify you when campsites become available, and you make the reservation directly through the official booking platform. This ensures you have full control over your bookings.",
+      "You reserve the campsite on the booking provider's website. Camply checks for openings and links to the provider.",
   },
   {
     id: "which-campgrounds",
     question: "Which campgrounds do you monitor?",
     answer: (
       <>
-        We monitor thousands of campgrounds across national parks, state parks,
-        and other recreation areas. Check our{" "}
+        Find campgrounds in{" "}
+        <Link to="/search" className="text-primary underline">
+          Explore
+        </Link>{" "}
+        or see the list of{" "}
         <Link
           to="/providers"
           className="text-primary hover:text-primary/80 underline"
         >
-          Providers page
-        </Link>{" "}
-        for a complete list of supported booking platforms and campgrounds.
+          supported providers
+        </Link>
+        .
       </>
     ),
   },
@@ -58,19 +51,7 @@ const faqs: FAQItem[] = [
     question: "How can I contribute to camply?",
     answer: (
       <>
-        You can contribute by reporting bugs, suggesting features, submitting
-        code, spreading the word, or making financial contributions. Visit our{" "}
-        {communityPagesEnabled && (
-          <>
-            <Link
-              to="/contribute"
-              className="text-primary hover:text-primary/80 underline"
-            >
-              Contribute page
-            </Link>{" "}
-            or{" "}
-          </>
-        )}
+        Report bugs, suggest changes, or submit code through the{" "}
         <a
           href="https://github.com/juftin/camply-web"
           target="_blank"
@@ -78,8 +59,21 @@ const faqs: FAQItem[] = [
           className="text-primary hover:text-primary/80 underline"
         >
           GitHub repository
-        </a>{" "}
-        to get started.
+        </a>
+        .
+        {communityPagesEnabled && (
+          <>
+            {" "}
+            See the{" "}
+            <Link
+              to="/contribute"
+              className="text-primary hover:text-primary/80 underline"
+            >
+              Contribute page
+            </Link>{" "}
+            for other ways to help.
+          </>
+        )}
       </>
     ),
   },
@@ -87,35 +81,33 @@ const faqs: FAQItem[] = [
     id: "notification-types",
     question: "What types of notifications do you send?",
     answer:
-      "We send email notifications when campsites matching your criteria become available. Notifications include campground details, available dates, site types, and direct links to make reservations.",
+      "Open Notification Settings in your profile to see the available options. You can also check for matches in My Scans.",
   },
   {
     id: "how-often-check",
     question: "How often do you check for availability?",
     answer:
-      "We check for campsite availability multiple times per day, with more frequent checks for popular campgrounds during peak seasons. The exact frequency depends on the booking platform and demand.",
+      "Scans run on this instance's configured schedule. Open a scan to see when it last checked.",
   },
   {
     id: "account-required",
     question: "Do I need to create an account?",
     answer:
-      "Yes, you'll need to create a free account to set up campsite alerts and receive notifications. This allows us to save your preferences and send personalized availability updates.",
+      "You can search for campgrounds before signing in. Account requirements for saving scans depend on how Camply is hosted.",
   },
   {
     id: "data-privacy",
     question: "How do you handle my personal data?",
     answer: (
       <>
-        We take privacy seriously. We only collect the minimum data necessary to
-        provide our service, never sell your information, and operate
-        transparently as an open-source project. Check our{" "}
+        See the{" "}
         <Link
           to="/privacy"
           className="text-primary hover:text-primary/80 underline"
         >
           Privacy Policy
         </Link>{" "}
-        for full details.
+        for details about the data Camply collects and how it is used.
       </>
     ),
   },
@@ -124,15 +116,15 @@ const faqs: FAQItem[] = [
     question: "Which booking platforms do you support?",
     answer: (
       <>
-        We support major platforms including Recreation.gov, Reserve California,
-        various state park systems, and many others. Our{" "}
+        Camply supports Recreation.gov, Reserve California, and other platforms.
+        See the{" "}
         <Link
           to="/providers"
           className="text-primary hover:text-primary/80 underline"
         >
           Providers page
         </Link>{" "}
-        has the complete list of supported booking platforms.
+        for the full list.
       </>
     ),
   },
@@ -140,13 +132,13 @@ const faqs: FAQItem[] = [
     id: "false-positives",
     question: "What if I get notified but the site isn't actually available?",
     answer:
-      "While we strive for accuracy, booking platforms can have delays or errors. We recommend booking quickly when notified, as popular sites get reserved very fast. If you consistently see issues with a specific campground, please report it on GitHub.",
+      "A site can be booked after Camply checks it. If results for a campground are consistently wrong, report the issue on GitHub.",
   },
   {
     id: "open-source",
     question: "What does it mean that camply is open-source?",
     answer:
-      "Open-source means our code is publicly available on GitHub for anyone to view, contribute to, or learn from. This ensures transparency, allows community contributions, and means the project isn't controlled by a single company.",
+      "The source code is public on GitHub. You can read it, contribute changes, or run your own instance.",
   },
   {
     id: "license",
@@ -162,128 +154,49 @@ const faqs: FAQItem[] = [
         >
           GNU Affero General Public License v3.0 (AGPL-3.0)
         </a>
-        . We chose the AGPL to guarantee that camply remains 100% open-source
-        forever. Under this license, anyone who modifies or builds on camply
-        must release their source code to the community under the same terms.
-        This prevents closed-source forks and ensures all improvements stay free
-        and accessible to everyone.
+        .
       </>
     ),
   },
 ];
 
 export function FAQ() {
-  const [openItems, setOpenItems] = React.useState<Set<string>>(new Set());
-
-  const toggleItem = (id: string) => {
-    const newOpenItems = new Set(openItems);
-    if (newOpenItems.has(id)) {
-      newOpenItems.delete(id);
-    } else {
-      newOpenItems.add(id);
-    }
-    setOpenItems(newOpenItems);
-  };
-
-  const toggleAll = () => {
-    if (openItems.size === faqs.length) {
-      setOpenItems(new Set());
-    } else {
-      setOpenItems(new Set(faqs.map((faq) => faq.id)));
-    }
-  };
-
   return (
-    <div className="container mx-auto py-12 px-4 max-w-4xl">
-      <div className="text-center mb-12">
-        <div className="mb-6">
-          <CircleHelp className="h-16 w-16 text-primary mx-auto mb-4" />
-        </div>
-        <h1 className="text-3xl font-bold mb-4 sm:text-4xl">
-          Frequently Asked Questions
-        </h1>
-        <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-          Find answers to common questions about camply, our campsite monitoring
-          service, and how we help you never miss your perfect campsite.
-        </p>
+    <section
+      aria-labelledby="faq-heading"
+      className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12"
+    >
+      <h1
+        id="faq-heading"
+        className="text-3xl font-bold tracking-tight sm:text-4xl"
+      >
+        Frequently Asked Questions
+      </h1>
+      <div className="mt-5 grid gap-x-10 gap-y-5 md:grid-cols-2">
+        {faqs.map(({ id, question, answer }) => (
+          <div key={id} id={id} className="scroll-mt-24 border-t pt-3">
+            <h2 className="text-lg font-semibold">{question}</h2>
+            <p className="mt-1 max-w-[62ch] text-muted-foreground">{answer}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="mb-8 flex justify-center">
-        <Button
-          variant="outline"
-          onClick={toggleAll}
-          className="min-h-11 gap-2 sm:min-h-0"
+      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-primary">
+        <a
+          href="https://github.com/juftin/camply-web/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center underline underline-offset-4"
         >
-          <HelpCircle className="h-4 w-4" />
-          {openItems.size === faqs.length ? "Collapse All" : "Expand All"}
-        </Button>
+          Report an issue
+        </a>
+        <Link
+          to="/contact"
+          className="inline-flex min-h-11 items-center underline underline-offset-4"
+        >
+          Contact us
+        </Link>
       </div>
-
-      <div className="space-y-4">
-        {faqs.map((faq) => {
-          const isOpen = openItems.has(faq.id);
-          return (
-            <Card key={faq.id} className="transition-all duration-200">
-              <CardHeader className="p-0">
-                <CardTitle>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg p-4 text-left hover:bg-muted/50 transition-colors sm:p-6"
-                    onClick={() => toggleItem(faq.id)}
-                  >
-                    <span className="text-lg font-medium">{faq.question}</span>
-                    {isOpen ? (
-                      <ChevronUp className="h-5 w-5 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" />
-                    )}
-                  </button>
-                </CardTitle>
-              </CardHeader>
-              {isOpen && (
-                <CardContent className="pt-0">
-                  <div className="text-muted-foreground leading-relaxed">
-                    {faq.answer}
-                  </div>
-                </CardContent>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Still have questions section */}
-      <section className="mt-16">
-        <Card className="bg-primary/5 border-primary/20">
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Still have questions?</CardTitle>
-            <CardDescription>
-              Can't find what you're looking for? We're here to help!
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-center space-y-4">
-            <p className="text-muted-foreground">
-              Check out our GitHub repository for technical questions, or reach
-              out through our contact page for general support.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button variant="outline" asChild>
-                <a
-                  href="https://github.com/juftin/camply-web/issues"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View GitHub Issues
-                </a>
-              </Button>
-              <Button asChild>
-                <Link to="/contact">Contact Us</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-    </div>
+    </section>
   );
 }

@@ -65,19 +65,16 @@ function Auth0Content() {
             <Link to="/" className="inline-flex items-center space-x-2">
               <CamplyLogo variant="stacked" height={128} />
             </Link>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Never miss your perfect campsite
-            </p>
           </div>
 
           <Card>
             <CardHeader className="text-center pb-4">
               <CardTitle className="text-xl">
-                {isSignUp ? "Create Account" : "Let's Go Camping"}
+                {isSignUp ? "Create account" : "Sign in"}
               </CardTitle>
               <CardDescription className="text-sm">
                 {isSignUp
-                  ? "Sign up to start monitoring campsite availability"
+                  ? "Create a camply account to save scans."
                   : "Sign in to your camply account"}
               </CardDescription>
             </CardHeader>
@@ -193,17 +190,11 @@ function SessionContent() {
             <Link to="/" className="inline-flex items-center space-x-2">
               <CamplyLogo variant="stacked" height={128} />
             </Link>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Never miss your perfect campsite
-            </p>
           </div>
 
           <Card>
             <CardHeader className="text-center pb-4">
               <CardTitle className="text-xl">Sign In</CardTitle>
-              <CardDescription className="text-sm">
-                Enter your camply credentials
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleLogin} className="space-y-4">

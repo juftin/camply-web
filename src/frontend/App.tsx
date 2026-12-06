@@ -21,6 +21,7 @@ import { Contribute } from "@/pages/Contribute";
 import { FAQ } from "@/pages/FAQ";
 import { Ethos } from "@/pages/Ethos";
 import { HowItWorks } from "@/pages/HowItWorks";
+import { ExampleScan } from "@/pages/ExampleScan";
 import { Campground } from "@/pages/Campground";
 import { RecreationArea } from "@/pages/RecreationArea";
 import { ScanDetail } from "@/pages/ScanDetail";
@@ -57,17 +58,9 @@ function AppRoutes() {
                 <Route path="/" element={<Home />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/providers" element={<Providers />} />
-                <Route
-                  path="/ethos"
-                  element={
-                    communityPagesEnabled ? (
-                      <Ethos />
-                    ) : (
-                      <Navigate to="/" replace />
-                    )
-                  }
-                />
+                <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
+                <Route path="/how-it-works/example" element={<ExampleScan />} />
                 <Route
                   path="/contribute"
                   element={

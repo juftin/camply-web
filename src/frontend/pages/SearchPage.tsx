@@ -7,6 +7,8 @@ import {
   Tent,
   Mountain,
   Zap,
+  PawPrint,
+  Caravan,
   SlidersHorizontal,
   RotateCcw,
   Bell,
@@ -221,20 +223,13 @@ export function SearchPage() {
   const facets = data?.facets;
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Search Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight mb-2">
-          Discover Campgrounds
-        </h1>
-        <p className="text-muted-foreground">
-          Explore reservable campsites across National and State Parks. Filter
-          by amenities, RV length, and location.
-        </p>
-      </div>
+    <div className="container mx-auto px-4 py-6 lg:py-8">
+      <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
+        Discover Campgrounds
+      </h1>
 
       {/* Search Bar & Mobile Filter Trigger */}
-      <div className="mb-8 flex flex-wrap gap-3">
+      <div className="mb-5 flex flex-wrap gap-3">
         <form
           onSubmit={handleSearchSubmit}
           className="flex min-w-0 basis-full gap-2 sm:flex-1"
@@ -244,7 +239,7 @@ export function SearchPage() {
             <Input
               type="search"
               aria-label="Search campgrounds"
-              placeholder="Search by campground name, park, or city..."
+              placeholder="Campground, park, or city"
               value={searchInput}
               onChange={(e) => {
                 setInitializingLocation(false);
@@ -276,13 +271,13 @@ export function SearchPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)]">
         {/* Filters Sidebar */}
         <aside
           id="explore-filters"
           className={`min-w-0 space-y-6 md:block ${isFilterOpen ? "block" : "hidden"}`}
         >
-          <div className="p-5 border rounded-lg bg-card shadow-sm space-y-6">
+          <div className="space-y-4 rounded-lg border bg-card p-4">
             <div className="flex items-center justify-between pb-3 border-b">
               <div className="flex items-center gap-2 font-semibold">
                 <Filter className="h-4 w-4 text-primary" />
@@ -324,7 +319,7 @@ export function SearchPage() {
                       }
                       className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
                         isSelected
-                          ? "bg-primary text-primary-foreground border-primary font-medium"
+                          ? "bg-brand text-brand-foreground border-primary font-medium"
                           : "bg-muted/40 hover:bg-muted text-foreground border-border"
                       }`}
                     >
@@ -412,7 +407,7 @@ export function SearchPage() {
                     }
                     className={`min-h-9 sm:min-h-0 text-xs py-1.5 rounded border text-center transition-colors ${
                       minRvLength === opt.val
-                        ? "bg-primary text-primary-foreground border-primary font-medium"
+                        ? "bg-brand text-brand-foreground border-primary font-medium"
                         : "bg-muted/40 hover:bg-muted border-border"
                     }`}
                   >
@@ -445,12 +440,12 @@ export function SearchPage() {
         </aside>
 
         {/* Results Section */}
-        <main
-          className="md:col-span-3 min-w-0 space-y-6"
+        <section
+          aria-label="Explore results"
+          className="min-w-0 space-y-4"
           aria-busy={isFetching}
         >
-          {/* Results Summary Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2">
             <div>
               <p
                 className="text-sm font-medium"
@@ -464,11 +459,10 @@ export function SearchPage() {
                   </span>
                 ) : (
                   <>
-                    Found{" "}
                     <span className="font-bold text-foreground">
                       {total}
                     </span>{" "}
-                    {total === 1 ? "campground" : "campgrounds"}
+                    {total === 1 ? "result" : "results"}
                     {bounds && <span> in map area</span>}
                     {query && <span> for "{query}"</span>}
                     {state && <span> in {state.toUpperCase()}</span>}
@@ -477,16 +471,18 @@ export function SearchPage() {
               </p>
             </div>
 
-            {isFetching && !isLoading && (
-              <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                Updating...
-              </span>
-            )}
-          </div>
-
-          <div className="space-y-6">
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {isFetching && !isLoading && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" />
+                  Updating...
+                </span>
+              )}
+              {bounds && (
+                <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+                  Clear map area and filters
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -502,7 +498,7 @@ export function SearchPage() {
                     onViewport(savedMap.bounds, true);
                   setIsMapOpen((open) => !open);
                 }}
-                className="self-start gap-2"
+                className="min-h-11 gap-2 sm:min-h-9"
               >
                 <MapPin className="h-4 w-4" />
                 {isMapOpen ? "Hide map" : "Show map"}
@@ -512,31 +508,30 @@ export function SearchPage() {
                   <ChevronDown className="h-4 w-4" />
                 )}
               </Button>
-              <div id="explore-map-content" hidden={!isMapOpen}>
-                {isMapOpen && !canInitialize && (
-                  <ExploreMap
-                    key={`${context}:${mapReset}`}
-                    params={exploreParams}
-                    saved={savedMap}
-                    onSave={setSavedMap}
-                    onViewport={onViewport}
-                    initialBounds={
-                      listViewport?.context === context
-                        ? initialBounds
-                        : undefined
-                    }
-                  />
-                )}
-              </div>
-              {bounds && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="self-start"
-                  onClick={handleClearFilters}
-                >
-                  Clear map area and filters
-                </Button>
+            </div>
+          </div>
+
+          <div
+            className={`grid items-start gap-4 ${isMapOpen ? "xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]" : ""}`}
+          >
+            <div
+              id="explore-map-content"
+              className="min-w-0"
+              hidden={!isMapOpen}
+            >
+              {isMapOpen && !canInitialize && (
+                <ExploreMap
+                  key={`${context}:${mapReset}`}
+                  params={exploreParams}
+                  saved={savedMap}
+                  onSave={setSavedMap}
+                  onViewport={onViewport}
+                  initialBounds={
+                    listViewport?.context === context
+                      ? initialBounds
+                      : undefined
+                  }
+                />
               )}
             </div>
             <section aria-label="Search results" className="min-w-0 space-y-4">
@@ -544,8 +539,7 @@ export function SearchPage() {
               {error ? (
                 <Card>
                   <CardContent className="p-8 text-center text-red-600">
-                    Failed to load campgrounds. Please try again or adjust your
-                    filters.
+                    Couldn't load campgrounds.
                     <Button
                       variant="outline"
                       className="mt-4"
@@ -564,9 +558,7 @@ export function SearchPage() {
                         No campgrounds found
                       </h3>
                       <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                        We couldn't find any campsites matching your filters.
-                        Try loosening amenity constraints or searching a broader
-                        area.
+                        Try a broader search or clear a filter.
                       </p>
                     </div>
                     {activeFilterCount > 0 && (
@@ -578,7 +570,7 @@ export function SearchPage() {
                   </CardContent>
                 </Card>
               ) : (
-                <div className="space-y-4">
+                <div className="divide-y rounded-lg border bg-card">
                   {items.map((item) => {
                     const displayName =
                       item.campground_name ||
@@ -592,127 +584,117 @@ export function SearchPage() {
                     const destination = detailUrl(item);
 
                     return (
-                      <Card
-                        key={item.id}
-                        className="overflow-hidden hover:border-primary/40 transition-colors"
-                      >
-                        <CardContent className="p-5">
-                          <div className="flex flex-col sm:flex-row justify-between gap-4">
-                            <div className="space-y-1.5 min-w-0 flex-1 break-words">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                                  {isCampground ? (
-                                    <Tent className="h-3 w-3" />
-                                  ) : (
-                                    <Mountain className="h-3 w-3" />
-                                  )}
-                                  {isCampground
-                                    ? "Campground"
-                                    : "Recreation Area"}
-                                </span>
-                                <Badge variant="outline" className="text-xs">
-                                  {toTitleCase(item.provider_name)}
-                                </Badge>
-                                {item.state && (
-                                  <Badge
-                                    variant="secondary"
-                                    className="text-xs"
-                                  >
-                                    {item.state.toUpperCase()}
-                                  </Badge>
-                                )}
-                              </div>
-
-                              <h3 className="text-lg font-bold text-foreground">
-                                <Link
-                                  to={destination}
-                                  className="hover:text-primary transition-colors"
-                                >
-                                  {toTitleCase(displayName)}
-                                </Link>
-                              </h3>
-
-                              {parentArea && (
-                                <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                  <MapPin className="h-3 w-3" />
-                                  in {toTitleCase(parentArea)}
-                                  {item.city
-                                    ? ` · ${toTitleCase(item.city)}`
-                                    : ""}
-                                </p>
+                      <article key={item.id} className="space-y-3 px-4 py-4">
+                        <div className="min-w-0 space-y-1.5 break-words">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                              {isCampground ? (
+                                <Tent className="h-3 w-3" />
+                              ) : (
+                                <Mountain className="h-3 w-3" />
                               )}
-
-                              {/* Amenity Pills */}
-                              <div className="flex flex-wrap gap-2 pt-2">
-                                {item.has_electric && (
-                                  <span className="inline-flex items-center gap-1 text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded">
-                                    <Zap className="h-3 w-3" />
-                                    Electric
-                                  </span>
-                                )}
-                                {item.pets_allowed && (
-                                  <span className="inline-flex items-center gap-1 text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded">
-                                    🐾 Pets
-                                  </span>
-                                )}
-                                {item.max_rv_length &&
-                                item.max_rv_length > 0 ? (
-                                  <span className="inline-flex items-center gap-1 text-xs bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded">
-                                    🚐 RV {item.max_rv_length}'
-                                  </span>
-                                ) : null}
-                              </div>
-                            </div>
-
-                            {/* Action Buttons */}
-                            <div className="flex flex-wrap sm:flex-col justify-end sm:justify-center gap-2 shrink-0">
-                              {item.entity_type !== "Campground" &&
-                                item.recreation_area_id && (
-                                  <ScanForm
-                                    preselectedArea={{
-                                      id: item.recreation_area_id,
-                                      name:
-                                        item.recreation_area_name ??
-                                        "Recreation area",
-                                      provider_id: item.provider_id,
-                                    }}
-                                    trigger={
-                                      <Button size="sm">
-                                        Monitor recreation area
-                                      </Button>
-                                    }
-                                  />
-                                )}
-                              {isCampground && (
-                                <ScanForm
-                                  preselectedCampground={toCampground(item)}
-                                  preselectedProviderId={item.provider_id}
-                                  trigger={
-                                    <Button
-                                      size="sm"
-                                      className="min-h-11 gap-1.5 sm:min-h-0"
-                                    >
-                                      <Bell className="h-3.5 w-3.5" />
-                                      Monitor
-                                    </Button>
-                                  }
-                                />
-                              )}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                asChild
-                                className="min-h-11 gap-1.5 sm:min-h-0"
-                              >
-                                <Link to={destination}>
-                                  Details
-                                  <ExternalLink className="h-3 w-3" />
-                                </Link>
-                              </Button>
-                            </div>
+                              {isCampground ? "Campground" : "Recreation Area"}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {toTitleCase(item.provider_name)}
+                            </span>
+                            {item.state && (
+                              <span className="text-xs text-muted-foreground">
+                                {item.state.toUpperCase()}
+                              </span>
+                            )}
                           </div>
-                        </CardContent>
-                      </Card>
+
+                          <h3 className="text-lg font-bold text-foreground">
+                            <Link
+                              to={destination}
+                              className="hover:text-primary transition-colors"
+                            >
+                              {toTitleCase(displayName)}
+                            </Link>
+                          </h3>
+
+                          {parentArea && (
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <MapPin className="h-3 w-3" />
+                              in {toTitleCase(parentArea)}
+                              {item.city ? ` · ${toTitleCase(item.city)}` : ""}
+                            </p>
+                          )}
+
+                          {/* Amenity Pills */}
+                          {(item.has_electric ||
+                            item.pets_allowed ||
+                            (item.max_rv_length ?? 0) > 0) && (
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+                              {item.has_electric && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Zap className="h-3 w-3" />
+                                  Electric
+                                </span>
+                              )}
+                              {item.pets_allowed && (
+                                <span className="inline-flex items-center gap-1">
+                                  <PawPrint className="size-3" /> Pets
+                                </span>
+                              )}
+                              {item.max_rv_length && item.max_rv_length > 0 ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Caravan className="size-3" /> RV{" "}
+                                  {item.max_rv_length} ft
+                                </span>
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-wrap gap-2">
+                          {item.entity_type !== "Campground" &&
+                            item.recreation_area_id && (
+                              <ScanForm
+                                preselectedArea={{
+                                  id: item.recreation_area_id,
+                                  name:
+                                    item.recreation_area_name ??
+                                    "Recreation area",
+                                  provider_id: item.provider_id,
+                                }}
+                                trigger={
+                                  <Button size="sm">
+                                    Monitor recreation area
+                                  </Button>
+                                }
+                              />
+                            )}
+                          {isCampground && (
+                            <ScanForm
+                              preselectedCampground={toCampground(item)}
+                              preselectedProviderId={item.provider_id}
+                              trigger={
+                                <Button
+                                  size="sm"
+                                  className="min-h-11 gap-1.5 sm:min-h-0"
+                                >
+                                  <Bell className="h-3.5 w-3.5" />
+                                  Monitor
+                                </Button>
+                              }
+                            />
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            className="min-h-11 gap-1.5 sm:min-h-0"
+                          >
+                            <Link to={destination}>
+                              Details
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          </Button>
+                        </div>
+                      </article>
                     );
                   })}
                 </div>
@@ -748,7 +730,7 @@ export function SearchPage() {
               )}
             </section>
           </div>
-        </main>
+        </section>
       </div>
     </div>
   );

@@ -101,9 +101,10 @@ export function SearchDropdown({
     if (!visible || !panel || !selected) return;
     const bounds = panel.getBoundingClientRect();
     const item = selected.getBoundingClientRect();
+    const itemTop = item.top - bounds.top - panel.clientTop;
     const delta =
-      item.top < bounds.top
-        ? item.top - bounds.top - panel.clientTop
+      itemTop < 0 || item.height > panel.clientHeight
+        ? itemTop
         : Math.max(
             0,
             item.bottom - bounds.top - panel.clientTop - panel.clientHeight,

@@ -440,7 +440,7 @@ export function AvailabilityGrid({
                           className={cn(
                             "flex h-7 w-full items-center justify-center rounded border text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             isSelectedCell
-                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                              ? "border-primary bg-brand text-brand-foreground shadow-sm"
                               : isMatchingFilter
                                 ? "border-primary/60 bg-emerald-500/30 text-emerald-950 ring-1 ring-primary/40 hover:bg-emerald-500/45 dark:text-emerald-100"
                                 : "border-emerald-500/40 bg-emerald-500/20 text-emerald-900 hover:bg-emerald-500/35 dark:border-emerald-500/50 dark:bg-emerald-500/25 dark:text-emerald-100 dark:hover:bg-emerald-500/40",

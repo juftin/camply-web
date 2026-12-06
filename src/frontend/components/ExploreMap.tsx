@@ -239,7 +239,7 @@ export const ExploreMap = ({
           fitKey={groupFit?.key ?? context}
           fitMaxZoom={groupFit ? 19 : 12}
           camera={restored.current?.camera}
-          className="h-[55vh] lg:h-[65vh] rounded-lg border"
+          className="h-[clamp(16rem,48svh,31rem)] rounded-lg border lg:h-[clamp(25rem,63svh,38rem)]"
           onMove={(bounds, camera, initial) => {
             pendingMovement.current ||= !initial;
             latestViewport.current = { bounds, camera };
