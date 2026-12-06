@@ -1,3 +1,4 @@
+import { BookOpen, CircleHelp, Mail } from "lucide-react";
 import * as React from "react";
 import { Link, NavLink } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
@@ -27,22 +28,28 @@ export function Layout({ children }: LayoutProps) {
           </Link>
           <nav
             aria-label="Footer"
-            className="grid grid-cols-3 gap-x-2 text-center text-sm text-muted-foreground sm:flex sm:flex-wrap sm:justify-center sm:gap-x-5 md:justify-end [&>a]:flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a:hover]:text-foreground"
+            className="flex flex-wrap justify-center gap-x-4 text-sm text-muted-foreground sm:gap-x-5 md:justify-end [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a]:gap-1.5 [&>a]:whitespace-nowrap [&>a:hover]:text-foreground"
           >
             <NavLink to="/faq" className="aria-[current=page]:text-foreground">
+              <CircleHelp aria-hidden="true" className="size-3.5" />
               FAQ
             </NavLink>
-            <a href={`${import.meta.env.BASE_URL}docs/`}>Docs</a>
-            <Link to="/contact">Contact</Link>
+            <a href={`${import.meta.env.BASE_URL}docs/`}>
+              <BookOpen aria-hidden="true" className="size-3.5" />
+              Docs
+            </a>
+            <Link to="/contact">
+              <Mail aria-hidden="true" className="size-3.5" />
+              Contact
+            </Link>
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>
             <a
               href="https://github.com/juftin/camply-web"
               target="_blank"
               rel="noopener noreferrer"
-              className="gap-1"
             >
-              <GitHubIcon className="hidden size-4 sm:block" />
+              <GitHubIcon className="size-3.5" />
               Built in Public
             </a>
           </nav>
