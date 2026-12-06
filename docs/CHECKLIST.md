@@ -8,6 +8,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
 - [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Match the hero controls to the theme and label the footer’s GitHub link “Built in Public.”
 - [x] Show Ethos in the header by default and link to the standalone FAQ from How It Works.
+- [x] Restore the reservation problem, trip story, and open-source commitments on Ethos.
 
 ## PWA Web Push notifications
 

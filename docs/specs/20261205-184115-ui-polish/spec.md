@@ -21,6 +21,7 @@
 - Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
 - Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
 - Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the header and to FAQ from How It Works. Show the FAQ answers on arrival and keep FAQ out of the footer.
+- Preserve the Ethos page’s explanation of who has time to check for reservations, why cancellations matter, the 2020 road trip that led to camply, and the project’s free and open-source model.
 
 ## My Scans and Admin
 

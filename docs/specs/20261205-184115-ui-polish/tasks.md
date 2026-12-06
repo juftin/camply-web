@@ -11,3 +11,5 @@
 - [x] T009 Review the affected desktop and mobile visual captures and refresh their baselines.
 - [x] T010 Keep FAQ and Ethos on separate pages and verify navigation in both community settings.
 - [x] T011 Review and refresh visual baselines for How It Works, Ethos, and FAQ.
+- [x] T012 Restore the full Ethos story and project commitments.
+- [ ] T013 Review the expanded Ethos page on desktop and mobile.

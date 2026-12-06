@@ -272,7 +272,18 @@ describe("Community pages feature flag", () => {
         name: "Why camply exists",
       }),
     ).toBeVisible();
-    expect(screen.getByText(/we got engaged at Iceberg Lake/)).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: "The road trip that started camply",
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(/got engaged at Iceberg Lake/)).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Free and open source" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "open an issue on GitHub" }),
+    ).toHaveAttribute("href", "https://github.com/juftin/camply-web/issues");
     expect(window.location.pathname).toBe(appPath("/ethos"));
   });
 
