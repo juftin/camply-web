@@ -1,7 +1,6 @@
-import { ArrowRight, Bell, CalendarDays, MapPin, Tent } from "lucide-react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Bell, CalendarDays, MapPin, Tent } from "lucide-react";
+import { Navigate, useLocation } from "react-router-dom";
 import { ScanCard } from "@/components/ScanCard";
-import { Button } from "@/components/ui/button";
 import { exampleScan, EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 
 export function HowItWorks() {
@@ -84,21 +83,6 @@ export function HowItWorks() {
           </p>
           <ScanCard scan={exampleScan} examplePath={EXAMPLE_SCAN_PATH} />
         </section>
-      </div>
-
-      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Button asChild className="min-h-11">
-          <Link to="/search">
-            Explore campgrounds{" "}
-            <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        </Button>
-        <Link
-          to="/faq"
-          className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4"
-        >
-          FAQ
-        </Link>
       </div>
     </div>
   );

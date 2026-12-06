@@ -207,15 +207,15 @@ describe("Community pages feature flag", () => {
     }
   });
 
-  it(`${enabled ? "shows" : "hides"} the Contact contribution card`, async () => {
+  it("keeps the Contact page focused on the form and contact methods", async () => {
     renderApp(localConfig, "/contact");
-    await screen.findByRole("heading", { name: "Quick Links" });
-    expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
-      enabled ? 2 : 0,
-    );
+    await screen.findByRole("heading", { name: "Get in Touch" });
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("button", { name: "Send message" })).toBeVisible();
+    expect(main.getByRole("link", { name: "Send email" })).toBeVisible();
     expect(
-      screen.queryAllByRole("heading", { name: "Contribute" }),
-    ).toHaveLength(enabled ? 1 : 0);
+      main.queryByRole("heading", { name: "Quick Links" }),
+    ).not.toBeInTheDocument();
   });
 
   it(`${enabled ? "shows" : "hides"} the FAQ contribution link`, async () => {
@@ -257,10 +257,10 @@ describe("Community pages feature flag", () => {
       screen.queryByRole("heading", { name: "Frequently Asked Questions" }),
     ).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole("main")).getByRole("link", {
+      within(screen.getByRole("main")).queryByRole("link", {
         name: "FAQ",
       }),
-    ).toHaveAttribute("href", appPath("/faq"));
+    ).not.toBeInTheDocument();
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "Footer" })).getByRole(
         "link",

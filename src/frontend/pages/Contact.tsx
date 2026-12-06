@@ -1,6 +1,4 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
-import { communityPagesEnabled } from "@/lib/features";
 import {
   Mail,
   MessageSquare,
@@ -8,9 +6,6 @@ import {
   Bug,
   Lightbulb,
   Send,
-  HelpCircle,
-  Server,
-  Heart,
 } from "lucide-react";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Button } from "@/components/ui/button";
@@ -142,7 +137,7 @@ export function Contact() {
       </section>
 
       {/* Contact Methods */}
-      <section className="mb-16">
+      <section>
         <h2 className="text-3xl font-bold text-center mb-8">
           Ways to Reach Us
         </h2>
@@ -244,69 +239,6 @@ export function Contact() {
               </Button>
             </CardContent>
           </Card>
-        </div>
-      </section>
-
-      {/* Quick Links */}
-      <section>
-        <h2 className="text-3xl font-bold text-center mb-8">Quick Links</h2>
-        <div
-          className={`grid ${communityPagesEnabled ? "md:grid-cols-3" : "md:grid-cols-2"} gap-6 max-w-4xl mx-auto`}
-        >
-          <Card>
-            <CardHeader className="text-center">
-              <HelpCircle className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">FAQ</CardTitle>
-              <CardDescription>
-                Find answers to common questions
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-center">
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
-                asChild
-              >
-                <Link to="/faq">View FAQ</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="text-center">
-              <Server className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">Providers</CardTitle>
-              <CardDescription>See which booking services camply supports.</CardDescription>
-            </CardHeader>
-            <CardContent className="text-center">
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
-                asChild
-              >
-                <Link to="/providers">View Providers</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          {communityPagesEnabled && (
-            <Card>
-              <CardHeader className="text-center">
-                <Heart className="h-12 w-12 text-primary mx-auto mb-4" />
-                <CardTitle className="text-lg">Contribute</CardTitle>
-                <CardDescription>Support the camply project</CardDescription>
-              </CardHeader>
-              <CardContent className="text-center">
-                <Button
-                  variant="outline"
-                  className="min-h-11 w-full sm:min-h-0"
-                  asChild
-                >
-                  <Link to="/contribute">Contribute</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
         </div>
       </section>
     </div>

@@ -6,8 +6,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
 import { SearchBar } from "@/components/SearchBar.tsx";
 
 interface Provider {
@@ -380,7 +378,7 @@ export function Providers() {
       </section>
 
       {/* All Providers */}
-      <section className="mb-16">
+      <section>
         <h2 className="text-3xl font-bold text-center mb-4">
           All Supported Providers
         </h2>
@@ -445,29 +443,6 @@ export function Providers() {
               </CardContent>
             </Card>
           ))}
-        </div>
-      </section>
-
-      {/* Coming Soon */}
-      <section className="text-center">
-        <h2 className="text-3xl font-bold mb-4">More Providers Coming Soon</h2>
-        <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-          We're constantly adding support for new booking platforms and
-          recreation systems. Have a specific provider you'd like us to support?
-        </p>
-        <div className="flex flex-col sm:flex-row gap-4 justify-center [&_a]:min-h-11 sm:[&_a]:min-h-0">
-          <Button size="lg" asChild>
-            <a
-              href="https://github.com/juftin/camply-web/issues/new?template=feature_request.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Request a Provider
-            </a>
-          </Button>
-          <Button size="lg" variant="outline" asChild>
-            <Link to="/faq">View FAQ</Link>
-          </Button>
         </div>
       </section>
     </div>

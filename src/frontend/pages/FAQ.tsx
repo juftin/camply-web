@@ -229,23 +229,6 @@ export function FAQ() {
           );
         })}
       </div>
-
-      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-primary">
-        <a
-          href="https://github.com/juftin/camply-web/issues"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center underline underline-offset-4"
-        >
-          Report an issue
-        </a>
-        <Link
-          to="/contact"
-          className="inline-flex min-h-11 items-center underline underline-offset-4"
-        >
-          Contact us
-        </Link>
-      </div>
     </section>
   );
 }

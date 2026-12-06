@@ -20,7 +20,8 @@
 
 - Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
 - Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
-- Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the desktop and mobile menus. Link to FAQ from How It Works and the footer. Start with answers collapsed and allow readers to expand or collapse them individually or all at once.
+- Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the desktop and mobile menus and to FAQ from the footer. Start with answers collapsed and allow readers to expand or collapse them individually or all at once.
+- End FAQ, How It Works, Contact, Providers, and Contribute after their main content. Use shared navigation and links within the content for related pages.
 - Center two rows of three footer links on phones and place the links beside the logo on desktop. Put Terms of Service and Privacy Policy last on both layouts. Use small icons for FAQ, Docs, Contact, and Built in Public. Keep the links at least 44 pixels tall.
 - Use the Ethos page copy from PR #412 and revise the booking section to explain how fast campgrounds fill and how reservation timing affects campers. [PR #412](https://github.com/juftin/camply-web/pull/412)
 

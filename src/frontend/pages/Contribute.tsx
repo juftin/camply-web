@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
 export function Contribute() {
@@ -46,12 +45,6 @@ export function Contribute() {
           </Button>
         </section>
       </div>
-      <Link
-        to="/faq"
-        className="mt-4 inline-flex min-h-11 items-center text-primary underline underline-offset-4"
-      >
-        FAQ
-      </Link>
     </div>
   );
 }
