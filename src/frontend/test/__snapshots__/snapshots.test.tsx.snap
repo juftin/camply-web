@@ -2160,6 +2160,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         <a
           class="text-muted-foreground hover:text-foreground "
           data-discover="true"
+          href="/faq"
+        >
+          FAQ
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
           href="/how-it-works"
         >
           How It Works
@@ -2423,6 +2430,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         <a
           class="text-muted-foreground hover:text-foreground "
           data-discover="true"
+          href="/faq"
+        >
+          FAQ
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
           href="/how-it-works"
         >
           How It Works
@@ -2664,6 +2678,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
         <a
           class="text-muted-foreground hover:text-foreground "
           data-discover="true"
+          href="/faq"
+        >
+          FAQ
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
           href="/how-it-works"
         >
           How It Works
@@ -2823,6 +2844,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           href="/providers"
         >
           Providers
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/faq"
+        >
+          FAQ
         </a>
         <a
           class="text-muted-foreground hover:text-foreground "

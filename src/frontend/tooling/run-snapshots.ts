@@ -591,7 +591,7 @@ const SCENARIOS: Scenario[] = [
     route: "/ethos",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description: "Camply’s origin story (Desktop, Light)",
+    description: "Camply's mission and commitments (Desktop, Light)",
   },
   ...(["light", "dark"] as const).map((theme) => ({
     name: `faq-desktop-${theme}`,
@@ -1334,7 +1334,7 @@ const AUDIT_ROUTES = [
   ["/how-it-works", "How camply works"],
   ["/how-it-works/example", "Many Glacier Campground"],
   ["/faq", "Frequently Asked Questions"],
-  ["/ethos", "Why camply exists"],
+  ["/ethos", "Making the Great Outdoors Accessible to All"],
   ["/contact", "Get in Touch"],
   ["/contribute", "Contribute to camply"],
   ["/privacy", "Privacy Policy"],

@@ -1,96 +1,199 @@
-import { ArrowRight } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom";
+import { Mountain, Heart, Compass, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { communityPagesEnabled } from "@/lib/features";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 export function Ethos() {
+  const { accountPath } = useAuth();
   return (
-    <article className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-        Why camply exists
-      </h1>
-      <div className="mt-4 max-w-[65ch] space-y-3 leading-relaxed text-muted-foreground">
-        <p>
-          Popular campgrounds can fill the day reservations open. Campers who
-          can book right away or check back throughout the day have an
-          advantage. If you're planning a trip around work or school, it can be
-          hard to do either.
-        </p>
-        <p>
-          When someone cancels, a campsite goes back on the calendar. Camply
-          checks for those openings and lets you know when it finds dates you
-          can use. You can plan a trip without spending the day refreshing a
-          booking page.
+    <div className="container mx-auto py-12 px-4 max-w-6xl">
+      {/* Hero Section */}
+      <div className="text-center mb-16">
+        <div className="mb-6">
+          <Mountain className="h-16 w-16 text-primary mx-auto mb-4" />
+        </div>
+        <h1 className="text-4xl font-bold mb-6 sm:text-5xl">
+          Making the Great Outdoors
+          <span className="text-primary"> Accessible to All</span>
+        </h1>
+        <p className="text-xl text-muted-foreground max-w-4xl mx-auto leading-relaxed">
+          At camply, we believe that everyone deserves the chance to experience
+          nature. Our mission is to tear down the barriers that keep people from
+          accessing the outdoor spaces they love.
         </p>
       </div>
 
-      <section className="mt-8 border-t pt-6 sm:mt-10 sm:pt-8">
-        <h2 className="text-2xl font-bold tracking-tight">
-          The road trip that started camply
+      {/* The Problem Section */}
+      <section className="mb-16">
+        <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950/20 dark:border-orange-800">
+          <CardHeader className="text-center">
+            <CardTitle className="text-3xl mb-4">
+              The Problem We're Solving
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div>
+              <h3 className="text-xl font-semibold mb-4 text-center text-primary">
+                The Booking Struggle
+              </h3>
+              <p className="text-muted-foreground mb-4">
+                Popular campgrounds book up within minutes of reservations
+                opening. Families plan months ahead, only to find their dream
+                campsite unavailable. The current system favors those with
+                flexible schedules and constant internet access. The result is
+                that working families, first-time campers, and those without
+                technical know-how are left out in the cold.
+              </p>
+              <p className="text-muted-foreground">
+                This isn't just inconvenient; it's creating an equity problem
+                where outdoor recreation becomes a privilege for the few rather
+                than a right for everyone.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-xl font-semibold mb-4 text-center text-primary">
+                The Bright Side
+              </h3>
+              <p className="text-muted-foreground mb-4">
+                Online camping reservation providers have generous cancellation
+                policies. Even though campgrounds fill up quickly, new
+                availabilities pop up all the time. That's where camply comes
+                in. We monitor these campgrounds 24/7, so you don't have to. Our
+                goal is to level the playing field and give everyone equal
+                access to outdoor opportunities.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* The Impact Section */}
+      <section className="mb-16">
+        <Card className="border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800">
+          <CardHeader className="text-center">
+            <CardTitle className="text-3xl mb-4">
+              The Impact We're Making
+            </CardTitle>
+            <CardDescription className="text-lg">
+              Every successful reservation represents more than just a booking;
+              it's a night outside under the stars.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+              <div>
+                <div className="text-3xl font-bold text-primary mb-2">100%</div>
+                <div className="text-sm text-muted-foreground">
+                  Free & Open Source
+                </div>
+              </div>
+              <div>
+                <div className="text-3xl font-bold text-primary mb-2">24/7</div>
+                <div className="text-sm text-muted-foreground">
+                  Monitoring Coverage
+                </div>
+              </div>
+              <div>
+                <div className="text-3xl font-bold text-primary mb-2">∞</div>
+                <div className="text-sm text-muted-foreground">
+                  Opportunities Created
+                </div>
+              </div>
+              <div>
+                <div className="text-3xl font-bold text-primary mb-2">🏕️</div>
+                <div className="text-sm text-muted-foreground">
+                  Dreams Fulfilled
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Our Commitment Section */}
+      <section className="mb-16">
+        <h2 className="text-3xl font-bold text-center mb-12">
+          Our Promises to You
         </h2>
-        <div className="mt-4 flex items-center gap-3">
-          <img
-            src={`${import.meta.env.BASE_URL}branding/justin-flannery.png`}
-            alt=""
-            width={48}
-            height={48}
-            loading="lazy"
-            className="size-12 rounded-full object-contain"
-          />
-          <p className="font-semibold">Justin Flannery</p>
-        </div>
-        <div className="mt-4 max-w-[65ch] space-y-3 leading-relaxed text-muted-foreground">
-          <p>
-            In 2020, my partner and I planned a trip from Denver through Grand
-            Teton and Yellowstone and up to Glacier National Park in Montana. It
-            was the middle of the pandemic. Campsites were hard to find, so we
-            set out without reservations.
-          </p>
-          <p>
-            I paid for a cancellation alert service, but it didn't cover all the
-            campgrounds we wanted. I wrote a monitor that checked the
-            reservation sites for openings. We found a campsite at every stop.
-          </p>
-          <p>
-            We got engaged at Iceberg Lake and camped at Many Glacier that
-            night, with a view of the mountains from our campsite. I shared
-            camply so other campers could find openings the same way, for free.
-          </p>
+        <div className="grid md:grid-cols-2 gap-8">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Compass className="h-6 w-6 text-primary" />
+                Always Free, Always Open
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground mb-4">
+                camply will never be sold, never charge you, and never advantage
+                one user over another. We're committed to keeping outdoor access
+                free for everyone.
+              </p>
+              <p className="text-muted-foreground">
+                Our code is open source, our intentions are clear, and our
+                decisions are made with the community in mind.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Heart className="h-6 w-6 text-primary" />
+                Continuous Improvement
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground mb-4">
+                We're constantly working to add new campgrounds, improve
+                notification speed, and make the service more reliable. Your
+                feedback directly shapes our development priorities.
+              </p>
+              <p className="text-muted-foreground">
+                Every feature we build is designed to get more people outside
+                and connected with nature.
+              </p>
+            </CardContent>
+          </Card>
         </div>
       </section>
 
-      <section className="mt-8 border-t pt-6 sm:mt-10 sm:pt-8">
-        <h2 className="text-2xl font-bold tracking-tight">
-          Free and open source
-        </h2>
-        <div className="mt-3 max-w-[65ch] space-y-3 leading-relaxed text-muted-foreground">
-          <p>
-            Camply is free to use. There's no paid tier for earlier alerts. The
-            code is open source, so you can see how it works, contribute a
-            change, or run camply on your own server.
-          </p>
-          <p>
-            Feedback helps guide which campgrounds and providers we add and
-            where we improve availability checks and alerts. If you run into a
-            problem or want to suggest a change,{" "}
-            <a
-              href="https://github.com/juftin/camply-web/issues"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-primary underline underline-offset-4"
-            >
-              open an issue on GitHub
-            </a>
-            .
-          </p>
-        </div>
+      {/* Call to Action */}
+      <section className="text-center">
+        <Card className="bg-primary/5 border-primary/20">
+          <CardContent className="py-12">
+            <Mountain className="h-16 w-16 text-primary mx-auto mb-6" />
+            <h2 className="text-3xl font-bold mb-6">Join Our Mission</h2>
+            <p className="text-xl text-muted-foreground max-w-3xl mx-auto mb-8">
+              Help us make the outdoors accessible to everyone. Whether you're
+              looking for your next camping adventure or want to support our
+              cause, you're part of building something bigger than just a
+              booking tool.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Button size="lg" asChild>
+                <Link to={accountPath}>
+                  Start Camping
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Link>
+              </Button>
+              {communityPagesEnabled && (
+                <Button variant="outline" size="lg" asChild>
+                  <Link to="/contribute">Support Our Mission</Link>
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </section>
-
-      <Button asChild className="mt-6 min-h-11">
-        <Link to="/search">
-          Explore campgrounds{" "}
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
-      </Button>
-    </article>
+    </div>
   );
 }

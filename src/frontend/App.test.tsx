@@ -165,6 +165,10 @@ describe("Community pages feature flag", () => {
       "href",
       appPath("/ethos"),
     );
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute(
+      "href",
+      appPath("/faq"),
+    );
     expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
       enabled ? 1 : 0,
     );
@@ -175,6 +179,10 @@ describe("Community pages feature flag", () => {
     expect(drawer.getByRole("link", { name: "Ethos" })).toHaveAttribute(
       "href",
       appPath("/ethos"),
+    );
+    expect(drawer.getByRole("link", { name: "FAQ" })).toHaveAttribute(
+      "href",
+      appPath("/faq"),
     );
     expect(drawer.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
       enabled ? 1 : 0,
@@ -223,13 +231,13 @@ describe("Community pages feature flag", () => {
   });
 
   it.each([
-    ["/ethos", "#ethos", "Why camply exists"],
+    ["/ethos", "#ethos", "Making the Great Outdoors Accessible to All"],
     ["/faq", "#faq", "Frequently Asked Questions"],
   ])("opens %s from the prior guide link", async (path, hash, heading) => {
     renderApp(localConfig, `/how-it-works${hash}`);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: heading }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      heading,
+    );
     expect(window.location.pathname).toBe(appPath(path));
   });
 
@@ -241,9 +249,7 @@ describe("Community pages feature flag", () => {
         name: "How camply works",
       }),
     ).toBeVisible();
-    expect(
-      screen.queryByRole("heading", { name: "Why camply exists" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(
       screen.queryByRole("heading", { name: "Frequently Asked Questions" }),
     ).not.toBeInTheDocument();
@@ -266,24 +272,11 @@ describe("Community pages feature flag", () => {
     ).toBeVisible();
     expect(window.location.pathname).toBe(appPath("/faq"));
     fireEvent.click(screen.getByRole("link", { name: "Ethos" }));
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Why camply exists",
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("heading", {
-        name: "The road trip that started camply",
-      }),
-    ).toBeVisible();
-    expect(screen.getByText(/got engaged at Iceberg Lake/)).toBeVisible();
-    expect(
-      screen.getByRole("heading", { name: "Free and open source" }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: "open an issue on GitHub" }),
-    ).toHaveAttribute("href", "https://github.com/juftin/camply-web/issues");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Making the Great Outdoors Accessible to All",
+    );
+    expect(screen.getByText("Always Free, Always Open")).toBeVisible();
+    expect(screen.getByText("Continuous Improvement")).toBeVisible();
     expect(window.location.pathname).toBe(appPath("/ethos"));
   });
 
