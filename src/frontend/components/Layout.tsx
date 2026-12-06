@@ -28,7 +28,7 @@ export function Layout({ children }: LayoutProps) {
           </Link>
           <nav
             aria-label="Footer"
-            className="flex flex-wrap justify-center gap-x-4 text-sm text-muted-foreground sm:gap-x-5 md:justify-end [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a]:gap-1.5 [&>a]:whitespace-nowrap [&>a:hover]:text-foreground"
+            className="grid auto-rows-fr grid-cols-3 gap-x-2 text-center text-sm text-muted-foreground sm:flex sm:flex-wrap sm:justify-center sm:gap-x-5 md:justify-end [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a]:gap-1.5 [&>a:hover]:text-foreground [&_svg]:shrink-0"
           >
             <NavLink to="/faq" className="aria-[current=page]:text-foreground">
               <CircleHelp aria-hidden="true" className="size-3.5" />
@@ -42,8 +42,6 @@ export function Layout({ children }: LayoutProps) {
               <Mail aria-hidden="true" className="size-3.5" />
               Contact
             </Link>
-            <Link to="/privacy">Privacy Policy</Link>
-            <Link to="/terms">Terms of Service</Link>
             <a
               href="https://github.com/juftin/camply-web"
               target="_blank"
@@ -52,6 +50,8 @@ export function Layout({ children }: LayoutProps) {
               <GitHubIcon className="size-3.5" />
               Built in Public
             </a>
+            <Link to="/terms">Terms of Service</Link>
+            <Link to="/privacy">Privacy Policy</Link>
           </nav>
         </div>
       </footer>
