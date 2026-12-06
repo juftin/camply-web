@@ -160,23 +160,22 @@ const faqs: FAQItem[] = [
   },
 ];
 
-export function HowItWorksFAQ() {
+export function FAQ() {
   return (
     <section
-      id="faq"
       aria-labelledby="faq-heading"
-      className="scroll-mt-24 border-t pt-8 sm:pt-10"
+      className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12"
     >
-      <h2
+      <h1
         id="faq-heading"
-        className="text-2xl font-bold tracking-tight sm:text-3xl"
+        className="text-3xl font-bold tracking-tight sm:text-4xl"
       >
         Frequently Asked Questions
-      </h2>
+      </h1>
       <div className="mt-5 grid gap-x-10 gap-y-5 md:grid-cols-2">
         {faqs.map(({ id, question, answer }) => (
           <div key={id} id={id} className="scroll-mt-24 border-t pt-3">
-            <h3 className="text-lg font-semibold">{question}</h3>
+            <h2 className="text-lg font-semibold">{question}</h2>
             <p className="mt-1 max-w-[62ch] text-muted-foreground">{answer}</p>
           </div>
         ))}

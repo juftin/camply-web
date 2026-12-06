@@ -18,6 +18,8 @@ import { PrivacyPolicy } from "@/pages/PrivacyPolicy";
 import { TermsOfService } from "@/pages/TermsOfService";
 import { Contact } from "@/pages/Contact";
 import { Contribute } from "@/pages/Contribute";
+import { FAQ } from "@/pages/FAQ";
+import { Ethos } from "@/pages/Ethos";
 import { HowItWorks } from "@/pages/HowItWorks";
 import { ExampleScan } from "@/pages/ExampleScan";
 import { Campground } from "@/pages/Campground";
@@ -56,10 +58,7 @@ function AppRoutes() {
                 <Route path="/" element={<Home />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/providers" element={<Providers />} />
-                <Route
-                  path="/ethos"
-                  element={<Navigate to="/how-it-works#ethos" replace />}
-                />
+                <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
                 <Route path="/how-it-works/example" element={<ExampleScan />} />
                 <Route
@@ -72,10 +71,7 @@ function AppRoutes() {
                     )
                   }
                 />
-                <Route
-                  path="/faq"
-                  element={<Navigate to="/how-it-works#faq" replace />}
-                />
+                <Route path="/faq" element={<FAQ />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/contact" element={<Contact />} />

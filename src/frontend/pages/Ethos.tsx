@@ -1,16 +1,15 @@
-export function HowItWorksEthos() {
+export function Ethos() {
   return (
     <section
-      id="ethos"
       aria-labelledby="ethos-heading"
-      className="mt-8 scroll-mt-24 border-t pt-8 sm:mt-10 sm:pt-10"
+      className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12"
     >
-      <h2
+      <h1
         id="ethos-heading"
-        className="text-2xl font-bold tracking-tight sm:text-3xl"
+        className="text-3xl font-bold tracking-tight sm:text-4xl"
       >
         Why camply exists
-      </h2>
+      </h1>
       <div className="mt-4 max-w-[65ch]">
         <div className="flex items-center gap-3">
           <img

@@ -20,7 +20,7 @@
 
 - Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
 - Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
-- Put the FAQ and project story on How It Works with the content visible on arrival in all builds. Link to Ethos from the header and to FAQ from the guide. Send old FAQ and Ethos URLs to their sections.
+- Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the header and to FAQ from How It Works. Show the FAQ answers on arrival and keep FAQ out of the footer.
 
 ## My Scans and Admin
 
@@ -34,4 +34,4 @@
 3. Filter a mixed group of scans to openings and clear the filter to restore the full list.
 4. Sign in as a camper and an administrator to verify Admin visibility, route access, and links to work that needs attention.
 5. Open the Many Glacier example while signed out, view its site cards, and select an opening in its grid. Confirm the example has no scan management actions or booking links.
-6. Open How It Works and read the project story and FAQ answers. Verify in both build settings that old FAQ and Ethos URLs land on the guide’s sections.
+6. Open Ethos from the header and FAQ from How It Works. Check their separate routes in both build settings and verify that FAQ is absent from the footer.

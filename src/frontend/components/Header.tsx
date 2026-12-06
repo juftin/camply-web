@@ -25,10 +25,8 @@ export function Header({ showLogo = true }: HeaderProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   const isAuthenticated = user !== null;
-  const isEthos =
-    location.pathname === "/how-it-works" && location.hash === "#ethos";
-  const isHowItWorks =
-    location.pathname.startsWith("/how-it-works") && !isEthos;
+  const isEthos = location.pathname === "/ethos";
+  const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
     if (location.pathname === "/auth") {
@@ -116,9 +114,9 @@ export function Header({ showLogo = true }: HeaderProps) {
               How It Works
             </Link>
             <Link
-              to="/how-it-works#ethos"
+              to="/ethos"
               className={`text-muted-foreground hover:text-foreground ${isEthos ? "text-foreground" : ""}`}
-              aria-current={isEthos ? "location" : undefined}
+              aria-current={isEthos ? "page" : undefined}
             >
               Ethos
             </Link>
@@ -227,9 +225,9 @@ export function Header({ showLogo = true }: HeaderProps) {
             How It Works
           </Link>
           <Link
-            to="/how-it-works#ethos"
+            to="/ethos"
             className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${isEthos ? "text-foreground" : ""}`}
-            aria-current={isEthos ? "location" : undefined}
+            aria-current={isEthos ? "page" : undefined}
             onClick={() => setIsMobileMenuOpen(false)}
           >
             Ethos

@@ -1,12 +1,15 @@
 import { ArrowRight, Bell, CalendarDays, MapPin, Tent } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { ScanCard } from "@/components/ScanCard";
 import { Button } from "@/components/ui/button";
 import { exampleScan, EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
-import { HowItWorksFAQ } from "./HowItWorksFAQ";
-import { HowItWorksEthos } from "./HowItWorksEthos";
 
 export function HowItWorks() {
+  const { hash } = useLocation();
+  if (hash === "#ethos" || hash === "#faq") {
+    return <Navigate to={`/${hash.slice(1)}`} replace />;
+  }
+
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -16,15 +19,7 @@ export function HowItWorks() {
         Save the places and dates you can camp. Camply checks for openings that
         fit your plans.
       </p>
-      <nav
-        aria-label="On this page"
-        className="mt-2 flex flex-wrap gap-x-5 text-sm font-semibold text-primary [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:underline [&>a]:underline-offset-4"
-      >
-        <Link to="#faq-alerts">Example scan</Link>
-        <Link to="#faq">FAQ</Link>
-      </nav>
-
-      <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
         <ol className="divide-y border-y [&>li]:grid [&>li]:grid-cols-[1.25rem_minmax(0,1fr)] [&>li]:gap-3 [&>li]:py-4">
           <li>
             <MapPin aria-hidden="true" className="mt-1 size-5 text-primary" />
@@ -91,17 +86,20 @@ export function HowItWorks() {
         </section>
       </div>
 
-      <div className="mt-6 mb-9 sm:mb-12">
+      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2">
         <Button asChild className="min-h-11">
           <Link to="/search">
             Explore campgrounds{" "}
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </Button>
+        <Link
+          to="/faq"
+          className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4"
+        >
+          FAQ
+        </Link>
       </div>
-
-      <HowItWorksFAQ />
-      <HowItWorksEthos />
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function Contribute() {
         </section>
       </div>
       <Link
-        to="/how-it-works#faq"
+        to="/faq"
         className="mt-4 inline-flex min-h-11 items-center text-primary underline underline-offset-4"
       >
         FAQ

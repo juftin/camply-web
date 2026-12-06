@@ -542,16 +542,14 @@ const SCENARIOS: Scenario[] = [
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description:
-      "How It Works guide, example scan, FAQ, and Ethos (Desktop, Light)",
+    description: "How It Works guide and example scan (Desktop, Light)",
   },
   {
     name: "how-it-works-desktop-dark",
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
-    description:
-      "How It Works guide, example scan, FAQ, and Ethos (Desktop, Dark)",
+    description: "How It Works guide and example scan (Desktop, Dark)",
   },
   {
     name: "example-scan-grid-desktop-light",
@@ -582,6 +580,20 @@ const SCENARIOS: Scenario[] = [
       await page.getByLabel("Notification provider").waitFor();
     },
   },
+  {
+    name: "ethos-desktop-light",
+    route: "/ethos",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description: "Camply’s origin story (Desktop, Light)",
+  },
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `faq-desktop-${theme}`,
+    route: "/faq",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    description: `FAQ with answers visible (Desktop, ${theme})`,
+  })),
   {
     name: "profile-desktop-dark",
     route: "/profile",
@@ -1156,6 +1168,8 @@ const desktopScenariosWithMobile = [
   ["providers", "light"],
   ["how-it-works", "dark"],
   ["example-scan-grid", "dark"],
+  ["faq", "light"],
+  ["ethos", "light"],
   ["home-search-dropdown", "light"],
   ["map-selected", "dark"],
   ["dashboard-empty", "light"],
@@ -1313,6 +1327,8 @@ const AUDIT_ROUTES = [
   ["/providers", "Supported Providers"],
   ["/how-it-works", "How camply works"],
   ["/how-it-works/example", "Many Glacier Campground"],
+  ["/faq", "Frequently Asked Questions"],
+  ["/ethos", "Why camply exists"],
   ["/contact", "Get in Touch"],
   ["/contribute", "Contribute to camply"],
   ["/privacy", "Privacy Policy"],
