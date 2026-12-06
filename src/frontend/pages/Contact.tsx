@@ -9,6 +9,10 @@ export function Contact() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Contact</h1>
+      <p className="mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
+        Get help with camply or tell us what could work better. For changes to a
+        campsite reservation, contact the booking provider.
+      </p>
 
       <div className="mt-6 max-w-2xl">
         <ul className="divide-y border-y [&>li]:flex [&>li]:gap-3 [&>li]:py-3">
@@ -25,7 +29,8 @@ export function Contact() {
                 camply@juftin.com
               </a>
               <p className="text-muted-foreground">
-                For account questions and help with scans.
+                Email us for help with your account, saved scans, or
+                notifications.
               </p>
             </div>
           </li>
@@ -39,7 +44,8 @@ export function Contact() {
                 GitHub Issues
               </a>
               <p className="text-muted-foreground">
-                Report a bug or suggest a feature.
+                Report a bug or suggest a feature in public. For a bug, include
+                what you tried and what happened.
               </p>
             </div>
           </li>
@@ -52,6 +58,9 @@ export function Contact() {
           >
             Send a message
           </h2>
+          <p id="contact-message-help" className="mt-2 text-muted-foreground">
+            If you're asking about a scan, include the campground and dates.
+          </p>
           <form
             onSubmit={(event) => event.preventDefault()}
             className="mt-4 space-y-4 [&_label]:block [&_label]:text-sm [&_label]:font-medium"
@@ -82,6 +91,7 @@ export function Contact() {
                 id="message"
                 name="message"
                 rows={6}
+                aria-describedby="contact-message-help"
                 className="block w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm"
                 required
               />
@@ -92,10 +102,30 @@ export function Contact() {
           </form>
         </section>
 
-        <div className="mt-6 flex flex-wrap gap-x-5 border-t pt-2 text-sm text-muted-foreground [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-foreground">
-          <Link to="/faq">FAQ</Link>
-          {communityPagesEnabled && <Link to="/contribute">Contribute</Link>}
-        </div>
+        <section aria-labelledby="contact-resources" className="mt-8 border-t pt-5">
+          <h2
+            id="contact-resources"
+            className="text-xl font-semibold tracking-tight"
+          >
+            More resources
+          </h2>
+          <ul className="mt-3 space-y-3 text-muted-foreground [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4">
+            <li>
+              <Link to="/faq">FAQ</Link> answers common questions about scans,
+              accounts, and alerts.
+            </li>
+            <li>
+              <Link to="/providers">Providers</Link> lists the reservation
+              services that camply supports.
+            </li>
+            {communityPagesEnabled && (
+              <li>
+                <Link to="/contribute">Contribute</Link> explains how to help
+                with the open-source project.
+              </li>
+            )}
+          </ul>
+        </section>
       </div>
     </div>
   );
