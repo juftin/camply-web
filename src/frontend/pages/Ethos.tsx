@@ -40,17 +40,11 @@ export function Ethos() {
             <div className="space-y-2">
               <h3 className="text-lg font-semibold">The Booking Struggle</h3>
               <p className="text-muted-foreground">
-                Popular campgrounds book up within minutes of reservations
-                opening. Families plan months ahead, only to find their dream
-                campsite unavailable. The current system favors those with
-                flexible schedules and constant internet access. The result is
-                that working families, first-time campers, and those without
-                technical know-how are left out in the cold.
-              </p>
-              <p className="text-muted-foreground">
-                This isn't just inconvenient; it's creating an equity problem
-                where outdoor recreation becomes a privilege for the few rather
-                than a right for everyone.
+                Popular campgrounds can fill within minutes of opening for
+                reservations. You can plan months ahead and still miss out
+                because you're at work when booking starts. People who can step
+                away and get online at the right moment have a better chance of
+                getting a site.
               </p>
             </div>
             <div className="space-y-2">
@@ -59,9 +53,7 @@ export function Ethos() {
                 Online camping reservation providers have generous cancellation
                 policies. Even though campgrounds fill up quickly, new
                 availabilities pop up all the time. That's where camply comes
-                in. We monitor these campgrounds 24/7, so you don't have to. Our
-                goal is to level the playing field and give everyone equal
-                access to outdoor opportunities.
+                in. We monitor these campgrounds 24/7, so you don't have to.
               </p>
             </div>
           </div>
