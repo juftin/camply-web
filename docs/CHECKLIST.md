@@ -6,6 +6,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 - [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).
 - [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
+- [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Match the hero controls to the theme and label the footer’s GitHub link “Built in Public.”
 
 ## PWA Web Push notifications
 

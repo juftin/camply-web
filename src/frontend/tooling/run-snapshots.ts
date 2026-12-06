@@ -550,16 +550,32 @@ const SCENARIOS: Scenario[] = [
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description:
-      "How Camply Works architecture and lifecycle explanation (Desktop, Light)",
+    description: "How It Works guide and example scan card (Desktop, Light)",
   },
   {
     name: "how-it-works-desktop-dark",
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
-    description:
-      "How Camply Works architecture and lifecycle explanation (Desktop, Dark)",
+    description: "How It Works guide and example scan card (Desktop, Dark)",
+  },
+  {
+    name: "example-scan-grid-desktop-light",
+    route: "/how-it-works/example",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description: "Many Glacier example scan with an opening selected",
+    action: async (page: Page) => {
+      const results = page.getByRole("region", { name: "Found campsites" });
+      await results.getByRole("button", { name: "Grid" }).click();
+      await results
+        .getByRole("button", { name: /^Site 012, Fri, Aug 13/i })
+        .click();
+      await results
+        .getByRole("region", { name: "Selected stay details" })
+        .waitFor();
+      await scrollToTop(page);
+    },
   },
   {
     name: "faq-desktop-light",
@@ -1159,6 +1175,7 @@ const desktopScenariosWithMobile = [
   ["auth", "light"],
   ["providers", "light"],
   ["how-it-works", "dark"],
+  ["example-scan-grid", "dark"],
   ["faq", "light"],
   ["ethos", "light"],
   ["home-search-dropdown", "light"],
@@ -1317,6 +1334,7 @@ const AUDIT_ROUTES = [
   ["/search?q=yosemite", "Upper Pines Campground", "text"],
   ["/providers", "Supported Providers"],
   ["/how-it-works", "How camply works"],
+  ["/how-it-works/example", "Many Glacier Campground"],
   ["/faq", "Frequently Asked Questions"],
   ["/contact", "Get in Touch"],
   ["/ethos", "Why camply exists"],

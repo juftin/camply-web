@@ -4,6 +4,7 @@ import {
   fireEvent,
   waitFor,
   act,
+  within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode } from "react";
@@ -151,6 +152,7 @@ beforeEach(() => {
   vi.mocked(listScans).mockResolvedValue({ scans: [], total: 0 });
   vi.mocked(getScan).mockResolvedValue({ id: "test" } as never);
   window.scrollTo = vi.fn();
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
 describe("Community pages feature flag", () => {
@@ -220,16 +222,54 @@ describe("Community pages feature flag", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("explains the configured check schedule and shows the example alert on How It Works", async () => {
-    renderApp(localConfig, "/how-it-works");
+  it("opens the read-only Many Glacier example from How It Works while signed out", async () => {
+    renderApp(auth0Config, "/how-it-works");
     expect(
       await screen.findByRole("heading", { name: "How camply works" }),
     ).toBeVisible();
     expect(screen.getByText(/this instance's schedule/)).toBeVisible();
     expect(
-      screen.getByRole("heading", { name: "Example opening alert" }),
+      screen.getByRole("heading", { name: "Set up alerts" }),
     ).toBeVisible();
-    expect(screen.getByText("Upper Pines Campground")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Built in Public" }),
+    ).toHaveAttribute("href", "https://github.com/juftin/camply-web");
+
+    fireEvent.click(
+      screen.getByRole("link", { name: /Many Glacier Campground/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Many Glacier Campground" }),
+    ).toBeVisible();
+    const results = within(
+      screen.getByRole("region", { name: "Found campsites" }),
+    );
+    expect(
+      results.getByRole("region", { name: "Availability calendar" }),
+    ).toBeVisible();
+    expect(results.getByText("Site 012")).toBeVisible();
+    fireEvent.click(results.getByRole("button", { name: "Grid" }));
+    fireEvent.click(
+      results.getByRole("button", { name: /^Site 012, Fri, Aug 13/i }),
+    );
+    expect(
+      results.getByRole("region", { name: "Selected stay details" }),
+    ).toBeVisible();
+    expect(
+      results.queryByRole("link", { name: /provider/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /edit scan/i }),
+    ).not.toBeInTheDocument();
+    expect(getScan).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to How It Works" }));
+    expect(
+      await screen.findByRole("heading", { name: "How camply works" }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled(),
+    );
   });
 });
 

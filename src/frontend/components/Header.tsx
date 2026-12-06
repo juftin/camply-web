@@ -106,7 +106,9 @@ export function Header({ showLogo = true }: HeaderProps) {
             <Link
               to="/how-it-works"
               className={`text-muted-foreground hover:text-foreground ${
-                location.pathname === "/how-it-works" ? "text-foreground" : ""
+                location.pathname.startsWith("/how-it-works")
+                  ? "text-foreground"
+                  : ""
               }`}
             >
               How It Works
@@ -219,7 +221,9 @@ export function Header({ showLogo = true }: HeaderProps) {
           <Link
             to="/how-it-works"
             className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-              location.pathname === "/how-it-works" ? "text-foreground" : ""
+              location.pathname.startsWith("/how-it-works")
+                ? "text-foreground"
+                : ""
             }`}
             onClick={() => setIsMobileMenuOpen(false)}
           >

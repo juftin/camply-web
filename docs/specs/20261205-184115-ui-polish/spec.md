@@ -5,16 +5,21 @@
 
 ## Public homepage
 
-- Preserve the existing headline and introductory paragraph verbatim and highlight “Sold-Out.”
+- Preserve the existing headline and introductory paragraph verbatim. Use the application’s primary palette for the search action and “Sold-Out” emphasis.
 - Give campground search a visible submit action near the top of the homepage on desktop and mobile. Keep autocomplete and keyboard navigation.
-- Center the hero over a high-resolution Yosemite photograph with attribution in the frontend architecture docs. Put shortcuts with small icons for national parks, state parks, and all campgrounds below the search. Explain scan preferences, booking, and open-source access in Why Choose camply? and end with a link to campground search.
-- Keep How It Works and My Scans in the header. Put setup instructions and the explicitly labeled example opening alert on How It Works.
+- Center the hero over the high-resolution Swiftcurrent Lake photograph with attribution in the frontend architecture docs. Put shortcuts with small icons for national parks, state parks, and all campgrounds below the search. Explain scan preferences, booking, and open-source access in Why Choose camply? and end with a link to campground search.
+- Keep How It Works and My Scans in the header. Label the footer’s GitHub link “Built in Public.”
 - Replace repetitive marketing copy with direct descriptions of what Camply does and where users can act.
 
 ## Explore
 
 - Put the existing live map and matching results side by side on wide screens, with the map above the list on narrow screens.
 - Keep search, filters, details, and monitoring available with the map expanded or hidden. Show only the map locations that the existing data and coordinate rules support.
+
+## How It Works
+
+- Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
+- Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
 
 ## My Scans and Admin
 
@@ -27,3 +32,4 @@
 2. Search, filter, pan, and hide the map while results and existing camera behavior stay consistent.
 3. Filter a mixed group of scans to openings and clear the filter to restore the full list.
 4. Sign in as a camper and an administrator to verify Admin visibility, route access, and links to work that needs attention.
+5. Open the Many Glacier example while signed out, view its site cards, and select an opening in its grid. Confirm the example has no scan management actions or booking links.

@@ -1,71 +1,89 @@
-import { ArrowRight, Bell } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, MapPin, Tent } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ScanCard } from "@/components/ScanCard";
 import { Button } from "@/components/ui/button";
+import { exampleScan, EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 
 export function HowItWorks() {
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-8 sm:py-12">
+    <div className="container mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
         How camply works
       </h1>
+      <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
+        Save the places and dates you can camp. Camply checks for openings that
+        fit your plans.
+      </p>
 
-      <div className="mt-6 grid items-start gap-6 md:grid-cols-[1.2fr_1fr] md:gap-10">
-        <ol className="list-decimal space-y-5 pl-6 marker:font-semibold marker:text-primary">
-          <li className="pl-2">
-            <h2 className="text-lg font-semibold">Find a campground</h2>
-            <p className="mt-1 text-muted-foreground">
-              Search by name or use the map in Explore.
-            </p>
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
+        <ol className="divide-y border-y [&>li]:grid [&>li]:grid-cols-[1.25rem_minmax(0,1fr)] [&>li]:gap-3 [&>li]:py-4">
+          <li>
+            <MapPin aria-hidden="true" className="mt-1 size-5 text-primary" />
+            <div>
+              <h2 className="text-lg font-semibold">Find a campground</h2>
+              <p className="mt-1 text-muted-foreground">
+                Search by name or browse the map in Explore. Watch a single
+                campground, or choose which campgrounds to watch in a recreation
+                area like a national park.
+              </p>
+            </div>
           </li>
-          <li className="pl-2">
-            <h2 className="text-lg font-semibold">Save a scan</h2>
-            <p className="mt-1 text-muted-foreground">
-              Choose your dates and campsite preferences. Camply checks for
-              openings on this instance's schedule. Set up notifications in your
-              profile to receive alerts.
-            </p>
+          <li>
+            <CalendarDays
+              aria-hidden="true"
+              className="mt-1 size-5 text-primary"
+            />
+            <div>
+              <h2 className="text-lg font-semibold">Save a scan</h2>
+              <p className="mt-1 text-muted-foreground">
+                Set your date range, which nights you can camp, and the shortest
+                stay you’d take. Add filters for campsite type, electric
+                hookups, accessibility, or RV length.
+              </p>
+            </div>
           </li>
-          <li className="pl-2">
-            <h2 className="text-lg font-semibold">
-              Review matches in My Scans
-            </h2>
-            <p className="mt-1 text-muted-foreground">
-              Open a scan to see which sites and nights are available. Book on
-              the campground's reservation site.
-            </p>
+          <li>
+            <Bell aria-hidden="true" className="mt-1 size-5 text-primary" />
+            <div>
+              <h2 className="text-lg font-semibold">Set up alerts</h2>
+              <p className="mt-1 text-muted-foreground">
+                Choose a notification method in your profile. Checks run on this
+                instance's schedule. My Scans shows the last check and any
+                matching openings, even if you haven’t set up alerts.
+              </p>
+            </div>
+          </li>
+          <li>
+            <Tent aria-hidden="true" className="mt-1 size-5 text-primary" />
+            <div>
+              <h2 className="text-lg font-semibold">Check openings and book</h2>
+              <p className="mt-1 text-muted-foreground">
+                Open a scan to filter the campsite cards by date or compare
+                nights across sites in Grid. Select an opening to see the
+                check-in and check-out dates. Follow its booking link to reserve
+                with the provider. Openings can change before you book.
+              </p>
+            </div>
           </li>
         </ol>
 
         <section
           id="faq-alerts"
-          aria-labelledby="example-opening-alert"
-          className="scroll-mt-24 rounded-lg border bg-card p-5"
+          aria-labelledby="example-scan-heading"
+          className="scroll-mt-24"
         >
-          <h2
-            id="example-opening-alert"
-            className="flex items-center gap-2 text-sm font-semibold text-primary"
-          >
-            <Bell aria-hidden="true" className="size-4" /> Example opening alert
+          <h2 id="example-scan-heading" className="text-xl font-semibold">
+            Try an example scan
           </h2>
-          <p className="mt-3 text-xl font-semibold">Upper Pines Campground</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Yosemite National Park
+          <p className="mt-1 mb-4 text-muted-foreground">
+            Open this Many Glacier scan to explore sample campsite openings.
           </p>
-          <dl className="mt-4 divide-y border-t text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-2 [&_dt]:text-muted-foreground [&_dd]:font-semibold">
-            <div>
-              <dt>Stay</dt>
-              <dd>Jun 12–14 · 2 nights</dd>
-            </div>
-            <div>
-              <dt>Reservation provider</dt>
-              <dd>Recreation.gov</dd>
-            </div>
-          </dl>
+          <ScanCard scan={exampleScan} examplePath={EXAMPLE_SCAN_PATH} />
         </section>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-5">
-        <Button asChild>
+      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Button asChild className="min-h-11">
           <Link to="/search">
             Explore campgrounds{" "}
             <ArrowRight aria-hidden="true" className="size-4" />
