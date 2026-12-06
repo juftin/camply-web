@@ -207,14 +207,13 @@ describe("Community pages feature flag", () => {
     }
   });
 
-  it(`${enabled ? "shows" : "hides"} the Contact contribution card`, async () => {
+  it(`${enabled ? "shows" : "hides"} the Contact contribution link`, async () => {
     renderApp(localConfig, "/contact");
-    await screen.findByRole("heading", { name: "Quick Links" });
-    expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
-      enabled ? 2 : 0,
-    );
+    await screen.findByRole("heading", { level: 1, name: "Contact" });
     expect(
-      screen.queryAllByRole("heading", { name: "Contribute" }),
+      within(screen.getByRole("main")).queryAllByRole("link", {
+        name: "Contribute",
+      }),
     ).toHaveLength(enabled ? 1 : 0);
   });
 
