@@ -1335,7 +1335,7 @@ const AUDIT_ROUTES = [
   ["/how-it-works/example", "Many Glacier Campground"],
   ["/faq", "Frequently Asked Questions"],
   ["/ethos", "Making the Great Outdoors Accessible to All"],
-  ["/contact", "Contact"],
+  ["/contact", "Get in Touch"],
   ["/contribute", "Contribute to camply"],
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"],
