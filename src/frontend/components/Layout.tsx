@@ -28,30 +28,37 @@ export function Layout({ children }: LayoutProps) {
           </Link>
           <nav
             aria-label="Footer"
-            className="grid auto-rows-fr grid-cols-3 gap-x-2 text-center text-sm text-muted-foreground md:flex md:flex-wrap md:justify-end md:gap-x-5 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a]:gap-1.5 [&>a:hover]:text-foreground [&_svg]:shrink-0"
+            className="text-center text-sm text-muted-foreground md:flex md:flex-wrap md:justify-end md:gap-x-5 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center [&_a]:gap-1.5 [&_a:hover]:text-foreground [&_svg]:shrink-0"
           >
-            <NavLink to="/faq" className="aria-[current=page]:text-foreground">
-              <CircleHelp aria-hidden="true" className="size-3.5" />
-              FAQ
-            </NavLink>
-            <a href={`${import.meta.env.BASE_URL}docs/`}>
-              <BookOpen aria-hidden="true" className="size-3.5" />
-              Docs
-            </a>
-            <Link to="/contact">
-              <Mail aria-hidden="true" className="size-3.5" />
-              Contact
-            </Link>
-            <a
-              href="https://github.com/juftin/camply-web"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <GitHubIcon className="size-3.5" />
-              Built in Public
-            </a>
-            <Link to="/terms">Terms of Service</Link>
-            <Link to="/privacy">Privacy Policy</Link>
+            <div className="flex justify-center gap-x-3 md:contents">
+              <NavLink
+                to="/faq"
+                className="aria-[current=page]:text-foreground"
+              >
+                <CircleHelp aria-hidden="true" className="size-3.5" />
+                FAQ
+              </NavLink>
+              <a href={`${import.meta.env.BASE_URL}docs/`}>
+                <BookOpen aria-hidden="true" className="size-3.5" />
+                Docs
+              </a>
+              <Link to="/contact">
+                <Mail aria-hidden="true" className="size-3.5" />
+                Contact
+              </Link>
+            </div>
+            <div className="flex justify-center gap-x-3 md:contents">
+              <a
+                href="https://github.com/juftin/camply-web"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <GitHubIcon className="size-3.5" />
+                Built in Public
+              </a>
+              <Link to="/terms">Terms of Service</Link>
+              <Link to="/privacy">Privacy Policy</Link>
+            </div>
           </nav>
         </div>
       </footer>
