@@ -5,7 +5,7 @@
 
 ## Public homepage
 
-- Preserve the existing headline and introductory paragraph verbatim. Use the active theme’s primary color for both the search action and the “Sold-Out” text. Give the highlighted text a theme background for contrast over the photograph.
+- Preserve the existing headline and introductory paragraph verbatim. Use the active theme’s primary color for both the search action and the “Sold-Out” text.
 - Give campground search a visible submit action near the top of the homepage on desktop and mobile. Keep autocomplete and keyboard navigation.
 - Center the hero over the high-resolution Swiftcurrent Lake photograph with attribution in the frontend architecture docs. Put shortcuts with small icons for national parks, state parks, and all campgrounds below the search. Explain scan preferences, booking, and open-source access in Why Choose camply? and end with a link to campground search.
 - Keep How It Works and My Scans in the header. Label the footer’s GitHub link “Built in Public.”
