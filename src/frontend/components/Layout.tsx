@@ -3,7 +3,6 @@ import * as React from "react";
 import { Link, NavLink } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
-import { CamplyLogo } from "@/components/CamplyLogo";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -18,17 +17,10 @@ export function Layout({ children }: LayoutProps) {
       <main>{children}</main>
 
       <footer className="border-t">
-        <div className="container mx-auto px-4 py-2 sm:px-6 md:flex md:items-center md:justify-between md:gap-6">
-          <Link
-            to="/"
-            aria-label="camply home"
-            className="hidden min-h-11 shrink-0 items-center md:inline-flex"
-          >
-            <CamplyLogo height={28} />
-          </Link>
+        <div className="container mx-auto px-4 py-2 sm:px-6">
           <nav
             aria-label="Footer"
-            className="text-center text-sm text-muted-foreground md:flex md:flex-wrap md:justify-end md:gap-x-5 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center [&_a]:gap-1.5 [&_a:hover]:text-foreground [&_svg]:shrink-0"
+            className="text-center text-sm text-muted-foreground md:flex md:flex-wrap md:justify-center md:gap-x-5 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center [&_a]:gap-1.5 [&_a:hover]:text-foreground [&_svg]:shrink-0"
           >
             <div className="flex justify-center gap-x-3 md:contents">
               <NavLink
