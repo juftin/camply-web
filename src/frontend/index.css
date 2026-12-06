@@ -12,11 +12,12 @@
 @theme inline {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
+  --color-ring: var(--primary);
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary: var(--primary);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
@@ -72,8 +73,9 @@
     --card-foreground: 188 38% 12%;
     --popover: 40 60% 99%;
     --popover-foreground: 188 38% 12%;
-    --primary: 28 68% 38%;
-    --primary-foreground: 40 50% 98%;
+    --primary: #91530c;
+    --brand: #e98f23;
+    --brand-foreground: #221a13;
     --secondary: 37 26% 90%;
     --secondary-foreground: 188 34% 16%;
     --muted: 37 24% 91%;
@@ -84,7 +86,6 @@
     --destructive-foreground: 40 50% 98%;
     --border: 35 22% 84%;
     --input: 35 22% 84%;
-    --ring: 28 68% 38%;
     --radius: 0.5rem;
   }
 
@@ -95,8 +96,7 @@
     --card-foreground: 38 28% 93%;
     --popover: 28 14% 12%;
     --popover-foreground: 38 28% 93%;
-    --primary: 33 80% 54%;
-    --primary-foreground: 28 35% 10%;
+    --primary: var(--brand);
     --secondary: 28 13% 18%;
     --secondary-foreground: 38 28% 92%;
     --muted: 28 12% 17%;
@@ -107,7 +107,6 @@
     --destructive-foreground: 38 28% 95%;
     --border: 28 12% 22%;
     --input: 28 12% 22%;
-    --ring: 33 80% 54%;
   }
 }
 
@@ -150,7 +149,8 @@
   font-weight: 700;
 }
 .camply-map-camp {
-  background: #a35b1f;
+  background: var(--brand);
+  color: var(--brand-foreground);
 }
 .camply-map-area {
   background: #003d47;
@@ -159,7 +159,7 @@
   background: #3d342b;
 }
 .camply-map .camply-map-marker:focus-visible {
-  outline: 3px solid #f97316;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 
@@ -208,7 +208,7 @@
 }
 
 .home-hero :focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--color-primary) 45%, white);
+  outline: 2px solid color-mix(in oklab, var(--brand) 45%, white);
   outline-offset: 2px;
 }
 

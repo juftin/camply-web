@@ -319,7 +319,7 @@ export function SearchPage() {
                       }
                       className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
                         isSelected
-                          ? "bg-primary text-primary-foreground border-primary font-medium"
+                          ? "bg-brand text-brand-foreground border-primary font-medium"
                           : "bg-muted/40 hover:bg-muted text-foreground border-border"
                       }`}
                     >
@@ -407,7 +407,7 @@ export function SearchPage() {
                     }
                     className={`min-h-9 sm:min-h-0 text-xs py-1.5 rounded border text-center transition-colors ${
                       minRvLength === opt.val
-                        ? "bg-primary text-primary-foreground border-primary font-medium"
+                        ? "bg-brand text-brand-foreground border-primary font-medium"
                         : "bg-muted/40 hover:bg-muted border-border"
                     }`}
                   >

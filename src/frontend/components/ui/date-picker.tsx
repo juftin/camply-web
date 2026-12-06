@@ -473,7 +473,7 @@ export function DatePicker({
                     day.isInRange && "bg-primary/15 text-primary rounded-none",
                     // Selected state
                     day.isSelected &&
-                      "bg-primary text-primary-foreground font-semibold shadow hover:bg-primary/90",
+                      "bg-brand text-brand-foreground font-semibold shadow hover:bg-brand/90",
                     // Hover state for valid unselected days
                     !day.isSelected &&
                       !day.isDisabled &&

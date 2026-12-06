@@ -354,7 +354,7 @@ export function Providers() {
                       <ul className="text-sm text-muted-foreground space-y-1">
                         {provider.features.slice(0, 3).map((feature) => (
                           <li key={feature} className="flex items-center gap-2">
-                            <div className="w-1 h-1 bg-primary rounded-full"></div>
+                            <div className="w-1 h-1 bg-brand rounded-full"></div>
                             {feature}
                           </li>
                         ))}
