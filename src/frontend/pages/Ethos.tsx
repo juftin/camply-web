@@ -1,50 +1,45 @@
-import { useAuth } from "@/hooks/useAuth";
+import { ArrowRight, Compass, Heart } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Mountain, Heart, Compass, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
 import { communityPagesEnabled } from "@/lib/features";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+
+const impact = [
+  { value: "100%", label: "Free & Open Source" },
+  { value: "24/7", label: "Monitoring Coverage" },
+  { value: "∞", label: "Opportunities Created" },
+  { value: "🏕️", label: "Dreams Fulfilled" },
+];
 
 export function Ethos() {
   const { accountPath } = useAuth();
+
   return (
-    <div className="container mx-auto py-12 px-4 max-w-6xl">
-      {/* Hero Section */}
-      <div className="text-center mb-16">
-        <div className="mb-6">
-          <Mountain className="h-16 w-16 text-primary mx-auto mb-4" />
-        </div>
-        <h1 className="text-4xl font-bold mb-6 sm:text-5xl">
+    <div className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+      <header>
+        <h1 className="max-w-[26ch] text-3xl font-bold tracking-tight text-balance sm:text-4xl">
           Making the Great Outdoors
           <span className="text-primary"> Accessible to All</span>
         </h1>
-        <p className="text-xl text-muted-foreground max-w-4xl mx-auto leading-relaxed">
+        <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
           At camply, we believe that everyone deserves the chance to experience
           nature. Our mission is to tear down the barriers that keep people from
           accessing the outdoor spaces they love.
         </p>
-      </div>
+      </header>
 
-      {/* The Problem Section */}
-      <section className="mb-16">
-        <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950/20 dark:border-orange-800">
-          <CardHeader className="text-center">
-            <CardTitle className="text-3xl mb-4">
-              The Problem We're Solving
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div>
-              <h3 className="text-xl font-semibold mb-4 text-center text-primary">
-                The Booking Struggle
-              </h3>
-              <p className="text-muted-foreground mb-4">
+      <div className="mt-8 divide-y border-t [&>section]:py-6 sm:[&>section]:py-8">
+        <section aria-labelledby="ethos-problem">
+          <h2
+            id="ethos-problem"
+            className="text-2xl font-semibold tracking-tight"
+          >
+            The Problem We're Solving
+          </h2>
+          <div className="mt-4 max-w-[68ch] space-y-5">
+            <div className="space-y-2">
+              <h3 className="text-lg font-semibold">The Booking Struggle</h3>
+              <p className="text-muted-foreground">
                 Popular campgrounds book up within minutes of reservations
                 opening. Families plan months ahead, only to find their dream
                 campsite unavailable. The current system favors those with
@@ -58,11 +53,9 @@ export function Ethos() {
                 than a right for everyone.
               </p>
             </div>
-            <div>
-              <h3 className="text-xl font-semibold mb-4 text-center text-primary">
-                The Bright Side
-              </h3>
-              <p className="text-muted-foreground mb-4">
+            <div className="space-y-2">
+              <h3 className="text-lg font-semibold">The Bright Side</h3>
+              <p className="text-muted-foreground">
                 Online camping reservation providers have generous cancellation
                 policies. Even though campgrounds fill up quickly, new
                 availabilities pop up all the time. That's where camply comes
@@ -71,68 +64,49 @@ export function Ethos() {
                 access to outdoor opportunities.
               </p>
             </div>
-          </CardContent>
-        </Card>
-      </section>
+          </div>
+        </section>
 
-      {/* The Impact Section */}
-      <section className="mb-16">
-        <Card className="border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800">
-          <CardHeader className="text-center">
-            <CardTitle className="text-3xl mb-4">
-              The Impact We're Making
-            </CardTitle>
-            <CardDescription className="text-lg">
-              Every successful reservation represents more than just a booking;
-              it's a night outside under the stars.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 text-center">
-              <div>
-                <div className="text-3xl font-bold text-primary mb-2">100%</div>
-                <div className="text-sm text-muted-foreground">
-                  Free & Open Source
-                </div>
-              </div>
-              <div>
-                <div className="text-3xl font-bold text-primary mb-2">24/7</div>
-                <div className="text-sm text-muted-foreground">
-                  Monitoring Coverage
-                </div>
-              </div>
-              <div>
-                <div className="text-3xl font-bold text-primary mb-2">∞</div>
-                <div className="text-sm text-muted-foreground">
-                  Opportunities Created
-                </div>
-              </div>
-              <div>
-                <div className="text-3xl font-bold text-primary mb-2">🏕️</div>
-                <div className="text-sm text-muted-foreground">
-                  Dreams Fulfilled
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+        <section aria-labelledby="ethos-impact">
+          <h2
+            id="ethos-impact"
+            className="text-2xl font-semibold tracking-tight"
+          >
+            The Impact We're Making
+          </h2>
+          <p className="mt-2 max-w-[68ch] text-muted-foreground">
+            Every successful reservation represents more than just a booking;
+            it's a night outside under the stars.
+          </p>
+          <ul className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+            {impact.map(({ value, label }) => (
+              <li key={label}>
+                <p className="text-2xl leading-tight font-semibold text-primary tabular-nums">
+                  {value}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{label}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      {/* Our Commitment Section */}
-      <section className="mb-16">
-        <h2 className="text-3xl font-bold text-center mb-12">
-          Our Promises to You
-        </h2>
-        <div className="grid md:grid-cols-2 gap-8">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Compass className="h-6 w-6 text-primary" />
+        <section aria-labelledby="ethos-promises">
+          <h2
+            id="ethos-promises"
+            className="text-2xl font-semibold tracking-tight"
+          >
+            Our Promises to You
+          </h2>
+          <div className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-8">
+            <div className="space-y-2">
+              <h3 className="flex items-start gap-2 text-lg font-semibold">
+                <Compass
+                  aria-hidden="true"
+                  className="mt-1 size-5 shrink-0 text-primary"
+                />
                 Always Free, Always Open
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground mb-4">
+              </h3>
+              <p className="text-muted-foreground">
                 camply will never be sold, never charge you, and never advantage
                 one user over another. We're committed to keeping outdoor access
                 free for everyone.
@@ -141,18 +115,17 @@ export function Ethos() {
                 Our code is open source, our intentions are clear, and our
                 decisions are made with the community in mind.
               </p>
-            </CardContent>
-          </Card>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Heart className="h-6 w-6 text-primary" />
+            <div className="space-y-2">
+              <h3 className="flex items-start gap-2 text-lg font-semibold">
+                <Heart
+                  aria-hidden="true"
+                  className="mt-1 size-5 shrink-0 text-primary"
+                />
                 Continuous Improvement
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground mb-4">
+              </h3>
+              <p className="text-muted-foreground">
                 We're constantly working to add new campgrounds, improve
                 notification speed, and make the service more reliable. Your
                 feedback directly shapes our development priorities.
@@ -161,39 +134,38 @@ export function Ethos() {
                 Every feature we build is designed to get more people outside
                 and connected with nature.
               </p>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
-      {/* Call to Action */}
-      <section className="text-center">
-        <Card className="bg-primary/5 border-primary/20">
-          <CardContent className="py-12">
-            <Mountain className="h-16 w-16 text-primary mx-auto mb-6" />
-            <h2 className="text-3xl font-bold mb-6">Join Our Mission</h2>
-            <p className="text-xl text-muted-foreground max-w-3xl mx-auto mb-8">
-              Help us make the outdoors accessible to everyone. Whether you're
-              looking for your next camping adventure or want to support our
-              cause, you're part of building something bigger than just a
-              booking tool.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" asChild>
-                <Link to={accountPath}>
-                  Start Camping
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Link>
-              </Button>
-              {communityPagesEnabled && (
-                <Button variant="outline" size="lg" asChild>
-                  <Link to="/contribute">Support Our Mission</Link>
-                </Button>
-              )}
             </div>
-          </CardContent>
-        </Card>
-      </section>
+          </div>
+        </section>
+
+        <section aria-labelledby="ethos-mission">
+          <h2
+            id="ethos-mission"
+            className="text-2xl font-semibold tracking-tight"
+          >
+            Join Our Mission
+          </h2>
+          <p className="mt-2 max-w-[68ch] text-muted-foreground">
+            Help us make the outdoors accessible to everyone. Whether you're
+            looking for your next camping adventure or want to support our
+            cause, you're part of building something bigger than just a booking
+            tool.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild className="min-h-11">
+              <Link to={accountPath}>
+                Start Camping
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            </Button>
+            {communityPagesEnabled && (
+              <Button variant="outline" asChild className="min-h-11">
+                <Link to="/contribute">Support Our Mission</Link>
+              </Button>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

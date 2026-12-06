@@ -13,3 +13,4 @@
 - [x] T011 Review and refresh visual baselines for How It Works, Ethos, and FAQ.
 - [x] T012 Use the Ethos content from PR #412 and add FAQ to both menus.
 - [x] T013 Review the Ethos page and navigation on desktop and mobile and refresh visual baselines.
+- [x] T014 Match Ethos typography, spacing, and buttons to the other public pages while preserving the approved copy.
