@@ -20,7 +20,8 @@
 
 - Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
 - Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
-- Keep Ethos and FAQ on separate pages available in all builds. Link to both from the desktop and mobile menus. Show the FAQ answers on arrival and keep FAQ out of the footer.
+- Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the desktop and mobile menus. Link to FAQ from How It Works and the footer. Show the FAQ answers on arrival.
+- Put the footer links in two rows on phones and beside the logo on desktop. Keep the links at least 44 pixels tall.
 - Use the Ethos page copy from PR #412 and revise the booking section to explain how fast campgrounds fill and how reservation timing affects campers. [PR #412](https://github.com/juftin/camply-web/pull/412)
 
 ## My Scans and Admin
@@ -35,4 +36,4 @@
 3. Filter a mixed group of scans to openings and clear the filter to restore the full list.
 4. Sign in as a camper and an administrator to verify Admin visibility, route access, and links to work that needs attention.
 5. Open the Many Glacier example while signed out, view its site cards, and select an opening in its grid. Confirm the example has no scan management actions or booking links.
-6. Open Ethos and FAQ from the desktop and mobile menus. Check their separate routes in both build settings and verify that FAQ is absent from the footer.
+6. Open Ethos from the desktop and mobile menus and FAQ from the footer. Check their separate routes in both build settings.

@@ -26,7 +26,6 @@ export function Header({ showLogo = true }: HeaderProps) {
 
   const isAuthenticated = user !== null;
   const isEthos = location.pathname === "/ethos";
-  const isFAQ = location.pathname === "/faq";
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
@@ -120,13 +119,6 @@ export function Header({ showLogo = true }: HeaderProps) {
               aria-current={isEthos ? "page" : undefined}
             >
               Ethos
-            </Link>
-            <Link
-              to="/faq"
-              className={`text-muted-foreground hover:text-foreground ${isFAQ ? "text-foreground" : ""}`}
-              aria-current={isFAQ ? "page" : undefined}
-            >
-              FAQ
             </Link>
             {communityPagesEnabled && (
               <Link
@@ -239,14 +231,6 @@ export function Header({ showLogo = true }: HeaderProps) {
             onClick={() => setIsMobileMenuOpen(false)}
           >
             Ethos
-          </Link>
-          <Link
-            to="/faq"
-            className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${isFAQ ? "text-foreground" : ""}`}
-            aria-current={isFAQ ? "page" : undefined}
-            onClick={() => setIsMobileMenuOpen(false)}
-          >
-            FAQ
           </Link>
           {communityPagesEnabled && (
             <Link

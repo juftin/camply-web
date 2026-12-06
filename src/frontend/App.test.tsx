@@ -165,10 +165,14 @@ describe("Community pages feature flag", () => {
       "href",
       appPath("/ethos"),
     );
-    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute(
+    const footer = within(screen.getByRole("navigation", { name: "Footer" }));
+    expect(footer.getByRole("link", { name: "FAQ" })).toHaveAttribute(
       "href",
       appPath("/faq"),
     );
+    expect(
+      within(screen.getByRole("banner")).queryByRole("link", { name: "FAQ" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
       enabled ? 1 : 0,
     );
@@ -180,10 +184,7 @@ describe("Community pages feature flag", () => {
       "href",
       appPath("/ethos"),
     );
-    expect(drawer.getByRole("link", { name: "FAQ" })).toHaveAttribute(
-      "href",
-      appPath("/faq"),
-    );
+    expect(drawer.queryByRole("link", { name: "FAQ" })).not.toBeInTheDocument();
     expect(drawer.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
       enabled ? 1 : 0,
     );
@@ -241,7 +242,7 @@ describe("Community pages feature flag", () => {
     expect(window.location.pathname).toBe(appPath(path));
   });
 
-  it("opens FAQ and Ethos on separate pages from How It Works", async () => {
+  it("opens FAQ from the footer and Ethos from the header", async () => {
     renderApp(localConfig, "/how-it-works");
     expect(
       await screen.findByRole("heading", {
@@ -254,12 +255,15 @@ describe("Community pages feature flag", () => {
       screen.queryByRole("heading", { name: "Frequently Asked Questions" }),
     ).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole("contentinfo")).queryByRole("link", {
+      within(screen.getByRole("main")).getByRole("link", {
         name: "FAQ",
       }),
-    ).not.toBeInTheDocument();
+    ).toHaveAttribute("href", appPath("/faq"));
     fireEvent.click(
-      within(screen.getByRole("main")).getByRole("link", { name: "FAQ" }),
+      within(screen.getByRole("navigation", { name: "Footer" })).getByRole(
+        "link",
+        { name: "FAQ" },
+      ),
     );
     expect(
       await screen.findByRole("heading", {

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
 import { CamplyLogo } from "@/components/CamplyLogo";
@@ -16,40 +16,36 @@ export function Layout({ children }: LayoutProps) {
       {/* Main Content */}
       <main>{children}</main>
 
-      {/* Footer */}
-      <footer className="py-12 px-4 border-t">
-        <div className="container mx-auto">
-          <div className="flex flex-col md:flex-row justify-between items-center">
-            <Link to="/" aria-label="camply home" className="mb-4 md:mb-0">
-              <CamplyLogo height={32} />
-            </Link>
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-5 md:gap-x-6 text-sm text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center md:[&_a]:min-h-0">
-              <a
-                href={`${import.meta.env.BASE_URL}docs/`}
-                className="hover:text-foreground"
-              >
-                Docs
-              </a>
-              <Link to="/privacy" className="hover:text-foreground">
-                Privacy Policy
-              </Link>
-              <Link to="/terms" className="hover:text-foreground">
-                Terms of Service
-              </Link>
-              <Link to="/contact" className="hover:text-foreground">
-                Contact
-              </Link>
-              <a
-                href="https://github.com/juftin/camply-web"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 hover:text-foreground"
-              >
-                <GitHubIcon className="h-4 w-4" />
-                Built in Public
-              </a>
-            </div>
-          </div>
+      <footer className="border-t">
+        <div className="container mx-auto px-4 py-2 sm:px-6 md:flex md:items-center md:justify-between md:gap-6">
+          <Link
+            to="/"
+            aria-label="camply home"
+            className="hidden min-h-11 shrink-0 items-center md:inline-flex"
+          >
+            <CamplyLogo height={28} />
+          </Link>
+          <nav
+            aria-label="Footer"
+            className="grid grid-cols-3 gap-x-2 text-center text-sm text-muted-foreground sm:flex sm:flex-wrap sm:justify-center sm:gap-x-5 md:justify-end [&>a]:flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a:hover]:text-foreground"
+          >
+            <NavLink to="/faq" className="aria-[current=page]:text-foreground">
+              FAQ
+            </NavLink>
+            <a href={`${import.meta.env.BASE_URL}docs/`}>Docs</a>
+            <Link to="/contact">Contact</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms of Service</Link>
+            <a
+              href="https://github.com/juftin/camply-web"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="gap-1"
+            >
+              <GitHubIcon className="hidden size-4 sm:block" />
+              Built in Public
+            </a>
+          </nav>
         </div>
       </footer>
     </div>
