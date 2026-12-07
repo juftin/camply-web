@@ -10,6 +10,7 @@
 - Center the hero over the high-resolution Swiftcurrent Lake photograph with attribution in the frontend architecture docs. Put shortcuts with small icons for national parks, state parks, and all campgrounds below the search. Explain scan preferences, booking, and open-source access in Why Choose camply? and end with a link to campground search.
 - Keep How It Works and My Scans in the header. Label the footer’s GitHub link “Built in Public.”
 - Replace repetitive marketing copy with direct descriptions of what Camply does and where users can act.
+- State that Camply will stay free and never offer a paid tier for extra features or priority alerts.
 
 ## Explore
 
