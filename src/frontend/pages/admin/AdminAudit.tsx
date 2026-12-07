@@ -125,21 +125,21 @@ export function AdminAudit() {
                       {e.subject_type === "user" ? (
                         <Link
                           to={`/admin/users/${e.subject_id}`}
-                          className="min-w-0 break-all font-mono text-xs text-primary hover:underline"
+                          className="min-w-0 break-all font-mono text-xs text-primary-ink hover:underline"
                         >
                           {e.subject_id.slice(0, 8)}...
                         </Link>
                       ) : e.subject_type === "access_request" ? (
                         <Link
                           to="/admin/invitations"
-                          className="min-w-0 break-all font-mono text-xs text-primary hover:underline"
+                          className="min-w-0 break-all font-mono text-xs text-primary-ink hover:underline"
                         >
                           {e.subject_id.slice(0, 8)}...
                         </Link>
                       ) : (
                         <Link
                           to={`/admin/scans/${e.subject_id}`}
-                          className="min-w-0 break-all font-mono text-xs text-primary hover:underline"
+                          className="min-w-0 break-all font-mono text-xs text-primary-ink hover:underline"
                         >
                           {e.subject_id.slice(0, 8)}...
                         </Link>

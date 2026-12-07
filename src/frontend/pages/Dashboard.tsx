@@ -135,7 +135,7 @@ export function Dashboard() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            My <span className="text-primary">Scans</span>
+            My <span className="text-brand-heading">Scans</span>
           </h1>
           {!scansLoading && !scansError && scans.length > 0 && (
             <p className="mt-1 text-sm text-muted-foreground tabular-nums">

@@ -225,7 +225,7 @@ export function SearchPage() {
   return (
     <div className="container mx-auto px-4 py-6 lg:py-8">
       <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
-        Discover <span className="text-primary">Campgrounds</span>
+        Discover <span className="text-brand-heading">Campgrounds</span>
       </h1>
 
       {/* Search Bar & Mobile Filter Trigger */}
@@ -586,7 +586,7 @@ export function SearchPage() {
                       <article key={item.id} className="space-y-3 px-4 py-4">
                         <div className="min-w-0 space-y-1.5 break-words">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-ink">
                               {isCampground ? (
                                 <Tent className="h-3 w-3" />
                               ) : (
@@ -607,7 +607,7 @@ export function SearchPage() {
                           <h3 className="text-lg font-bold text-foreground">
                             <Link
                               to={destination}
-                              className="hover:text-primary transition-colors"
+                              className="hover:text-primary-ink transition-colors"
                             >
                               {toTitleCase(displayName)}
                             </Link>

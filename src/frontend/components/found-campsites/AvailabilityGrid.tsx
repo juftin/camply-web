@@ -307,7 +307,7 @@ export function AvailabilityGrid({
                     className={cn(
                       "min-w-[44px] px-1 py-2 text-center font-medium",
                       weekend && "bg-amber-50/70 dark:bg-amber-950/30",
-                      inActiveDateFilter && "bg-primary/10 text-primary",
+                      inActiveDateFilter && "bg-primary/10 text-primary-ink",
                     )}
                   >
                     <div className="text-[10px] font-normal text-muted-foreground">

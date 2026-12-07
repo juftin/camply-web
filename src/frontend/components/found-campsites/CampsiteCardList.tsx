@@ -244,7 +244,7 @@ export function CampsiteCardList({
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs",
                         isMatch
-                          ? "border-primary bg-primary/10 font-medium text-primary"
+                          ? "border-primary bg-primary/10 font-medium text-primary-ink"
                           : hasDateSelection
                             ? "border-border/70 bg-muted/30 text-muted-foreground"
                             : "border-border bg-muted/40 text-foreground",
@@ -263,7 +263,7 @@ export function CampsiteCardList({
                         className={cn(
                           "rounded px-1.5 py-0.5 text-[10px] font-semibold",
                           isMatch
-                            ? "bg-primary/15 text-primary"
+                            ? "bg-primary/15 text-primary-ink"
                             : "bg-background text-muted-foreground",
                         )}
                       >
@@ -278,7 +278,7 @@ export function CampsiteCardList({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs text-primary"
+                    className="h-7 px-2 text-xs text-primary-ink"
                     onClick={() => toggleExpanded(site.key)}
                   >
                     {isExpanded ? (

@@ -148,7 +148,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                   <Button
                     variant="outline"
                     onClick={() => navigate("/admin")}
-                    className="border-primary/50 text-primary hover:bg-primary/10"
+                    className="border-primary/50 text-primary-ink hover:bg-primary/10"
                   >
                     <Shield className="hidden h-4 w-4 mr-1 lg:block" />
                     Admin
@@ -253,7 +253,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                   {user?.is_admin && (
                     <Button
                       variant="outline"
-                      className="border-primary/50 text-primary hover:bg-primary/10"
+                      className="border-primary/50 text-primary-ink hover:bg-primary/10"
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         navigate("/admin");

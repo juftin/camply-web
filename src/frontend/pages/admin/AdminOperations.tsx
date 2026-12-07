@@ -153,7 +153,7 @@ export function AdminOperations() {
       return (
         <Link
           to={href}
-          className="inline-flex items-center gap-1 text-primary hover:underline font-mono text-xs"
+          className="inline-flex items-center gap-1 text-primary-ink hover:underline font-mono text-xs"
         >
           {entityType}: {entityId.slice(0, 8)}…
           <ExternalLink className="h-3 w-3" />

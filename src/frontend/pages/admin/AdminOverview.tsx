@@ -109,7 +109,7 @@ export function AdminOverview() {
         <div className="flex px-4">
           <Link
             to="/admin/invitations?status=pending"
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
           >
             Review pending access requests{" "}
             <ArrowRight aria-hidden="true" className="size-4" />
@@ -128,7 +128,7 @@ export function AdminOverview() {
             </h2>
             <Link
               to="/admin/users"
-              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
             >
               View all users{" "}
               <ArrowRight aria-hidden="true" className="size-4" />
@@ -161,7 +161,7 @@ export function AdminOverview() {
             </h2>
             <Link
               to="/admin/scans"
-              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
             >
               Explore scan list{" "}
               <ArrowRight aria-hidden="true" className="size-4" />

@@ -5,7 +5,7 @@
 
 ## Public homepage
 
-- Preserve the existing headline and introductory paragraph verbatim. Use the logo’s tent gold for filled actions and the “Sold-Out” text. Use a darker shade for links on light surfaces.
+- Preserve the existing headline and introductory paragraph verbatim. Use the same tent gold for the “Sold-Out” text, page-title emphasis, and filled actions. Use readable text and gold decoration for links on light surfaces.
 - Give campground search a visible submit action near the top of the homepage on desktop and mobile. Keep autocomplete and keyboard navigation.
 - Center the hero over the high-resolution Swiftcurrent Lake photograph with attribution in the frontend architecture docs. Put shortcuts with small icons for national parks, state parks, and all campgrounds below the search. Explain scan preferences, booking, and open-source access in Why Choose camply? and end with a link to campground search.
 - Keep How It Works and My Scans in the header. Label the footer’s GitHub link “Built in Public.”

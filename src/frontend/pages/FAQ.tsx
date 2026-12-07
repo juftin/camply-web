@@ -34,13 +34,13 @@ const faqs: FAQItem[] = [
     answer: (
       <>
         Find campgrounds in{" "}
-        <Link to="/search" className="text-primary underline">
+        <Link to="/search" className="text-primary-ink underline">
           Explore
         </Link>{" "}
         or see the list of{" "}
         <Link
           to="/providers"
-          className="text-primary hover:text-primary/80 underline"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           supported providers
         </Link>
@@ -58,7 +58,7 @@ const faqs: FAQItem[] = [
           href="https://github.com/juftin/camply-web"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:text-primary/80 underline"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           GitHub repository
         </a>
@@ -69,7 +69,7 @@ const faqs: FAQItem[] = [
             See the{" "}
             <Link
               to="/contribute"
-              className="text-primary hover:text-primary/80 underline"
+              className="text-primary-ink hover:text-primary-ink/80 underline"
             >
               Contribute page
             </Link>{" "}
@@ -105,7 +105,7 @@ const faqs: FAQItem[] = [
         See the{" "}
         <Link
           to="/privacy"
-          className="text-primary hover:text-primary/80 underline"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           Privacy Policy
         </Link>{" "}
@@ -122,7 +122,7 @@ const faqs: FAQItem[] = [
         See the{" "}
         <Link
           to="/providers"
-          className="text-primary hover:text-primary/80 underline"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           Providers page
         </Link>{" "}
@@ -152,7 +152,7 @@ const faqs: FAQItem[] = [
           href="https://www.gnu.org/licenses/agpl-3.0.html"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:text-primary/80 underline"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           GNU Affero General Public License v3.0 (AGPL-3.0)
         </a>
@@ -185,7 +185,7 @@ export function FAQ() {
           id="faq-heading"
           className="text-3xl font-bold tracking-tight sm:text-4xl"
         >
-          Frequently Asked <span className="text-primary">Questions</span>
+          Frequently Asked <span className="text-brand-heading">Questions</span>
         </h1>
         <Button
           type="button"
@@ -206,7 +206,7 @@ export function FAQ() {
               <h2 className="text-lg font-semibold">
                 <button
                   type="button"
-                  className="group flex min-h-11 w-full items-center justify-between gap-4 py-3 text-left hover:text-primary"
+                  className="group flex min-h-11 w-full items-center justify-between gap-4 py-3 text-left hover:text-primary-ink"
                   aria-expanded={expanded}
                   aria-controls={`faq-answer-${id}`}
                   onClick={() => toggleItem(id)}

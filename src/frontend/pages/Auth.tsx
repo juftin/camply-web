@@ -103,7 +103,7 @@ function Auth0Content() {
                   </span>{" "}
                   <Link
                     to={`/auth?${new URLSearchParams({ ...(isSignUp ? {} : { mode: "signup" }), returnTo })}`}
-                    className="text-primary hover:text-primary/80 font-medium"
+                    className="text-primary-ink hover:text-primary-ink/80 font-medium"
                   >
                     {isSignUp ? "Sign in" : "Sign up"}
                   </Link>
@@ -114,11 +114,17 @@ function Auth0Content() {
 
           <div className="mt-4 text-center text-xs text-muted-foreground">
             By continuing, you agree to our{" "}
-            <Link to="/terms" className="text-primary hover:text-primary/80">
+            <Link
+              to="/terms"
+              className="text-primary-ink hover:text-primary-ink/80"
+            >
               Terms of Service
             </Link>{" "}
             and{" "}
-            <Link to="/privacy" className="text-primary hover:text-primary/80">
+            <Link
+              to="/privacy"
+              className="text-primary-ink hover:text-primary-ink/80"
+            >
               Privacy Policy
             </Link>
           </div>

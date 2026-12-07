@@ -200,7 +200,7 @@ export function ScanCard({
           </div>
 
           {isExample ? (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-primary-ink">
               Open example scan{" "}
               <ArrowRight aria-hidden="true" className="size-4" />
             </span>

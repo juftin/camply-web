@@ -211,7 +211,7 @@ export function SearchDropdown({
                         )}
                     </div>
                     <div className="shrink-0">
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink">
                         {result.entity_type === "RecreationArea"
                           ? "Area"
                           : "Camp"}
@@ -222,7 +222,7 @@ export function SearchDropdown({
               ))}
               {results.length > 0 && onViewAll && (
                 <div
-                  className="min-h-11 content-center px-4 py-2 sm:min-h-0 bg-muted/40 hover:bg-muted cursor-pointer break-words text-center text-xs font-medium text-primary border-t transition-colors"
+                  className="min-h-11 content-center px-4 py-2 sm:min-h-0 bg-muted/40 hover:bg-muted cursor-pointer break-words text-center text-xs font-medium text-primary-ink border-t transition-colors"
                   onClick={onViewAll}
                 >
                   View all results for "{query}" →

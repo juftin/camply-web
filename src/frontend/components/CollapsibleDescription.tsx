@@ -103,7 +103,7 @@ export function CollapsibleDescription({
       {shouldCollapse && (
         <button
           onClick={() => setIsExpanded(!isExpanded)}
-          className="inline-flex items-center space-x-2 px-3 py-2 text-sm font-medium text-primary bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/30 rounded-md transition-all duration-200 hover:shadow-sm"
+          className="inline-flex items-center space-x-2 px-3 py-2 text-sm font-medium text-primary-ink bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/30 rounded-md transition-all duration-200 hover:shadow-sm"
         >
           {isExpanded ? (
             <>

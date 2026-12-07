@@ -283,7 +283,7 @@ export function Providers() {
     <div className="container mx-auto py-12 px-4 max-w-6xl">
       <div className="mb-8 text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Supported <span className="text-primary">Providers</span>
+          Supported <span className="text-brand-heading">Providers</span>
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
           camply monitors availability across major booking platforms and

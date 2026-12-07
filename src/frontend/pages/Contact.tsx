@@ -46,7 +46,7 @@ export function Contact() {
           <MessageCircleHeart className="h-16 w-16 text-primary mx-auto mb-4" />
         </div>
         <h1 className="text-3xl font-bold sm:text-4xl mb-4">
-          Get in <span className="text-primary">Touch</span>
+          Get in <span className="text-brand-heading">Touch</span>
         </h1>
         <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
           Get help with camply, report a bug, or suggest a feature.
@@ -147,7 +147,7 @@ export function Contact() {
           {/* GitHub Issues */}
           <Card>
             <CardHeader className="text-center">
-              <GitHubIcon className="h-12 w-12 text-primary mx-auto mb-4" />
+              <GitHubIcon className="h-12 w-12 text-primary-ink mx-auto mb-4" />
               <CardTitle className="text-lg">GitHub Issues</CardTitle>
               <CardDescription>
                 Browse open reports and feature requests.

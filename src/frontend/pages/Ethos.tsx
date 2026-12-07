@@ -19,7 +19,7 @@ export function Ethos() {
       <header>
         <h1 className="max-w-[26ch] text-3xl font-bold tracking-tight text-balance sm:text-4xl">
           Making the Great Outdoors{" "}
-          <span className="text-primary">Accessible</span> to All
+          <span className="text-brand-heading">Accessible</span> to All
         </h1>
         <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
           At camply, we believe that everyone deserves the chance to experience
@@ -73,7 +73,7 @@ export function Ethos() {
           <ul className="mt-5 grid max-w-[68ch] grid-cols-2 gap-x-5 gap-y-4">
             {impact.map(({ value, label }) => (
               <li key={label}>
-                <p className="text-2xl leading-tight font-semibold text-primary tabular-nums">
+                <p className="text-2xl leading-tight font-semibold text-brand-heading tabular-nums">
                   {value}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">{label}</p>

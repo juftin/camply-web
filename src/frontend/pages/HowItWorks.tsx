@@ -12,7 +12,7 @@ export function HowItWorks() {
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-        How <span className="text-primary">camply</span> works
+        How <span className="text-brand-heading">camply</span> works
       </h1>
       <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
         Save the places and dates you can camp. Camply checks for openings that
@@ -26,7 +26,7 @@ export function HowItWorks() {
               <h2 className="text-lg font-semibold">Find a campground</h2>
               <p className="mt-1 text-muted-foreground">
                 Search by name or browse the map in{" "}
-                <Link to="/search" className="text-primary underline">
+                <Link to="/search" className="text-primary-ink underline">
                   Explore
                 </Link>
                 . Watch a single campground, or choose which campgrounds to
@@ -54,7 +54,7 @@ export function HowItWorks() {
               <h2 className="text-lg font-semibold">Set up alerts</h2>
               <p className="mt-1 text-muted-foreground">
                 Choose a notification method in{" "}
-                <Link to="/profile" className="text-primary underline">
+                <Link to="/profile" className="text-primary-ink underline">
                   your profile
                 </Link>
                 . Checks run on this instance's schedule. My Scans shows the
@@ -130,7 +130,7 @@ export function HowItWorks() {
             <dd className="mt-1 text-muted-foreground">
               Camply checks Recreation.gov and other booking services, including
               state and provincial park systems. See{" "}
-              <Link to="/providers" className="text-primary underline">
+              <Link to="/providers" className="text-primary-ink underline">
                 Providers
               </Link>{" "}
               for the full list.

@@ -13,10 +13,11 @@
 @theme inline {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
-  --color-ring: var(--primary);
+  --color-ring: var(--primary-ink);
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-secondary: hsl(var(--secondary));
@@ -56,6 +57,15 @@
   }
 }
 
+@utility text-brand-heading {
+  color: var(--brand);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 1.5px var(--brand-foreground);
+  @variant dark {
+    -webkit-text-stroke-width: 0;
+  }
+}
+
 @utility container {
   width: 100%;
   max-width: none;
@@ -73,6 +83,9 @@
   body {
     @apply bg-background text-foreground;
     font-family: "Source Sans 3", system-ui, sans-serif;
+  }
+  a {
+    text-decoration-color: var(--brand);
   }
   h1,
   h2,

@@ -177,7 +177,7 @@ export function DevPreview(): React.ReactElement {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Campsites Available</CardDescription>
-              <CardTitle className="text-2xl font-bold text-primary">
+              <CardTitle className="text-2xl font-bold text-primary-ink">
                 5
               </CardTitle>
             </CardHeader>

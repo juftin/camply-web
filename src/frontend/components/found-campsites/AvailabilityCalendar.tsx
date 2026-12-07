@@ -224,7 +224,7 @@ export function AvailabilityCalendar({
                     : "border-transparent bg-background/60 text-muted-foreground hover:bg-muted/70"),
                 (isInRange || isPreviewEnd) &&
                   !isEndpoint &&
-                  "border-primary/30 bg-primary/15 text-primary font-medium",
+                  "border-primary/30 bg-primary/15 text-primary-ink font-medium",
                 isEndpoint &&
                   "border-primary bg-brand text-brand-foreground font-semibold shadow-sm hover:bg-brand/90",
               )}

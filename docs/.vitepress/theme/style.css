@@ -3,11 +3,11 @@
 
 :root,
 .dark {
-  --vp-c-brand-1: var(--primary);
+  --vp-c-brand-1: var(--primary-ink);
   --vp-c-brand-2: color-mix(
     in oklab,
-    var(--primary) 88%,
-    hsl(var(--foreground))
+    var(--primary-ink) 88%,
+    hsl(var(--muted-foreground))
   );
   --vp-c-brand-3: var(--primary);
   --vp-c-brand-soft: color-mix(in oklab, var(--brand) 14%, transparent);
@@ -71,6 +71,7 @@
 }
 
 .vp-doc a {
+  text-decoration-color: var(--brand);
   text-decoration-thickness: 1.5px;
 }
 

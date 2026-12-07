@@ -135,7 +135,7 @@ export const NotificationSettings = ({
               href="https://pushover.net"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline"
+              className="text-primary-ink hover:underline"
             >
               pushover.net
             </a>

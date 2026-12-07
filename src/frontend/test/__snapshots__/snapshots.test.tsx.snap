@@ -603,7 +603,7 @@ exports[`UI Component DOM Snapshots > CollapsibleDescription > matches snapshot 
       </div>
     </div>
     <button
-      class="inline-flex items-center space-x-2 px-3 py-2 text-sm font-medium text-primary bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/30 rounded-md transition-all duration-200 hover:shadow-sm"
+      class="inline-flex items-center space-x-2 px-3 py-2 text-sm font-medium text-primary-ink bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/30 rounded-md transition-all duration-200 hover:shadow-sm"
     >
       <span>
         Show more
@@ -970,7 +970,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Campsites Available
             </p>
             <h3
-              class="tracking-tight text-2xl font-bold text-primary"
+              class="tracking-tight text-2xl font-bold text-primary-ink"
             >
               5
             </h3>
@@ -2277,7 +2277,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           </span>
         </button>
         <button
-          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border bg-background hover:text-accent-foreground h-10 px-4 py-2 border-primary/50 text-primary hover:bg-primary/10"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border bg-background hover:text-accent-foreground h-10 px-4 py-2 border-primary/50 text-primary-ink hover:bg-primary/10"
         >
           <svg
             aria-hidden="true"
@@ -3915,7 +3915,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sea
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Camp
             </span>
@@ -3967,7 +3967,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sea
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Area
             </span>
@@ -4047,7 +4047,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sel
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Camp
             </span>
@@ -4099,7 +4099,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sel
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Area
             </span>
@@ -4171,7 +4171,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for butto
       Ghost
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-primary underline-offset-4 hover:underline h-10 px-4 py-2"
+      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-primary-ink underline-offset-4 hover:underline h-10 px-4 py-2"
     >
       Link
     </button>
