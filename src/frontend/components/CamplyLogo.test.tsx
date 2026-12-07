@@ -49,6 +49,7 @@ describe("CamplyLogo", () => {
         );
         expect(svg.querySelector("parsererror")).toBeNull();
         expect(svg.querySelector("text, style, image")).toBeNull();
+        expect(svg.querySelector("#camply-mark path")).not.toBeNull();
         expect(svg.querySelector("#camply-title") !== null).toBe(
           variant !== "icon",
         );
