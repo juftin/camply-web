@@ -25,7 +25,7 @@ The web client lives in `src/frontend/` and uses React 18, TypeScript, Vite 8, T
 
 ## Theme
 
-Campfire Tent is the default application theme. `src/frontend/index.css` defines the light and dark color tokens, the `0.5rem` radius, and the Explore map pins. Camply serves the bundled Bitter and Source Sans 3 WOFF2 fonts from its own origin and uses system fonts as fallbacks. The font licenses ship with the frontend assets in `public/fonts/`.
+Campfire Tent is the default theme for the app and docs. Both import the light and dark color tokens from `src/frontend/theme.css` and the bundled Bitter and Source Sans 3 fonts. The app defines Explore map pin styles in `src/frontend/index.css`. The font licenses ship with the frontend assets in `public/fonts/`.
 
 ## Build and docs bundling
 
