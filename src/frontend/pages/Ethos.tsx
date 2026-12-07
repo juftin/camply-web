@@ -18,8 +18,8 @@ export function Ethos() {
     <div className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <h1 className="max-w-[26ch] text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-          Making the Great Outdoors
-          <span className="text-primary"> Accessible to All</span>
+          Making the Great Outdoors{" "}
+          <span className="text-primary">Accessible</span> to All
         </h1>
         <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
           At camply, we believe that everyone deserves the chance to experience

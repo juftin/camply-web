@@ -12,7 +12,7 @@ export function HowItWorks() {
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-        How camply works
+        How <span className="text-primary">camply</span> works
       </h1>
       <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
         Save the places and dates you can camp. Camply checks for openings that

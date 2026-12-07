@@ -88,7 +88,7 @@ export function Header({ showLogo = true }: HeaderProps) {
               </Link>
             )}
           </div>
-          <nav className="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base">
+          <nav className="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg">
             <Link
               to="/search"
               className={`text-muted-foreground hover:text-foreground ${

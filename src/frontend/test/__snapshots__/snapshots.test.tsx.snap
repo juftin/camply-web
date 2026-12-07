@@ -2141,7 +2141,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         </a>
       </div>
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2404,7 +2404,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         </a>
       </div>
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2645,7 +2645,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
         </a>
       </div>
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2808,7 +2808,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
         class="flex shrink-0 items-center h-10"
       />
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "

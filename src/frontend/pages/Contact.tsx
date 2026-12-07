@@ -45,7 +45,9 @@ export function Contact() {
         <div className="mb-6">
           <MessageCircleHeart className="h-16 w-16 text-primary mx-auto mb-4" />
         </div>
-        <h1 className="text-3xl font-bold sm:text-4xl mb-4">Get in Touch</h1>
+        <h1 className="text-3xl font-bold sm:text-4xl mb-4">
+          Get in <span className="text-primary">Touch</span>
+        </h1>
         <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
           Get help with camply, report a bug, or suggest a feature.
         </p>

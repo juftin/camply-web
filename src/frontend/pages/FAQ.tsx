@@ -185,7 +185,7 @@ export function FAQ() {
           id="faq-heading"
           className="text-3xl font-bold tracking-tight sm:text-4xl"
         >
-          Frequently Asked Questions
+          Frequently Asked <span className="text-primary">Questions</span>
         </h1>
         <Button
           type="button"

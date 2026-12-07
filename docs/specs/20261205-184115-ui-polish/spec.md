@@ -27,6 +27,7 @@
 - Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the desktop and mobile menus and to FAQ from the footer. Start with answers collapsed and allow readers to expand or collapse them individually or all at once.
 - End FAQ, How It Works, Contact, Providers, and Contribute after their main content. Use shared navigation and links within the content for related pages.
 - Center two rows of three footer links on phones and one row on desktop. Put Terms of Service and Privacy Policy last on both layouts. Use small icons for FAQ, Docs, Contact, and Built in Public. Keep the links at least 44 pixels tall.
+- Increase the desktop navigation label size and spacing. Use one accent-colored word in the main page titles.
 - Use the Ethos page copy from PR #412 and revise the booking section to explain how fast campgrounds fill and how reservation timing affects campers. [PR #412](https://github.com/juftin/camply-web/pull/412)
 
 ## Contact and documentation

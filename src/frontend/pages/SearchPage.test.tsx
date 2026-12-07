@@ -142,7 +142,9 @@ describe("SearchPage", () => {
 
     renderSearchPage();
 
-    expect(screen.getByText("Discover Campgrounds")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Discover Campgrounds" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Upper Pines")).toBeInTheDocument();
     expect(screen.getByText(/Yosemite National Park/)).toBeInTheDocument();
     expect(screen.getByText("Electric")).toBeInTheDocument();

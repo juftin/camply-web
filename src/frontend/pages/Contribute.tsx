@@ -4,7 +4,7 @@ export function Contribute() {
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-        Contribute to camply
+        Contribute to <span className="text-primary">camply</span>
       </h1>
 
       <div className="mt-6 divide-y border-y">
