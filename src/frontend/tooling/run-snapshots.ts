@@ -109,6 +109,12 @@ async function scrollToTop(page: Page): Promise<void> {
     window.scrollTo({ top: 0, behavior: "instant" });
     return false;
   });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
 }
 
 /**
