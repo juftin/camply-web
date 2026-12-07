@@ -1,8 +1,8 @@
+import { BookOpen, CircleHelp, Mail } from "lucide-react";
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
-import { CamplyLogo } from "@/components/CamplyLogo";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -16,43 +16,42 @@ export function Layout({ children }: LayoutProps) {
       {/* Main Content */}
       <main>{children}</main>
 
-      {/* Footer */}
-      <footer className="py-12 px-4 border-t">
-        <div className="container mx-auto">
-          <div className="flex flex-col md:flex-row justify-between items-center">
-            <Link to="/" aria-label="camply home" className="mb-4 md:mb-0">
-              <CamplyLogo height={32} />
-            </Link>
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-5 md:gap-x-6 text-sm text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center md:[&_a]:min-h-0">
-              <a
-                href={`${import.meta.env.BASE_URL}docs/`}
-                className="hover:text-foreground"
+      <footer className="border-t">
+        <div className="container mx-auto px-4 py-2 sm:px-6">
+          <nav
+            aria-label="Footer"
+            className="text-center text-sm text-muted-foreground md:flex md:flex-wrap md:justify-center md:gap-x-5 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center [&_a]:gap-1.5 [&_a:hover]:text-foreground [&_svg]:shrink-0"
+          >
+            <div className="flex justify-center gap-x-3 md:contents">
+              <NavLink
+                to="/faq"
+                className="aria-[current=page]:text-foreground"
               >
+                <CircleHelp aria-hidden="true" className="size-3.5" />
+                FAQ
+              </NavLink>
+              <a href={`${import.meta.env.BASE_URL}docs/`}>
+                <BookOpen aria-hidden="true" className="size-3.5" />
                 Docs
               </a>
-              <Link to="/faq" className="hover:text-foreground">
-                FAQ
-              </Link>
-              <Link to="/privacy" className="hover:text-foreground">
-                Privacy Policy
-              </Link>
-              <Link to="/terms" className="hover:text-foreground">
-                Terms of Service
-              </Link>
-              <Link to="/contact" className="hover:text-foreground">
+              <Link to="/contact">
+                <Mail aria-hidden="true" className="size-3.5" />
                 Contact
               </Link>
+            </div>
+            <div className="flex justify-center gap-x-3 md:contents">
               <a
                 href="https://github.com/juftin/camply-web"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 hover:text-foreground"
               >
-                <GitHubIcon className="h-4 w-4" />
+                <GitHubIcon className="size-3.5" />
                 Built in Public
               </a>
+              <Link to="/terms">Terms of Service</Link>
+              <Link to="/privacy">Privacy Policy</Link>
             </div>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>

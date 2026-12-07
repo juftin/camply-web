@@ -142,7 +142,9 @@ describe("SearchPage", () => {
 
     renderSearchPage();
 
-    expect(screen.getByText("Discover Campgrounds")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Discover Campgrounds" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Upper Pines")).toBeInTheDocument();
     expect(screen.getByText(/Yosemite National Park/)).toBeInTheDocument();
     expect(screen.getByText("Electric")).toBeInTheDocument();
@@ -234,9 +236,9 @@ describe("SearchPage", () => {
     expect(screen.getByRole("link", { name: "Upper Pines" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByPlaceholderText(/Search by campground/)).toHaveValue(
-      "First",
-    );
+    expect(
+      screen.getByRole("searchbox", { name: "Search campgrounds" }),
+    ).toHaveValue("First");
     expect(screen.getByTestId("location")).toHaveTextContent("page=2");
     expect(screen.getByTestId("explore-map")).toBeVisible();
     expect(screen.getByRole("link", { name: "Upper Pines" })).toBeVisible();
@@ -262,7 +264,7 @@ describe("SearchPage", () => {
     expect(screen.getByText("No campgrounds found")).toBeInTheDocument();
   });
 
-  it("renders loading state", () => {
+  it("marks results busy without a visible search indicator", () => {
     vi.spyOn(searchHook, "useSearchExplore").mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -272,7 +274,30 @@ describe("SearchPage", () => {
 
     renderSearchPage();
 
-    expect(screen.getByText(/Searching campgrounds/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Explore results", busy: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Searching campgrounds/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps existing results visible without a refresh indicator", () => {
+    vi.spyOn(searchHook, "useSearchExplore").mockReturnValue({
+      data: mockExploreData,
+      isLoading: false,
+      isFetching: true,
+      isPlaceholderData: true,
+      error: null,
+    } as ReturnType<typeof searchHook.useSearchExplore>);
+
+    renderSearchPage();
+
+    expect(screen.getByRole("link", { name: "Upper Pines" })).toBeVisible();
+    expect(
+      screen.queryByText(/Searching campgrounds/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Updating/)).not.toBeInTheDocument();
   });
 });
 
@@ -390,9 +415,12 @@ describe("live Explore", () => {
     vi.useFakeTimers();
     try {
       renderSearchPage(["/search?q=Upper&page=3"]);
-      fireEvent.change(screen.getByPlaceholderText(/Search by campground/), {
-        target: { value: "Pines" },
-      });
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search campgrounds" }),
+        {
+          target: { value: "Pines" },
+        },
+      );
       expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
         expect.objectContaining({ query: "Upper", page: 3 }),
         true,
@@ -411,9 +439,12 @@ describe("live Explore", () => {
 
   it("applies filters to the pending query immediately", () => {
     renderSearchPage();
-    fireEvent.change(screen.getByPlaceholderText(/Search by campground/), {
-      target: { value: "Pines" },
-    });
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search campgrounds" }),
+      {
+        target: { value: "Pines" },
+      },
+    );
     fireEvent.click(screen.getByRole("switch", { name: "Electric Hookups" }));
     expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: "Pines", hasElectric: true, page: 1 }),
@@ -441,16 +472,19 @@ describe("live Explore", () => {
     vi.useFakeTimers();
     try {
       renderSearchPage(["/search?q=Upper&electric=true&page=2"]);
-      fireEvent.change(screen.getByPlaceholderText(/Search by campground/), {
-        target: { value: "Pines" },
-      });
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search campgrounds" }),
+        {
+          target: { value: "Pines" },
+        },
+      );
       fireEvent.click(screen.getByRole("button", { name: "Reset" }));
       await act(async () => {
         vi.advanceTimersByTime(300);
       });
-      expect(screen.getByPlaceholderText(/Search by campground/)).toHaveValue(
-        "",
-      );
+      expect(
+        screen.getByRole("searchbox", { name: "Search campgrounds" }),
+      ).toHaveValue("");
       expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
         expect.objectContaining({
           query: undefined,

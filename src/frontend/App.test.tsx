@@ -4,6 +4,7 @@ import {
   fireEvent,
   waitFor,
   act,
+  within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode } from "react";
@@ -151,67 +152,79 @@ beforeEach(() => {
   vi.mocked(listScans).mockResolvedValue({ scans: [], total: 0 });
   vi.mocked(getScan).mockResolvedValue({ id: "test" } as never);
   window.scrollTo = vi.fn();
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
 describe("Community pages feature flag", () => {
   const enabled = import.meta.env.VITE_ENABLE_COMMUNITY_PAGES === "true";
 
-  it(`${enabled ? "shows" : "hides"} desktop and mobile navigation`, async () => {
+  it(`${enabled ? "shows" : "hides"} Contribute and always shows Ethos in navigation`, async () => {
     renderApp();
     await screen.findByRole("link", { name: "Explore" });
-    for (const name of ["Ethos", "Contribute"]) {
-      expect(screen.queryAllByRole("link", { name })).toHaveLength(
-        enabled ? 1 : 0,
-      );
-    }
+    expect(screen.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/ethos"),
+    );
+    const footer = within(screen.getByRole("navigation", { name: "Footer" }));
+    expect(footer.getByRole("link", { name: "FAQ" })).toHaveAttribute(
+      "href",
+      appPath("/faq"),
+    );
+    expect(
+      within(screen.getByRole("banner")).queryByRole("link", { name: "FAQ" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
-    for (const name of ["Ethos", "Contribute"]) {
-      const links = screen.queryAllByRole("link", { name });
-      expect(links).toHaveLength(enabled ? 2 : 0);
-      for (const link of links) {
-        expect(link).toHaveAttribute("href", appPath(`/${name.toLowerCase()}`));
-      }
+    const drawer = within(
+      screen.getByRole("navigation", { name: "Mobile navigation" }),
+    );
+    expect(drawer.getByRole("link", { name: "Ethos" })).toHaveAttribute(
+      "href",
+      appPath("/ethos"),
+    );
+    expect(drawer.queryByRole("link", { name: "FAQ" })).not.toBeInTheDocument();
+    expect(drawer.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
+      enabled ? 1 : 0,
+    );
+  });
+
+  it(`${enabled ? "serves" : "redirects"} direct visits to /contribute`, async () => {
+    renderApp(localConfig, "/contribute");
+    await screen.findByRole("link", { name: "Explore" });
+    const heading = "Contribute to camply";
+    if (enabled) {
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeVisible();
+      expect(window.location.pathname).toBe(appPath("/contribute"));
+    } else {
+      await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+      expect(
+        screen.queryByRole("heading", { name: heading }),
+      ).not.toBeInTheDocument();
     }
   });
 
-  it.each([
-    ["/ethos", "Making the Great Outdoors Accessible to All"],
-    ["/contribute", "Contribute to camply"],
-  ])(
-    `${enabled ? "serves" : "redirects"} direct visits to %s`,
-    async (path, heading) => {
-      renderApp(localConfig, path);
-      await screen.findByRole("link", { name: "Explore" });
-      if (enabled) {
-        expect(
-          await screen.findByRole("heading", { name: heading }),
-        ).toBeVisible();
-        expect(window.location.pathname).toBe(appPath(path));
-      } else {
-        await waitFor(() =>
-          expect(window.location.pathname).toBe(appPath("/")),
-        );
-        expect(
-          screen.queryByRole("heading", { name: heading }),
-        ).not.toBeInTheDocument();
-      }
-    },
-  );
-
-  it(`${enabled ? "shows" : "hides"} the Contact contribution card`, async () => {
+  it("keeps the Contact page focused on the form and contact methods", async () => {
     renderApp(localConfig, "/contact");
-    await screen.findByRole("heading", { name: "Quick Links" });
-    expect(screen.queryAllByRole("link", { name: "Contribute" })).toHaveLength(
-      enabled ? 2 : 0,
-    );
+    await screen.findByRole("heading", { name: "Get in Touch" });
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("button", { name: "Send message" })).toBeVisible();
+    expect(main.getByRole("link", { name: "Send email" })).toBeVisible();
     expect(
-      screen.queryAllByRole("heading", { name: "Contribute" }),
-    ).toHaveLength(enabled ? 1 : 0);
+      main.queryByRole("heading", { name: "Quick Links" }),
+    ).not.toBeInTheDocument();
   });
 
   it(`${enabled ? "shows" : "hides"} the FAQ contribution link`, async () => {
     renderApp(localConfig, "/faq");
-    fireEvent.click(await screen.findByText("How can I contribute to camply?"));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "How can I contribute to camply?",
+      }),
+    );
     expect(
       screen.queryAllByRole("link", { name: "Contribute page" }),
     ).toHaveLength(enabled ? 1 : 0);
@@ -220,32 +233,170 @@ describe("Community pages feature flag", () => {
     ).toBeGreaterThan(0);
   });
 
-  it(`${enabled ? "shows hosted-service details" : "describes configured app behavior"} on How It Works`, async () => {
+  it.each([
+    ["/ethos", "#ethos", "Making the Great Outdoors Accessible to All"],
+    ["/faq", "#faq", "Frequently Asked Questions"],
+  ])("opens %s from the prior guide link", async (path, hash, heading) => {
+    renderApp(localConfig, `/how-it-works${hash}`);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      heading,
+    );
+    expect(window.location.pathname).toBe(appPath(path));
+  });
+
+  it("opens FAQ from the footer and Ethos from the header", async () => {
     renderApp(localConfig, "/how-it-works");
     expect(
-      await screen.findAllByRole("heading", {
-        name: enabled ? "We Monitor 24/7" : "Check Availability",
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "How camply works",
       }),
-    ).toHaveLength(enabled ? 1 : 2);
+    ).toBeVisible();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const commonQuestions = within(
+      screen.getByRole("region", { name: "Common Questions" }),
+    );
+    expect(
+      commonQuestions.getByText("Do I book through camply?"),
+    ).toBeVisible();
+    expect(
+      commonQuestions.getByRole("link", { name: "Providers" }),
+    ).toHaveAttribute("href", appPath("/providers"));
+    expect(
+      screen.queryByRole("heading", { name: "Frequently Asked Questions" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).queryByRole("link", {
+        name: "FAQ",
+      }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Footer" })).getByRole(
+        "link",
+        { name: "FAQ" },
+      ),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Frequently Asked Questions",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Yes. Camply is free and open source."),
+    ).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(
+      screen.getByText("Yes. Camply is free and open source."),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(
+      screen.getByText("Yes. Camply is free and open source."),
+    ).not.toBeVisible();
+    expect(window.location.pathname).toBe(appPath("/faq"));
+    fireEvent.click(screen.getByRole("link", { name: "Ethos" }));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Making the Great Outdoors Accessible to All",
+    );
+    expect(screen.getByText("Always Free, Always Open")).toBeVisible();
+    expect(screen.getByText("Continuous Improvement")).toBeVisible();
+    expect(window.location.pathname).toBe(appPath("/ethos"));
+  });
 
-    if (enabled) {
-      expect(screen.getByText("Reliable Infrastructure")).toBeVisible();
-      expect(screen.getByText("Checks every 2-5 minutes")).toBeVisible();
-    } else {
-      expect(screen.getByText("What the App Does")).toBeVisible();
-      expect(
-        screen.getAllByText("Checks on the configured schedule"),
-      ).toHaveLength(2);
-      expect(
-        screen.getAllByText(/review matching availability in your dashboard/i),
-      ).toHaveLength(2);
-      expect(
-        screen.queryByText(/redundancy and failover systems/i),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByText(/checks every 2-5 minutes, 24\/7/i),
-      ).not.toBeInTheDocument();
-    }
+  it("opens the read-only Many Glacier example from How It Works while signed out", async () => {
+    renderApp(auth0Config, "/how-it-works");
+    expect(
+      await screen.findByRole("heading", { name: "How camply works" }),
+    ).toBeVisible();
+    expect(screen.getByText(/this instance's schedule/)).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Set up alerts" }),
+    ).toBeVisible();
+    const guide = within(screen.getByRole("main"));
+    expect(guide.getByRole("link", { name: "Explore" })).toHaveAttribute(
+      "href",
+      appPath("/search"),
+    );
+    expect(guide.getByRole("link", { name: "your profile" })).toHaveAttribute(
+      "href",
+      appPath("/profile"),
+    );
+    expect(
+      screen.getByRole("link", { name: "Built in Public" }),
+    ).toHaveAttribute("href", "https://github.com/juftin/camply-web");
+
+    fireEvent.click(
+      screen.getByRole("link", { name: /Many Glacier Campground/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Many Glacier Campground" }),
+    ).toBeVisible();
+    const results = within(
+      screen.getByRole("region", { name: "Found campsites" }),
+    );
+    expect(
+      results.getByRole("region", { name: "Availability calendar" }),
+    ).toBeVisible();
+    expect(results.getByText("Site 012")).toBeVisible();
+    expect(
+      results.queryByRole("link", { name: /provider/i }),
+    ).not.toBeInTheDocument();
+    const cardProvider = results.getByRole("button", {
+      name: /view site 012 on provider website/i,
+    });
+    fireEvent.click(cardProvider);
+    const preview = within(
+      await screen.findByRole("dialog", { name: "Book with the provider" }),
+    );
+    expect(
+      preview.getByText(/site 012 and its dates are sample data/i),
+    ).toBeVisible();
+    expect(
+      preview.getByRole("link", { name: "Open Recreation.gov" }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.recreation.gov/camping/campgrounds/251869",
+    );
+    fireEvent.click(preview.getByRole("button", { name: "Close" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Book with the provider" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(results.getByRole("button", { name: "Grid" }));
+    fireEvent.click(
+      results.getByRole("button", { name: /^Site 012, Fri, Aug 13/i }),
+    );
+    expect(
+      results.getByRole("region", { name: "Selected stay details" }),
+    ).toBeVisible();
+    expect(
+      results.queryByRole("link", { name: /provider/i }),
+    ).not.toBeInTheDocument();
+    const stay = within(
+      results.getByRole("region", { name: "Selected stay details" }),
+    );
+    fireEvent.click(
+      stay.getByRole("button", { name: /view site 012 on provider website/i }),
+    );
+    const gridPreview = within(
+      await screen.findByRole("dialog", { name: "Book with the provider" }),
+    );
+    expect(
+      gridPreview.getByRole("link", { name: "Open Recreation.gov" }),
+    ).toHaveAttribute("target", "_blank");
+    fireEvent.click(gridPreview.getByRole("button", { name: "Close" }));
+    expect(
+      screen.queryByRole("button", { name: /edit scan/i }),
+    ).not.toBeInTheDocument();
+    expect(getScan).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to How It Works" }));
+    expect(
+      await screen.findByRole("heading", { name: "How camply works" }),
+    ).toBeVisible();
+    expect(window.location.hash).toBe("#example-scan");
+    await waitFor(() =>
+      expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled(),
+    );
   });
 });
 
@@ -287,7 +438,7 @@ describe("Application authentication", () => {
   it("hides login and signup on desktop and mobile during local auto-login", async () => {
     vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
     renderApp();
-    await screen.findByRole("button", { name: "Dashboard" });
+    await screen.findByRole("button", { name: "My Scans" });
     fireEvent.click(screen.getByRole("button", { name: "Toggle mobile menu" }));
     expect(
       screen.queryByRole("button", { name: "Sign In" }),
@@ -296,10 +447,9 @@ describe("Application authentication", () => {
       screen.queryByRole("button", { name: "Sign Up" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute(
-      "href",
-      appPath("/dashboard"),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "My Scans" }));
+    await screen.findByText("Scan dashboard");
+    expect(window.location.pathname).toBe(appPath("/dashboard"));
   });
 
   it("uses the application sign-in page without a Basic credential form", async () => {
@@ -373,12 +523,55 @@ describe("Application authentication", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("local marketing links lead directly to the dashboard", async () => {
+  it("keeps the homepage copy and leaves account and help navigation in the header", async () => {
     vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
     renderApp({ ...localConfig, auto_login: true });
     expect(
-      await screen.findByRole("link", { name: "Get Started" }),
-    ).toHaveAttribute("href", appPath("/dashboard"));
+      await screen.findByRole("heading", {
+        name: "Find Campsites at Sold-Out Campgrounds",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Never miss out on your dream camping spot again. camply monitors availability and alerts you when cancellations open up at popular campgrounds.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText("Example opening alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How It Works" })).toHaveAttribute(
+      "href",
+      appPath("/how-it-works"),
+    );
+    expect(
+      await screen.findByRole("button", { name: "My Scans" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "How camply works" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Open My Scans" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Christopher Michel/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "National parks" }),
+    ).toHaveAttribute("href", appPath("/search?q=National+Park"));
+    expect(screen.getByRole("link", { name: "State parks" })).toHaveAttribute(
+      "href",
+      appPath("/search?q=State+Park"),
+    );
+    expect(
+      screen.getByRole("link", { name: "All campgrounds" }),
+    ).toHaveAttribute("href", appPath("/search"));
+    expect(
+      screen.getByRole("heading", { name: "Why Choose camply?" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: "Ready to Find Your Perfect Campsite?",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Search campgrounds" }),
+    ).toHaveAttribute("href", appPath("/search"));
   });
 
   it.each(["/dashboard", "/dashboard/scans/test"])(

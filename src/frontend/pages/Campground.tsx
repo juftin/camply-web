@@ -137,7 +137,7 @@ export function Campground() {
                       href={campground.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center space-x-1 text-primary hover:underline"
+                      className="inline-flex items-center space-x-1 text-primary-ink hover:underline"
                     >
                       <ExternalLink className="h-3 w-3" />
                     </a>
@@ -149,7 +149,7 @@ export function Campground() {
                       onClick={() =>
                         navigate(`/rec-area/${providerId}/${recreationArea.id}`)
                       }
-                      className="inline-flex items-center space-x-1 text-sm text-muted-foreground hover:text-primary transition-colors"
+                      className="inline-flex items-center space-x-1 text-sm text-muted-foreground hover:text-primary-ink transition-colors"
                     >
                       <ChevronLeft className="h-3 w-3" />
                       <Mountain className="h-3 w-3" />

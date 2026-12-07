@@ -56,7 +56,7 @@ As a camper exploring an unfamiliar region, I want to see where all places match
 3. **Given** the map represents the filtered set, **When** the visitor changes list page or sort order, **Then** map membership is unchanged.
 4. **Given** many locations overlap or lie close together, **When** the visitor selects a group or zooms in, **Then** they can reach each location; locations sharing exactly the same coordinates remain individually selectable.
 5. **Given** the visitor pans or zooms, **When** the visible area changes, **Then** the map reveals matching locations in that area without changing the list's filters, total, or current page, and without immediately resetting the chosen extent.
-6. **Given** matching places lack usable coordinates, **When** results load, **Then** those places remain in the list and total, and the interface explains how many matching places cannot be mapped.
+6. **Given** matching places lack usable coordinates, **When** results load without a map area filter, **Then** those places remain in the list and total.
 7. **Given** a previous search is still loading when a new search begins, **When** responses arrive out of order, **Then** the settled map and list represent the latest search and any retained earlier data is identified as updating.
 
 ---

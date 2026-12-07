@@ -4,9 +4,13 @@ Open [camply.rocks](https://camply.rocks) or your own camply instance and sign i
 
 Prefer the terminal? See the [command-line guide](cli.md) for local searches without an account or database.
 
+To try a scan before signing in, open **How It Works** and select the Many Glacier example. Compare sample openings in the calendar, campsite cards, and availability grid. Select **View on provider** to see how to continue to the campground’s listing on Recreation.gov.
+
 ## Find a campground
 
-Use **Explore** to search by name or browse the map. Open a campground to inspect its details, photos, and recent availability, then start a scan from that page.
+Search from the homepage or open **Explore** to browse the map. Move or zoom the map to filter the results to its visible area. Use **Clear map area and filters** to reset the map and filters, or **Hide map** to focus on the list.
+
+Open a campground to inspect its details, photos, and recent availability, then start a scan from that page.
 
 ## Save a scan
 
@@ -17,7 +21,7 @@ By default, scans match **Any night**. To watch only specific nights of the week
 - Choose **Weekends** to match Friday and Saturday occupied nights (Sunday checkout for a 2-night stay).
 - Choose individual weekdays in any combination (for example, Friday through Sunday) to match only consecutive stays on those nights.
 
-Save the scan to monitor openings from your dashboard. You can edit dates, stay length, nights of the week, or site filters anytime without recreating the scan.
+Save the scan to monitor openings from **My Scans**. Select **With openings** to find scans with matches. You can edit dates, stay length, nights of the week, or site filters anytime without recreating the scan.
 
 ## Receive alerts
 

@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 export function TermsOfService() {
   return (
     <div className="container mx-auto py-12 px-4 max-w-4xl">
-      <h1 className="text-3xl font-bold sm:text-4xl mb-8">Terms of Service</h1>
+      <h1 className="text-3xl font-bold sm:text-4xl mb-8">
+        <span className="text-brand-heading">Terms</span> of Service
+      </h1>
       <div className="prose max-w-none break-words dark:prose-invert sm:prose-lg">
         <p className="text-muted-foreground mb-8">
           <strong>Last updated:</strong> August 2025
@@ -185,7 +187,7 @@ export function TermsOfService() {
             Please review our{" "}
             <Link
               to="/privacy"
-              className="text-primary hover:text-primary/80 underline"
+              className="text-primary-ink hover:text-primary-ink/80 underline"
             >
               Privacy Policy
             </Link>{" "}
@@ -208,7 +210,7 @@ export function TermsOfService() {
               We will delete your personal data in accordance with our{" "}
               <Link
                 to="/privacy"
-                className="text-primary hover:text-primary/80 underline"
+                className="text-primary-ink hover:text-primary-ink/80 underline"
               >
                 Privacy Policy
               </Link>
@@ -247,7 +249,7 @@ export function TermsOfService() {
               GitHub:{" "}
               <a
                 href="https://github.com/juftin/camply-web"
-                className="text-primary hover:text-primary/80"
+                className="text-primary-ink hover:text-primary-ink/80"
               >
                 github.com/juftin/camply-web
               </a>

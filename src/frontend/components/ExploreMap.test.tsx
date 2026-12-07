@@ -258,8 +258,8 @@ describe("Explore map discovery", () => {
       screen.getByRole("button", { name: "Monitor 2/shared" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/1 matching place.*cannot be mapped/),
-    ).toBeInTheDocument();
+      screen.queryByText(/matching places? cannot be mapped/),
+    ).not.toBeInTheDocument();
   });
   it("keeps co-located members reachable through explicit bounded pages", () => {
     open();

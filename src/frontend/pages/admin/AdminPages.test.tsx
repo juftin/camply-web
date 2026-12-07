@@ -176,6 +176,9 @@ describe("AdminOverview", () => {
     expect(
       screen.getByRole("link", { name: "View scans with overdue targets" }),
     ).toHaveAttribute("href", "/admin/scans?target_status=overdue");
+    expect(
+      screen.getByRole("link", { name: "Review pending access requests" }),
+    ).toHaveAttribute("href", "/admin/invitations?status=pending");
   });
 });
 

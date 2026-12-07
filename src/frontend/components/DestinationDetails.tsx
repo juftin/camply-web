@@ -360,7 +360,7 @@ function DestinationContent({
                         href={safeUrl(url)!}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary underline"
+                        className="text-primary-ink underline"
                       >
                         {label}
                       </a>

@@ -4,10 +4,10 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   X,
   Zap,
 } from "lucide-react";
+import { SiteProviderAction } from "@/components/found-campsites/SiteProviderAction";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +40,7 @@ export interface AvailabilityGridProps {
   windowStartDate: string;
   onWindowStartChange: (nextStart: string) => void;
   includeYearByDefault: boolean;
+  exampleProviderUrl?: string;
 }
 
 function formatWindowRange(startIso: string, endIso: string): string {
@@ -74,6 +75,7 @@ export function AvailabilityGrid({
   windowStartDate,
   onWindowStartChange,
   includeYearByDefault,
+  exampleProviderUrl,
 }: AvailabilityGridProps) {
   const [selectedStay, setSelectedStay] = useState<SelectedGridStay>(null);
 
@@ -248,19 +250,11 @@ export function AvailabilityGrid({
             </div>
 
             <div className="flex items-center gap-2 self-start">
-              {inspected.site.bookingUrl && (
-                <Button asChild size="sm" className="gap-1.5">
-                  <a
-                    href={inspected.site.bookingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`View ${inspected.site.displayName} on provider website${inspected.site.campgroundName ? ` (${inspected.site.campgroundName})` : ""}`}
-                  >
-                    View on provider
-                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                  </a>
-                </Button>
-              )}
+              <SiteProviderAction
+                site={inspected.site}
+                exampleProviderUrl={exampleProviderUrl}
+                className="gap-1.5"
+              />
               <Button
                 type="button"
                 variant="ghost"
@@ -313,7 +307,7 @@ export function AvailabilityGrid({
                     className={cn(
                       "min-w-[44px] px-1 py-2 text-center font-medium",
                       weekend && "bg-amber-50/70 dark:bg-amber-950/30",
-                      inActiveDateFilter && "bg-primary/10 text-primary",
+                      inActiveDateFilter && "bg-primary/10 text-primary-ink",
                     )}
                   >
                     <div className="text-[10px] font-normal text-muted-foreground">
@@ -440,7 +434,7 @@ export function AvailabilityGrid({
                           className={cn(
                             "flex h-7 w-full items-center justify-center rounded border text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             isSelectedCell
-                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                              ? "border-primary bg-brand text-brand-foreground shadow-sm"
                               : isMatchingFilter
                                 ? "border-primary/60 bg-emerald-500/30 text-emerald-950 ring-1 ring-primary/40 hover:bg-emerald-500/45 dark:text-emerald-100"
                                 : "border-emerald-500/40 bg-emerald-500/20 text-emerald-900 hover:bg-emerald-500/35 dark:border-emerald-500/50 dark:bg-emerald-500/25 dark:text-emerald-100 dark:hover:bg-emerald-500/40",

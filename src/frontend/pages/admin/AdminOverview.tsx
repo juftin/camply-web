@@ -6,7 +6,7 @@ import {
   AlertTriangle,
   Loader2,
   Clock,
-  ExternalLink,
+  ArrowRight,
 } from "lucide-react";
 import {
   Card,
@@ -72,176 +72,154 @@ export function AdminOverview() {
 
       <AdminNav />
 
-      {data.overdue_targets > 0 && (
-        <div className="mb-6 rounded-lg border border-amber-500/50 bg-amber-50 dark:bg-amber-950/20 p-4 text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <div>
-              <p className="font-semibold text-sm">
-                {data.overdue_targets} Target
-                {data.overdue_targets > 1 ? "s" : ""} Overdue for Checking
-              </p>
-              <p className="text-xs text-amber-800 dark:text-amber-300">
-                These shared targets are eligible for checks but have not been
-                checked within the overdue threshold (
-                {data.overdue_threshold_seconds}
-                s).
-              </p>
+      <section
+        aria-label="Administration actions"
+        className="mb-7 divide-y rounded-lg border bg-card"
+      >
+        {data.overdue_targets > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+            <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-400"
+              />
+              <div>
+                <p className="text-sm font-semibold">
+                  {data.overdue_targets} Target
+                  {data.overdue_targets > 1 ? "s" : ""} Overdue for Checking
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  These targets are eligible for checks and exceed the overdue
+                  threshold of {data.overdue_threshold_seconds}s.
+                </p>
+              </div>
             </div>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-11 sm:min-h-9"
+            >
+              <Link to="/admin/scans?target_status=overdue">
+                View scans with overdue targets
+              </Link>
+            </Button>
           </div>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="border-amber-500/50"
+        )}
+        <div className="flex px-4">
+          <Link
+            to="/admin/invitations?status=pending"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
           >
-            <Link to="/admin/scans?target_status=overdue">
-              View scans with overdue targets
-            </Link>
-          </Button>
+            Review pending access requests{" "}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
         </div>
-      )}
+      </section>
 
-      {/* User Metrics */}
-      <h2 className="text-xl font-semibold mb-3 flex items-center gap-2">
-        <Users className="h-5 w-5 text-primary" /> Users
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Total Users</CardDescription>
-            <CardTitle className="text-3xl">{data.total_users}</CardTitle>
-          </CardHeader>
-          <CardContent>
+      <div className="mb-7 grid gap-5 lg:grid-cols-2">
+        <section aria-labelledby="admin-users-summary">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h2
+              id="admin-users-summary"
+              className="flex items-center gap-2 text-xl font-semibold"
+            >
+              <Users aria-hidden="true" className="size-5 text-primary" /> Users
+            </h2>
             <Link
               to="/admin/users"
-              className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
             >
-              View all users <ExternalLink className="h-3 w-3" />
+              View all users{" "}
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Scanning Enabled</CardDescription>
-            <CardTitle className="text-3xl text-emerald-600 dark:text-emerald-400">
-              {data.scanning_enabled_users}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Users allowed to create and run scans
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Scanning Suspended</CardDescription>
-            <CardTitle
-              className={`text-3xl ${data.suspended_users > 0 ? "text-amber-600 dark:text-amber-400" : ""}`}
-            >
-              {data.suspended_users}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Login is allowed; scans and new scan creation are suspended
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+          <dl className="divide-y rounded-lg border bg-card text-sm [&>div]:grid [&>div]:grid-cols-[minmax(0,1fr)_auto] [&>div]:items-center [&>div]:gap-x-3 [&>div]:px-4 [&>div]:py-2.5 [&_dd]:font-semibold [&_dd]:tabular-nums">
+            <div>
+              <dt>Total Users</dt>
+              <dd>{data.total_users}</dd>
+            </div>
+            <div>
+              <dt>Scanning Enabled</dt>
+              <dd>{data.scanning_enabled_users}</dd>
+            </div>
+            <div>
+              <dt>Scanning Suspended</dt>
+              <dd>{data.suspended_users}</dd>
+            </div>
+          </dl>
+        </section>
 
-      {/* Scan Metrics */}
-      <h2 className="text-xl font-semibold mb-3 flex items-center gap-2">
-        <Radio className="h-5 w-5 text-primary" /> User Scans
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Total Saved Scans</CardDescription>
-            <CardTitle className="text-3xl">{data.total_scans}</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <section aria-labelledby="admin-scans-summary">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h2
+              id="admin-scans-summary"
+              className="flex items-center gap-2 text-xl font-semibold"
+            >
+              <Radio aria-hidden="true" className="size-5 text-primary" /> User
+              Scans
+            </h2>
             <Link
               to="/admin/scans"
-              className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
             >
-              Explore scan list <ExternalLink className="h-3 w-3" />
+              Explore scan list{" "}
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Scans Set to Active</CardDescription>
-            <CardTitle className="text-3xl">
-              {data.saved_active_scans}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Includes active scans of suspended users
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Scans Eligible for Checks</CardDescription>
-            <CardTitle className="text-3xl text-primary">
-              {data.eligible_scans}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Active scans whose owners have scanning access
-            </p>
-          </CardContent>
-        </Card>
+          </div>
+          <dl className="divide-y rounded-lg border bg-card text-sm [&>div]:grid [&>div]:grid-cols-[minmax(0,1fr)_auto] [&>div]:items-center [&>div]:gap-x-3 [&>div]:px-4 [&>div]:py-2.5 [&_dd]:font-semibold [&_dd]:tabular-nums">
+            <div>
+              <dt>Total Saved Scans</dt>
+              <dd>{data.total_scans}</dd>
+            </div>
+            <div>
+              <dt>Scans Set to Active</dt>
+              <dd>{data.saved_active_scans}</dd>
+            </div>
+            <div>
+              <dt>Scans Eligible for Checks</dt>
+              <dd>{data.eligible_scans}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Active scans are eligible for checks when their owners have scanning
+            access.
+          </p>
+        </section>
       </div>
 
-      {/* Target Discovery Metrics */}
-      <h2 className="text-xl font-semibold mb-3 flex items-center gap-2">
-        <Target className="h-5 w-5 text-primary" /> Shared Targets
-      </h2>
-      <p className="text-sm text-muted-foreground mb-3">
-        A target is one provider, campground, and date range shared by matching
-        scans. Eligible targets have at least one active scan whose owner has
-        scanning access. Dormant targets have none. Overdue targets are a subset
-        of eligible targets.
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Unique Targets</CardDescription>
-            <CardTitle className="text-2xl">{data.total_targets}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Eligible for checks</CardDescription>
-            <CardTitle className="text-2xl text-emerald-600 dark:text-emerald-400">
-              {data.eligible_targets}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Dormant Targets</CardDescription>
-            <CardTitle className="text-2xl text-muted-foreground">
-              {data.dormant_targets}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Overdue Targets</CardDescription>
-            <CardTitle
-              className={`text-2xl ${data.overdue_targets > 0 ? "text-amber-600 dark:text-amber-400 font-bold" : ""}`}
-            >
-              {data.overdue_targets}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+      <section aria-labelledby="admin-targets-summary" className="mb-7">
+        <h2
+          id="admin-targets-summary"
+          className="flex items-center gap-2 text-xl font-semibold"
+        >
+          <Target aria-hidden="true" className="size-5 text-primary" /> Shared
+          Targets
+        </h2>
+        <p className="mt-1 mb-3 max-w-[70ch] text-sm text-muted-foreground">
+          A target is one provider, campground, and date range shared by
+          matching scans. Eligible targets have an active scan whose owner has
+          scanning access. Dormant targets have none.
+        </p>
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-4 [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:font-semibold [&_dd]:tabular-nums">
+          <div>
+            <dt>Unique Targets</dt>
+            <dd>{data.total_targets}</dd>
+          </div>
+          <div>
+            <dt>Eligible for checks</dt>
+            <dd>{data.eligible_targets}</dd>
+          </div>
+          <div>
+            <dt>Dormant Targets</dt>
+            <dd>{data.dormant_targets}</dd>
+          </div>
+          <div>
+            <dt>Overdue Targets</dt>
+            <dd>{data.overdue_targets}</dd>
+          </div>
+        </dl>
+      </section>
 
       {/* Historical Trend Graphs */}
       {operations?.capabilities?.historical_trends === false ? (

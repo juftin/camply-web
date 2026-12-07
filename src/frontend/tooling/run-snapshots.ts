@@ -109,6 +109,12 @@ async function scrollToTop(page: Page): Promise<void> {
     window.scrollTo({ top: 0, behavior: "instant" });
     return false;
   });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
 }
 
 /**
@@ -361,7 +367,10 @@ const SCENARIOS: Scenario[] = [
         .getByRole("button", { name: "Edit scan", exact: true })
         .first()
         .click();
-      await page.getByRole("dialog", { name: "Edit Scan" }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Edit Scan" })
+        .getByText(/Provider: Recreation\.gov/)
+        .waitFor();
     },
   },
   {
@@ -376,7 +385,10 @@ const SCENARIOS: Scenario[] = [
         .getByRole("button", { name: "Edit scan", exact: true })
         .first()
         .click();
-      await page.getByRole("dialog", { name: "Edit Scan" }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Edit Scan" })
+        .getByText(/Provider: Recreation\.gov/)
+        .waitFor();
     },
   },
   {
@@ -524,14 +536,6 @@ const SCENARIOS: Scenario[] = [
     description: "Design system catalog mobile layout (Mobile, Light)",
   },
   {
-    name: "ethos-desktop-light",
-    route: "/ethos",
-    viewport: { width: 1280, height: 800 },
-    theme: "light",
-    description:
-      "Project Ethos and open-source principles page (Desktop, Light)",
-  },
-  {
     name: "providers-desktop-light",
     route: "/providers",
     viewport: { width: 1280, height: 800 },
@@ -550,30 +554,32 @@ const SCENARIOS: Scenario[] = [
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description:
-      "How Camply Works architecture and lifecycle explanation (Desktop, Light)",
+    description: "How It Works guide and example scan (Desktop, Light)",
   },
   {
     name: "how-it-works-desktop-dark",
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
-    description:
-      "How Camply Works architecture and lifecycle explanation (Desktop, Dark)",
+    description: "How It Works guide and example scan (Desktop, Dark)",
   },
   {
-    name: "faq-desktop-light",
-    route: "/faq",
+    name: "example-scan-grid-desktop-light",
+    route: "/how-it-works/example",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description: "Frequently Asked Questions catalog (Desktop, Light)",
-  },
-  {
-    name: "faq-desktop-dark",
-    route: "/faq",
-    viewport: { width: 1280, height: 800 },
-    theme: "dark",
-    description: "Frequently Asked Questions catalog (Desktop, Dark)",
+    description: "Many Glacier example scan with an opening selected",
+    action: async (page: Page) => {
+      const results = page.getByRole("region", { name: "Found campsites" });
+      await results.getByRole("button", { name: "Grid" }).click();
+      await results
+        .getByRole("button", { name: /^Site 012, Fri, Aug 13/i })
+        .click();
+      await results
+        .getByRole("region", { name: "Selected stay details" })
+        .waitFor();
+      await scrollToTop(page);
+    },
   },
   {
     name: "profile-desktop-light",
@@ -586,6 +592,20 @@ const SCENARIOS: Scenario[] = [
       await page.getByLabel("Notification provider").waitFor();
     },
   },
+  {
+    name: "ethos-desktop-light",
+    route: "/ethos",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description: "Camply's mission and commitments (Desktop, Light)",
+  },
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `faq-desktop-${theme}`,
+    route: "/faq",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    description: `FAQ with collapsed answers (Desktop, ${theme})`,
+  })),
   {
     name: "profile-desktop-dark",
     route: "/profile",
@@ -1159,6 +1179,7 @@ const desktopScenariosWithMobile = [
   ["auth", "light"],
   ["providers", "light"],
   ["how-it-works", "dark"],
+  ["example-scan-grid", "dark"],
   ["faq", "light"],
   ["ethos", "light"],
   ["home-search-dropdown", "light"],
@@ -1316,10 +1337,11 @@ const AUDIT_ROUTES = [
   ["/", "Find Campsites at Sold-Out Campgrounds"],
   ["/search?q=yosemite", "Upper Pines Campground", "text"],
   ["/providers", "Supported Providers"],
-  ["/how-it-works", "How camply Works"],
+  ["/how-it-works", "How camply works"],
+  ["/how-it-works/example", "Many Glacier Campground"],
   ["/faq", "Frequently Asked Questions"],
-  ["/contact", "Get in Touch"],
   ["/ethos", "Making the Great Outdoors Accessible to All"],
+  ["/contact", "Get in Touch"],
   ["/contribute", "Contribute to camply"],
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"],
@@ -1676,17 +1698,26 @@ for (const viewport of [compactPhone, phone]) {
     reducedMotion: true,
     touch: true,
     action: async (page) => {
-      const input = page.getByPlaceholder("Search campgrounds...");
+      const input = page.getByRole("textbox", { name: "Search by name" });
       const panel = page.locator("[data-search-suggestions]");
       await input.fill("Yosemite".repeat(24));
       const first = panel.getByText("Synthetic Camp 1", { exact: true });
       const last = panel.getByText("Synthetic Camp 8", { exact: true });
       await first.waitFor();
-      // Put the search field near the bottom of the visible viewport.
-      await input.evaluate((element) => {
-        const bottom = element.getBoundingClientRect().bottom;
-        window.scrollBy(0, bottom - (innerHeight - 24));
+      // Simulate the reduced space available with the keyboard open.
+      const viewportSize = page.viewportSize()!;
+      const fieldBottom = await input.evaluate(
+        (element) => element.getBoundingClientRect().bottom,
+      );
+      await page.setViewportSize({
+        width: viewportSize.width,
+        height: Math.min(viewportSize.height, Math.ceil(fieldBottom) + 24),
       });
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector<HTMLElement>("[data-search-suggestions]")
+            ?.style.bottom,
+      );
       await assertViewportBounds(panel);
       const anchorBounds = (await input.boundingBox())!;
       const panelBounds = (await panel.boundingBox())!;
@@ -1734,14 +1765,26 @@ for (const viewport of [compactPhone, phone]) {
           `Autocomplete overflows or animates with reduced motion: ${JSON.stringify(styles)}`,
         );
       }
-      const visible = await last.evaluate((element) => {
-        const panel = element
-          .closest("[data-search-suggestions]")!
-          .getBoundingClientRect();
+      const bounds = await last.evaluate((element) => {
+        const container = element.closest("[data-search-suggestions]")!;
+        const panel = container.getBoundingClientRect();
         const row = element.getBoundingClientRect();
-        return row.top >= panel.top && row.bottom <= panel.bottom;
+        return {
+          panelTop: panel.top,
+          panelBottom: panel.bottom,
+          rowTop: row.top,
+          rowBottom: row.bottom,
+          scrollTop: container.scrollTop,
+        };
       });
-      if (!visible) throw new Error("Keyboard-selected result is clipped");
+      if (
+        bounds.rowTop < bounds.panelTop ||
+        bounds.rowBottom > bounds.panelBottom
+      ) {
+        throw new Error(
+          `Keyboard-selected result is clipped: ${JSON.stringify(bounds)}`,
+        );
+      }
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await panel.waitFor({ state: "hidden" });
       await input.scrollIntoViewIfNeeded();

@@ -148,7 +148,7 @@ export function AdminScanDetail() {
                 </span>
                 <Link
                   to={`/admin/users/${scan.user_id}`}
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-primary-ink hover:underline"
                 >
                   {scan.user_email}
                 </Link>
@@ -160,7 +160,7 @@ export function AdminScanDetail() {
                 {scan.target_id ? (
                   <Link
                     to={`/admin/targets/${scan.target_id}`}
-                    className="min-w-0 break-all font-mono text-xs text-primary hover:underline flex items-center gap-1"
+                    className="min-w-0 break-all font-mono text-xs text-primary-ink hover:underline flex items-center gap-1"
                   >
                     <Target className="h-3 w-3" /> {scan.target_id.slice(0, 8)}
                     ...
@@ -172,7 +172,7 @@ export function AdminScanDetail() {
                         <Link
                           key={`${member.campground_id}-${index}`}
                           to={`/admin/targets/${member.target_id}`}
-                          className="block text-xs text-primary hover:underline"
+                          className="block text-xs text-primary-ink hover:underline"
                         >
                           {member.campground_name} ({member.outcome})
                         </Link>
