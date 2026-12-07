@@ -212,17 +212,6 @@ export const ExploreMap = ({
     return <p role="status">No places match your search.</p>;
   return (
     <section aria-label="Explore map" className="space-y-3 min-w-0">
-      {!!summary.data?.unmappable_total && (
-        <p className="text-sm text-muted-foreground">
-          {summary.data.unmappable_total} matching{" "}
-          {summary.data.unmappable_total === 1 ? "place" : "places"} cannot be
-          mapped;{" "}
-          {summary.data.unmappable_total === 1
-            ? "it is available"
-            : "they are available"}{" "}
-          when the map area filter is cleared.
-        </p>
-      )}
       {summary.data?.mappable_total === 0 ? (
         <p role="status">
           No mappable locations match. Use the list to browse these places.
