@@ -4,8 +4,13 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_call:
   workflow_dispatch:
+
+concurrency:
+  group: ci-workflow-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   actions: read
@@ -17,6 +22,8 @@ permissions:
 jobs:
   backend:
     name: ${{ matrix.name }}
+    if: &run-full-ci >-
+      github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
@@ -90,6 +97,7 @@ jobs:
 
   frontend:
     name: ${{ matrix.name }}
+    if: *run-full-ci
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
@@ -129,6 +137,7 @@ jobs:
 
   verify:
     name: ${{ matrix.name }}
+    if: *run-full-ci
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
@@ -151,10 +160,6 @@ jobs:
             task: docs:check
             install: all
 
-          - name: frontend - Pages integration
-            task: frontend:pages:check
-            install: frontend
-
           - name: helm - chart test
             task: helm:test
             install: backend
@@ -166,13 +171,40 @@ jobs:
           - name: api - contract check
             task: api:check
             install: all
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.fetch_depth || '1' }}
+      - name: ${{ matrix.name }}
+        uses: ./.github/actions/taskfile
+        with:
+          task: ${{ matrix.task }}
+          install: ${{ matrix.install || 'none' }}
+
+  pages:
+    name: frontend - Pages integration
+    if: >-
+      github.event_name != 'pull_request' ||
+      !contains(github.event.pull_request.labels.*.name, 'skip-ci') ||
+      (github.repository == 'juftin/camply-web' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
+       vars.CLOUDFLARE_ACCOUNT_ID != '')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    concurrency:
+      group: ci-frontend - Pages integration-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
+      SKIP_CI: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
       PUBLISH_PAGES_PREVIEW: >-
-        ${{ matrix.task == 'frontend:pages:check' &&
-            github.event_name == 'pull_request' &&
+        ${{ github.event_name == 'pull_request' &&
             github.repository == 'juftin/camply-web' &&
             github.event.pull_request.head.repo.full_name == github.repository &&
             github.actor != 'dependabot[bot]' &&
+            github.event.pull_request.user.login != 'dependabot[bot]' &&
             vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
       - name: Prepare Pages preview comment
@@ -200,13 +232,20 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: ${{ matrix.fetch_depth || '1' }}
-      - name: ${{ matrix.name }}
+
+      - name: Check Pages integration
+        if: env.SKIP_CI != 'true'
         uses: ./.github/actions/taskfile
         with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
+          task: frontend:pages:check
+          install: frontend
+
+      - name: Build Pages preview
+        if: env.SKIP_CI == 'true'
+        uses: ./.github/actions/taskfile
+        with:
+          task: frontend:build:standalone
+          install: frontend
 
       - name: Publish Cloudflare Pages preview
         id: pages-preview
@@ -241,7 +280,6 @@ jobs:
 
       - name: Upload verified Pages build
         if: >-
-          matrix.task == 'frontend:pages:check' &&
           github.event_name == 'push' &&
           github.ref == 'refs/heads/main' &&
           github.repository == 'juftin/camply-web' &&
@@ -256,6 +294,7 @@ jobs:
 
   build:
     name: ${{ matrix.name }}
+    if: *run-full-ci
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
@@ -279,6 +318,7 @@ jobs:
 
   smoke:
     name: ${{ matrix.name }}
+    if: *run-full-ci
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
@@ -322,6 +362,7 @@ jobs:
 
   snapshots:
     name: ${{ matrix.name }}
+    if: *run-full-ci
     runs-on: ubuntu-26.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -361,7 +402,7 @@ jobs:
 
   status-start:
     name: ci - status (start)
-    if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+    if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork && !contains(github.event.pull_request.labels.*.name, 'skip-ci')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     continue-on-error: true
@@ -380,8 +421,10 @@ jobs:
 
   status-checks:
     name: ci - status (checks)
-    needs: [frontend, verify, build]
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+    needs: [frontend, verify, pages, build]
+    if: &report-ci-status >-
+      always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-ci')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     continue-on-error: true
@@ -400,8 +443,8 @@ jobs:
 
   status-final:
     name: ci - status (final)
-    needs: [backend, frontend, verify, build, smoke, snapshots]
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+    needs: [backend, frontend, verify, pages, build, smoke, snapshots]
+    if: *report-ci-status
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     continue-on-error: true
@@ -420,8 +463,8 @@ jobs:
 
   verification:
     name: verification
-    needs: [backend, frontend, verify, build, smoke, snapshots]
-    if: always()
+    needs: [backend, frontend, verify, pages, build, smoke, snapshots]
+    if: always() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci'))
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

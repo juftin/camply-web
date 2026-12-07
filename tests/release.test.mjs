@@ -459,7 +459,6 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
-  assert.doesNotMatch(ci, /^concurrency:/m);
 });
 
 test("semantic release signals publication only after preparing source assets", (t) => {
@@ -511,20 +510,21 @@ test("required Docker checks share one build and reject unsuccessful build resul
 
 test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.match(ci, /pages:\n    name: frontend - Pages integration/);
   assert.match(
     ci,
-    /name: frontend - Pages integration\s+task: frontend:pages:check/,
+    /- name: Check Pages integration[\s\S]*?task: frontend:pages:check/,
   );
   const eligibility = ci.match(
     /PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/,
   )?.[1];
   assert.ok(eligibility);
   for (const condition of [
-    "matrix.task == 'frontend:pages:check'",
     "github.event_name == 'pull_request'",
     "github.repository == 'juftin/camply-web'",
     "github.event.pull_request.head.repo.full_name == github.repository",
     "github.actor != 'dependabot[bot]'",
+    "github.event.pull_request.user.login != 'dependabot[bot]'",
     "vars.CLOUDFLARE_ACCOUNT_ID != ''",
   ]) {
     assert.ok(eligibility.includes(condition), condition);
@@ -544,6 +544,41 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
   );
 });
 
+test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.match(
+    ci,
+    /types: \[opened, synchronize, reopened, labeled, unlabeled\]/,
+  );
+  assert.match(
+    ci,
+    /^concurrency:\n  group: ci-workflow-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/m,
+  );
+  const fullCI =
+    "github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')";
+  assert.ok(ci.includes(`if: &run-full-ci >-\n      ${fullCI}`));
+  for (const job of ["frontend", "verify", "build", "smoke", "snapshots"]) {
+    assert.match(
+      ci,
+      new RegExp(`^  ${job}:\\n    name: .*\\n    if: \\*run-full-ci`, "m"),
+    );
+  }
+  const pages = ci.match(/^  pages:\n([\s\S]*?)^  build:/m)?.[1];
+  assert.ok(pages);
+  assert.match(
+    pages,
+    /if: env\.SKIP_CI != 'true'[\s\S]*?task: frontend:pages:check/,
+  );
+  assert.match(
+    pages,
+    /if: env\.SKIP_CI == 'true'[\s\S]*?task: frontend:build:standalone/,
+  );
+  const verification = ci.match(/^  verification:\n([\s\S]*)/m)?.[1];
+  assert.ok(verification);
+  assert.ok(verification.includes(`if: always() && (${fullCI})`));
+  assert.match(verification, /needs: \[[^\]]*\bpages\b/);
+});
+
 test("Pages production deploys the verified static bundle after main CI", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const release = readFileSync(
@@ -556,7 +591,6 @@ test("Pages production deploys the verified static bundle after main CI", () => 
   const deploy = release.match(/^  cloudflare-pages:\n([\s\S]*?)\n\n/m)?.[1];
   assert.ok(upload);
   assert.ok(deploy);
-  assert.match(upload, /matrix\.task == 'frontend:pages:check'/);
   assert.match(
     upload,
     /github\.event_name == 'push' &&\s+github\.ref == 'refs\/heads\/main'/,
