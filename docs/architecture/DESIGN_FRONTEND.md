@@ -21,7 +21,7 @@ The web client lives in `src/frontend/` and uses React 18, TypeScript, Vite 8, T
 | `src/frontend/hooks/`                  | `useAuth`, `useScans`, `useSearch`, `useProviders`, and admin query hooks                       |
 | `src/frontend/components/ScanForm.tsx` | Scan creation/editing dialog with Zod validation and weekday/coverage/equipment pickers         |
 | `src/frontend/components/Map*.tsx`     | MapLibre GL JS integration and viewport-driven explore markers                                  |
-| `src/frontend/public/branding/`        | Light and dark SVGs of the Camply tent, trees, and mountains (`CamplyLogo`)                     |
+| `src/frontend/public/branding/`        | Light and dark SVGs of the Camply tent and evergreens (`CamplyLogo`)                            |
 
 ## Theme
 
