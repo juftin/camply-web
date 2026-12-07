@@ -21,6 +21,7 @@
 
 - Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
 - Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
+- Show View on provider on the example cards and the selected grid stay. Open a dialog explaining the handoff, with a link to the real campground listing and no sample dates applied.
 - Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the desktop and mobile menus and to FAQ from the footer. Start with answers collapsed and allow readers to expand or collapse them individually or all at once.
 - End FAQ, How It Works, Contact, Providers, and Contribute after their main content. Use shared navigation and links within the content for related pages.
 - Center two rows of three footer links on phones and one row on desktop. Put Terms of Service and Privacy Policy last on both layouts. Use small icons for FAQ, Docs, Contact, and Built in Public. Keep the links at least 44 pixels tall.
@@ -42,6 +43,6 @@
 2. Search, filter, pan, and hide the map while results and existing camera behavior stay consistent.
 3. Filter a mixed group of scans to openings and clear the filter to restore the full list.
 4. Sign in as a camper and an administrator to verify Admin visibility, route access, and links to work that needs attention.
-5. Open the Many Glacier example while signed out, view its site cards, and select an opening in its grid. Confirm the example has no scan management actions or booking links.
+5. Open the Many Glacier example while signed out. Open View on provider from a card and a selected grid stay. Check the dialog links to the Many Glacier campground listing and that the example has no scan management actions.
 6. Open Ethos from the desktop and mobile menus and FAQ from the footer. Check their separate routes in both build settings.
 7. Build the docs and verify that the app and embedded docs bundle the shared palette and font faces.

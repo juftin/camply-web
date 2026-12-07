@@ -2,7 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScanDetailContent } from "@/components/ScanDetailContent";
-import { exampleScan } from "@/lib/exampleScan";
+import { exampleScan, EXAMPLE_PROVIDER_URL } from "@/lib/exampleScan";
 
 export const ExampleScan = () => (
   <div className="container mx-auto max-w-5xl px-4 py-8">
@@ -15,6 +15,7 @@ export const ExampleScan = () => (
     <ScanDetailContent
       scan={exampleScan}
       example
+      exampleProviderUrl={EXAMPLE_PROVIDER_URL}
       notice={
         <p className="mb-4 text-sm text-muted-foreground">
           This scan uses sample openings. Try a date in the calendar or switch

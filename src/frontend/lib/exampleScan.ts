@@ -1,6 +1,8 @@
 import type { ScanDetailResponse } from "@/lib/structs";
 
 export const EXAMPLE_SCAN_PATH = "/how-it-works/example";
+export const EXAMPLE_PROVIDER_URL =
+  "https://www.recreation.gov/camping/campgrounds/251869";
 
 const destination = {
   provider_id: 1,

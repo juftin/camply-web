@@ -24,6 +24,7 @@ interface ScanDetailContentProps {
   editAction?: ReactNode;
   notice?: ReactNode;
   example?: boolean;
+  exampleProviderUrl?: string;
 }
 
 export const ScanDetailContent = ({
@@ -32,6 +33,7 @@ export const ScanDetailContent = ({
   editAction,
   notice,
   example = false,
+  exampleProviderUrl,
 }: ScanDetailContentProps) => {
   const daysDiff = daysBetween(scan.start_date, scan.end_date);
   const isEnded = !example && new Date(scan.end_date) < new Date();
@@ -145,7 +147,11 @@ export const ScanDetailContent = ({
       )}
 
       {notice}
-      <FoundCampsites key={scan.id} scan={scan} />
+      <FoundCampsites
+        key={scan.id}
+        scan={scan}
+        exampleProviderUrl={exampleProviderUrl}
+      />
     </>
   );
 };

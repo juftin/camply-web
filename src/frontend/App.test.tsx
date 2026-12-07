@@ -332,6 +332,26 @@ describe("Community pages feature flag", () => {
     expect(
       results.queryByRole("link", { name: /provider/i }),
     ).not.toBeInTheDocument();
+    const cardProvider = results.getByRole("button", {
+      name: /view site 012 on provider website/i,
+    });
+    fireEvent.click(cardProvider);
+    const preview = within(
+      await screen.findByRole("dialog", { name: "Book with the provider" }),
+    );
+    expect(
+      preview.getByText(/site 012 and its dates are sample data/i),
+    ).toBeVisible();
+    expect(
+      preview.getByRole("link", { name: "Open Recreation.gov" }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.recreation.gov/camping/campgrounds/251869",
+    );
+    fireEvent.click(preview.getByRole("button", { name: "Close" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Book with the provider" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(results.getByRole("button", { name: "Grid" }));
     fireEvent.click(
       results.getByRole("button", { name: /^Site 012, Fri, Aug 13/i }),
@@ -342,6 +362,19 @@ describe("Community pages feature flag", () => {
     expect(
       results.queryByRole("link", { name: /provider/i }),
     ).not.toBeInTheDocument();
+    const stay = within(
+      results.getByRole("region", { name: "Selected stay details" }),
+    );
+    fireEvent.click(
+      stay.getByRole("button", { name: /view site 012 on provider website/i }),
+    );
+    const gridPreview = within(
+      await screen.findByRole("dialog", { name: "Book with the provider" }),
+    );
+    expect(
+      gridPreview.getByRole("link", { name: "Open Recreation.gov" }),
+    ).toHaveAttribute("target", "_blank");
+    fireEvent.click(gridPreview.getByRole("button", { name: "Close" }));
     expect(
       screen.queryByRole("button", { name: /edit scan/i }),
     ).not.toBeInTheDocument();

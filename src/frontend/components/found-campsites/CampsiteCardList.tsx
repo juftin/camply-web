@@ -5,11 +5,11 @@ import {
   Caravan,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   Ruler,
   Tent,
   Zap,
 } from "lucide-react";
+import { SiteProviderAction } from "@/components/found-campsites/SiteProviderAction";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,6 +128,7 @@ export interface CampsiteCardListProps {
   scanCampgroundName: string | null;
   hasDateSelection: boolean;
   includeYearByDefault: boolean;
+  exampleProviderUrl?: string;
 }
 
 /** Deduplicated campsite cards showing capabilities, qualifying stays, and booking actions. */
@@ -141,6 +142,7 @@ export function CampsiteCardList({
   scanCampgroundName,
   hasDateSelection,
   includeYearByDefault,
+  exampleProviderUrl,
 }: CampsiteCardListProps) {
   const [expandedSites, setExpandedSites] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -218,27 +220,12 @@ export function CampsiteCardList({
                   <SiteCapabilities site={site} />
                 </div>
 
-                {site.bookingUrl && (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="w-full shrink-0 gap-1.5 sm:w-auto"
-                  >
-                    <a
-                      href={site.bookingUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`View ${site.displayName} on provider website${site.campgroundName ? ` (${site.campgroundName})` : ""}`}
-                    >
-                      View on provider
-                      <ExternalLink
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5"
-                      />
-                    </a>
-                  </Button>
-                )}
+                <SiteProviderAction
+                  site={site}
+                  exampleProviderUrl={exampleProviderUrl}
+                  variant="outline"
+                  className="w-full shrink-0 gap-1.5 sm:w-auto"
+                />
               </div>
 
               {/* Qualifying stays */}

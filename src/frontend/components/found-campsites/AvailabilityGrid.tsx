@@ -4,10 +4,10 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   X,
   Zap,
 } from "lucide-react";
+import { SiteProviderAction } from "@/components/found-campsites/SiteProviderAction";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +40,7 @@ export interface AvailabilityGridProps {
   windowStartDate: string;
   onWindowStartChange: (nextStart: string) => void;
   includeYearByDefault: boolean;
+  exampleProviderUrl?: string;
 }
 
 function formatWindowRange(startIso: string, endIso: string): string {
@@ -74,6 +75,7 @@ export function AvailabilityGrid({
   windowStartDate,
   onWindowStartChange,
   includeYearByDefault,
+  exampleProviderUrl,
 }: AvailabilityGridProps) {
   const [selectedStay, setSelectedStay] = useState<SelectedGridStay>(null);
 
@@ -248,19 +250,11 @@ export function AvailabilityGrid({
             </div>
 
             <div className="flex items-center gap-2 self-start">
-              {inspected.site.bookingUrl && (
-                <Button asChild size="sm" className="gap-1.5">
-                  <a
-                    href={inspected.site.bookingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`View ${inspected.site.displayName} on provider website${inspected.site.campgroundName ? ` (${inspected.site.campgroundName})` : ""}`}
-                  >
-                    View on provider
-                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                  </a>
-                </Button>
-              )}
+              <SiteProviderAction
+                site={inspected.site}
+                exampleProviderUrl={exampleProviderUrl}
+                className="gap-1.5"
+              />
               <Button
                 type="button"
                 variant="ghost"

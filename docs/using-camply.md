@@ -4,7 +4,7 @@ Open [camply.rocks](https://camply.rocks) or your own camply instance and sign i
 
 Prefer the terminal? See the [command-line guide](cli.md) for local searches without an account or database.
 
-To try a scan before signing in, open **How It Works** and select the Many Glacier example. You can compare sample openings in the calendar, campsite cards, and availability grid.
+To try a scan before signing in, open **How It Works** and select the Many Glacier example. Compare sample openings in the calendar, campsite cards, and availability grid. Select **View on provider** to see how to continue to the campground’s listing on Recreation.gov.
 
 ## Find a campground
 
