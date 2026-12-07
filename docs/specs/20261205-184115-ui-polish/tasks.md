@@ -17,4 +17,4 @@
 - [x] T015 Use the approved plainspoken rewrite for the booking section on Ethos.
 - [x] T016 Apply the final footer, FAQ, Contact, Explore, and documentation theme changes.
 - [x] T017 Review the desktop and mobile captures and refresh the DOM and visual baselines for the design changes.
-- [ ] T018 Verify the final hero contrast and guide links in the visual snapshot run.
+- [x] T018 Review the final hero and guide captures from CI and refresh their baselines.
