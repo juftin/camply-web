@@ -41,6 +41,7 @@ import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
+import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -60,7 +61,7 @@ function AppRoutes() {
                 <Route path="/providers" element={<Providers />} />
                 <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
-                <Route path="/how-it-works/example" element={<ExampleScan />} />
+                <Route path={EXAMPLE_SCAN_PATH} element={<ExampleScan />} />
                 <Route
                   path="/contribute"
                   element={

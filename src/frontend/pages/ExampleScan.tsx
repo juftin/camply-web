@@ -4,25 +4,23 @@ import { Button } from "@/components/ui/button";
 import { ScanDetailContent } from "@/components/ScanDetailContent";
 import { exampleScan } from "@/lib/exampleScan";
 
-export function ExampleScan() {
-  return (
-    <div className="container mx-auto max-w-5xl px-4 py-8">
-      <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
-        <Link to="/how-it-works#faq-alerts">
-          <ChevronLeft aria-hidden="true" className="mr-1 size-4" />
-          Back to How It Works
-        </Link>
-      </Button>
-      <ScanDetailContent
-        scan={exampleScan}
-        example
-        notice={
-          <p className="mb-4 text-sm text-muted-foreground">
-            This scan uses sample openings. Try a date in the calendar or switch
-            to Grid to compare sites by night.
-          </p>
-        }
-      />
-    </div>
-  );
-}
+export const ExampleScan = () => (
+  <div className="container mx-auto max-w-5xl px-4 py-8">
+    <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
+      <Link to="/how-it-works#example-scan">
+        <ChevronLeft aria-hidden="true" className="mr-1 size-4" />
+        Back to How It Works
+      </Link>
+    </Button>
+    <ScanDetailContent
+      scan={exampleScan}
+      example
+      notice={
+        <p className="mb-4 text-sm text-muted-foreground">
+          This scan uses sample openings. Try a date in the calendar or switch
+          to Grid to compare sites by night.
+        </p>
+      }
+    />
+  </div>
+);

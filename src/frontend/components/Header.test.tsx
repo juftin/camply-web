@@ -256,7 +256,7 @@ describe("Header", () => {
   it("scrolls to hash targets respecting prefers-reduced-motion", () => {
     vi.useFakeTimers();
     const target = document.createElement("div");
-    target.id = "faq-alerts";
+    target.id = "example-scan";
     const scrollIntoView = vi.fn();
     target.scrollIntoView = scrollIntoView;
     document.body.appendChild(target);
@@ -274,7 +274,7 @@ describe("Header", () => {
     })) as unknown as typeof window.matchMedia;
 
     try {
-      renderHeader("/how-it-works#faq-alerts");
+      renderHeader("/how-it-works#example-scan");
       act(() => {
         vi.advanceTimersByTime(120);
       });

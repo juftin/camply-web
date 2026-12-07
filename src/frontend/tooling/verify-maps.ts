@@ -195,9 +195,9 @@ try {
         ),
       };
     });
-  await expect(
-    page.getByText(/matching places? cannot be mapped/),
-  ).toHaveCount(0);
+  await expect(page.getByText(/matching places? cannot be mapped/)).toHaveCount(
+    0,
+  );
   await expect(page.locator(".maplibregl-ctrl-attrib")).toHaveCount(0);
   const attributionButton = page.getByRole("button", {
     name: "Map attribution",

@@ -15,3 +15,6 @@
 - [x] T013 Review the Ethos page and navigation on desktop and mobile and refresh visual baselines.
 - [x] T014 Match Ethos typography, spacing, and buttons to the other public pages while preserving the approved copy.
 - [x] T015 Use the approved plainspoken rewrite for the booking section on Ethos.
+- [x] T016 Apply the final footer, FAQ, Contact, Explore, and documentation theme changes.
+- [x] T017 Review the desktop and mobile captures and refresh the DOM and visual baselines for the design changes.
+- [ ] T018 Verify the final hero contrast and guide links in the visual snapshot run.

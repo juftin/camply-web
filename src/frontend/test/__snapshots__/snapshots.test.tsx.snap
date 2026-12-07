@@ -185,7 +185,7 @@ exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin opera
       </a>
       <a
         aria-current="page"
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-primary text-primary-foreground shadow-sm"
+        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-brand text-brand-foreground shadow-sm"
         data-discover="true"
         href="/admin/operations"
       >
@@ -253,7 +253,7 @@ exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin overv
     >
       <a
         aria-current="page"
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-primary text-primary-foreground shadow-sm"
+        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-brand text-brand-foreground shadow-sm"
         data-discover="true"
         href="/admin"
       >
@@ -1199,7 +1199,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="true"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="checked"
                 id="active-scan-mock-1"
                 role="switch"
@@ -1207,7 +1207,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="checked"
                 />
               </button>
@@ -1463,7 +1463,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="false"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="unchecked"
                 id="active-scan-mock-2"
                 role="switch"
@@ -1471,7 +1471,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="unchecked"
                 />
               </button>
@@ -1754,7 +1754,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="true"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="checked"
                 id="active-scan-mock-3"
                 role="switch"
@@ -1762,7 +1762,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="checked"
                 />
               </button>
@@ -1856,7 +1856,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
         class="flex flex-wrap items-center gap-3 p-4 border rounded-lg bg-card"
       >
         <div
-          class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80"
+          class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-brand text-brand-foreground hover:bg-brand/80"
         >
           Active
         </div>
@@ -1930,7 +1930,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="true"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="checked"
                 id="preview-switch"
                 role="switch"
@@ -1938,7 +1938,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="checked"
                 />
               </button>
@@ -1962,7 +1962,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               class="flex flex-wrap gap-2 pt-1"
             >
               <button
-                class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+                class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3"
               >
                 Primary
               </button>
@@ -2036,7 +2036,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             Start by searching for a national park or campground above to track openings.
           </p>
           <button
-            class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3 mt-2"
+            class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3 mt-2"
           >
             <svg
               aria-hidden="true"
@@ -2156,13 +2156,6 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           href="/providers"
         >
           Providers
-        </a>
-        <a
-          class="text-muted-foreground hover:text-foreground "
-          data-discover="true"
-          href="/faq"
-        >
-          FAQ
         </a>
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2430,13 +2423,6 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         <a
           class="text-muted-foreground hover:text-foreground "
           data-discover="true"
-          href="/faq"
-        >
-          FAQ
-        </a>
-        <a
-          class="text-muted-foreground hover:text-foreground "
-          data-discover="true"
           href="/how-it-works"
         >
           How It Works
@@ -2678,13 +2664,6 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
         <a
           class="text-muted-foreground hover:text-foreground "
           data-discover="true"
-          href="/faq"
-        >
-          FAQ
-        </a>
-        <a
-          class="text-muted-foreground hover:text-foreground "
-          data-discover="true"
           href="/how-it-works"
         >
           How It Works
@@ -2807,7 +2786,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
           Sign In
         </button>
         <button
-          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 px-4 py-2"
         >
           Sign Up
         </button>
@@ -2844,13 +2823,6 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           href="/providers"
         >
           Providers
-        </a>
-        <a
-          class="text-muted-foreground hover:text-foreground "
-          data-discover="true"
-          href="/faq"
-        >
-          FAQ
         </a>
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2977,7 +2949,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           Sign In
         </button>
         <button
-          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 px-4 py-2"
         >
           Sign Up
         </button>
@@ -3187,7 +3159,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
       >
         <button
           aria-checked="true"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
           data-state="checked"
           id="active-snap-scan-1"
           role="switch"
@@ -3195,7 +3167,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
           value="on"
         >
           <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
             data-state="checked"
           />
         </button>
@@ -3451,7 +3423,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
       >
         <button
           aria-checked="false"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
           data-state="unchecked"
           id="active-snap-scan-3"
           role="switch"
@@ -3459,7 +3431,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
           value="on"
         >
           <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
             data-state="unchecked"
           />
         </button>
@@ -3710,7 +3682,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
       >
         <button
           aria-checked="false"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
           data-state="unchecked"
           id="active-snap-scan-2"
           role="switch"
@@ -3718,7 +3690,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
           value="on"
         >
           <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
             data-state="unchecked"
           />
         </button>
@@ -4145,7 +4117,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for badge
     class="flex gap-2"
   >
     <div
-      class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80"
+      class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-brand text-brand-foreground hover:bg-brand/80"
     >
       Default
     </div>
@@ -4174,7 +4146,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for butto
     class="flex flex-col gap-2"
   >
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 px-4 py-2"
     >
       Default
     </button>
@@ -4204,17 +4176,17 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for butto
       Link
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3"
     >
       Small
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-11 rounded-md px-8"
+      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-11 rounded-md px-8"
     >
       Large
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10"
+      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 w-10"
     >
       Icon
     </button>
@@ -4252,7 +4224,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for card 
       class="flex items-center p-6 pt-0"
     >
       <button
-        class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+        class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3"
       >
         Footer Action
       </button>
@@ -4269,35 +4241,35 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for switc
     <button
       aria-checked="true"
       aria-label="Checked switch"
-      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
       data-state="checked"
       role="switch"
       type="button"
       value="on"
     >
       <span
-        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
         data-state="checked"
       />
     </button>
     <button
       aria-checked="false"
       aria-label="Unchecked switch"
-      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
       data-state="unchecked"
       role="switch"
       type="button"
       value="on"
     >
       <span
-        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
         data-state="unchecked"
       />
     </button>
     <button
       aria-checked="false"
       aria-label="Disabled switch"
-      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
       data-disabled=""
       data-state="unchecked"
       disabled=""
@@ -4306,7 +4278,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for switc
       value="on"
     >
       <span
-        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
         data-disabled=""
         data-state="unchecked"
       />

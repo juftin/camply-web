@@ -160,7 +160,7 @@
 .home-hero-shade {
   background:
     radial-gradient(ellipse at 50% 42%, #0a1c1973, transparent 82%),
-    linear-gradient(180deg, #0a1c1966, #0a1c1980 63%, #0a1c19a6);
+    linear-gradient(180deg, #0a1c19b3 38%, #0a1c1980 63%, #0a1c19a6);
 }
 
 .home-hero :focus-visible {

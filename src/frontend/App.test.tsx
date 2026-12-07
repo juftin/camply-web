@@ -303,6 +303,15 @@ describe("Community pages feature flag", () => {
     expect(
       screen.getByRole("heading", { name: "Set up alerts" }),
     ).toBeVisible();
+    const guide = within(screen.getByRole("main"));
+    expect(guide.getByRole("link", { name: "Explore" })).toHaveAttribute(
+      "href",
+      appPath("/search"),
+    );
+    expect(guide.getByRole("link", { name: "your profile" })).toHaveAttribute(
+      "href",
+      appPath("/profile"),
+    );
     expect(
       screen.getByRole("link", { name: "Built in Public" }),
     ).toHaveAttribute("href", "https://github.com/juftin/camply-web");
@@ -320,6 +329,9 @@ describe("Community pages feature flag", () => {
       results.getByRole("region", { name: "Availability calendar" }),
     ).toBeVisible();
     expect(results.getByText("Site 012")).toBeVisible();
+    expect(
+      results.queryByRole("link", { name: /provider/i }),
+    ).not.toBeInTheDocument();
     fireEvent.click(results.getByRole("button", { name: "Grid" }));
     fireEvent.click(
       results.getByRole("button", { name: /^Site 012, Fri, Aug 13/i }),
@@ -339,6 +351,7 @@ describe("Community pages feature flag", () => {
     expect(
       await screen.findByRole("heading", { name: "How camply works" }),
     ).toBeVisible();
+    expect(window.location.hash).toBe("#example-scan");
     await waitFor(() =>
       expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled(),
     );

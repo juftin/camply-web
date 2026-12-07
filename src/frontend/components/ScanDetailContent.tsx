@@ -26,13 +26,13 @@ interface ScanDetailContentProps {
   example?: boolean;
 }
 
-export function ScanDetailContent({
+export const ScanDetailContent = ({
   scan,
   campgroundUrl,
   editAction,
   notice,
   example = false,
-}: ScanDetailContentProps) {
+}: ScanDetailContentProps) => {
   const daysDiff = daysBetween(scan.start_date, scan.end_date);
   const isEnded = !example && new Date(scan.end_date) < new Date();
   const lastChecked = scan.last_checked_at
@@ -148,4 +148,4 @@ export function ScanDetailContent({
       <FoundCampsites key={scan.id} scan={scan} />
     </>
   );
-}
+};

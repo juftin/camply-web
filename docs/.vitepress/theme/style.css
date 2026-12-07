@@ -4,7 +4,11 @@
 :root,
 .dark {
   --vp-c-brand-1: var(--primary);
-  --vp-c-brand-2: color-mix(in oklab, var(--primary) 88%, hsl(var(--foreground)));
+  --vp-c-brand-2: color-mix(
+    in oklab,
+    var(--primary) 88%,
+    hsl(var(--foreground))
+  );
   --vp-c-brand-3: var(--primary);
   --vp-c-brand-soft: color-mix(in oklab, var(--brand) 14%, transparent);
 

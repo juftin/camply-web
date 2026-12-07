@@ -1,5 +1,5 @@
 import { Bell, CalendarDays, MapPin, Tent } from "lucide-react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { ScanCard } from "@/components/ScanCard";
 import { exampleScan, EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 
@@ -25,9 +25,12 @@ export function HowItWorks() {
             <div>
               <h2 className="text-lg font-semibold">Find a campground</h2>
               <p className="mt-1 text-muted-foreground">
-                Search by name or browse the map in Explore. Watch a single
-                campground, or choose which campgrounds to watch in a recreation
-                area like a national park.
+                Search by name or browse the map in{" "}
+                <Link to="/search" className="text-primary underline">
+                  Explore
+                </Link>
+                . Watch a single campground, or choose which campgrounds to
+                watch in a recreation area like a national park.
               </p>
             </div>
           </li>
@@ -50,9 +53,13 @@ export function HowItWorks() {
             <div>
               <h2 className="text-lg font-semibold">Set up alerts</h2>
               <p className="mt-1 text-muted-foreground">
-                Choose a notification method in your profile. Checks run on this
-                instance's schedule. My Scans shows the last check and any
-                matching openings, even if you haven’t set up alerts.
+                Choose a notification method in{" "}
+                <Link to="/profile" className="text-primary underline">
+                  your profile
+                </Link>
+                . Checks run on this instance's schedule. My Scans shows the
+                last check and any matching openings, even if you haven’t set up
+                alerts.
               </p>
             </div>
           </li>
@@ -71,7 +78,7 @@ export function HowItWorks() {
         </ol>
 
         <section
-          id="faq-alerts"
+          id="example-scan"
           aria-labelledby="example-scan-heading"
           className="scroll-mt-24"
         >
