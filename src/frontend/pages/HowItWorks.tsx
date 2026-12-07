@@ -83,7 +83,7 @@ export function HowItWorks() {
           className="scroll-mt-24"
         >
           <h2 id="example-scan-heading" className="text-xl font-semibold">
-            Try an example scan
+            See an example scan
           </h2>
           <p className="mt-1 mb-4 text-muted-foreground">
             Open this Many Glacier scan to explore sample campsite openings.
