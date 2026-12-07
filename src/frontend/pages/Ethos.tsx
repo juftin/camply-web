@@ -70,7 +70,7 @@ export function Ethos() {
             Every successful reservation represents more than just a booking;
             it's a night outside under the stars.
           </p>
-          <ul className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+          <ul className="mt-5 grid max-w-[68ch] grid-cols-2 gap-x-5 gap-y-4">
             {impact.map(({ value, label }) => (
               <li key={label}>
                 <p className="text-2xl leading-tight font-semibold text-primary tabular-nums">
