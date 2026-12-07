@@ -402,15 +402,9 @@ try {
       await page.waitForTimeout(100);
     }
     await expect.poll(() => liveTotals.length).toBeGreaterThanOrEqual(2);
-    await expect
-      .poll(async () => {
-        const total = liveTotals.at(-1);
-        const statuses = await page.getByRole("status").allTextContents();
-        return statuses.some((status) =>
-          status.includes(`${total} ${total === 1 ? "result" : "results"}`),
-        );
-      })
-      .toBe(true);
+    await expect(
+      page.getByRole("status").filter({ hasText: /^\d+ results?\b/ }),
+    ).toHaveCount(0);
     report.live_drag_totals = liveTotals;
   } finally {
     await page.mouse.up();

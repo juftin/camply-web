@@ -457,17 +457,16 @@ export function SearchPage() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Searching campgrounds...
                   </span>
-                ) : (
+                ) : !bounds ? (
                   <>
                     <span className="font-bold text-foreground">
                       {total}
                     </span>{" "}
                     {total === 1 ? "result" : "results"}
-                    {bounds && <span> in map area</span>}
                     {query && <span> for "{query}"</span>}
                     {state && <span> in {state.toUpperCase()}</span>}
                   </>
-                )}
+                ) : null}
               </p>
             </div>
 
