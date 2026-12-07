@@ -19,7 +19,7 @@ export function Ethos() {
       <header>
         <h1 className="max-w-[26ch] text-3xl font-bold tracking-tight text-balance sm:text-4xl">
           Making the Great Outdoors{" "}
-          <span className="text-brand-heading">Accessible</span> to All
+          <span className="text-brand-heading">Accessible to All</span>
         </h1>
         <p className="mt-3 max-w-[62ch] text-lg leading-snug text-muted-foreground">
           At camply, we believe that everyone deserves the chance to experience

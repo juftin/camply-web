@@ -225,7 +225,7 @@ export function SearchPage() {
   return (
     <div className="container mx-auto px-4 py-6 lg:py-8">
       <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
-        Discover <span className="text-brand-heading">Campgrounds</span>
+        <span className="text-brand-heading">Discover</span> Campgrounds
       </h1>
 
       {/* Search Bar & Mobile Filter Trigger */}
