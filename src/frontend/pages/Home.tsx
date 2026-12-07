@@ -108,9 +108,9 @@ export function Home() {
           <li className="border-t pt-3">
             <h3 className="text-lg font-semibold">Free and open source</h3>
             <p className="mt-1 text-muted-foreground">
-              Camply will always be free. There will never be a paid tier for
-              extra features or priority alerts. Use the hosted app or run
-              camply on your own server.
+              Camply will always be free. There will never be a subscription
+              service or paid features that give some users an advantage. Use
+              the hosted app or run camply on your own.
             </p>
           </li>
         </ul>
