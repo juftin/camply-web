@@ -48,6 +48,8 @@ describe("Providers", () => {
       expect(within(title!).getByRole("link")).toHaveAttribute("href", url);
     }
 
-    expect(screen.getByText(/26 booking platforms/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/find campsites from thousands of campgrounds/i),
+    ).toBeVisible();
   });
 });

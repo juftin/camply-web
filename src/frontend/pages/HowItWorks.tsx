@@ -91,6 +91,53 @@ export function HowItWorks() {
           <ScanCard scan={exampleScan} examplePath={EXAMPLE_SCAN_PATH} />
         </section>
       </div>
+
+      <section aria-labelledby="common-questions" className="mt-10">
+        <h2
+          id="common-questions"
+          className="text-2xl font-semibold tracking-tight"
+        >
+          Common Questions
+        </h2>
+        <dl className="mt-4 max-w-3xl divide-y border-y [&>div]:py-3">
+          <div>
+            <dt className="font-semibold">
+              How often does camply check for availability?
+            </dt>
+            <dd className="mt-1 text-muted-foreground">
+              Checks run on the schedule set by your instance. Open a scan to
+              see when it last checked.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Do I book through camply?</dt>
+            <dd className="mt-1 text-muted-foreground">
+              Open a matching campsite and choose View on provider to complete
+              your reservation on the booking site.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">How quickly should I book?</dt>
+            <dd className="mt-1 text-muted-foreground">
+              Another camper can book a site after camply finds it. Check the
+              provider as soon as you’re ready to reserve.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">
+              Which campgrounds does camply support?
+            </dt>
+            <dd className="mt-1 text-muted-foreground">
+              Camply checks Recreation.gov and other booking services, including
+              state and provincial park systems. See{" "}
+              <Link to="/providers" className="text-primary underline">
+                Providers
+              </Link>{" "}
+              for the full list.
+            </dd>
+          </div>
+        </dl>
+      </section>
     </div>
   );
 }

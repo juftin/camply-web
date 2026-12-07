@@ -21,6 +21,7 @@
 ## How It Works
 
 - Present the full steps for choosing a destination, configuring a scan, setting up notifications, and booking through a provider on one page.
+- Include a Common Questions section on check frequency, booking, and campground coverage. Center the introduction on the Providers page.
 - Show a Many Glacier Campground example scan card alongside the guide. Open it directly into the same detail, calendar, cards, and availability grid used in My Scans. Identify the scan and openings as examples. Visitors can inspect the data without signing in or making requests for personal scans.
 - Show View on provider on the example cards and the selected grid stay. Open a dialog explaining the handoff, with a link to the real campground listing and no sample dates applied.
 - Keep Ethos and FAQ on separate pages available in all builds. Link to Ethos from the desktop and mobile menus and to FAQ from the footer. Start with answers collapsed and allow readers to expand or collapse them individually or all at once.

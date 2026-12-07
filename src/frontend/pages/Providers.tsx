@@ -281,13 +281,14 @@ const providers: Provider[] = [
 export function Providers() {
   return (
     <div className="container mx-auto py-12 px-4 max-w-6xl">
-      <div className="mb-6">
+      <div className="mb-8 text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Supported Providers
+          Supported <span className="text-primary">Providers</span>
         </h1>
-        <p className="mt-2 text-muted-foreground">
-          Camply checks availability on {providers.length} booking platforms.
-          Reserve your campsite with the provider.
+        <p className="mx-auto mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
+          camply monitors availability across major booking platforms and
+          recreation systems. Find campsites from thousands of campgrounds
+          across the world.
         </p>
       </div>
 

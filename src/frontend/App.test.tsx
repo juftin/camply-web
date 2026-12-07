@@ -253,6 +253,15 @@ describe("Community pages feature flag", () => {
       }),
     ).toBeVisible();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const commonQuestions = within(
+      screen.getByRole("region", { name: "Common Questions" }),
+    );
+    expect(
+      commonQuestions.getByText("Do I book through camply?"),
+    ).toBeVisible();
+    expect(
+      commonQuestions.getByRole("link", { name: "Providers" }),
+    ).toHaveAttribute("href", appPath("/providers"));
     expect(
       screen.queryByRole("heading", { name: "Frequently Asked Questions" }),
     ).not.toBeInTheDocument();
