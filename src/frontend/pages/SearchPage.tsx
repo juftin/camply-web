@@ -17,7 +17,6 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  Loader2,
 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -443,7 +442,7 @@ export function SearchPage() {
         <section
           aria-label="Explore results"
           className="min-w-0 space-y-4"
-          aria-busy={isFetching}
+          aria-busy={isLoading || isFetching}
         >
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2">
             <div>
@@ -452,31 +451,18 @@ export function SearchPage() {
                 role="status"
                 aria-live="polite"
               >
-                {isLoading || isPlaceholderData ? (
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Searching campgrounds...
-                  </span>
-                ) : !bounds ? (
+                {!isLoading && !isPlaceholderData && !bounds && (
                   <>
-                    <span className="font-bold text-foreground">
-                      {total}
-                    </span>{" "}
+                    <span className="font-bold text-foreground">{total}</span>{" "}
                     {total === 1 ? "result" : "results"}
                     {query && <span> for "{query}"</span>}
                     {state && <span> in {state.toUpperCase()}</span>}
                   </>
-                ) : null}
+                )}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {isFetching && !isLoading && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Loader2 className="size-3 animate-spin" />
-                  Updating...
-                </span>
-              )}
               {bounds && (
                 <Button variant="ghost" size="sm" onClick={handleClearFilters}>
                   Clear map area and filters

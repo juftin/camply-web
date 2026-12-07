@@ -264,7 +264,7 @@ describe("SearchPage", () => {
     expect(screen.getByText("No campgrounds found")).toBeInTheDocument();
   });
 
-  it("renders loading state", () => {
+  it("marks results busy without a visible search indicator", () => {
     vi.spyOn(searchHook, "useSearchExplore").mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -274,7 +274,30 @@ describe("SearchPage", () => {
 
     renderSearchPage();
 
-    expect(screen.getByText(/Searching campgrounds/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Explore results", busy: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Searching campgrounds/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps existing results visible without a refresh indicator", () => {
+    vi.spyOn(searchHook, "useSearchExplore").mockReturnValue({
+      data: mockExploreData,
+      isLoading: false,
+      isFetching: true,
+      isPlaceholderData: true,
+      error: null,
+    } as ReturnType<typeof searchHook.useSearchExplore>);
+
+    renderSearchPage();
+
+    expect(screen.getByRole("link", { name: "Upper Pines" })).toBeVisible();
+    expect(
+      screen.queryByText(/Searching campgrounds/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Updating/)).not.toBeInTheDocument();
   });
 });
 
