@@ -1,6 +1,4 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
-import { communityPagesEnabled } from "@/lib/features";
 import {
   Mail,
   MessageSquare,
@@ -8,9 +6,6 @@ import {
   Bug,
   Lightbulb,
   Send,
-  HelpCircle,
-  Server,
-  Heart,
 } from "lucide-react";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Button } from "@/components/ui/button";
@@ -42,8 +37,6 @@ export function Contact() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: Add form submission logic
-    console.log("Contact form submitted:", formData);
   };
 
   return (
@@ -52,10 +45,11 @@ export function Contact() {
         <div className="mb-6">
           <MessageCircleHeart className="h-16 w-16 text-primary mx-auto mb-4" />
         </div>
-        <h1 className="text-3xl font-bold sm:text-4xl mb-4">Get in Touch</h1>
+        <h1 className="text-3xl font-bold sm:text-4xl mb-4">
+          Get in <span className="text-brand-heading">Touch</span>
+        </h1>
         <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-          Have questions about camply? Found a bug? Want to suggest a feature?
-          As an open-source project, we'd love to hear from the community.
+          Get help with camply, report a bug, or suggest a feature.
         </p>
       </div>
 
@@ -65,11 +59,10 @@ export function Contact() {
           <CardHeader className="text-center">
             <CardTitle className="flex items-center justify-center gap-2 text-2xl">
               <MessageSquare className="h-6 w-6" />
-              Send us a Message
+              Send a message
             </CardTitle>
             <CardDescription>
-              Fill out the form below and we'll get back to you as soon as
-              possible.
+              If you're asking about a scan, include the campground and dates.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -77,13 +70,12 @@ export function Contact() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label htmlFor="name" className="block text-sm font-medium">
-                    Full Name
+                    Full name
                   </label>
                   <Input
                     id="name"
                     name="name"
                     type="text"
-                    placeholder="Your full name"
                     value={formData.name}
                     onChange={handleInputChange}
                     required
@@ -91,13 +83,12 @@ export function Contact() {
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="email" className="block text-sm font-medium">
-                    Email Address
+                    Email address
                   </label>
                   <Input
                     id="email"
                     name="email"
                     type="email"
-                    placeholder="your.email@example.com"
                     value={formData.email}
                     onChange={handleInputChange}
                     required
@@ -113,7 +104,6 @@ export function Contact() {
                   id="subject"
                   name="subject"
                   type="text"
-                  placeholder="What's this about?"
                   value={formData.subject}
                   onChange={handleInputChange}
                   required
@@ -128,7 +118,6 @@ export function Contact() {
                   id="message"
                   name="message"
                   rows={6}
-                  placeholder="Tell us how we can help..."
                   value={formData.message}
                   onChange={handleInputChange}
                   className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
@@ -142,7 +131,7 @@ export function Contact() {
                 size="lg"
               >
                 <Send className="h-4 w-4 mr-2" />
-                Send Message
+                Send message
               </Button>
             </form>
           </CardContent>
@@ -150,7 +139,7 @@ export function Contact() {
       </section>
 
       {/* Contact Methods */}
-      <section className="mb-16">
+      <section>
         <h2 className="text-3xl font-bold text-center mb-8">
           Ways to Reach Us
         </h2>
@@ -158,10 +147,10 @@ export function Contact() {
           {/* GitHub Issues */}
           <Card>
             <CardHeader className="text-center">
-              <GitHubIcon className="h-12 w-12 text-primary mx-auto mb-4" />
+              <GitHubIcon className="h-12 w-12 text-primary-ink mx-auto mb-4" />
               <CardTitle className="text-lg">GitHub Issues</CardTitle>
               <CardDescription>
-                For bug reports and feature requests
+                Browse open reports and feature requests.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-center">
@@ -175,7 +164,7 @@ export function Contact() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open an Issue
+                  View issues
                 </a>
               </Button>
             </CardContent>
@@ -187,7 +176,7 @@ export function Contact() {
               <Mail className="h-12 w-12 text-primary mx-auto mb-4" />
               <CardTitle className="text-lg">Email</CardTitle>
               <CardDescription>
-                For general questions and support
+                Ask about your account, scans, or alerts.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-center">
@@ -196,7 +185,7 @@ export function Contact() {
                 className="min-h-11 w-full sm:min-h-0"
                 asChild
               >
-                <a href="mailto:camply@juftin.com">Send Email</a>
+                <a href="mailto:camply@juftin.com">Send email</a>
               </Button>
             </CardContent>
           </Card>
@@ -205,9 +194,9 @@ export function Contact() {
           <Card>
             <CardHeader className="text-center">
               <Bug className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">Report Bug</CardTitle>
+              <CardTitle className="text-lg">Report a bug</CardTitle>
               <CardDescription>
-                Help us improve by reporting issues
+                Tell us what you tried and what happened.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-center">
@@ -221,7 +210,7 @@ export function Contact() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Report Bug
+                  Report a bug
                 </a>
               </Button>
             </CardContent>
@@ -231,9 +220,9 @@ export function Contact() {
           <Card>
             <CardHeader className="text-center">
               <Lightbulb className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">Feature Request</CardTitle>
+              <CardTitle className="text-lg">Feature request</CardTitle>
               <CardDescription>
-                Have an idea to make camply better?
+                Tell us what you'd like camply to do.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-center">
@@ -247,74 +236,11 @@ export function Contact() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Suggest Feature
+                  Suggest a feature
                 </a>
               </Button>
             </CardContent>
           </Card>
-        </div>
-      </section>
-
-      {/* Quick Links */}
-      <section>
-        <h2 className="text-3xl font-bold text-center mb-8">Quick Links</h2>
-        <div
-          className={`grid ${communityPagesEnabled ? "md:grid-cols-3" : "md:grid-cols-2"} gap-6 max-w-4xl mx-auto`}
-        >
-          <Card>
-            <CardHeader className="text-center">
-              <HelpCircle className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">FAQ</CardTitle>
-              <CardDescription>
-                Find answers to common questions
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-center">
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
-                asChild
-              >
-                <Link to="/faq">View FAQ</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="text-center">
-              <Server className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">Providers</CardTitle>
-              <CardDescription>See all supported campgrounds</CardDescription>
-            </CardHeader>
-            <CardContent className="text-center">
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
-                asChild
-              >
-                <Link to="/providers">View Providers</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          {communityPagesEnabled && (
-            <Card>
-              <CardHeader className="text-center">
-                <Heart className="h-12 w-12 text-primary mx-auto mb-4" />
-                <CardTitle className="text-lg">Contribute</CardTitle>
-                <CardDescription>Support the camply project</CardDescription>
-              </CardHeader>
-              <CardContent className="text-center">
-                <Button
-                  variant="outline"
-                  className="min-h-11 w-full sm:min-h-0"
-                  asChild
-                >
-                  <Link to="/contribute">Contribute</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
         </div>
       </section>
     </div>

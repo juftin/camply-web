@@ -84,7 +84,7 @@ export function AdminNav() {
               className={cn(
                 "inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
                 active
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "bg-brand text-brand-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted",
               )}
             >

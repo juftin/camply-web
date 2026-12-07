@@ -1,217 +1,131 @@
-import { useAuth } from "@/hooks/useAuth";
-import { MapPin, Clock, Shield, Star, Heart, Tent } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ArrowRight, Mountain, Tent, Trees } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DismissibleBanner } from "@/components/DismissibleBanner";
 import { SearchBar } from "@/components/SearchBar";
-import { CamplyLogo } from "@/components/CamplyLogo";
+import { Button } from "@/components/ui/button";
+
+const heroImage = `${import.meta.env.BASE_URL}images/swiftcurrent-lake`;
+const browseLinks = [
+  { label: "National parks", to: "/search?q=National+Park", icon: Mountain },
+  { label: "State parks", to: "/search?q=State+Park", icon: Trees },
+  { label: "All campgrounds", to: "/search", icon: Tent },
+];
 
 export function Home() {
-  const { accountPath } = useAuth();
   return (
     <>
-      {/* Development Banner */}
       <DismissibleBanner
         id="home-development"
-        icon={Tent}
-        className="bg-orange-100 border-b border-orange-200 py-3 px-4 text-orange-800"
-        closeButtonClassName="hover:bg-orange-200 text-orange-800"
+        className="border-b bg-muted py-1.5 text-muted-foreground"
+        closeButtonClassName="hover:bg-background"
         storageType="session"
       >
-        <p className="text-sm font-medium text-center">
-          camply is currently in development and not ready for use yet. Follow
-          our progress on{" "}
+        <p className="text-center text-sm">
+          camply is in development and isn’t ready for use.{" "}
           <a
             href="https://github.com/juftin/camply-web"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline hover:no-underline font-semibold"
+            className="font-semibold text-foreground underline underline-offset-3"
           >
-            GitHub
+            Follow our progress on GitHub
           </a>
-          .
         </p>
       </DismissibleBanner>
 
-      {/* Hero Section */}
-      <section className="py-20 px-4">
-        <div className="container mx-auto text-center">
-          <CamplyLogo variant="icon" height={96} className="mx-auto mb-8" />
-          <h1 className="text-4xl font-bold mb-6 sm:text-5xl">
-            Find Campsites at
-            <span className="text-primary"> Sold-Out</span> Campgrounds
+      <section className="home-hero relative isolate bg-[#132b25] text-[#fffdf4]">
+        <img
+          src={`${heroImage}-1920.webp`}
+          srcSet={`${heroImage}-960.webp 960w, ${heroImage}-1920.webp 1920w, ${heroImage}-3840.webp 3840w`}
+          sizes="(max-width: 720px) 720px, 100vw"
+          alt=""
+          width={1920}
+          height={1280}
+          fetchPriority="high"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="home-hero-shade absolute inset-0 -z-10"
+        />
+
+        <div className="container py-10 text-center sm:py-14 lg:py-20">
+          <h1 className="mx-auto max-w-[23ch] text-[clamp(2.125rem,5.6vw,4.125rem)] leading-[1.06] font-bold tracking-tight text-balance">
+            Find Campsites at{" "}
+            <span className="whitespace-nowrap text-brand">Sold-Out</span>{" "}
+            Campgrounds
           </h1>
-          <p className="text-xl text-muted-foreground mb-4 max-w-2xl mx-auto">
+          <p className="mx-auto mt-4 max-w-[55ch] text-lg leading-snug text-[#f3f5eb] lg:text-xl">
             Never miss out on your dream camping spot again. camply monitors
             availability and alerts you when cancellations open up at popular
             campgrounds.
           </p>
-          <p className="text-lg font-medium text-primary mb-8">
-            🏕️ Free and Open Source 🏕
-          </p>
 
-          {/* Search Bar */}
           <SearchBar
-            placeholder="Search campgrounds..."
-            className="max-w-3xl mx-auto mb-8"
+            className="mx-auto mt-6 max-w-xl text-left"
+            placeholder="Search by name"
+            submitLabel="Search"
           />
 
-          <div className="flex flex-wrap justify-center gap-4 text-sm text-muted-foreground">
-            <Link
-              to="/search?q=National+Park"
-              className="flex min-h-11 items-center gap-1 hover:text-foreground sm:min-h-0 transition-colors"
-            >
-              <MapPin className="h-4 w-4" />
-              National Parks
-            </Link>
-            <Link
-              to="/search?q=State+Park"
-              className="flex min-h-11 items-center gap-1 hover:text-foreground sm:min-h-0 transition-colors"
-            >
-              <MapPin className="h-4 w-4" />
-              State Parks
-            </Link>
-            <Link
-              to="/search"
-              className="flex min-h-11 items-center gap-1 hover:text-foreground sm:min-h-0 transition-colors"
-            >
-              <MapPin className="h-4 w-4" />
-              All Campgrounds
-            </Link>
-          </div>
-
-          {/* Let's Go Camping CTA */}
-          <div className="mt-8">
-            <Button size="lg" asChild className="text-lg px-8 py-3">
-              <Link to={accountPath}>⛺️ Let's Go Camping</Link>
-            </Button>
-          </div>
+          <nav aria-label="Browse campgrounds" className="mt-2">
+            <ul className="flex flex-wrap justify-center gap-x-4 sm:gap-x-7">
+              {browseLinks.map(({ label, to, icon: Icon }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-20 px-4 bg-muted/50">
-        <div className="container mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">
-            Why Choose camply?
-          </h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            <Card>
-              <CardHeader>
-                <Clock className="h-10 w-10 text-primary mb-2" />
-                <CardTitle>Real-Time Monitoring</CardTitle>
-                <CardDescription>
-                  We check availability every few minutes, so you'll know the
-                  instant a spot opens up.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <Shield className="h-10 w-10 text-primary mb-2" />
-                <CardTitle>Instant Alerts</CardTitle>
-                <CardDescription>
-                  Get notified immediately via email, SMS, or push notification
-                  when your desired campsite becomes available.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <Star className="h-10 w-10 text-primary mb-2" />
-                <CardTitle>Easy Setup</CardTitle>
-                <CardDescription>
-                  Set up alerts in seconds. Just select your campground, dates,
-                  and notification preferences.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <Heart className="h-10 w-10 text-primary mb-2" />
-                <CardTitle>Always Free</CardTitle>
-                <CardDescription>
-                  100% free and open source. No hidden fees, no subscriptions.
-                  Built by campers, for campers.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </div>
-        </div>
+      <section className="container max-w-5xl py-10 sm:py-14">
+        <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
+          Why Choose camply?
+        </h2>
+        <ul className="mt-6 grid gap-5 md:grid-cols-3 md:gap-8">
+          <li className="border-t pt-3">
+            <h3 className="text-lg font-semibold">
+              Scan for the nights you can go
+            </h3>
+            <p className="mt-1 text-muted-foreground">
+              Watch one campground or several in a recreation area. Set a
+              minimum stay and filter for electric hookups, accessibility, or RV
+              length.
+            </p>
+          </li>
+          <li className="border-t pt-3">
+            <h3 className="text-lg font-semibold">Book with the campground</h3>
+            <p className="mt-1 text-muted-foreground">
+              When a scan finds a match, see which sites and nights opened up.
+              Follow the link to reserve on the provider’s site.
+            </p>
+          </li>
+          <li className="border-t pt-3">
+            <h3 className="text-lg font-semibold">Free and open source</h3>
+            <p className="mt-1 text-muted-foreground">
+              Camply will always be free. There will never be a subscription
+              service or paid features that give some users an advantage. Use
+              the hosted app or run camply on your own.
+            </p>
+          </li>
+        </ul>
       </section>
 
-      {/* How It Works Section */}
-      <section id="how-it-works" className="py-20 px-4">
-        <div className="container mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">How It Works</h2>
-          <div className="max-w-4xl mx-auto">
-            <div className="grid md:grid-cols-3 gap-8">
-              <div className="text-center">
-                <div className="bg-primary text-primary-foreground rounded-full w-12 h-12 flex items-center justify-center text-xl font-bold mx-auto mb-4">
-                  1
-                </div>
-                <h3 className="text-xl font-semibold mb-2">Search & Select</h3>
-                <p className="text-muted-foreground">
-                  Find your desired campground and select your preferred dates
-                  and campsite types.
-                </p>
-              </div>
-
-              <div className="text-center">
-                <div className="bg-primary text-primary-foreground rounded-full w-12 h-12 flex items-center justify-center text-xl font-bold mx-auto mb-4">
-                  2
-                </div>
-                <h3 className="text-xl font-semibold mb-2">Set Up Alerts</h3>
-                <p className="text-muted-foreground">
-                  Choose how you want to be notified and we'll start monitoring
-                  availability for you.
-                </p>
-              </div>
-
-              <div className="text-center">
-                <div className="bg-primary text-primary-foreground rounded-full w-12 h-12 flex items-center justify-center text-xl font-bold mx-auto mb-4">
-                  3
-                </div>
-                <h3 className="text-xl font-semibold mb-2">Get Notified</h3>
-                <p className="text-muted-foreground">
-                  Receive instant alerts when campsites become available and
-                  book quickly through official sites.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 px-4 bg-primary text-primary-foreground">
-        <div className="container mx-auto text-center">
-          <h2 className="text-3xl font-bold mb-4">
+      <section className="border-t bg-muted/40">
+        <div className="container py-9 text-center sm:py-12">
+          <h2 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">
             Ready to Find Your Perfect Campsite?
           </h2>
-          <p className="text-xl opacity-90 mb-8">
-            Join thousands of campers who never miss out on their favorite
-            spots. Check our{" "}
-            <Link to="/providers" className="underline hover:no-underline">
-              supported campgrounds
-            </Link>{" "}
-            and{" "}
-            <Link to="/faq" className="underline hover:no-underline">
-              FAQ
+          <Button asChild className="mt-4 min-h-11">
+            <Link to="/search">
+              Search campgrounds{" "}
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
-            .
-          </p>
-          <Button size="lg" variant="secondary" asChild>
-            <Link to={accountPath}>Get Started</Link>
           </Button>
         </div>
       </section>

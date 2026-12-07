@@ -34,10 +34,14 @@ import { cn } from "@/lib/utils";
 
 export interface FoundCampsitesProps {
   scan: ScanDetailResponse;
+  exampleProviderUrl?: string;
 }
 
 /** Visual-first campsite results with interactive calendar, deduplicated cards, and grid view. */
-export const FoundCampsites = ({ scan }: FoundCampsitesProps) => {
+export const FoundCampsites = ({
+  scan,
+  exampleProviderUrl,
+}: FoundCampsitesProps) => {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<FoundSortMode>("soonest");
   const [viewMode, setViewMode] = useState<FoundViewMode>("cards");
@@ -391,6 +395,7 @@ export const FoundCampsites = ({ scan }: FoundCampsitesProps) => {
                     scanCampgroundName={scan.campground_name}
                     hasDateSelection={hasDateFilter}
                     includeYearByDefault={includeYearByDefault}
+                    exampleProviderUrl={exampleProviderUrl}
                   />
                 ) : (
                   <div className="rounded-lg border border-dashed p-8 text-center">
@@ -472,6 +477,7 @@ export const FoundCampsites = ({ scan }: FoundCampsitesProps) => {
                   windowStartDate={gridStartDate}
                   onWindowStartChange={handleGridWindowStartChange}
                   includeYearByDefault={includeYearByDefault}
+                  exampleProviderUrl={exampleProviderUrl}
                 />
               ) : (
                 <div className="rounded-lg border border-dashed p-8 text-center">

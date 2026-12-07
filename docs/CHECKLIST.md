@@ -2,6 +2,16 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
 
+## Camply UI polish
+
+- [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).
+- [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
+- [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Demonstrate the provider handoff from sample results. Use the logo’s tent gold for the hero controls and “Sold-Out” text. Label the footer’s GitHub link “Built in Public.”
+- [x] Show How It Works and Ethos in the desktop and mobile menus. Link to the collapsible FAQ from the compact footer. Bring the Ethos page from PR #412 in line with the other public pages and explain how reservation timing affects campers.
+- [x] Tighten the Contact page copy while keeping its form and contact options. Remove the extra link sections beneath the main content on public pages.
+- [x] Share the app's light and dark palette and fonts with the documentation site.
+- [x] Center the Providers introduction and restore Common Questions to How It Works.
+
 ## PWA Web Push notifications
 
 - [x] Specify, plan, task out, and implement end-to-end PWA Web Push notifications with zero-config auto-generated VAPID keys: installable `manifest.webmanifest` with generated Camply PWA/Apple icons, non-intrusive `sw.js` Service Worker (no `fetch` interception, same-origin click navigation), `web_push_vapid_keys` & `web_push_subscriptions` models + SQLite/PostgreSQL Alembic migration, optional `CAMPLY_VAPID_*` overrides, RFC 8291 (`aes128gcm`) + RFC 8292 (VAPID ES256) `WebPushProvider` with multi-device fan-out and `404`/`410` auto-pruning, full standalone/outbox/Celery/test/admin integration, `/api/me/web-push/*` endpoints, updated `NotificationSettings` UI with iOS Safari 2-step Add to Home Screen instructions, regenerated OpenAPI TypeScript schema, and full backend/frontend/packaging/docs verification. [Spec](specs/20261202-024400-pwa-web-push/spec.md) | [Plan](specs/20261202-024400-pwa-web-push/plan.md) | [Tasks](specs/20261202-024400-pwa-web-push/tasks.md).

@@ -227,7 +227,7 @@ export function AdminTargetDetail() {
                   Active scans whose owners have scanning access
                 </p>
               </div>
-              <span className="text-2xl font-bold text-primary">
+              <span className="text-2xl font-bold text-primary-ink">
                 {target.eligible_subscribers}
               </span>
             </div>

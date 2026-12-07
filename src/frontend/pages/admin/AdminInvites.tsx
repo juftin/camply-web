@@ -121,7 +121,7 @@ export function AdminInvites() {
     const user = item.user_id ? (
       <Link
         to={`/admin/users/${item.user_id}`}
-        className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+        className="inline-flex items-center gap-1 text-primary-ink hover:underline font-medium"
       >
         View User <ExternalLink className="h-3 w-3" />
       </Link>
