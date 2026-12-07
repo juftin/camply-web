@@ -4,9 +4,13 @@ Open [camply.rocks](https://camply.rocks) or your own camply instance and sign i
 
 Prefer the terminal? See the [command-line guide](cli.md) for local searches without an account or database.
 
+To try a scan before signing in, open **How It Works** and select the Many Glacier example. You can compare sample openings in the calendar, campsite cards, and availability grid.
+
 ## Find a campground
 
-Use **Explore** to search by name or browse the map. Open a campground to inspect its details, photos, and recent availability, then start a scan from that page.
+Search from the homepage or open **Explore** to browse the map. Move or zoom the map to filter the results to its visible area. Use **Clear map area and filters** to reset the map and filters, or **Hide map** to focus on the list.
+
+Open a campground to inspect its details, photos, and recent availability, then start a scan from that page.
 
 ## Save a scan
 

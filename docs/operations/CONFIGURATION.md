@@ -267,7 +267,7 @@ These variables configure the Docker Compose files (root `docker-compose.yaml` f
 
 ## Optional Contribute Page (Public Frontend Build Setting)
 
-Ethos (`/ethos`) and FAQ (`/faq`) are available in every build. Set `VITE_ENABLE_COMMUNITY_PAGES=true` in the frontend build environment to enable Contribute (`/contribute`), its desktop and mobile navigation links, its Contact card, and its FAQ link. Only the exact value `true` enables Contribute. Direct visits to `/contribute` on builds where it is disabled redirect to the homepage.
+Ethos (`/ethos`) and FAQ (`/faq`) are available in every build. Set `VITE_ENABLE_COMMUNITY_PAGES=true` in the frontend build environment to enable Contribute (`/contribute`), its desktop and mobile navigation links, and the link in the FAQ answer about contributing. Only the exact value `true` enables Contribute. Direct visits to `/contribute` on builds where it is disabled redirect to the homepage.
 
 For local development, run `VITE_ENABLE_COMMUNITY_PAGES=true task frontend:dev`. For static hosting (including Cloudflare Pages), set the variable in the build environment and rebuild. Docker accepts the same build argument, and Compose forwards it with a default of `false`. A root backend `.env` is not automatically a Vite environment file. The visual snapshot runner enables Contribute for coverage, and application tests cover both settings.
 
