@@ -49,18 +49,17 @@ describe("CamplyLogo", () => {
         );
         expect(svg.querySelector("parsererror")).toBeNull();
         expect(svg.querySelector("text, style, image")).toBeNull();
-        const mark = svg.querySelector("#camply-mark");
-        expect(mark?.querySelector("path")).not.toBeNull();
-        if (userTheme === "dark") {
-          expect(mark?.getAttribute("clip-path")).toBe(
-            "url(#camply-tent-opening)",
-          );
-          expect(
-            svg.querySelector("clipPath#camply-tent-opening path"),
-          ).not.toBeNull();
-        } else {
-          expect(mark?.getAttribute("clip-path")).toBeNull();
-        }
+        expect(
+          svg
+            .querySelector("#camply-mark #camply-tent-opening")
+            ?.getAttribute("fill"),
+        ).toBe(userTheme === "dark" ? "#1B1714" : "#30302E");
+        expect(
+          svg.querySelector("#camply-guy-lines")?.getAttribute("stroke"),
+        ).toBe("#707071");
+        expect(svg.querySelector("#camply-stakes")?.getAttribute("fill")).toBe(
+          "#57411F",
+        );
         expect(svg.querySelector("#camply-title") !== null).toBe(
           variant !== "icon",
         );
