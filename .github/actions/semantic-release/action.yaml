@@ -16,15 +16,15 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install release dependencies
+    - name: release - install dependencies
       shell: bash
       run: npm --prefix "$GITHUB_ACTION_PATH" ci
 
-    - name: Verify npm package signatures
+    - name: release - verify npm package signatures
       shell: bash
       run: npm --prefix "$GITHUB_ACTION_PATH" audit signatures
 
-    - name: Publish semantic release
+    - name: release - publish semantic release
       shell: bash
       run: |
         "$GITHUB_ACTION_PATH/node_modules/.bin/semantic-release"
@@ -35,7 +35,7 @@ runs:
         GIT_COMMITTER_NAME: github-actions[bot]
         GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
 
-    - name: Report whether release was published
+    - name: release - report whether release was published
       id: result
       shell: bash
       run: |

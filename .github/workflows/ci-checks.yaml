@@ -5,6 +5,9 @@ name: ci checks
 on:
   workflow_call:
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   checks:
     name: ${{ matrix.name }}
@@ -117,7 +120,7 @@ jobs:
             task: build
             buildx: true
     steps:
-      - name: Checkout repository
+      - name: checkout - repository source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: ${{ matrix.fetch_depth || '1' }}
@@ -170,7 +173,7 @@ jobs:
             task: helm:smoke
             install: backend
     steps:
-      - name: Checkout repository
+      - name: checkout - repository source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ${{ matrix.name }}
         uses: ./.github/actions/taskfile
@@ -190,7 +193,7 @@ jobs:
       group: ci-ui - visual snapshots-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      - name: Checkout repository
+      - name: checkout - repository source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ui - visual snapshots
         uses: ./.github/actions/taskfile
@@ -198,7 +201,7 @@ jobs:
           task: snapshot:check
           install: frontend
 
-      - name: Upload Snapshot Reports and Visual Diffs
+      - name: snapshots - upload reports and visual diffs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

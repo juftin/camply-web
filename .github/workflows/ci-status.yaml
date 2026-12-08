@@ -16,6 +16,9 @@ permissions:
   contents: read
   pull-requests: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   update:
     name: update
@@ -26,14 +29,14 @@ jobs:
       group: ci-status-comment-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     steps:
-      - name: Checkout status action
+      - name: checkout - status action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             .github/actions/ci-status-comment
             .github/actions/lib
             .github/workflows
-      - name: Update CI status comment
+      - name: status - update ci status comment
         uses: ./.github/actions/ci-status-comment
         with:
           stage: ${{ inputs.stage }}

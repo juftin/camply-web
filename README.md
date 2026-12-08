@@ -4,38 +4,33 @@
 </a>
 </div>
 
-camply checks campgrounds for openings on your travel dates. When a site opens up, camply can send you an alert with a link to book through the reservation service, such as Recreation.gov.
+**`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. Finding reservations at sold out campgrounds can be tough. That's where camply comes in. It searches thousands of campgrounds across the world via the APIs of booking services like [recreation.gov](https://recreation.gov). It continuously checks for cancellations and availabilities to pop up - once a campsite becomes available, camply sends you a notification to book your spot!
 
-## Use the web app
+Use it online at **[camply.rocks](https://camply.rocks)**, from your terminal, or on your own server.
 
-Open **[camply.rocks](https://camply.rocks)** and find a campground. Choose your dates, save a scan, and set up notifications in your account settings. The [web app guide](docs/using-camply.md) walks through each step.
+> [!NOTE]
+> This repository is where **camply v2** is being developed. Once v2 reaches a stable release, it will move back to [github.com/juftin/camply](https://github.com/juftin/camply) and the package will be renamed from `camply-web` to `camply`. As a major release, v2 introduces breaking changes to the CLI and configuration compared to v1.
 
-## Search from your terminal
+## Quick start
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, try searching Recreation.gov for campgrounds with Yosemite in the name. You can run this without an account or server.
-
-```bash
-uvx --from git+https://github.com/juftin/camply-web camply campgrounds --search Yosemite
-```
-
-See the [command-line guide](docs/cli.md) to watch for openings at a campground you find.
-
-## Run your own instance
-
-Run the web app on your computer with uv.
+Run the full web app on your own machine with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uvx --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve
 ```
 
-Open <http://127.0.0.1:8000> and choose **Sync Providers** in **Admin Operations** to load the campground list. Follow the [self-hosting guide](docs/self-hosting/index.md) for deployment options and enable [authentication](docs/self-hosting/configuration.md#authentication) before sharing your instance.
+Open <http://127.0.0.1:8000>, run **Sync Providers** in Admin Operations to load campgrounds, and configure Pushover or ntfy for alerts. Set up authentication before exposing a self-hosted instance to other people.
 
-## About this repository
+For terminal-only searches without a database or web server:
 
-This is the development repository for camply v2. The v2 command line and configuration have breaking changes from v1. When v2 is stable, development will move back to [juftin/camply](https://github.com/juftin/camply) and the package name will change from `camply-web` to `camply`.
+```bash
+uvx --from git+https://github.com/juftin/camply-web camply providers
+```
 
 ## Documentation
 
-Read the full documentation at [camply.rocks/docs](https://camply.rocks/docs/). On a self-hosted instance, open `/docs/`.
+Read the docs at [camply.rocks/docs](https://camply.rocks/docs/) (also served at `/docs/` on every self-hosted instance):
 
-For development setup and pull requests, see the [contributing guide](docs/CONTRIBUTING.md) and the [technical documentation](docs/technical/index.md).
+- **User Documentation:** [Web app guide](docs/using-camply.md) and [CLI guide](docs/cli.md).
+- **Self-Hosting:** [Deployment options](docs/self-hosting/index.md), [standalone setup](docs/self-hosting/standalone.md), [Docker & Kubernetes](docs/self-hosting/containers.md), [configuration](docs/self-hosting/configuration.md), and [maintenance](docs/self-hosting/maintenance.md).
+- **Contributors:** [Technical & Architectural Documentation](docs/technical/index.md) and [Technical Reference](docs/reference.md).

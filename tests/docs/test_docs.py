@@ -107,7 +107,7 @@ class DocumentationTests(unittest.TestCase):
         wait_idx = next(
             i
             for i, s in enumerate(action_steps)
-            if "artifacts?name=github-pages" in s.get("run", "")
+            if "wait-artifact.mjs" in s.get("with", {}).get("script", "")
         )
         deploy_idx = next(
             i for i, s in enumerate(action_steps) if s.get("id") == "deployment"

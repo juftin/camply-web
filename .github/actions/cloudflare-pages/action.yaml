@@ -23,7 +23,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Start Pages preview comment
+    - name: pages - start preview comment
       if: inputs.publish-preview == 'true'
       continue-on-error: true
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -40,13 +40,13 @@ runs:
           );
           await upsertPagesPreviewComment({ github, context });
 
-    - name: Build and verify Pages bundle
+    - name: pages - build and verify bundle
       uses: ./.github/actions/taskfile
       with:
         task: ${{ inputs.skip-ci == 'true' && 'frontend:build:standalone' || 'frontend:pages:check' }}
         install: frontend
 
-    - name: Publish Cloudflare Pages preview
+    - name: pages - publish preview
       id: pages-preview
       if: inputs.publish-preview == 'true'
       shell: bash
@@ -57,7 +57,7 @@ runs:
         WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/pages-preview.jsonl
       run: task frontend:pages:deploy -- --branch "$PREVIEW_BRANCH"
 
-    - name: Record Pages preview URL
+    - name: pages - record preview url
       id: pages-preview-urls
       if: inputs.publish-preview == 'true'
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -73,7 +73,7 @@ runs:
           );
           await recordPagesPreview({ core, context });
 
-    - name: Update Pages preview comment
+    - name: pages - update preview comment
       if: ${{ !cancelled() && inputs.publish-preview == 'true' }}
       continue-on-error: true
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

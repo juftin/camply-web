@@ -21,6 +21,7 @@ import {
   parseWranglerDeploymentUrl,
   upsertPagesPreviewComment,
 } from "../.github/actions/cloudflare-pages/preview.mjs";
+import { waitForPagesArtifact } from "../.github/actions/github-pages/wait-artifact.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -257,7 +258,7 @@ test("runtime defaults and compatibility checks preserve the Python support poli
       join(root, ".github/actions/setup-backend/action.yaml"),
       "utf8",
     ),
-    /default: "3\.15"/,
+    /python-version-file: \$\{\{ inputs\.python-version == '' && '\.python-version' \|\| '' \}\}/,
   );
   const ci = readFileSync(
     join(root, ".github/workflows/ci-checks.yaml"),
@@ -548,7 +549,7 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
     /task: \$\{\{ inputs\.skip-ci == 'true' && 'frontend:build:standalone' \|\| 'frontend:pages:check' \}\}/,
   );
   const preview = pagesAction.match(
-    /- name: Publish Cloudflare Pages preview\n([\s\S]*?)\n\n/,
+    /- name: pages - publish preview\n([\s\S]*?)\n\n/,
   )?.[1];
   assert.ok(preview);
   assert.match(preview, /if: inputs\.publish-preview == 'true'/);
@@ -597,7 +598,7 @@ test("Pages production deploys the verified static bundle after main CI", () => 
     "utf8",
   );
   const upload = ci.match(
-    /- name: Upload verified Pages build\n([\s\S]*?)\n\n/,
+    /- name: pages - upload verified build\n([\s\S]*?)\n\n/,
   )?.[1];
   const deploy = release.match(/^  cloudflare-pages:\n([\s\S]*?)\n\n/m)?.[1];
   assert.ok(upload);
@@ -627,8 +628,8 @@ test("Pages posts and updates a dedicated sticky deployment comment", async () =
     join(root, ".github/actions/ci-status-comment/action.yaml"),
     "utf8",
   );
-  assert.match(pagesAction, /Start Pages preview comment/);
-  assert.match(pagesAction, /Update Pages preview comment/);
+  assert.match(pagesAction, /pages - start preview comment/);
+  assert.match(pagesAction, /pages - update preview comment/);
   assert.match(
     pagesAction,
     /!cancelled\(\) && inputs\.publish-preview == 'true'/,
@@ -720,6 +721,59 @@ test("Pages posts and updates a dedicated sticky deployment comment", async () =
   assert.equal(updated.length, 1);
   assert.equal(updated[0].comment_id, 99);
   assert.match(updated[0].body, /^<!-- camply-cloudflare-pages -->\n/);
+});
+
+test("GitHub Pages artifact wait polls Octokit and warns on timeout", async () => {
+  const warnings = [];
+  const core = { warning: (msg) => warnings.push(msg) };
+  const context = { repo: { owner: "example", repo: "camply" }, runId: 42 };
+  let calls = 0;
+  const found = await waitForPagesArtifact({
+    github: {
+      rest: {
+        actions: {
+          async listWorkflowRunArtifacts(params) {
+            assert.deepEqual(params, {
+              owner: "example",
+              repo: "camply",
+              run_id: 42,
+              name: "github-pages",
+            });
+            calls += 1;
+            return { data: { artifacts: calls === 2 ? [{ id: 77 }] : [] } };
+          },
+        },
+      },
+    },
+    context,
+    core,
+    env: { ARTIFACT_ID: "77" },
+    attempts: 3,
+    sleep: async () => {},
+  });
+  assert.equal(found, true);
+  assert.equal(calls, 2);
+  assert.deepEqual(warnings, []);
+
+  const timedOut = await waitForPagesArtifact({
+    github: {
+      rest: {
+        actions: {
+          async listWorkflowRunArtifacts() {
+            return { data: { artifacts: [] } };
+          },
+        },
+      },
+    },
+    context,
+    core,
+    env: { ARTIFACT_ID: "88" },
+    attempts: 2,
+    sleep: async () => {},
+  });
+  assert.equal(timedOut, false);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /88/);
 });
 
 async function renderCiStatus(directory, stage, checkRuns) {

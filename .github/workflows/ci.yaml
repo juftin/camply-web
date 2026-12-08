@@ -8,6 +8,9 @@ on:
   workflow_call:
   workflow_dispatch:
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 concurrency:
   group: ci-workflow-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -51,10 +54,10 @@ jobs:
             github.event.pull_request.user.login != 'dependabot[bot]' &&
             vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
-      - name: Checkout repository
+      - name: checkout - repository source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check Pages and publish preview
+      - name: pages - check and publish preview
         uses: ./.github/actions/cloudflare-pages
         with:
           skip-ci: ${{ env.SKIP_CI }}
@@ -63,7 +66,7 @@ jobs:
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
-      - name: Upload verified Pages build
+      - name: pages - upload verified build
         if: >-
           github.event_name == 'push' &&
           github.ref == 'refs/heads/main' &&
@@ -99,7 +102,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Verify all CI jobs succeeded
+      - name: ci - verify all jobs succeeded
         env:
           NEEDS_RESULTS: ${{ toJSON(needs) }}
         run: |

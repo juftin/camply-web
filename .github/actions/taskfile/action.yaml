@@ -42,7 +42,7 @@ runs:
       if: inputs.install != 'frontend'
       uses: ./.github/actions/setup-backend
       with:
-        python-version: ${{ env.UV_PYTHON || '3.15' }}
+        python-version: ${{ env.UV_PYTHON || '' }}
         install-deps: ${{ inputs.install == 'backend' || inputs.install == 'all' }}
 
     - name: frontend - setup toolchain
@@ -70,7 +70,7 @@ runs:
       shell: bash
       run: task frontend:browser:deps
 
-    - name: Register problem matcher
+    - name: diagnostics - register problem matcher
       if: inputs.problem-matcher != ''
       id: matcher
       shell: bash
@@ -78,21 +78,21 @@ runs:
         PROBLEM_MATCHER: ${{ inputs.problem-matcher }}
       run: echo "::add-matcher::$GITHUB_ACTION_PATH/problem-matchers/$PROBLEM_MATCHER.json"
 
-    - name: Run Taskfile target
+    - name: task - run target
       shell: bash
       env:
         TASK_TARGET: ${{ inputs.task }}
         RUFF_OUTPUT_FORMAT: ${{ inputs.annotations-ruff == 'true' && 'github' || 'full' }}
       run: task "$TASK_TARGET"
 
-    - name: Remove problem matcher
+    - name: diagnostics - remove problem matcher
       if: always() && steps.matcher.outcome == 'success'
       shell: bash
       env:
         PROBLEM_MATCHER: ${{ inputs.problem-matcher }}
       run: echo "::remove-matcher owner=$PROBLEM_MATCHER::"
 
-    - name: Upload test reports
+    - name: reports - upload test reports
       if: ${{ !cancelled() && inputs.report-name != '' }}
       continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -101,7 +101,7 @@ runs:
         path: tmp/ci-reports/
         if-no-files-found: ignore
 
-    - name: Report JUnit test results
+    - name: reports - publish junit results
       if: ${{ !cancelled() && inputs.report-name != '' }}
       continue-on-error: true
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
@@ -114,7 +114,7 @@ runs:
         detailed_summary: true
         failed_summary_logs: true
 
-    - name: Report coverage and tests on pull request
+    - name: reports - publish coverage comment
       if: ${{ !cancelled() && inputs.coverage-comment == 'true' }}
       continue-on-error: true
       uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
