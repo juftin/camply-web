@@ -21,7 +21,7 @@
   <a href="https://gitmoji.dev"><img src="https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg" alt="Gitmoji"></a>
 </p>
 
-`camply` watches sold-out campgrounds for cancellations and alerts you when a campsite opens. It checks 26 booking providers, including [Recreation.gov](https://www.recreation.gov), and sends you a link as soon as a spot becomes available.
+**`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. Finding reservations at sold out campgrounds can be tough. That's where camply comes in. It searches thousands of campgrounds across the world via the APIs of booking services like [recreation.gov](https://recreation.gov). It continuously checks for cancellations and availabilities to pop up - once a campsite becomes available, camply sends you a notification to book your spot!
 
 Use it at [camply.rocks](https://camply.rocks), from the command line, or on your own server.
 
