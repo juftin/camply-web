@@ -30,6 +30,8 @@ import {
 } from "./snapshot-navigation";
 import {
   generateHtmlReport,
+  pruneSnapshotFiles,
+  reconcileSnapshotChanges,
   recordSnapshot,
   type SnapshotResult,
 } from "./snapshot-report";
@@ -2787,16 +2789,21 @@ async function preparePage(page: Page, scenario: Scenario): Promise<void> {
  * string
  *     Formatted GitHub markdown report.
  */
-function generateMarkdownReport(results: SnapshotResult[]): string {
-  const total = results.length;
-  const unchanged = results.filter((r) => r.status === "UNCHANGED").length;
-  const modified = results.filter((r) => r.status === "MODIFIED").length;
-  const newCount = results.filter((r) => r.status === "NEW").length;
+function generateMarkdownReport(
+  allResults: SnapshotResult[],
+  changedResults: SnapshotResult[],
+): string {
+  const total = allResults.length;
+  const unchanged = allResults.filter((r) => r.status === "UNCHANGED").length;
+  const modified = allResults.filter((r) => r.status === "MODIFIED").length;
+  const newCount = allResults.filter((r) => r.status === "NEW").length;
+  const renamed = allResults.filter((r) => r.status === "RENAMED").length;
+  const deleted = allResults.filter((r) => r.status === "DELETED").length;
   const timestamp = new Date().toISOString();
 
   let md = `# 📸 UI Snapshot & Visual Feedback Report\n\n`;
   md += `**Generated**: \`${timestamp}\`  \n`;
-  md += `**Total Views**: **${total}** | ✅ Unchanged: **${unchanged}** | ⚠️ Modified: **${modified}** | 🆕 New: **${newCount}**\n\n`;
+  md += `**Total Views**: **${total}** | ✅ Unchanged: **${unchanged}** | ⚠️ Modified: **${modified}** | 🆕 New: **${newCount}** | 🔄 Renamed: **${renamed}** | 🗑️ Deleted: **${deleted}**\n\n`;
 
   md += `---\n\n`;
 
@@ -2812,23 +2819,31 @@ function generateMarkdownReport(results: SnapshotResult[]): string {
   md += `   - If the change is intended, run \`task snapshot:update\` to bless the updated baseline.\n\n`;
 
   md += `---\n\n`;
-  md += `## 📊 Snapshot Results Summary\n\n`;
+  md += `## 📊 Changed Snapshots Summary\n\n`;
+  if (changedResults.length === 0) {
+    md += `All **${total}** snapshots match their baselines.\n`;
+    return md;
+  }
   md += `| Snapshot | Viewport | Theme | Status | Diff % | Baseline Image | Current Image | Visual Diff |\n`;
   md += `| :--- | :---: | :---: | :---: | :---: | :--- | :--- | :--- |\n`;
 
-  for (const r of results) {
+  for (const r of changedResults) {
     const statusIcon =
-      r.status === "UNCHANGED"
-        ? "✅ UNCHANGED"
-        : r.status === "MODIFIED"
-          ? "⚠️ MODIFIED"
-          : "🆕 NEW";
+      r.status === "MODIFIED"
+        ? "⚠️ MODIFIED"
+        : r.status === "NEW"
+          ? "🆕 NEW"
+          : r.status === "RENAMED"
+            ? `🔄 RENAMED (from \`${r.previousName}\`)`
+            : "🗑️ DELETED";
 
     const diffPctStr = r.diffPercentage.toFixed(2) + "%";
     const baseLink = r.baselinePath
       ? `[\`${path.basename(r.baselinePath)}\`](file://${r.baselinePath})`
       : "-";
-    const currLink = `[\`${path.basename(r.currentPath)}\`](file://${r.currentPath})`;
+    const currLink = r.currentPath
+      ? `[\`${path.basename(r.currentPath)}\`](file://${r.currentPath})`
+      : "-";
     const diffLink = r.diffPath
       ? `[\`diff\` (🔍 view)](file://${r.diffPath})`
       : "-";
@@ -2838,7 +2853,7 @@ function generateMarkdownReport(results: SnapshotResult[]): string {
 
   if (modified > 0) {
     md += `\n---\n\n## ⚠️ Modified Visual Snapshots\n\n`;
-    for (const r of results.filter((x) => x.status === "MODIFIED")) {
+    for (const r of changedResults.filter((x) => x.status === "MODIFIED")) {
       md += `### \`${r.name}\` (${r.diffPercentage.toFixed(2)}% pixel mismatch)\n\n`;
       md += `> ${r.description}\n\n`;
       md += `| Baseline | Current | Highlighted Diff |\n`;
@@ -2850,11 +2865,13 @@ function generateMarkdownReport(results: SnapshotResult[]): string {
   return md;
 }
 
-/** Save the Markdown index and HTML gallery pointing to local screenshots. */
-function writeReports(results: SnapshotResult[]): void {
+/** Save the Markdown index and HTML gallery for changed screenshots only. */
+function writeReports(allResults: SnapshotResult[]): void {
+  const changedResults = allResults.filter((r) => r.status !== "UNCHANGED");
+  pruneSnapshotFiles(SNAPSHOTS_DIR, changedResults);
   for (const [file, contents] of [
-    [REPORT_MD_PATH, generateMarkdownReport(results)],
-    [REPORT_HTML_PATH, generateHtmlReport(results)],
+    [REPORT_MD_PATH, generateMarkdownReport(allResults, changedResults)],
+    [REPORT_HTML_PATH, generateHtmlReport(changedResults)],
   ]) {
     fs.writeFileSync(
       file,
@@ -3037,7 +3054,17 @@ async function main(): Promise<void> {
 
     await Promise.all(workerPromises);
 
-    const results = captures.filter((result) => result !== undefined);
+    const rawResults = captures.filter((result) => result !== undefined);
+    const detectDeleted =
+      !filterArg &&
+      !args.includes("--overflow-only") &&
+      !args.includes("--overlay-only");
+    const results = reconcileSnapshotChanges(
+      SNAPSHOTS_DIR,
+      BASELINES_DIR,
+      rawResults,
+      { detectDeleted },
+    );
     if (results.length) writeReports(results);
     if (failures.length) {
       throw new Error(
@@ -3048,9 +3075,27 @@ async function main(): Promise<void> {
 
     const modifiedViews = results.filter((r) => r.status === "MODIFIED");
     const newViews = results.filter((result) => result.status === "NEW");
+    const renamedViews = results.filter(
+      (result) => result.status === "RENAMED",
+    );
+    const deletedViews = results.filter(
+      (result) => result.status === "DELETED",
+    );
     if (isCheck && newViews.length) {
       console.error(
         `Missing baselines: ${newViews.map(({ name }) => name).join(", ")}`,
+      );
+      hasRegressions = true;
+    }
+    if (isCheck && renamedViews.length) {
+      console.error(
+        `Renamed baselines: ${renamedViews.map(({ name, previousName }) => `${previousName} -> ${name}`).join(", ")}`,
+      );
+      hasRegressions = true;
+    }
+    if (isCheck && deletedViews.length) {
+      console.error(
+        `Deleted baselines: ${deletedViews.map(({ name }) => name).join(", ")}`,
       );
       hasRegressions = true;
     }

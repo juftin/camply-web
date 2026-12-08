@@ -4,19 +4,27 @@ import path from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
+export type SnapshotStatus =
+  | "UNCHANGED"
+  | "MODIFIED"
+  | "NEW"
+  | "DELETED"
+  | "RENAMED";
+
 export interface SnapshotResult {
   name: string;
+  previousName?: string | null;
   description: string;
   viewport: string;
   theme: "light" | "dark";
-  status: "UNCHANGED" | "MODIFIED" | "NEW";
+  status: SnapshotStatus;
   diffPixels: number;
   diffPercentage: number;
   baselinePath: string | null;
-  currentPath: string;
+  currentPath: string | null;
   diffPath: string | null;
   beforeImage: string | null;
-  afterImage: string;
+  afterImage: string | null;
   diffImage: string | null;
   width: number;
   height: number;
@@ -44,6 +52,25 @@ function imageUrl(snapshotsDir: string, imagePath: string): string {
     .split(path.sep)
     .map(encodeURIComponent)
     .join("/");
+}
+
+/** Check whether two PNG buffers represent visually matching screenshots. */
+function screenshotsMatch(leftBuffer: Buffer, rightBuffer: Buffer): boolean {
+  if (leftBuffer.equals(rightBuffer)) return true;
+  const left = PNG.sync.read(leftBuffer);
+  const right = PNG.sync.read(rightBuffer);
+  if (left.width !== right.width || left.height !== right.height) return false;
+  const diff = new PNG({ width: left.width, height: left.height });
+  const pixels = pixelmatch(
+    left.data,
+    right.data,
+    diff.data,
+    left.width,
+    left.height,
+    { threshold: 0.1, alpha: 0.5 },
+  );
+  const percentage = (pixels / (left.width * left.height)) * 100;
+  return !(percentage > 0.05 && pixels > 10);
 }
 
 /** Preserve the before image before optionally accepting the current baseline. */
@@ -141,6 +168,114 @@ export function recordSnapshot(
   return result;
 }
 
+/**
+ * Detect deleted baselines and pair matching new/deleted captures as renamed.
+ */
+export function reconcileSnapshotChanges(
+  snapshotsDir: string,
+  baselinesDir: string,
+  results: SnapshotResult[],
+  { detectDeleted = true }: { detectDeleted?: boolean } = {},
+): SnapshotResult[] {
+  if (!detectDeleted || !fs.existsSync(baselinesDir)) return results;
+
+  const capturedNames = new Set(results.map((result) => result.name));
+  const orphanedBaselines = fs
+    .readdirSync(baselinesDir)
+    .filter((file) => file.endsWith(".png"))
+    .map((file) => file.slice(0, -4))
+    .filter((name) => !capturedNames.has(name))
+    .sort();
+
+  if (orphanedBaselines.length === 0) return results;
+
+  fs.mkdirSync(path.join(snapshotsDir, "before"), { recursive: true });
+  const reconciled = results.map((result) => ({ ...result }));
+  const unmatchedNew = reconciled.filter((result) => result.status === "NEW");
+  const deletedResults: SnapshotResult[] = [];
+
+  for (const oldName of orphanedBaselines) {
+    const baselineFile = path.join(baselinesDir, `${oldName}.png`);
+    const baselineBuffer = fs.readFileSync(baselineFile);
+    const beforePath = path.join(snapshotsDir, "before", `${oldName}.png`);
+    fs.writeFileSync(beforePath, baselineBuffer);
+    const baselinePng = PNG.sync.read(baselineBuffer);
+
+    const matchIndex = unmatchedNew.findIndex(
+      (candidate) =>
+        candidate.currentPath !== null &&
+        fs.existsSync(candidate.currentPath) &&
+        screenshotsMatch(
+          baselineBuffer,
+          fs.readFileSync(candidate.currentPath),
+        ),
+    );
+
+    if (matchIndex !== -1) {
+      const [renamed] = unmatchedNew.splice(matchIndex, 1);
+      renamed.status = "RENAMED";
+      renamed.previousName = oldName;
+      renamed.baselinePath = beforePath;
+      renamed.beforeImage = imageUrl(snapshotsDir, beforePath);
+      renamed.beforeWidth = baselinePng.width;
+      renamed.width = Math.max(renamed.afterWidth, baselinePng.width);
+      renamed.height = Math.max(renamed.height, baselinePng.height);
+    } else {
+      deletedResults.push({
+        name: oldName,
+        description: "Baseline snapshot no longer has a matching scenario",
+        viewport: `${baselinePng.width}x${baselinePng.height}`,
+        theme: oldName.endsWith("-dark") ? "dark" : "light",
+        status: "DELETED",
+        diffPixels: 0,
+        diffPercentage: 0,
+        baselinePath: beforePath,
+        currentPath: null,
+        diffPath: null,
+        beforeImage: imageUrl(snapshotsDir, beforePath),
+        afterImage: null,
+        diffImage: null,
+        width: baselinePng.width,
+        height: baselinePng.height,
+        beforeWidth: baselinePng.width,
+        afterWidth: 0,
+      });
+    }
+  }
+
+  return [...reconciled, ...deletedResults];
+}
+
+/**
+ * Remove image files in before/, current/, and diffs/ not referenced by the
+ * given results so artifacts only include changed snapshots.
+ */
+export function pruneSnapshotFiles(
+  snapshotsDir: string,
+  results: SnapshotResult[],
+): void {
+  const keep = new Set<string>();
+  for (const result of results) {
+    for (const filePath of [
+      result.baselinePath,
+      result.currentPath,
+      result.diffPath,
+    ]) {
+      if (filePath) keep.add(path.resolve(filePath));
+    }
+  }
+  for (const subdir of ["before", "current", "diffs"]) {
+    const dir = path.join(snapshotsDir, subdir);
+    if (!fs.existsSync(dir)) continue;
+    for (const entry of fs.readdirSync(dir)) {
+      const fullPath = path.resolve(dir, entry);
+      if (!keep.has(fullPath)) {
+        fs.rmSync(fullPath, { force: true });
+      }
+    }
+  }
+}
+
 /** Generate a local HTML viewer with relative links to the comparison images. */
 export function generateHtmlReport(results: SnapshotResult[]): string {
   const template = fs.readFileSync(
@@ -150,6 +285,7 @@ export function generateHtmlReport(results: SnapshotResult[]): string {
   const comparisons = results.map(
     ({
       name,
+      previousName,
       description,
       viewport,
       theme,
@@ -164,6 +300,7 @@ export function generateHtmlReport(results: SnapshotResult[]): string {
       afterWidth,
     }) => ({
       name,
+      previousName: previousName ?? null,
       description,
       viewport,
       theme,

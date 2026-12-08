@@ -525,6 +525,10 @@ test("required Docker checks share one build and reject unsuccessful build resul
     /name: backend - docker build\n\s+description: [^\n]+\n\s+task: build/,
   );
   assert.match(ci, /buildx: \$\{\{ matrix\.buildx/);
+  assert.match(
+    ci,
+    /- name: snapshots - upload reports and visual diffs\n\s+if: failure\(\)/,
+  );
 });
 
 test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
