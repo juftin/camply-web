@@ -717,6 +717,25 @@ test("CI status renders the current workflow's check suite", (t) => {
   assert.doesNotMatch(comment, /ci - status/);
 });
 
+test("skip-ci replaces the sticky status without rendering the full checks table", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const status = ci.match(/^  status-start:\n([\s\S]*?)^  status-final:/m)?.[1];
+  assert.ok(status);
+  assert.match(
+    status,
+    /if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.head\.repo\.fork\n/,
+  );
+  assert.match(
+    status,
+    /- name: Post skipped CI status\n\s+if: env\.SKIP_CI == 'true'[\s\S]*?message-id: camply-ci-status/,
+  );
+  assert.match(
+    status,
+    /- name: Update CI status comment\n\s+if: env\.SKIP_CI != 'true'/,
+  );
+  assert.match(status, /Full CI checks skipped.*`skip-ci` label/);
+});
+
 test("distributed Compose retains services, persistent storage, and API relationships", () => {
   const rendered = spawnSync(
     "docker",
