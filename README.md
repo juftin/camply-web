@@ -35,13 +35,29 @@ Use it at [camply.rocks](https://camply.rocks), from the command line, or on you
 
   ```bash
   uv tool install git+https://github.com/juftin/camply-web
+  ```
 
-  # Find recreation areas and campgrounds
+  Search recreation areas:
+
+  ```bash
   camply recreation-areas --search "Glacier National Park"
-  camply campgrounds --search "Fire Lookout Towers" --state CA
-  camply --provider ReserveCalifornia campgrounds --search redwood
+  ```
 
-  # Watch Glacier National Park continuously for a 3-night stay
+  Search campgrounds:
+
+  ```bash
+  camply campgrounds --search "Fire Lookout Towers" --state CA
+  ```
+
+  Search another provider, such as ReserveCalifornia:
+
+  ```bash
+  camply --provider ReserveCalifornia campgrounds --search redwood
+  ```
+
+  Watch Glacier National Park continuously for a 3-night stay:
+
+  ```bash
   camply campsites \
     --rec-area 2725 \
     --start-date 2027-07-10 \
