@@ -713,11 +713,13 @@ test("CI status renders the current workflow's check suite", (t) => {
   assert.equal(result.status, 0, result.stderr);
   const comment = readFileSync(join(directory, "ci-status-comment.md"), "utf8");
   assert.match(comment, /1 failed, 1 passed/);
+  assert.ok(comment.includes("| Job | Status | Duration |"));
   assert.ok(comment.includes(`[frontend - test](${log}) | ✅ success | 1m 2s`));
+  assert.ok(comment.includes(`[backend - test](${log}) | ❌ failure | 1m 2s`));
   assert.doesNotMatch(comment, /ci - status/);
 });
 
-test("skip-ci renders the configured job names in the sticky status comment", (t) => {
+test("skip-ci renders skipped jobs in the CI status table", (t) => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const status = ci.match(/^  status-start:\n([\s\S]*?)^  status-final:/m)?.[1];
   assert.ok(status);
@@ -783,11 +785,12 @@ test("skip-ci renders the configured job names in the sticky status comment", (t
   assert.equal(result.status, 0, result.stderr);
   const comment = readFileSync(join(directory, "ci-status-comment.md"), "utf8");
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 3 skipped jobs<\/summary>/);
-  assert.deepEqual(comment.match(/^- .+$/gm), [
-    "- backend - test - 3.15",
-    "- backend - lint",
-    "- smoke check",
+  assert.match(comment, /<summary>Show 3 jobs<\/summary>/);
+  assert.ok(comment.includes("| Job | Status | Duration |"));
+  assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
+    "| backend - lint | ⏭️ skipped | — |",
+    "| backend - test - 3.15 | ⏭️ skipped | — |",
+    "| smoke check | ⏭️ skipped | — |",
   ]);
   assert.ok(comment.includes(`[Workflow run #12](${run})`));
 });

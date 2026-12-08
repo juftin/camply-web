@@ -22,33 +22,20 @@ runs:
       run: |
         set -euo pipefail
         if [[ "$STAGE" == skipped ]]; then
-          yq -o=json '.' .github/workflows/ci-checks.yaml \
-            | jq -r \
-                --arg sha "${COMMIT_SHA:0:7}" \
-                --arg run_url "$RUN_URL" \
-                --arg run_num "$RUN_NUMBER" '
-                [.jobs | to_entries[]
-                  | select(.key | startswith("status-") | not)
-                  | if .value.strategy.matrix.include then .value.strategy.matrix.include[].name
-                    else (.value.name // .key)
-                    end] as $jobs
-                | [
-                    "### CI Status",
-                    "",
-                    "Full CI checks skipped because this pull request has the `skip-ci` label.",
-                    "",
-                    "<details>",
-                    "<summary>Show \($jobs | length) skipped jobs</summary>",
-                    ""
-                  ]
-                  + ($jobs | map("- \(.)"))
-                  + ["", "</details>", "", "_Commit `\($sha)` · [Workflow run #\($run_num)](\($run_url))_"]
-                | join("\n")
-              ' > "$RUNNER_TEMP/ci-status-comment.md"
-          exit 0
+          check_runs=$(yq -o=json '.' .github/workflows/ci-checks.yaml | jq '
+            { check_runs: [
+                .jobs | to_entries[]
+                | select(.key | startswith("status-") | not)
+                | if .value.strategy.matrix.include then .value.strategy.matrix.include[].name
+                  else (.value.name // .key)
+                  end
+                | {name: ., status: "completed", conclusion: "skipped"}
+              ]
+            }')
+        else
+          check_suite_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .check_suite_id)
+          check_runs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/check-suites/${check_suite_id}/check-runs?per_page=100")
         fi
-        check_suite_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .check_suite_id)
-        check_runs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/check-suites/${check_suite_id}/check-runs?per_page=100")
         printf '%s\n' "$check_runs" \
           | jq -rs \
               --arg stage "$STAGE" \
@@ -64,7 +51,10 @@ runs:
               | ($jobs | map(select(.conclusion == "cancelled")) | length) as $cancelled
               | ($jobs | map(select(.conclusion == "skipped")) | length) as $skipped
               | ($jobs | map(select(.status != "completed")) | length) as $pending
-              | def icon:
+              | def job_label:
+                  (.details_url // .html_url) as $url
+                  | if $url then "[\(.name)](\($url))" else .name end;
+                def icon:
                   if .conclusion == "success" then "✅"
                   elif (.conclusion == "failure" or .conclusion == "timed_out") then "❌"
                   elif .conclusion == "cancelled" then "🚫"
@@ -86,7 +76,9 @@ runs:
                       end
                   else "—"
                   end;
-                (if $stage == "complete" then
+                (if $stage == "skipped" then
+                  "### ⏭️ CI Status — \($skipped) skipped\n\nFull CI checks skipped because this pull request has the `skip-ci` label."
+                elif $stage == "complete" then
                   if $failed > 0 then "### ❌ CI Status — \($failed) failed, \($passed) passed"
                   elif $cancelled > 0 then "### 🚫 CI Status — Cancelled (\($passed) passed)"
                   else "### ✅ CI Status — All \($passed) checks passed"
@@ -105,7 +97,7 @@ runs:
                   "| Job | Status | Duration |",
                   "| :--- | :--- | ---: |"
                 ]
-                + ($jobs | map("| [\(.name)](\(.details_url // .html_url)) | \(icon) \(status_label) | \(fmt_dur) |"))
+                + ($jobs | map("| \(job_label) | \(icon) \(status_label) | \(fmt_dur) |"))
                 + [
                   "",
                   "</details>",
