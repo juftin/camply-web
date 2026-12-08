@@ -27,7 +27,7 @@ jobs:
     uses: ./.github/workflows/ci-checks.yaml
 
   pages:
-    name: frontend - pages integration
+    name: cloudflare pages
     if: >-
       github.event_name != 'pull_request' ||
       !contains(github.event.pull_request.labels.*.name, 'skip-ci') ||
@@ -161,25 +161,27 @@ jobs:
 
   status-final:
     name: ci - status (final)
-    needs: [checks, pages]
-    if: >-
-      always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork &&
-      !contains(github.event.pull_request.labels.*.name, 'skip-ci')
+    needs: [checks, pages, status-start]
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     continue-on-error: true
     concurrency:
       group: ci-status-comment-${{ github.event.pull_request.number }}
       cancel-in-progress: false
+    env:
+      SKIP_CI: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
     steps:
       - name: Checkout status action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/actions/ci-status-comment
+          sparse-checkout: |
+            .github/actions/ci-status-comment
+            .github/workflows
       - name: Update CI status comment
         uses: ./.github/actions/ci-status-comment
         with:
-          stage: complete
+          stage: ${{ env.SKIP_CI == 'true' && 'skipped' || 'complete' }}
 
   verification:
     name: verification

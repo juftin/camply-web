@@ -516,7 +516,7 @@ test("required Docker checks share one build and reject unsuccessful build resul
 
 test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.match(ci, /pages:\n    name: frontend - pages integration/);
+  assert.match(ci, /pages:\n    name: cloudflare pages/);
   assert.match(
     ci,
     /- name: Check Pages integration[\s\S]*?task: frontend:pages:check/,
@@ -719,7 +719,7 @@ test("CI status renders the current workflow's check suite", (t) => {
   assert.doesNotMatch(comment, /ci - status/);
 });
 
-test("skip-ci renders skipped jobs in the CI status table", (t) => {
+test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", (t) => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const status = ci.match(/^  status-start:\n([\s\S]*?)^  status-final:/m)?.[1];
   assert.ok(status);
@@ -734,6 +734,13 @@ test("skip-ci renders skipped jobs in the CI status table", (t) => {
   assert.match(
     status,
     /stage: \$\{\{ env\.SKIP_CI == 'true' && 'skipped' \|\| 'running' \}\}/,
+  );
+  const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
+  assert.ok(final);
+  assert.match(final, /needs: \[checks, pages, status-start\]/);
+  assert.match(
+    final,
+    /stage: \$\{\{ env\.SKIP_CI == 'true' && 'skipped' \|\| 'complete' \}\}/,
   );
 
   if (
@@ -770,13 +777,36 @@ test("skip-ci renders skipped jobs in the CI status table", (t) => {
 `,
   );
   const run = "https://github.com/example/camply/actions/runs/42";
-  const result = spawnSync("bash", ["-c", `gh() { return 1; }\n${render}`], {
+  const pagesLog = `${run}/job/7`;
+  const mock = `gh() {
+    case "$*" in
+      'api repos/example/camply/actions/runs/42 --jq .check_suite_id') printf '101\\n' ;;
+      'api --paginate repos/example/camply/check-suites/101/check-runs?per_page=100') cat ;;
+      *) return 1 ;;
+    esac
+  }`;
+  const result = spawnSync("bash", ["-c", `${mock}\n${render}`], {
     cwd: directory,
     encoding: "utf8",
+    input: JSON.stringify({
+      check_runs: [
+        {
+          name: "cloudflare pages",
+          details_url: pagesLog,
+          status: "completed",
+          conclusion: "success",
+          started_at: "2026-01-01T00:00:00Z",
+          completed_at: "2026-01-01T00:01:02Z",
+        },
+        { name: "full ci checks", status: "completed", conclusion: "skipped" },
+      ],
+    }),
     env: {
       PATH: process.env.PATH,
       STAGE: "skipped",
       COMMIT_SHA: "0123456789abcdef",
+      GITHUB_REPOSITORY: "example/camply",
+      GITHUB_RUN_ID: "42",
       RUN_URL: run,
       RUN_NUMBER: "12",
       RUNNER_TEMP: directory,
@@ -785,13 +815,18 @@ test("skip-ci renders skipped jobs in the CI status table", (t) => {
   assert.equal(result.status, 0, result.stderr);
   const comment = readFileSync(join(directory, "ci-status-comment.md"), "utf8");
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 3 jobs<\/summary>/);
+  assert.match(comment, /<summary>Show 4 jobs<\/summary>/);
   assert.ok(comment.includes("| Job | Status | Duration |"));
   assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
     "| backend - lint | ⏭️ skipped | — |",
     "| backend - test - 3.15 | ⏭️ skipped | — |",
     "| smoke check | ⏭️ skipped | — |",
   ]);
+  assert.ok(
+    comment.includes(
+      `| [cloudflare pages](${pagesLog}) | ✅ success | 1m 2s |`,
+    ),
+  );
   assert.ok(comment.includes(`[Workflow run #12](${run})`));
 });
 

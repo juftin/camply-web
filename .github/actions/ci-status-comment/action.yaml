@@ -21,30 +21,33 @@ runs:
         RUN_NUMBER: ${{ github.run_number }}
       run: |
         set -euo pipefail
+        check_suite_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .check_suite_id)
+        check_runs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/check-suites/${check_suite_id}/check-runs?per_page=100")
+        skipped_checks='[]'
         if [[ "$STAGE" == skipped ]]; then
-          check_runs=$(yq -o=json '.' .github/workflows/ci-checks.yaml | jq '
-            { check_runs: [
+          skipped_checks=$(yq -o=json '.' .github/workflows/ci-checks.yaml | jq '
+              [
                 .jobs | to_entries[]
                 | select(.key | startswith("status-") | not)
                 | if .value.strategy.matrix.include then .value.strategy.matrix.include[].name
                   else (.value.name // .key)
                   end
                 | {name: ., status: "completed", conclusion: "skipped"}
-              ]
-            }')
-        else
-          check_suite_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .check_suite_id)
-          check_runs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/check-suites/${check_suite_id}/check-runs?per_page=100")
+              ]')
         fi
         printf '%s\n' "$check_runs" \
           | jq -rs \
               --arg stage "$STAGE" \
               --arg sha "${COMMIT_SHA:0:7}" \
               --arg run_url "$RUN_URL" \
-              --arg run_num "$RUN_NUMBER" '
+              --arg run_num "$RUN_NUMBER" \
+              --argjson skipped_checks "$skipped_checks" '
               [.[].check_runs[]
                 | .name |= (split(" / ") | last)
-                | select((.name | startswith("ci - status") | not) and .name != "verification")]
+                | select(if $stage == "skipped" then .name == "cloudflare pages"
+                         else (.name | startswith("ci - status") | not) and .name != "verification"
+                         end)]
+              + $skipped_checks
               | sort_by(.name) as $jobs
               | ($jobs | map(select(.conclusion == "success")) | length) as $passed
               | ($jobs | map(select(.conclusion == "failure" or .conclusion == "timed_out")) | length) as $failed
