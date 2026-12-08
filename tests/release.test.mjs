@@ -518,7 +518,10 @@ test("required Docker checks share one build and reject unsuccessful build resul
     join(root, ".github/workflows/ci-checks.yaml"),
     "utf8",
   );
-  assert.match(ci, /name: backend - docker build\n\s+task: build/);
+  assert.match(
+    ci,
+    /name: backend - docker build\n\s+description: [^\n]+\n\s+task: build/,
+  );
   assert.match(ci, /buildx: \$\{\{ matrix\.buildx/);
 });
 
