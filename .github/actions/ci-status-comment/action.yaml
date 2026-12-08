@@ -12,103 +12,18 @@ runs:
   using: composite
   steps:
     - name: Render CI status table
-      shell: bash
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       env:
-        GH_TOKEN: ${{ github.token }}
+        ACTION_PATH: ${{ github.action_path }}
         STAGE: ${{ inputs.stage }}
-        COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        RUN_NUMBER: ${{ github.run_number }}
-      run: |
-        set -euo pipefail
-        check_suite_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .check_suite_id)
-        check_runs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/check-suites/${check_suite_id}/check-runs?per_page=100")
-        skipped_checks='[]'
-        if [[ "$STAGE" == skipped ]]; then
-          skipped_checks=$(yq -o=json '.' .github/workflows/ci-checks.yaml | jq '
-              [
-                .jobs | to_entries[]
-                | select(.key | startswith("status-") | not)
-                | if .value.strategy.matrix.include then .value.strategy.matrix.include[].name
-                  else (.value.name // .key)
-                  end
-                | {name: ., status: "completed", conclusion: "skipped"}
-              ]')
-        fi
-        printf '%s\n' "$check_runs" \
-          | jq -rs \
-              --arg stage "$STAGE" \
-              --arg sha "${COMMIT_SHA:0:7}" \
-              --arg run_url "$RUN_URL" \
-              --arg run_num "$RUN_NUMBER" \
-              --argjson skipped_checks "$skipped_checks" '
-              [.[].check_runs[]
-                | .name |= (split(" / ") | last)
-                | select(if $stage == "skipped" then .name == "cloudflare pages"
-                         else (.name | startswith("ci - status") | not) and .name != "verification"
-                         end)]
-              + $skipped_checks
-              | sort_by(.name) as $jobs
-              | ($jobs | map(select(.conclusion == "success")) | length) as $passed
-              | ($jobs | map(select(.conclusion == "failure" or .conclusion == "timed_out")) | length) as $failed
-              | ($jobs | map(select(.conclusion == "cancelled")) | length) as $cancelled
-              | ($jobs | map(select(.conclusion == "skipped")) | length) as $skipped
-              | ($jobs | map(select(.status != "completed")) | length) as $pending
-              | def job_label:
-                  (.details_url // .html_url) as $url
-                  | if $url then "[\(.name)](\($url))" else .name end;
-                def icon:
-                  if .conclusion == "success" then "✅"
-                  elif (.conclusion == "failure" or .conclusion == "timed_out") then "❌"
-                  elif .conclusion == "cancelled" then "🚫"
-                  elif .conclusion == "skipped" then "⏭️"
-                  elif .status == "in_progress" then "⏳"
-                  else "🕒"
-                  end;
-                def status_label:
-                  if .conclusion != null then .conclusion
-                  elif .status == "in_progress" then "in progress"
-                  else (.status // "queued")
-                  end;
-                def fmt_dur:
-                  if (.started_at != null and .completed_at != null) then
-                    ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) as $s
-                    | if $s < 0 then "—"
-                      elif $s >= 60 then "\(($s / 60) | floor)m \($s % 60)s"
-                      else "\($s)s"
-                      end
-                  else "—"
-                  end;
-                (if $stage == "skipped" then
-                  "### ⏭️ CI Status — \($skipped) skipped\n\nFull CI checks skipped because this pull request has the `skip-ci` label."
-                elif $stage == "complete" then
-                  if $failed > 0 then "### ❌ CI Status — \($failed) failed, \($passed) passed"
-                  elif $cancelled > 0 then "### 🚫 CI Status — Cancelled (\($passed) passed)"
-                  else "### ✅ CI Status — All \($passed) checks passed"
-                  end
-                else
-                  "### ⏳ CI Status — In progress (\($passed) passed"
-                  + (if $failed > 0 then ", \($failed) failed" else "" end)
-                  + ", \($pending) running/queued)"
-                end) as $heading
-              | [
-                  $heading,
-                  "",
-                  "<details>",
-                  "<summary>Show \($jobs | length) jobs</summary>",
-                  "",
-                  "| Job | Status | Duration |",
-                  "| :--- | :--- | ---: |"
-                ]
-                + ($jobs | map("| \(job_label) | \(icon) \(status_label) | \(fmt_dur) |"))
-                + [
-                  "",
-                  "</details>",
-                  "",
-                  "_Commit `\($sha)` · [Workflow run #\($run_num)](\($run_url))_"
-                ]
-              | join("\n")
-            ' > "$RUNNER_TEMP/ci-status-comment.md"
+      with:
+        script: |
+          const { join } = await import("node:path");
+          const { pathToFileURL } = await import("node:url");
+          const { renderCiStatusComment } = await import(
+            pathToFileURL(join(process.env.ACTION_PATH, "render.mjs")).href
+          );
+          await renderCiStatusComment({ github, context });
 
     - name: Update CI status comment
       uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
