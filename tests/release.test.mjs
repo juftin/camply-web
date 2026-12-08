@@ -253,13 +253,15 @@ test("runtime defaults and compatibility checks preserve the Python support poli
     readFileSync(join(root, "Dockerfile"), "utf8"),
     /ARG PYTHON_VERSION=3\.15/,
   );
-  assert.match(
-    readFileSync(
-      join(root, ".github/actions/setup-backend/action.yaml"),
-      "utf8",
-    ),
-    /python-version-file: \$\{\{ inputs\.python-version == '' && '\.python-version' \|\| '' \}\}/,
+  const setupBackend = readFileSync(
+    join(root, ".github/actions/setup-backend/action.yaml"),
+    "utf8",
   );
+  assert.match(
+    setupBackend,
+    /python-version: \$\{\{ inputs\.python-version \}\}/,
+  );
+  assert.doesNotMatch(setupBackend, /python-version-file:/);
   const ci = readFileSync(
     join(root, ".github/workflows/ci-checks.yaml"),
     "utf8",

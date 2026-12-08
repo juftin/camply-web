@@ -32,7 +32,6 @@ runs:
         enable-cache: ${{ inputs.install-deps == 'true' }}
         cache-suffix: ${{ runner.os }}-${{ inputs.python-version || 'default' }}
         python-version: ${{ inputs.python-version }}
-        python-version-file: ${{ inputs.python-version == '' && '.python-version' || '' }}
 
     - name: backend - install dependencies
       if: inputs.install-deps == 'true'
