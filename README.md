@@ -14,9 +14,10 @@
   <a href="https://github.com/juftin/camply-web/pkgs/container/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=docker&logo=docker" alt="Container Version"></a>
   <a href="https://github.com/juftin/camply-web/blob/main/LICENSE"><img src="https://img.shields.io/github/license/juftin/camply-web?color=blue&label=License" alt="GitHub License"></a>
   <a href="https://github.com/juftin/camply-web/actions/workflows/ci.yaml?query=branch%3Amain"><img src="https://github.com/juftin/camply-web/actions/workflows/ci.yaml/badge.svg?branch=main" alt="Testing Status"></a>
-  <a href="https://github.com/go-task/task"><img src="https://img.shields.io/badge/task---?message=task&logo=task&color=teal&labelColor=grey" alt="task"></a>
   <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
+  <a href="https://github.com/pnpm/pnpm"><img src="https://img.shields.io/badge/pnpm---?message=pnpm&logo=pnpm&color=%23F69220&labelColor=grey" alt="pnpm"></a>
   <a href="https://github.com/vitejs/vite"><img src="https://img.shields.io/badge/vite---?message=vite&logo=vite&color=%23646CFF&labelColor=grey" alt="Vite"></a>
+  <a href="https://github.com/go-task/task"><img src="https://img.shields.io/badge/task---?message=task&logo=task&color=teal&labelColor=grey" alt="task"></a>
   <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-lightgreen?logo=pre-commit" alt="pre-commit"></a>
   <a href="https://github.com/semantic-release/semantic-release"><img src="https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg" alt="semantic-release"></a>
   <a href="https://gitmoji.dev"><img src="https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg" alt="Gitmoji"></a>
