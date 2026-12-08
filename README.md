@@ -13,7 +13,7 @@
   <a href="https://github.com/facebook/react"><img src="https://img.shields.io/badge/react-%2320232A.svg?label=frontend&logo=javascript" alt="React"></a>
   <a href="https://github.com/juftin/camply-web/pkgs/container/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=docker&logo=docker" alt="Container Version"></a>
   <a href="https://github.com/juftin/camply-web/blob/main/LICENSE"><img src="https://img.shields.io/github/license/juftin/camply-web?color=blue&label=License" alt="GitHub License"></a>
-  <a href="https://github.com/juftin/camply-web/actions/workflows/release.yaml?query=branch%3Amain"><img src="https://github.com/juftin/camply-web/actions/workflows/release.yaml/badge.svg?branch=main" alt="Testing Status"></a>
+  <a href="https://github.com/juftin/camply-web/actions/workflows/release.yaml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/juftin/camply-web/release.yaml?branch=main&label=CI" alt="Testing Status"></a>
   <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
   <a href="https://github.com/pnpm/pnpm"><img src="https://img.shields.io/badge/pnpm---?message=pnpm&logo=pnpm&color=%23F69220&labelColor=grey" alt="pnpm"></a>
   <a href="https://github.com/vitejs/vite"><img src="https://img.shields.io/badge/vite---?message=vite&logo=vite&color=%23646CFF&labelColor=grey" alt="Vite"></a>
