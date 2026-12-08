@@ -122,6 +122,7 @@ runs:
         title: ${{ inputs.coverage-title && format('{0} Coverage Report', inputs.coverage-title) || 'Coverage Report' }}
         badge-title: ${{ inputs.coverage-title && format('{0} Coverage', inputs.coverage-title) || 'Coverage' }}
         junitxml-title: ${{ inputs.coverage-title && format('{0} Tests', inputs.coverage-title) || '' }}
+        unique-id-for-comment: ${{ inputs.coverage-title || github.job }}
         coverage-path-prefix: ${{ inputs.coverage-path-prefix }}
         report-only-changed-files: "true"
         pytest-xml-coverage-path: tmp/ci-reports/coverage/coverage.xml

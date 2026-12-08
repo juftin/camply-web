@@ -531,6 +531,25 @@ test("required Docker checks share one build and reject unsuccessful build resul
   );
 });
 
+test("matrix coverage comments use distinct sticky comment IDs", () => {
+  const ci = readFileSync(
+    join(root, ".github/workflows/ci-checks.yaml"),
+    "utf8",
+  );
+  const taskfileAction = readFileSync(
+    join(root, ".github/actions/taskfile/action.yaml"),
+    "utf8",
+  );
+  const titles = [...ci.matchAll(/coverage_title:\s*(\S+)/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(titles, ["Backend", "Frontend"]);
+  assert.match(
+    taskfileAction,
+    /unique-id-for-comment:\s*\$\{\{\s*inputs\.coverage-title\s*\|\|\s*github\.job\s*\}\}/,
+  );
+});
+
 test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const pagesAction = readFileSync(
