@@ -37,19 +37,15 @@ Use it at [camply.rocks](https://camply.rocks), from the command line, or on you
   uv tool install git+https://github.com/juftin/camply-web
   ```
 
-  Search recreation areas:
+  Search for campgrounds:
 
   ```bash
   camply recreation-areas --search "Glacier National Park"
   ```
 
-  Search campgrounds:
-
   ```bash
   camply campgrounds --search "Fire Lookout Towers" --state CA
   ```
-
-  Search another provider, such as ReserveCalifornia:
 
   ```bash
   camply --provider ReserveCalifornia campgrounds --search redwood
