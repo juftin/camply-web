@@ -43,6 +43,7 @@ const savedScan: ScanResponse = {
   min_stay_length: 2,
   preferred_types: ["RV", "CUSTOM TYPE"],
   require_electric: true,
+  status: "paused",
   is_active: false,
   last_checked_at: null,
   found_count: 0,

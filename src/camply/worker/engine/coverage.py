@@ -222,6 +222,9 @@ async def register_attempt(
     return attempt
 
 
+EXPIRED_TARGET_ERROR = "expired_target"
+
+
 async def record_attempt(
     session: AsyncSession,
     target: UniqueTarget,
@@ -235,6 +238,8 @@ async def record_attempt(
     if target.attempt_id != attempt:
         return
     target.attempt_finished_at, target.attempt_error_category = now, error
+    if error == EXPIRED_TARGET_ERROR:
+        return
     links = (
         await session.scalars(
             select(ScanTarget).where(

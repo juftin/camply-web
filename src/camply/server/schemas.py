@@ -8,8 +8,15 @@ import datetime
 import uuid
 from typing import Annotated, Literal, Optional
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+from camply.db.eligibility import ScanStatus
 from camply.db.notification_config import (
     NotificationProviderName,
     validate_ntfy_url,
@@ -477,6 +484,7 @@ class ScanResponse(BaseModel):
     recreation_area_name: str = ""
     start_date: datetime.date
     end_date: datetime.date
+    status: ScanStatus
     is_active: bool
     min_stay_length: int
     preferred_types: list[str] = Field(default_factory=list)

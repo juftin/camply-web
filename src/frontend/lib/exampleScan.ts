@@ -17,6 +17,7 @@ export const exampleScan: ScanDetailResponse = {
   recreation_area_name: "Glacier National Park",
   start_date: "2027-08-13",
   end_date: "2027-08-20",
+  status: "active",
   is_active: true,
   min_stay_length: 2,
   preferred_types: [],

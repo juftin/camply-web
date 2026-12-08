@@ -33,6 +33,7 @@ from camply.db.coverage import (
     reconcile_coverage,
     scan_load_options,
 )
+from camply.db.eligibility import scan_lifecycle_status
 from camply.db.models import (
     Campground as CampgroundDB,
 )
@@ -90,7 +91,7 @@ async def _lookup_campground(
     return result.unique().scalar_one_or_none()
 
 
-def _members(scan: UserScanDB) -> list[ScanCampgroundItem]:
+def _members(scan: UserScanDB, *, expired: bool) -> list[ScanCampgroundItem]:
     """Describe live coverage and retain unavailable fixed selections."""
     targets = live_targets(scan)
     links = {link.target_id: link for link in scan.coverage}
@@ -98,6 +99,9 @@ def _members(scan: UserScanDB) -> list[ScanCampgroundItem]:
     for target in targets:
         cg = target.campground
         link = links.get(target.id)
+        outcome = link.outcome if link else "pending"
+        if expired and outcome in {"pending", "retrying"}:
+            outcome = "unchecked"
         rows.append(
             ScanCampgroundItem(
                 provider_id=target.provider_id,
@@ -105,7 +109,7 @@ def _members(scan: UserScanDB) -> list[ScanCampgroundItem]:
                 campground_name=cg.name if cg else scan.destination_name,
                 eligible=True,
                 target_id=target.id,
-                outcome=link.outcome if link else "pending",
+                outcome=outcome,
                 last_checked_at=target.last_checked_at,
                 attempt_started_at=target.attempt_started_at,
                 error_category=target.attempt_error_category,
@@ -130,14 +134,18 @@ async def _scan_to_response(scan: UserScanDB, **unused: object) -> ScanResponse:
     """Represent one saved definition with qualified, truthful coverage counts."""
     targets = live_targets(scan)
     matches = matching_scan_results(scan)
-    rows = _members(scan)
+    lifecycle = scan_lifecycle_status(scan.end_date, is_active=scan.is_active)
+    expired = lifecycle == "expired"
+    rows = _members(scan, expired=expired)
     area = scan.destination_type == "recreation_area"
     cg = scan.target.campground if scan.target else None
     success = sum(row.eligible and row.outcome == "success" for row in rows)
     failed = sum(row.eligible and row.outcome == "failed" for row in rows)
-    pending = len(targets) - success - failed
+    pending = 0 if expired else len(targets) - success - failed
     coverage_status = (
-        "no_eligible_campgrounds"
+        "expired"
+        if expired
+        else "no_eligible_campgrounds"
         if not targets
         else "partial"
         if failed or (success and pending)
@@ -189,6 +197,7 @@ async def _scan_to_response(scan: UserScanDB, **unused: object) -> ScanResponse:
         row_version=scan.row_version,
         start_date=scan.start_date,
         end_date=scan.end_date,
+        status=lifecycle,
         is_active=scan.is_active,
         min_stay_length=scan.min_stay_length,
         preferred_types=scan.preferred_types or [],
@@ -472,7 +481,7 @@ async def list_scans(
                 select(UserScanDB)
                 .options(*scan_load_options())
                 .where(*predicate)
-                .order_by(UserScanDB.created_at.desc())
+                .order_by(UserScanDB.created_at.desc(), UserScanDB.id.desc())
                 .limit(limit)
                 .offset(offset)
             )
@@ -579,7 +588,9 @@ async def get_scan(
     )
     response = await _scan_to_response(scan)
     return ScanDetailResponse(
-        **response.model_dump(), results=items, campgrounds=_members(scan)
+        **response.model_dump(),
+        results=items,
+        campgrounds=_members(scan, expired=response.status == "expired"),
     )
 
 

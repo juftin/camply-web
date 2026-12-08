@@ -1279,6 +1279,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -1423,6 +1428,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -2475,6 +2485,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -2619,6 +2634,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */

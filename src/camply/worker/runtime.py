@@ -172,7 +172,6 @@ class LocalRunner:
                     cooldown=self.cooldown,
                     heartbeat=self.heartbeat,
                     limit=100,
-                    today=now.date(),
                     invite_only=self.invite_only,
                     exclude=self.in_flight
                     | {

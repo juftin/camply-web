@@ -35,6 +35,7 @@ const scan: ScanDetailResponse = {
   recreation_area_name: "Synthetic Park",
   start_date: "2027-07-01",
   end_date: "2027-07-10",
+  status: "active",
   is_active: true,
   min_stay_length: 2,
   preferred_types: [],
@@ -116,6 +117,18 @@ describe("ScanDetail & Found campsites", () => {
   beforeEach(() => {
     vi.mocked(getScan).mockResolvedValue(scan);
     vi.mocked(getCampground).mockResolvedValue(campground);
+  });
+
+  it("shows expired status and stops promising new openings", async () => {
+    vi.mocked(getScan).mockResolvedValue({
+      ...scan,
+      status: "expired",
+      results: [],
+    });
+    open();
+    expect(await screen.findByText("Expired")).toBeInTheDocument();
+    expect(screen.queryByText("Monitoring")).not.toBeInTheDocument();
+    expect(screen.getByText("No upcoming dates")).toBeInTheDocument();
   });
 
   it("renders a single cohesive header without a duplicate Scan overview card", async () => {
@@ -313,7 +326,11 @@ describe("ScanDetail & Found campsites", () => {
     ).toBeInTheDocument();
     firstView.unmount();
 
-    vi.mocked(getScan).mockResolvedValue({ ...scan, is_active: false });
+    vi.mocked(getScan).mockResolvedValue({
+      ...scan,
+      status: "paused",
+      is_active: false,
+    });
     const pausedView = open();
     expect(
       await screen.findByText(/availability is not being refreshed/),
@@ -324,6 +341,7 @@ describe("ScanDetail & Found campsites", () => {
       ...scan,
       results: [],
       found_count: 0,
+      status: "paused",
       is_active: false,
     });
     const pausedEmptyView = open();

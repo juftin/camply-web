@@ -189,6 +189,7 @@ export interface ScanResultItem {
 }
 
 export interface ScanResponse {
+  readonly status: components["schemas"]["ScanResponse"]["status"];
   destination_type?: "campground" | "recreation_area";
   destination_name?: string;
   recreation_area_id?: string | null;

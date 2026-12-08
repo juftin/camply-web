@@ -256,7 +256,7 @@ export const FoundCampsites = ({
             </p>
           </div>
 
-          {!scan.is_active && allSites.length > 0 && (
+          {scan.status === "paused" && allSites.length > 0 && (
             <p className="rounded-md border border-amber-500/30 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
               This scan is paused; availability is not being refreshed.
             </p>
@@ -354,18 +354,22 @@ export const FoundCampsites = ({
                 className="mx-auto mb-3 h-8 w-8 text-muted-foreground"
               />
               <p className="font-medium">
-                {!scan.last_checked_at
-                  ? "Waiting for the first check"
-                  : isPartialAreaEmpty
-                    ? "No matching campsites in checked campgrounds yet"
-                    : "No matching campsites right now"}
+                {scan.status === "expired"
+                  ? "No upcoming dates"
+                  : !scan.last_checked_at
+                    ? "Waiting for the first check"
+                    : isPartialAreaEmpty
+                      ? "No matching campsites in checked campgrounds yet"
+                      : "No matching campsites right now"}
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
-                {!scan.is_active
-                  ? "This scan is paused. Resume it from your dashboard to check for new openings."
-                  : isPartialAreaEmpty && scan.last_checked_at
-                    ? "Some campgrounds in this area are still pending or failed; Camply will notify you when openings match."
-                    : "Camply will notify you when new openings match your scan."}
+                {scan.status === "expired"
+                  ? "Edit the scan dates to check for new openings."
+                  : scan.status === "paused"
+                    ? "This scan is paused. Resume it from your dashboard to check for new openings."
+                    : isPartialAreaEmpty && scan.last_checked_at
+                      ? "Some campgrounds in this area are still pending or failed; Camply will notify you when openings match."
+                      : "Camply will notify you when new openings match your scan."}
               </p>
             </div>
           ) : viewMode === "cards" ? (

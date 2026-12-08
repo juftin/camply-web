@@ -16,6 +16,10 @@ camply never merges accounts by email automatically: verified email collisions a
 
 When `CAMPLY_INVITE_ONLY=true`, `/api/scans` routes require `is_invited=true`. Uninvited users can submit `POST /api/request-access` (which alerts eligible admins via Pushover or ntfy) and admins approve or reject requests via `/api/admin/access-requests`.
 
+## Scan lifecycle
+
+Scan responses include `status` (`active`, `paused`, or `expired`), where checkout dates are exclusive and expire at UTC midnight so workers skip those targets during discovery and before queued checks. `is_active` remains the saved monitoring preference and applies again if the user edits the scan to a future checkout. Expired recreation-area scans report `coverage_status: "expired"` and show unfinished campground checks as `unchecked`.
+
 ## Core endpoint groups
 
 | Prefix                                                                  | Audience                | Purpose                                                                                                                                                                                                             |

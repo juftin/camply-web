@@ -1,12 +1,73 @@
 """Area subscriptions resolve complete catalog coverage and retain fixed choices."""
 
 import asyncio
+import datetime as dt
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 
-from camply.db.models import Campground
+from camply.db import eligibility
+from camply.db.models import Campground, RecreationArea, UserScan
 from tests.server.conftest import maker, seed_data
+
+
+def test_expired_area_scan_stops_showing_active_coverage(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A scan with an unfinished round expires in the list and detail APIs."""
+    area = RecreationArea(
+        id="expire-coverage", provider_id=1, name="Synthetic Expiring Area"
+    )
+    seed_data(
+        [
+            area,
+            Campground(
+                id="expire-coverage-park",
+                provider_id=1,
+                recreation_area_id=area.id,
+                name="Synthetic Expiring Campground",
+            ),
+        ]
+    )
+    today = dt.datetime.now(dt.timezone.utc).date()
+    checkout = today + dt.timedelta(days=3)
+    created = test_client.post(
+        "/api/scans",
+        json={
+            "provider_id": 1,
+            "destination_type": "recreation_area",
+            "recreation_area_id": area.id,
+            "coverage_mode": "all",
+            "start_date": today.isoformat(),
+            "end_date": checkout.isoformat(),
+        },
+    )
+    assert created.status_code == 201, created.text
+    scan_id = uuid.UUID(created.json()["id"])
+
+    async def start_round() -> None:
+        """Leave coverage pending as it would be after starting a round."""
+        async with maker() as session:
+            scan = await session.get(UserScan, scan_id)
+            assert scan is not None
+            scan.current_round_id = uuid.uuid4()
+            await session.commit()
+
+    asyncio.run(start_round())
+    path = f"/api/scans/{scan_id}"
+    assert test_client.get(path).json()["coverage_status"] == "checking"
+    monkeypatch.setattr(eligibility, "utc_today", lambda: checkout)
+
+    detail = test_client.get(path).json()
+    assert detail["status"] == detail["coverage_status"] == "expired"
+    assert detail["pending_campground_count"] == 0
+    assert detail["campgrounds"][0]["outcome"] == "unchecked"
+    listed = test_client.get("/api/scans").json()["scans"]
+    assert (
+        next(scan for scan in listed if scan["id"] == str(scan_id))["status"]
+        == "expired"
+    )
 
 
 def test_area_all_and_fixed_selection(

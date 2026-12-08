@@ -2,10 +2,49 @@
 Tests for Pydantic schema validation in the backend package.
 """
 
+import datetime as dt
+
 import pytest
 from pydantic import ValidationError
 
+from camply.db import eligibility
 from camply.server.models.campgrounds import Campground
+from camply.server.schemas import ScanResponse
+
+
+@pytest.mark.parametrize(
+    ("days_until_checkout", "is_active", "expected"),
+    [
+        (0, True, "expired"),
+        (-2, False, "expired"),
+        (1, True, "active"),
+        (1, False, "paused"),
+    ],
+)
+def test_scan_response_status(
+    days_until_checkout: int,
+    is_active: bool,
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Saved scan status uses UTC checkout and takes precedence over pause."""
+    now = dt.datetime(2030, 1, 4, tzinfo=dt.timezone.utc)
+    monkeypatch.setattr(eligibility, "utc_today", now.date)
+    checkout = now.date() + dt.timedelta(days=days_until_checkout)
+    scan = ScanResponse(
+        id="b0cb43c1-bbc3-42e0-8213-a8162545c772",
+        provider_id=1,
+        campground_id="park",
+        start_date=checkout - dt.timedelta(days=3),
+        end_date=checkout,
+        status=eligibility.scan_lifecycle_status(checkout, is_active=is_active),
+        is_active=is_active,
+        min_stay_length=1,
+        require_electric=False,
+        created_at=now,
+    )
+
+    assert scan.model_dump(mode="json")["status"] == expected
 
 
 class TestCampgroundSchema:
@@ -206,6 +245,7 @@ class TestScanResponseDatetime:
             campground_id="123",
             start_date=datetime.date(2026, 11, 1),
             end_date=datetime.date(2026, 11, 3),
+            status="active",
             is_active=True,
             min_stay_length=1,
             require_electric=False,
@@ -240,6 +280,7 @@ class TestScanResponseDatetime:
             campground_id="123",
             start_date=datetime.date(2026, 11, 1),
             end_date=datetime.date(2026, 11, 3),
+            status="active",
             is_active=True,
             min_stay_length=1,
             require_electric=False,
@@ -268,6 +309,7 @@ class TestScanResponseDatetime:
             campground_id="123",
             start_date=datetime.date(2026, 11, 1),
             end_date=datetime.date(2026, 11, 3),
+            status="active",
             is_active=True,
             min_stay_length=1,
             require_electric=False,

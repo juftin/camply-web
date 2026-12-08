@@ -86,11 +86,12 @@ export function ScanCard({
 
   const daysDiff = daysBetween(scan.start_date, scan.end_date);
   const isExample = examplePath !== undefined;
-  const isPastEnd = !isExample && new Date(scan.end_date) < new Date();
+  const isExpired = !isExample && scan.status === "expired";
+  const isActive = scan.status === "active";
 
   return (
     <Card
-      className={`min-w-0 transition-all hover:shadow-md ${!scan.is_active ? "opacity-60" : ""} ${isPastEnd ? "ring-1 ring-yellow-400/30" : ""}`}
+      className={`min-w-0 transition-all hover:shadow-md ${!isActive ? "opacity-60" : ""} ${isExpired ? "ring-1 ring-yellow-400/30" : ""}`}
     >
       <Link
         to={examplePath ?? `/dashboard/scans/${scan.id}`}
@@ -123,16 +124,17 @@ export function ScanCard({
               )}
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {isPastEnd && (
-                <Badge variant="warning" className="text-[10px] px-1.5 py-0">
-                  Ended
-                </Badge>
-              )}
               <Badge
-                variant={!isExample && scan.is_active ? "success" : "secondary"}
+                variant={
+                  isExpired
+                    ? "warning"
+                    : !isExample && isActive
+                      ? "success"
+                      : "secondary"
+                }
                 className="text-[10px] px-1.5 py-0"
               >
-                {isExample ? "Example" : scan.is_active ? "Active" : "Paused"}
+                {isExample ? "Example" : toTitleCase(scan.status)}
               </Badge>
             </div>
           </div>
@@ -216,20 +218,24 @@ export function ScanCard({
       {onToggleActive && (
         <>
           <CardFooter className="border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0">
-            <div className="flex items-center gap-2">
-              <Switch
-                id={`active-${scan.id}`}
-                checked={scan.is_active}
-                onCheckedChange={(checked) => onToggleActive(scan.id, checked)}
-                disabled={toggling}
-              />
-              <Label
-                htmlFor={`active-${scan.id}`}
-                className="text-xs text-muted-foreground cursor-pointer"
-              >
-                {scan.is_active ? "Active" : "Paused"}
-              </Label>
-            </div>
+            {!isExpired && (
+              <div className="flex items-center gap-2">
+                <Switch
+                  id={`active-${scan.id}`}
+                  checked={isActive}
+                  onCheckedChange={(checked) =>
+                    onToggleActive(scan.id, checked)
+                  }
+                  disabled={toggling}
+                />
+                <Label
+                  htmlFor={`active-${scan.id}`}
+                  className="text-xs text-muted-foreground cursor-pointer"
+                >
+                  {toTitleCase(scan.status)}
+                </Label>
+              </div>
+            )}
             <div className="flex items-center gap-1">
               <ScanForm
                 scan={scan}

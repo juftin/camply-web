@@ -13,6 +13,7 @@ const baseScan: ScanDetailResponse = {
   recreation_area_name: "Yosemite",
   start_date: "2027-07-01",
   end_date: "2027-07-20",
+  status: "active",
   is_active: true,
   min_stay_length: 2,
   preferred_types: [],

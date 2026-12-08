@@ -35,7 +35,11 @@ from camply.db.coverage import (
     scan_load_options,
     subscriber_condition,
 )
-from camply.db.eligibility import eligible_scan_condition, is_scan_eligible
+from camply.db.eligibility import (
+    eligible_scan_condition,
+    is_scan_eligible,
+    scan_lifecycle_status,
+)
 from camply.db.models import (
     AccessRequest,
     AdminAuditEvent,
@@ -1096,6 +1100,7 @@ async def list_admin_scans(
                 campground_name=campground_name,
                 start_date=s.target.start_date,
                 end_date=s.target.end_date,
+                status=scan_lifecycle_status(s.target.end_date, is_active=s.is_active),
                 is_active=s.is_active,
                 is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
                 user_scanning_enabled=s.user.scanning_enabled,
@@ -1168,6 +1173,7 @@ async def _build_admin_scan_detail(
         ),
         start_date=scan.target.start_date,
         end_date=scan.target.end_date,
+        status=scan_lifecycle_status(scan.target.end_date, is_active=scan.is_active),
         is_active=scan.is_active,
         is_eligible=is_scan_eligible(scan.user.scanning_enabled, scan.is_active),
         user_scanning_enabled=scan.user.scanning_enabled,

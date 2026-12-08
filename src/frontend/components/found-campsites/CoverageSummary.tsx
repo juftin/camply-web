@@ -16,6 +16,8 @@ function memberStatusBadge(eligible: boolean, outcome: string) {
       return <Badge variant="success">Checked</Badge>;
     case "failed":
       return <Badge variant="destructive">Failed</Badge>;
+    case "unchecked":
+      return <Badge variant="secondary">Unchecked</Badge>;
     default:
       return <Badge variant="warning">Pending</Badge>;
   }
@@ -27,10 +29,11 @@ export function CoverageSummary({ scan }: CoverageSummaryProps) {
     scan.coverage_mode === "all" ? "All campgrounds" : "Selected campgrounds";
   const eligibleCount = scan.eligible_campground_count ?? 0;
   const checkedCount = scan.checked_campground_count ?? 0;
-  const pendingCount = scan.pending_campground_count ?? 0;
+  const expired = scan.status === "expired";
+  const pendingCount = expired ? 0 : (scan.pending_campground_count ?? 0);
   const failedCount = scan.failed_campground_count ?? 0;
   const unavailableCount = scan.unavailable_selection_count ?? 0;
-  const isIncomplete = scan.coverage_status !== "complete";
+  const isIncomplete = !expired && scan.coverage_status !== "complete";
   const members = scan.campgrounds ?? [];
 
   return (
@@ -47,6 +50,7 @@ export function CoverageSummary({ scan }: CoverageSummaryProps) {
           <h2 className="text-sm font-semibold">{modeLabel}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {expired && <Badge variant="warning">Checking ended</Badge>}
           <Badge variant="secondary">{eligibleCount} eligible</Badge>
           <Badge variant="success">{checkedCount} checked</Badge>
           {pendingCount > 0 && (

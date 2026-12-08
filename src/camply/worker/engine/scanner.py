@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.availability import matches_scan_filters
 from camply.db.coverage import subscriber_condition
-from camply.db.eligibility import eligible_scan_condition
+from camply.db.eligibility import eligible_scan_condition, scan_has_expired
 from camply.db.models import (
     Campground,
     NotificationOutbox,
@@ -27,7 +27,11 @@ from camply.providers.dto import CampsiteDTO
 from camply.providers.utils import normalize_name
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import enqueue_area
-from camply.worker.engine.coverage import record_attempt, register_attempt
+from camply.worker.engine.coverage import (
+    EXPIRED_TARGET_ERROR,
+    record_attempt,
+    register_attempt,
+)
 from camply.worker.notifications.base import NotificationDTO
 
 logger = structlog.getLogger(__name__)
@@ -45,7 +49,20 @@ def _matches_scan_filters(campsite: CampsiteDTO, scan: UserScan) -> bool:
     )
 
 
-async def check_target(
+async def _find_current_availabilities(
+    provider: BaseProvider, target: UniqueTarget
+) -> list[CampsiteDTO] | None:
+    """Check checkout when the timed provider coroutine begins executing."""
+    if scan_has_expired(target.end_date):
+        return None
+    return await provider.find_availabilities(
+        park_id=target.campground_id,
+        start_date=target.start_date,
+        end_date=target.end_date,
+    )
+
+
+async def check_target(  # noqa: PLR0911 - skip before or after attempt registration
     target_id: str,
     *,
     sessions: Callable[[], AsyncSession],
@@ -76,11 +93,8 @@ async def check_target(
             logger.warning("Target not found", target_id=target_id)
             return {"status": "error", "reason": "target_not_found"}
 
-        if (
-            persistent
-            and target.end_date <= datetime.datetime.now(datetime.timezone.utc).date()
-        ):
-            return {"status": "skipped", "reason": "expired_target"}
+        if scan_has_expired(target.end_date):
+            return {"status": "skipped", "reason": EXPIRED_TARGET_ERROR}
 
         # Load campground for name/booking URL
         cg_stmt = select(Campground).where(
@@ -139,18 +153,14 @@ async def check_target(
             session, target, now=datetime.datetime.now(datetime.timezone.utc)
         )
         await session.commit()
-        provider = provider_cls()
+        provider = None
+        availabilities = None
         try:
-            availabilities: list[CampsiteDTO] = await asyncio.wait_for(
-                provider.find_availabilities(
-                    park_id=target.campground_id,
-                    start_date=target.start_date,
-                    end_date=target.end_date,
-                ),
-                timeout=90,
-            )
-            if on_provider_result is not None:
-                on_provider_result(target.provider_id, True)
+            if not scan_has_expired(target.end_date):
+                provider = provider_cls()
+                availabilities = await asyncio.wait_for(
+                    _find_current_availabilities(provider, target), timeout=90
+                )
         except Exception:
             await record_attempt(
                 session,
@@ -164,10 +174,18 @@ async def check_target(
                 on_provider_result(target.provider_id, False)
             raise
         finally:
-            try:
-                await provider.async_client.aclose()
-            except Exception:
-                pass
+            if provider is not None:
+                try:
+                    await provider.async_client.aclose()
+                except Exception:
+                    pass
+
+        if availabilities is None:
+            await record_attempt(session, target, attempt, error=EXPIRED_TARGET_ERROR)
+            await session.commit()
+            return {"status": "skipped", "reason": EXPIRED_TARGET_ERROR}
+        if on_provider_result is not None:
+            on_provider_result(target.provider_id, True)
 
         # Keep snapshots and alerts aligned with the current results API.
         first_night = max(
