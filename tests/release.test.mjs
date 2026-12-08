@@ -717,7 +717,7 @@ test("CI status renders the current workflow's check suite", (t) => {
   assert.doesNotMatch(comment, /ci - status/);
 });
 
-test("skip-ci replaces the sticky status without rendering the full checks table", () => {
+test("skip-ci renders the configured job names in the sticky status comment", (t) => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const status = ci.match(/^  status-start:\n([\s\S]*?)^  status-final:/m)?.[1];
   assert.ok(status);
@@ -727,13 +727,69 @@ test("skip-ci replaces the sticky status without rendering the full checks table
   );
   assert.match(
     status,
-    /- name: Post skipped CI status\n\s+if: env\.SKIP_CI == 'true'[\s\S]*?message-id: camply-ci-status/,
+    /sparse-checkout: \|\n\s+\.github\/actions\/ci-status-comment\n\s+\.github\/workflows\n/,
   );
   assert.match(
     status,
-    /- name: Update CI status comment\n\s+if: env\.SKIP_CI != 'true'/,
+    /stage: \$\{\{ env\.SKIP_CI == 'true' && 'skipped' \|\| 'running' \}\}/,
   );
-  assert.match(status, /Full CI checks skipped.*`skip-ci` label/);
+
+  if (
+    ["jq", "yq"].some(
+      (tool) => spawnSync(tool, ["--version"]).error?.code === "ENOENT",
+    )
+  ) {
+    t.skip("jq and yq are required to render the status locally");
+    return;
+  }
+  const action = readFileSync(
+    join(root, ".github/actions/ci-status-comment/action.yaml"),
+    "utf8",
+  );
+  const render = action.match(/^ +run: \|\n([\s\S]*?)\n\n/m)?.[1];
+  assert.ok(render);
+  const directory = mkdtempSync(join(tmpdir(), "camply-skipped-ci-comment-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const workflows = join(directory, ".github/workflows");
+  mkdirSync(workflows, { recursive: true });
+  writeFileSync(
+    join(workflows, "ci-checks.yaml"),
+    `jobs:
+  backend:
+    strategy:
+      matrix:
+        include:
+          - name: backend - test - 3.15
+          - name: backend - lint
+  smoke:
+    name: smoke check
+  status-checks:
+    name: ci - status (checks)
+`,
+  );
+  const run = "https://github.com/example/camply/actions/runs/42";
+  const result = spawnSync("bash", ["-c", `gh() { return 1; }\n${render}`], {
+    cwd: directory,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      STAGE: "skipped",
+      COMMIT_SHA: "0123456789abcdef",
+      RUN_URL: run,
+      RUN_NUMBER: "12",
+      RUNNER_TEMP: directory,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const comment = readFileSync(join(directory, "ci-status-comment.md"), "utf8");
+  assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
+  assert.match(comment, /<summary>Show 3 skipped jobs<\/summary>/);
+  assert.deepEqual(comment.match(/^- .+$/gm), [
+    "- backend - test - 3.15",
+    "- backend - lint",
+    "- smoke check",
+  ]);
+  assert.ok(comment.includes(`[Workflow run #12](${run})`));
 });
 
 test("distributed Compose retains services, persistent storage, and API relationships", () => {

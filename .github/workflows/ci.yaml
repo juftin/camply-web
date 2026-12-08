@@ -148,28 +148,16 @@ jobs:
     env:
       SKIP_CI: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
     steps:
-      - name: Post skipped CI status
-        if: env.SKIP_CI == 'true'
-        uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
-        with:
-          message-id: camply-ci-status
-          message: |
-            ### CI Status
-
-            Full CI checks skipped because this pull request has the `skip-ci` label.
-
-            [View workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-
       - name: Checkout status action
-        if: env.SKIP_CI != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/actions/ci-status-comment
+          sparse-checkout: |
+            .github/actions/ci-status-comment
+            .github/workflows
       - name: Update CI status comment
-        if: env.SKIP_CI != 'true'
         uses: ./.github/actions/ci-status-comment
         with:
-          stage: running
+          stage: ${{ env.SKIP_CI == 'true' && 'skipped' || 'running' }}
 
   status-final:
     name: ci - status (final)
