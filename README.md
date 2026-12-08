@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/juftin/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=camply-web" alt="Release"></a>
   <a href="https://github.com/fastapi/fastapi"><img src="https://img.shields.io/badge/fastapi-%23009688.svg?label=backend&logo=python" alt="FastAPI"></a>
-  <a href="https://github.com/vitejs/vite"><img src="https://img.shields.io/badge/vite-%23646CFF.svg?label=frontend&logo=react" alt="Vite"></a>
+  <a href="https://github.com/facebook/react"><img src="https://img.shields.io/badge/react-%2320232A.svg?label=frontend&logo=javascript" alt="React"></a>
   <a href="https://github.com/juftin/camply-web/pkgs/container/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=docker&logo=docker" alt="Container Version"></a>
   <a href="https://github.com/juftin/camply-web/blob/main/LICENSE"><img src="https://img.shields.io/github/license/juftin/camply-web?color=blue&label=License" alt="GitHub License"></a>
   <a href="https://github.com/juftin/camply-web/actions/workflows/ci.yaml?query=branch%3Amain"><img src="https://github.com/juftin/camply-web/actions/workflows/ci.yaml/badge.svg?branch=main" alt="Testing Status"></a>
