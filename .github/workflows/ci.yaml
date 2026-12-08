@@ -45,6 +45,7 @@ jobs:
       group: ci-frontend - pages integration-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
+      CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
       SKIP_CI: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
       PUBLISH_PAGES_PREVIEW: >-
         ${{ github.event_name == 'pull_request' &&

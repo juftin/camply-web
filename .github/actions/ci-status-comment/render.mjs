@@ -1,23 +1,44 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { upsertStickyComment } from "../lib/sticky-comment.mjs";
 
-function readSkippedJobs(cwd) {
-  const workflow = JSON.parse(
-    execFileSync(
-      "yq",
-      ["-o=json", ".", join(cwd, ".github/workflows/ci-checks.yaml")],
-      { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
-    ),
+function readWorkflow(cwd, filename) {
+  const path = join(cwd, ".github/workflows", filename);
+  if (!existsSync(path)) return null;
+  return JSON.parse(
+    execFileSync("yq", ["-o=json", ".", path], {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    }),
   );
-  return Object.entries(workflow.jobs)
-    .filter(([id]) => !id.startsWith("status-"))
-    .flatMap(
-      ([id, job]) =>
-        job.strategy?.matrix?.include ?? [{ name: job.name ?? id }],
-    )
-    .map(({ name }) => ({ name, status: "completed", conclusion: "skipped" }));
+}
+
+function readJobCatalog(cwd) {
+  const descriptions = new Map();
+  const skippedJobs = [];
+  for (const filename of ["ci-checks.yaml", "ci.yaml"]) {
+    const workflow = readWorkflow(cwd, filename);
+    if (!workflow?.jobs) continue;
+    for (const [id, job] of Object.entries(workflow.jobs)) {
+      if (id.startsWith("status-")) continue;
+      const entries = job.strategy?.matrix?.include ?? [
+        { name: job.name ?? id, description: job.env?.CI_DESCRIPTION },
+      ];
+      for (const entry of entries) {
+        if (entry.description) descriptions.set(entry.name, entry.description);
+        if (filename === "ci-checks.yaml") {
+          skippedJobs.push({
+            name: entry.name,
+            status: "completed",
+            conclusion: "skipped",
+          });
+        }
+      }
+    }
+  }
+  return { descriptions, skippedJobs };
 }
 
 function formatHeading(jobs, stage) {
@@ -77,15 +98,16 @@ const icons = {
   skipped: "⏭️",
 };
 
-function formatRow(job) {
+function formatRow(job, descriptions) {
   const url = job.details_url ?? job.html_url;
   const label = url ? `[${job.name}](${url})` : job.name;
+  const description = descriptions.get(job.name) ?? "—";
   const inProgress = job.status === "in_progress";
   const icon = icons[job.conclusion] ?? (inProgress ? "⏳" : "🕒");
   const status =
     job.conclusion ?? (inProgress ? "in progress" : (job.status ?? "queued"));
   const duration = formatDuration(job.started_at, job.completed_at);
-  return `| ${label} | ${icon} ${status} | ${duration} |`;
+  return `| ${label} | ${description} | ${icon} ${status} | ${duration} |`;
 }
 
 export async function renderCiStatusComment({
@@ -107,6 +129,7 @@ export async function renderCiStatusComment({
     check_suite_id: run.check_suite_id,
     per_page: 100,
   });
+  const { descriptions, skippedJobs } = readJobCatalog(cwd);
   const jobs = checkRuns
     .map((job) => ({
       ...job,
@@ -117,7 +140,7 @@ export async function renderCiStatusComment({
         ? name === "frontend - cloudflare pages"
         : !name.startsWith("ci - status") && name !== "verification",
     );
-  if (stage === "skipped") jobs.push(...readSkippedJobs(cwd));
+  if (stage === "skipped") jobs.push(...skippedJobs);
   jobs.sort((left, right) => left.name.localeCompare(right.name));
 
   const commitSha = context.payload?.pull_request?.head?.sha || context.sha;
@@ -128,9 +151,9 @@ export async function renderCiStatusComment({
     "<details>",
     `<summary>Show ${jobs.length} jobs</summary>`,
     "",
-    "| Job | Status | Duration |",
-    "| :--- | :--- | ---: |",
-    ...jobs.map(formatRow),
+    "| Job | Description | Status | Duration |",
+    "| :--- | :--- | :--- | ---: |",
+    ...jobs.map((job) => formatRow(job, descriptions)),
     "",
     "</details>",
     "",

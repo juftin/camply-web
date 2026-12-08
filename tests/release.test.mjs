@@ -872,9 +872,13 @@ test("CI status renders the current workflow's check suite", async (t) => {
     { ...check, name: "backend - test", conclusion: "failure" },
   ]);
   assert.match(comment, /1 failed, 1 passed/);
-  assert.ok(comment.includes("| Job | Status | Duration |"));
-  assert.ok(comment.includes(`[frontend - test](${log}) | ✅ success | 1m 2s`));
-  assert.ok(comment.includes(`[backend - test](${log}) | ❌ failure | 1m 2s`));
+  assert.ok(comment.includes("| Job | Description | Status | Duration |"));
+  assert.ok(
+    comment.includes(`[frontend - test](${log}) | — | ✅ success | 1m 2s`),
+  );
+  assert.ok(
+    comment.includes(`[backend - test](${log}) | — | ❌ failure | 1m 2s`),
+  );
   assert.doesNotMatch(comment, /ci - status/);
 });
 
@@ -924,11 +928,24 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
       matrix:
         include:
           - name: backend - test - 3.15
+            description: Run backend pytest suite on Python 3.15
           - name: backend - lint
+            description: Lint Python code
   smoke:
     name: smoke check
+    env:
+      CI_DESCRIPTION: Run smoke verification
   status-checks:
     name: ci - status (checks)
+`,
+  );
+  writeFileSync(
+    join(workflows, "ci.yaml"),
+    `jobs:
+  pages:
+    name: frontend - cloudflare pages
+    env:
+      CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
 `,
   );
   const run = "https://github.com/example/camply/actions/runs/42";
@@ -947,15 +964,15 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   assert.match(comment, /### ⏭️ CI Status — 1 passed, 3 skipped/);
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
   assert.match(comment, /<summary>Show 4 jobs<\/summary>/);
-  assert.ok(comment.includes("| Job | Status | Duration |"));
+  assert.ok(comment.includes("| Job | Description | Status | Duration |"));
   assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
-    "| backend - lint | ⏭️ skipped | — |",
-    "| backend - test - 3.15 | ⏭️ skipped | — |",
-    "| smoke check | ⏭️ skipped | — |",
+    "| backend - lint | Lint Python code | ⏭️ skipped | — |",
+    "| backend - test - 3.15 | Run backend pytest suite on Python 3.15 | ⏭️ skipped | — |",
+    "| smoke check | Run smoke verification | ⏭️ skipped | — |",
   ]);
   assert.ok(
     comment.includes(
-      `| [frontend - cloudflare pages](${pagesLog}) | ✅ success | 1m 2s |`,
+      `| [frontend - cloudflare pages](${pagesLog}) | Verify Pages bundle and deploy PR preview | ✅ success | 1m 2s |`,
     ),
   );
   assert.ok(comment.includes(`[Workflow run #12](${run})`));
