@@ -29,7 +29,9 @@ runs:
               --arg sha "${COMMIT_SHA:0:7}" \
               --arg run_url "$RUN_URL" \
               --arg run_num "$RUN_NUMBER" '
-              [.[].check_runs[] | select((.name | startswith("ci - status") | not) and .name != "verification")]
+              [.[].check_runs[]
+                | .name |= (split(" / ") | last)
+                | select((.name | startswith("ci - status") | not) and .name != "verification")]
               | sort_by(.name) as $jobs
               | ($jobs | map(select(.conclusion == "success")) | length) as $passed
               | ($jobs | map(select(.conclusion == "failure" or .conclusion == "timed_out")) | length) as $failed

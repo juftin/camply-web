@@ -252,7 +252,10 @@ test("runtime defaults and compatibility checks preserve the Python support poli
     ),
     /default: "3\.15"/,
   );
-  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const ci = readFileSync(
+    join(root, ".github/workflows/ci-checks.yaml"),
+    "utf8",
+  );
   assert.match(ci, /python: "3\.11"/);
   assert.match(ci, /task: backend:test/);
 });
@@ -503,7 +506,10 @@ test("one Python and Nginx image serves every application role", () => {
 });
 
 test("required Docker checks share one build and reject unsuccessful build results", () => {
-  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const ci = readFileSync(
+    join(root, ".github/workflows/ci-checks.yaml"),
+    "utf8",
+  );
   assert.match(ci, /name: backend - docker build\n\s+task: build/);
   assert.match(ci, /buildx: \$\{\{ matrix\.buildx/);
 });
@@ -556,14 +562,13 @@ test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
   );
   const fullCI =
     "github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')";
-  assert.ok(ci.includes(`if: &run-full-ci >-\n      ${fullCI}`));
-  for (const job of ["frontend", "verify", "build", "smoke", "snapshots"]) {
-    assert.match(
-      ci,
-      new RegExp(`^  ${job}:\\n    name: .*\\n    if: \\*run-full-ci`, "m"),
-    );
-  }
-  const pages = ci.match(/^  pages:\n([\s\S]*?)^  build:/m)?.[1];
+  assert.ok(
+    ci.includes(
+      `    name: Full CI checks\n    if: ${fullCI}\n    uses: ./.github/workflows/ci-checks.yaml`,
+    ),
+  );
+  assert.doesNotMatch(ci, /name: \$\{\{ matrix\./);
+  const pages = ci.match(/^  pages:\n([\s\S]*?)^  status-start:/m)?.[1];
   assert.ok(pages);
   assert.match(
     pages,
@@ -576,7 +581,7 @@ test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
   const verification = ci.match(/^  verification:\n([\s\S]*)/m)?.[1];
   assert.ok(verification);
   assert.ok(verification.includes(`if: always() && (${fullCI})`));
-  assert.match(verification, /needs: \[[^\]]*\bpages\b/);
+  assert.match(verification, /needs: \[checks, pages\]/);
 });
 
 test("Pages production deploys the verified static bundle after main CI", () => {
@@ -662,7 +667,7 @@ test("CI status renders the current workflow's check suite", (t) => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const log = "https://github.com/example/camply/actions/runs/42/job/7";
   const check = {
-    name: "frontend - test",
+    name: "Full CI checks / frontend - test",
     details_url: log,
     status: "completed",
     conclusion: "success",
@@ -678,7 +683,13 @@ test("CI status renders the current workflow's check suite", (t) => {
   }`;
   const result = spawnSync("bash", ["-c", `${mock}\n${render}`], {
     input: [
-      { check_runs: [check, { ...check, name: "ci - status (start)" }] },
+      {
+        check_runs: [
+          check,
+          { ...check, name: "ci - status (start)" },
+          { ...check, name: "Full CI checks / ci - status (checks)" },
+        ],
+      },
       {
         check_runs: [
           { ...check, name: "backend - test", conclusion: "failure" },
