@@ -405,7 +405,7 @@ def test_schema_allows_native_extensions_and_rejects_conflicting_handlers(
 
 def test_ci_lifecycle_uses_the_source_image() -> None:
     """The required CI pipeline verifies the locally built image and Helm smoke suite."""
-    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yaml").read_text())
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci-checks.yaml").read_text())
     tasks = [
         item.get("task")
         for job in ci["jobs"].values()

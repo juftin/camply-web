@@ -132,6 +132,12 @@
       .new {
         color: #93c5fd;
       }
+      .renamed {
+        color: #c4b5fd;
+      }
+      .deleted {
+        color: #fca5a5;
+      }
       .mode {
         flex: 0 1 190px;
       }
@@ -176,7 +182,8 @@
       .overlay-after {
         width: var(--after-width);
       }
-      .no-before {
+      .no-before,
+      .no-after {
         padding: 24px;
         background: #111a2c;
       }
@@ -255,8 +262,10 @@
           >Status<select id="status" aria-label="Status">
             <option value="ALL">All screenshots</option>
             <option value="MODIFIED">Modified</option>
-            <option value="UNCHANGED">Unchanged</option>
             <option value="NEW">New</option>
+            <option value="RENAMED">Renamed</option>
+            <option value="DELETED">Deleted</option>
+            <option value="UNCHANGED">Unchanged</option>
           </select></label
         >
       </div>
@@ -308,9 +317,12 @@
             </figure>
             <figure>
               <figcaption>After · current</figcaption>
-              <div class="image-canvas">
+              <div class="image-canvas after-canvas">
                 <img class="after" loading="lazy" />
               </div>
+              <p class="no-after" hidden>
+                Baseline was deleted; no current screenshot.
+              </p>
             </figure>
           </div>
           <div class="overlay" hidden>
@@ -340,14 +352,22 @@
       const search = document.getElementById("search");
       const status = document.getElementById("status");
       const cards = [];
-      const order = { MODIFIED: 0, NEW: 1, UNCHANGED: 2 };
+      const order = {
+        MODIFIED: 0,
+        NEW: 1,
+        RENAMED: 2,
+        DELETED: 3,
+        UNCHANGED: 4,
+      };
       const summary = document.getElementById("summary");
       for (const [label, count] of [
         ["Total", snapshots.length],
-        ...["MODIFIED", "UNCHANGED", "NEW"].map((value) => [
-          value,
-          snapshots.filter((snapshot) => snapshot.status === value).length,
-        ]),
+        ...["MODIFIED", "NEW", "RENAMED", "DELETED", "UNCHANGED"].map(
+          (value) => [
+            value,
+            snapshots.filter((snapshot) => snapshot.status === value).length,
+          ],
+        ),
       ]) {
         const badge = document.createElement("span");
         badge.textContent = `${label}: ${count}`;
@@ -376,9 +396,13 @@
           `${(snapshot.afterWidth / snapshot.width) * 100}%`,
         );
         card.querySelector(".before-canvas").hidden = !snapshot.beforeImage;
+        card.querySelector(".after-canvas").hidden = !snapshot.afterImage;
         card.querySelector(".description").textContent = snapshot.description;
         card.querySelector(".metadata").textContent =
-          `${snapshot.viewport} · ${snapshot.theme} theme`;
+          `${snapshot.viewport} · ${snapshot.theme} theme` +
+          (snapshot.previousName
+            ? ` · renamed from ${snapshot.previousName}`
+            : "");
         const badge = card.querySelector(".status");
         badge.textContent =
           snapshot.status +
@@ -398,10 +422,11 @@
           }
         }
         card.querySelector(".no-before").hidden = Boolean(snapshot.beforeImage);
+        card.querySelector(".no-after").hidden = Boolean(snapshot.afterImage);
         const mode = card.querySelector(".mode select");
         mode.setAttribute("aria-label", `Comparison view for ${snapshot.name}`);
         mode.querySelector('[value="overlay"]').disabled =
-          !snapshot.beforeImage;
+          !snapshot.beforeImage || !snapshot.afterImage;
         mode.querySelector('[value="diff"]').disabled = !snapshot.diffImage;
         const slider = card.querySelector('[type="range"]');
         slider.setAttribute(
