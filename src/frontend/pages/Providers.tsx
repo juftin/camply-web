@@ -50,7 +50,8 @@ const providers: Provider[] = [
     name: "ReserveCalifornia",
     logo: {
       src: `${base}branding/providers/reserve-california.png`,
-      mode: "adaptive",
+      darkSrc: `${base}branding/providers/reserve-california-dark.png`,
+      mode: "dual",
     },
     description:
       "Official reservation system for California State Parks offering diverse camping from beaches to deserts to mountains.",
@@ -84,7 +85,7 @@ const providers: Provider[] = [
     name: "Arizona State Parks",
     logo: {
       src: `${base}branding/providers/arizona-state-parks.gif`,
-      mode: "dark-pill",
+      mode: "dark-on-transparent",
     },
     description:
       "Official booking platform for Arizona's desert state parks and recreation areas.",
@@ -131,7 +132,8 @@ const providers: Provider[] = [
     name: "Missouri State Parks",
     logo: {
       src: `${base}branding/providers/missouri-state-parks.png`,
-      mode: "dark-pill",
+      darkSrc: `${base}branding/providers/missouri-state-parks-dark.png`,
+      mode: "dual",
     },
     description:
       "Reservation system for Missouri's state parks and historic sites.",
@@ -207,7 +209,8 @@ const providers: Provider[] = [
     name: "Northern Territory",
     logo: {
       src: `${base}branding/providers/northern-territory.png`,
-      mode: "dark-pill",
+      darkSrc: `${base}branding/providers/northern-territory-dark.png`,
+      mode: "dual",
     },
     description:
       "Australian park booking system for Northern Territory's unique landscapes and wildlife areas.",
@@ -224,7 +227,8 @@ const providers: Provider[] = [
     name: "Washington State Parks",
     logo: {
       src: `${base}branding/providers/washington-state-parks.png`,
-      mode: "adaptive",
+      darkSrc: `${base}branding/providers/washington-state-parks-dark.png`,
+      mode: "dual",
     },
     description:
       "Reservation system for Washington State Parks campgrounds, cabins, and yurts.",
@@ -236,7 +240,8 @@ const providers: Provider[] = [
     name: "Wisconsin State Parks",
     logo: {
       src: `${base}branding/providers/wisconsin-state-parks.png`,
-      mode: "adaptive",
+      darkSrc: `${base}branding/providers/wisconsin-state-parks-dark.png`,
+      mode: "dual",
     },
     description:
       "Reservation portal for Wisconsin State Parks, forests, and trails.",
@@ -298,7 +303,8 @@ const providers: Provider[] = [
     name: "Ontario Parks",
     logo: {
       src: `${base}branding/providers/ontario-parks.svg`,
-      mode: "adaptive",
+      darkSrc: `${base}branding/providers/ontario-parks-dark.svg`,
+      mode: "dual",
     },
     description:
       "Ontario provincial parks reservation system for campsites, backcountry, and roofed accommodations.",
@@ -318,7 +324,8 @@ const providers: Provider[] = [
     name: "Manitoba Parks",
     logo: {
       src: `${base}branding/providers/manitoba-parks.png`,
-      mode: "dark-pill",
+      darkSrc: `${base}branding/providers/manitoba-parks-dark.png`,
+      mode: "dual",
     },
     description:
       "Manitoba provincial park campground, yurt, and cabin reservations.",
@@ -355,7 +362,8 @@ const providers: Provider[] = [
     name: "Long Point Region",
     logo: {
       src: `${base}branding/providers/long-point-region.png`,
-      mode: "dark-pill",
+      darkSrc: `${base}branding/providers/long-point-region-dark.png`,
+      mode: "dual",
     },
     description:
       "Long Point Region Conservation Authority campground reservations along Lake Erie.",
@@ -367,7 +375,8 @@ const providers: Provider[] = [
     name: "Maitland Valley",
     logo: {
       src: `${base}branding/providers/maitland-valley.png`,
-      mode: "dark-pill",
+      darkSrc: `${base}branding/providers/maitland-valley-dark.png`,
+      mode: "dual",
     },
     description:
       "Maitland Valley Conservation Authority campground reservations at Falls Reserve.",
@@ -379,7 +388,8 @@ const providers: Provider[] = [
     name: "St. Clair Region",
     logo: {
       src: `${base}branding/providers/st-clair-region.png`,
-      mode: "dark-pill",
+      darkSrc: `${base}branding/providers/st-clair-region-dark.png`,
+      mode: "dual",
     },
     description:
       "St. Clair Region Conservation Authority campground reservations in southwestern Ontario.",

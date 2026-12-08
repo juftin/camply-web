@@ -2,16 +2,14 @@ import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
 export type ProviderLogoThemeMode =
-  | "adaptive"
   | "dual"
   | "dark-on-transparent"
-  | "white-on-transparent"
-  | "dark-pill";
+  | "white-on-transparent";
 
 export interface ProviderLogoConfig {
   /** Image URL for light mode (and default when `darkSrc` is not provided). */
   src: string;
-  /** Optional dedicated dark-mode image URL when `mode` is `"dual"`. */
+  /** Optional dedicated transparent dark-mode image URL when `mode` is `"dual"`. */
   darkSrc?: string;
   /** How the logo adapts between light and dark themes. */
   mode: ProviderLogoThemeMode;
@@ -24,7 +22,7 @@ export interface ProviderLogoProps {
   className?: string;
 }
 
-/** Render an official provider logo with clean light and dark mode adaptation. */
+/** Render an official provider logo with native transparent light and dark mode adaptation. */
 export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
   const { userTheme } = useTheme();
   const isDark = userTheme === "dark";
@@ -43,16 +41,10 @@ export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
         ? "brightness-0 opacity-85"
         : undefined;
 
-  const wrapperClass =
-    logo.mode === "dark-pill" && isDark
-      ? "rounded-md bg-white/95 px-2 py-1 shadow-xs"
-      : undefined;
-
   return (
     <div
       className={cn(
         "ml-auto inline-flex max-w-[150px] shrink-0 items-center justify-end",
-        wrapperClass,
         className,
       )}
     >
