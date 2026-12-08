@@ -528,7 +528,7 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
     join(root, ".github/actions/cloudflare-pages/action.yaml"),
     "utf8",
   );
-  assert.match(ci, /pages:\n    name: frontend \/ cloudflare pages/);
+  assert.match(ci, /pages:\n    name: frontend - cloudflare pages/);
   assert.match(ci, /uses: \.\/\.github\/actions\/cloudflare-pages/);
   const eligibility = ci.match(
     /PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/,
@@ -935,7 +935,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   const pagesLog = `${run}/job/7`;
   const comment = await renderCiStatus(directory, "skipped", [
     {
-      name: "frontend / cloudflare pages",
+      name: "frontend - cloudflare pages",
       details_url: pagesLog,
       status: "completed",
       conclusion: "success",
@@ -954,7 +954,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   ]);
   assert.ok(
     comment.includes(
-      `| [frontend / cloudflare pages](${pagesLog}) | ✅ success | 1m 2s |`,
+      `| [frontend - cloudflare pages](${pagesLog}) | ✅ success | 1m 2s |`,
     ),
   );
   assert.ok(comment.includes(`[Workflow run #12](${run})`));

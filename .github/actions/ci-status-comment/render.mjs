@@ -104,7 +104,7 @@ export async function renderCiStatusComment({
     }))
     .filter(({ name }) =>
       stage === "skipped"
-        ? name === "frontend / cloudflare pages"
+        ? name === "frontend - cloudflare pages"
         : !name.startsWith("ci - status") && name !== "verification",
     );
   if (stage === "skipped") jobs.push(...readSkippedJobs(cwd));
