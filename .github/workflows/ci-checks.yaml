@@ -6,7 +6,7 @@ on:
   workflow_call:
 
 jobs:
-  backend:
+  checks:
     name: ${{ matrix.name }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -36,60 +36,39 @@ jobs:
             task: backend:test
             install: backend
             python: "3.11"
+            report_name: backend-tests-python-3.11
 
           - name: backend - test - 3.12
             task: backend:test
             install: backend
             python: "3.12"
+            report_name: backend-tests-python-3.12
 
           - name: backend - test - 3.13
             task: backend:test
             install: backend
             python: "3.13"
+            report_name: backend-tests-python-3.13
 
           - name: backend - test - 3.14
             task: backend:test
             install: backend
             python: "3.14"
+            report_name: backend-tests-python-3.14
 
           - name: backend - test - 3.15
             task: backend:test
             install: backend
             python: "3.15"
             problem_matcher: pytest
-            coverage_comment: true
+            report_name: backend-tests-python-3.15
+            coverage_title: Backend
 
           - name: backend - packaging test
             task: backend:packaging:test
             install: all
             report_name: backend-packaging-tests
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
-          annotations-ruff: ${{ matrix.annotations_ruff || false }}
-          problem-matcher: ${{ matrix.problem_matcher }}
-          report-name: ${{ matrix.python && format('backend-tests-python-{0}', matrix.python) || matrix.report_name }}
-          coverage-comment: ${{ matrix.coverage_comment && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork || false }}
-          coverage-title: Backend
-        env:
-          UV_PYTHON: ${{ matrix.python || '' }}
 
-  frontend:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
           - name: frontend - format
             task: frontend:fmt:check
             install: frontend
@@ -105,30 +84,10 @@ jobs:
           - name: frontend - test
             task: frontend:test
             install: frontend
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
-          report-name: ${{ matrix.task == 'frontend:test' && 'frontend-tests' || '' }}
-          coverage-comment: ${{ matrix.task == 'frontend:test' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork || false }}
-          coverage-title: Frontend
-          coverage-path-prefix: src/frontend/
+            report_name: frontend-tests
+            coverage_title: Frontend
+            coverage_path_prefix: src/frontend/
 
-  verify:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
           - name: pre-commit
             task: pre-commit
             install: all
@@ -153,6 +112,10 @@ jobs:
           - name: api - contract check
             task: api:check
             install: all
+
+          - name: backend - docker build
+            task: build
+            buildx: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,29 +126,15 @@ jobs:
         with:
           task: ${{ matrix.task }}
           install: ${{ matrix.install || 'none' }}
-
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backend - docker build
-            task: build
-            buildx: true
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
           buildx: ${{ matrix.buildx || false }}
+          annotations-ruff: ${{ matrix.annotations_ruff || false }}
+          problem-matcher: ${{ matrix.problem_matcher }}
+          report-name: ${{ matrix.report_name }}
+          coverage-comment: ${{ matrix.coverage_title != '' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork || false }}
+          coverage-title: ${{ matrix.coverage_title }}
+          coverage-path-prefix: ${{ matrix.coverage_path_prefix }}
+        env:
+          UV_PYTHON: ${{ matrix.python || '' }}
 
   smoke:
     name: ${{ matrix.name }}
@@ -231,30 +180,23 @@ jobs:
           playwright-cache: ${{ matrix.playwright_cache || false }}
 
   snapshots:
-    name: ${{ matrix.name }}
+    name: ui - visual snapshots
     runs-on: ubuntu-26.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --ipc=host
     timeout-minutes: 15
     concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
+      group: ci-ui - visual snapshots-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ui - visual snapshots
-            task: snapshot:check
-            install: frontend
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
+      - name: ui - visual snapshots
         uses: ./.github/actions/taskfile
         with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
+          task: snapshot:check
+          install: frontend
 
       - name: Upload Snapshot Reports and Visual Diffs
         if: always()
@@ -271,20 +213,8 @@ jobs:
 
   status-checks:
     name: ci - status (checks)
-    needs: [frontend, verify, build]
+    needs: [checks]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    continue-on-error: true
-    concurrency:
-      group: ci-status-comment-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    steps:
-      - name: Checkout status action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/actions/ci-status-comment
-      - name: Update CI status comment
-        uses: ./.github/actions/ci-status-comment
-        with:
-          stage: checks
+    uses: ./.github/workflows/ci-status.yaml
+    with:
+      stage: checks

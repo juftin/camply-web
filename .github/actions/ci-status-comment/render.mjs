@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { upsertStickyComment } from "../lib/sticky-comment.mjs";
 
 function readSkippedJobs(cwd) {
   const workflow = JSON.parse(
@@ -111,7 +112,7 @@ export async function renderCiStatusComment({
 
   const commitSha = context.payload?.pull_request?.head?.sha || context.sha;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
-  const comment = [
+  const body = [
     ...formatHeading(jobs, stage),
     "",
     "<details>",
@@ -126,6 +127,11 @@ export async function renderCiStatusComment({
     `_Commit \`${commitSha.slice(0, 7)}\` · [Workflow run #${context.runNumber}](${runUrl})_`,
     "",
   ].join("\n");
-  writeFileSync(join(env.RUNNER_TEMP, "ci-status-comment.md"), comment);
-  return comment;
+  await upsertStickyComment({
+    github,
+    context,
+    markerId: "camply-ci-status",
+    body,
+  });
+  return body;
 }

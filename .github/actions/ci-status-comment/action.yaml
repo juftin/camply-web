@@ -11,7 +11,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Render CI status table
+    - name: Update CI status comment
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
@@ -24,9 +24,3 @@ runs:
             pathToFileURL(join(process.env.ACTION_PATH, "render.mjs")).href
           );
           await renderCiStatusComment({ github, context });
-
-    - name: Update CI status comment
-      uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
-      with:
-        message-id: camply-ci-status
-        message-path: ${{ runner.temp }}/ci-status-comment.md

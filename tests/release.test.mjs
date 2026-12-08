@@ -16,6 +16,11 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import { renderCiStatusComment } from "../.github/actions/ci-status-comment/render.mjs";
+import {
+  formatPagesPreviewComment,
+  parseWranglerDeploymentUrl,
+  upsertPagesPreviewComment,
+} from "../.github/actions/cloudflare-pages/preview.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -518,11 +523,12 @@ test("required Docker checks share one build and reject unsuccessful build resul
 
 test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.match(ci, /pages:\n    name: frontend \/ cloudflare pages/);
-  assert.match(
-    ci,
-    /- name: Check Pages integration[\s\S]*?task: frontend:pages:check/,
+  const pagesAction = readFileSync(
+    join(root, ".github/actions/cloudflare-pages/action.yaml"),
+    "utf8",
   );
+  assert.match(ci, /pages:\n    name: frontend \/ cloudflare pages/);
+  assert.match(ci, /uses: \.\/\.github\/actions\/cloudflare-pages/);
   const eligibility = ci.match(
     /PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/,
   )?.[1];
@@ -537,11 +543,15 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
   ]) {
     assert.ok(eligibility.includes(condition), condition);
   }
-  const preview = ci.match(
+  assert.match(
+    pagesAction,
+    /task: \$\{\{ inputs\.skip-ci == 'true' && 'frontend:build:standalone' \|\| 'frontend:pages:check' \}\}/,
+  );
+  const preview = pagesAction.match(
     /- name: Publish Cloudflare Pages preview\n([\s\S]*?)\n\n/,
   )?.[1];
   assert.ok(preview);
-  assert.match(preview, /if: env\.PUBLISH_PAGES_PREVIEW == 'true'/);
+  assert.match(preview, /if: inputs\.publish-preview == 'true'/);
   assert.match(
     preview,
     /PREVIEW_BRANCH: pr-\$\{\{ github\.event\.pull_request\.number \}\}/,
@@ -572,14 +582,8 @@ test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
   assert.doesNotMatch(ci, /name: \$\{\{ matrix\./);
   const pages = ci.match(/^  pages:\n([\s\S]*?)^  status-start:/m)?.[1];
   assert.ok(pages);
-  assert.match(
-    pages,
-    /if: env\.SKIP_CI != 'true'[\s\S]*?task: frontend:pages:check/,
-  );
-  assert.match(
-    pages,
-    /if: env\.SKIP_CI == 'true'[\s\S]*?task: frontend:build:standalone/,
-  );
+  assert.match(pages, /uses: \.\/\.github\/actions\/cloudflare-pages/);
+  assert.match(pages, /skip-ci: \$\{\{ env\.SKIP_CI \}\}/);
   const verification = ci.match(/^  verification:\n([\s\S]*)/m)?.[1];
   assert.ok(verification);
   assert.ok(verification.includes(`if: always() && (${fullCI})`));
@@ -614,48 +618,114 @@ test("Pages production deploys the verified static bundle after main CI", () => 
   assert.match(deploy, /task frontend:pages:deploy -- --branch main/);
 });
 
-test("Pages posts and updates a dedicated sticky deployment comment", () => {
-  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+test("Pages posts and updates a dedicated sticky deployment comment", async () => {
+  const pagesAction = readFileSync(
+    join(root, ".github/actions/cloudflare-pages/action.yaml"),
+    "utf8",
+  );
   const status = readFileSync(
     join(root, ".github/actions/ci-status-comment/action.yaml"),
     "utf8",
   );
-  const pending = ci.match(
-    /- name: Start Pages preview comment\n([\s\S]*?)\n      - name:/,
-  )?.[1];
-  const complete = ci.match(
-    /- name: Update Pages preview comment\n([\s\S]*?)\n      - name:/,
-  )?.[1];
-  assert.ok(pending);
-  assert.ok(complete);
-  for (const comment of [pending, complete]) {
-    assert.match(comment, /PUBLISH_PAGES_PREVIEW == 'true'/);
-    assert.match(comment, /uses: mshick\/add-pr-comment@/);
-    assert.match(comment, /message-id: camply-cloudflare-pages/);
+  assert.match(pagesAction, /Start Pages preview comment/);
+  assert.match(pagesAction, /Update Pages preview comment/);
+  assert.match(
+    pagesAction,
+    /!cancelled\(\) && inputs\.publish-preview == 'true'/,
+  );
+  assert.doesNotMatch(status, /Cloudflare Pages/);
+
+  assert.equal(
+    parseWranglerDeploymentUrl(
+      '{"type":"other"}\n{"type":"pages-deploy","version":1,"url":"https://abc.camply-81r.pages.dev"}\n',
+    ),
+    "https://abc.camply-81r.pages.dev",
+  );
+  assert.throws(() => parseWranglerDeploymentUrl('{"type":"other"}\n'));
+
+  const logsUrl = "https://github.com/example/camply/actions/runs/42/job/7";
+  const pending = formatPagesPreviewComment({
+    shortSha: "0123456",
+    logsUrl,
+    outcome: "pending",
+  });
+  const succeeded = formatPagesPreviewComment({
+    shortSha: "0123456",
+    logsUrl,
+    outcome: "success",
+    deploymentUrl: "https://abc.camply-81r.pages.dev",
+    branchUrl: "https://pr-12.camply-81r.pages.dev/",
+  });
+  const failed = formatPagesPreviewComment({
+    shortSha: "0123456",
+    logsUrl,
+    outcome: "failure",
+  });
+  for (const comment of [pending, succeeded, failed]) {
     assert.doesNotMatch(comment, /href="https:\/\/pages\.dev/);
     assert.match(comment, /<table>/);
-    assert.match(
-      comment,
-      /<code>\$\{\{ steps\.pages-preview-details\.outputs\.short-sha \}\}<\/code>/,
-    );
-    assert.match(
-      comment,
-      /\[View logs\]\([^\n]+\/job\/\$\{\{ job\.check_run_id \}\}\)/,
-    );
+    assert.ok(comment.includes("<code>0123456</code>"));
+    assert.ok(comment.includes(`[View logs](${logsUrl})`));
   }
   assert.match(pending, /Preview deployment in progress/);
-  assert.match(complete, /!cancelled\(\)/);
-  assert.match(complete, /Preview deployment failed/);
-  assert.match(complete, /steps\.pages-preview\.outputs\.deployment-url/);
-  assert.match(complete, /steps\.pages-preview\.outputs\.branch-url/);
-  assert.match(complete, /<a href="\{0\}">\{0\}<\/a>/);
-  assert.match(complete, /<a href="\{1\}">\{1\}<\/a>/);
-  assert.match(status, /message-id: camply-ci-status/);
-  assert.doesNotMatch(status, /Cloudflare Pages/);
+  assert.match(failed, /Preview deployment failed/);
+  assert.ok(
+    succeeded.includes(
+      '<a href="https://abc.camply-81r.pages.dev">https://abc.camply-81r.pages.dev</a>',
+    ),
+  );
+  assert.ok(
+    succeeded.includes(
+      '<a href="https://pr-12.camply-81r.pages.dev/">https://pr-12.camply-81r.pages.dev/</a>',
+    ),
+  );
+
+  const updated = [];
+  const github = {
+    rest: {
+      issues: {
+        listComments: Symbol("issues.listComments"),
+        async updateComment(params) {
+          updated.push(params);
+        },
+        async createComment() {
+          throw new Error("should update existing comment");
+        },
+      },
+    },
+    async paginate() {
+      return [
+        {
+          id: 99,
+          body: "<!-- add-pr-comment:camply-cloudflare-pages -->\nold",
+        },
+      ];
+    },
+  };
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    runId: 42,
+    serverUrl: "https://github.com",
+    sha: "0123456789abcdef",
+    payload: {
+      pull_request: { number: 12, head: { sha: "0123456789abcdef" } },
+    },
+  };
+  const result = await upsertPagesPreviewComment({
+    github,
+    context,
+    env: { CHECK_RUN_ID: "7", OUTCOME: "pending" },
+  });
+  assert.equal(result.action, "updated");
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].comment_id, 99);
+  assert.match(updated[0].body, /^<!-- camply-cloudflare-pages -->\n/);
 });
 
 async function renderCiStatus(directory, stage, checkRuns) {
   const listForSuite = Symbol("checks.listForSuite");
+  const listComments = Symbol("issues.listComments");
+  const created = [];
   const github = {
     rest: {
       actions: {
@@ -669,16 +739,37 @@ async function renderCiStatus(directory, stage, checkRuns) {
         },
       },
       checks: { listForSuite },
+      issues: {
+        listComments,
+        async createComment(params) {
+          created.push(params);
+          return { data: { id: 500 } };
+        },
+        async updateComment() {
+          throw new Error("unexpected update");
+        },
+      },
     },
     async paginate(endpoint, params) {
-      assert.equal(endpoint, listForSuite);
-      assert.deepEqual(params, {
-        owner: "example",
-        repo: "camply",
-        check_suite_id: 101,
-        per_page: 100,
-      });
-      return checkRuns;
+      if (endpoint === listForSuite) {
+        assert.deepEqual(params, {
+          owner: "example",
+          repo: "camply",
+          check_suite_id: 101,
+          per_page: 100,
+        });
+        return checkRuns;
+      }
+      if (endpoint === listComments) {
+        assert.deepEqual(params, {
+          owner: "example",
+          repo: "camply",
+          issue_number: 12,
+          per_page: 100,
+        });
+        return [];
+      }
+      throw new Error("unexpected paginate endpoint");
     },
   };
   const context = {
@@ -687,15 +778,19 @@ async function renderCiStatus(directory, stage, checkRuns) {
     runNumber: 12,
     serverUrl: "https://github.com",
     sha: "fedcba9876543210",
-    payload: { pull_request: { head: { sha: "0123456789abcdef" } } },
+    payload: {
+      pull_request: { number: 12, head: { sha: "0123456789abcdef" } },
+    },
   };
   await renderCiStatusComment({
     github,
     context,
-    env: { STAGE: stage, RUNNER_TEMP: directory },
+    env: { STAGE: stage },
     cwd: directory,
   });
-  return readFileSync(join(directory, "ci-status-comment.md"), "utf8");
+  assert.equal(created.length, 1);
+  assert.match(created[0].body, /^<!-- camply-ci-status -->\n/);
+  return created[0].body;
 }
 
 test("CI status renders the current workflow's check suite", async (t) => {
@@ -718,8 +813,8 @@ test("CI status renders the current workflow's check suite", async (t) => {
   };
   const comment = await renderCiStatus(directory, "complete", [
     check,
-    { ...check, name: "ci - status (start)" },
-    { ...check, name: "full ci checks / ci - status (checks)" },
+    { ...check, name: "ci - status (start) / update" },
+    { ...check, name: "full ci checks / ci - status (checks) / update" },
     { ...check, name: "backend - test", conclusion: "failure" },
   ]);
   assert.match(comment, /1 failed, 1 passed/);
@@ -731,26 +826,32 @@ test("CI status renders the current workflow's check suite", async (t) => {
 
 test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", async (t) => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const ciStatus = readFileSync(
+    join(root, ".github/workflows/ci-status.yaml"),
+    "utf8",
+  );
   const status = ci.match(/^  status-start:\n([\s\S]*?)^  status-final:/m)?.[1];
   assert.ok(status);
   assert.match(
     status,
     /if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.head\.repo\.fork\n/,
   );
+  assert.match(status, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
   assert.match(
     status,
-    /sparse-checkout: \|\n\s+\.github\/actions\/ci-status-comment\n\s+\.github\/workflows\n/,
-  );
-  assert.match(
-    status,
-    /stage: \$\{\{ env\.SKIP_CI == 'true' && 'skipped' \|\| 'running' \}\}/,
+    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'running' \}\}/,
   );
   const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
   assert.ok(final);
   assert.match(final, /needs: \[checks, pages, status-start\]/);
+  assert.match(final, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
   assert.match(
     final,
-    /stage: \$\{\{ env\.SKIP_CI == 'true' && 'skipped' \|\| 'complete' \}\}/,
+    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'complete' \}\}/,
+  );
+  assert.match(
+    ciStatus,
+    /sparse-checkout: \|\n\s+\.github\/actions\/ci-status-comment\n\s+\.github\/actions\/lib\n\s+\.github\/workflows\n/,
   );
 
   if (spawnSync("yq", ["--version"]).error?.code === "ENOENT") {

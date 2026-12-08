@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: ci status
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        description: Workflow checkpoint stage (running, checks, complete, or skipped)
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  update:
+    name: update
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    continue-on-error: true
+    concurrency:
+      group: ci-status-comment-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout status action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions/ci-status-comment
+            .github/actions/lib
+            .github/workflows
+      - name: Update CI status comment
+        uses: ./.github/actions/ci-status-comment
+        with:
+          stage: ${{ inputs.stage }}

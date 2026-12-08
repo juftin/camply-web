@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+
+name: Cloudflare Pages Check and Preview
+description: Verify or build the Cloudflare Pages bundle and optionally deploy a PR preview with a sticky status comment
+
+inputs:
+  skip-ci:
+    description: Skip integration checks and only build the standalone bundle
+    default: "false"
+  publish-preview:
+    description: Publish a Cloudflare Pages preview for this pull request
+    default: "false"
+  check-run-id:
+    description: Check run ID for workflow log links
+    default: ""
+  cloudflare-account-id:
+    description: Cloudflare account ID
+    default: ""
+  cloudflare-api-token:
+    description: Cloudflare API token
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Start Pages preview comment
+      if: inputs.publish-preview == 'true'
+      continue-on-error: true
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        CHECK_RUN_ID: ${{ inputs.check-run-id }}
+        OUTCOME: pending
+      with:
+        script: |
+          const { join } = await import("node:path");
+          const { pathToFileURL } = await import("node:url");
+          const { upsertPagesPreviewComment } = await import(
+            pathToFileURL(join(process.env.ACTION_PATH, "preview.mjs")).href
+          );
+          await upsertPagesPreviewComment({ github, context });
+
+    - name: Build and verify Pages bundle
+      uses: ./.github/actions/taskfile
+      with:
+        task: ${{ inputs.skip-ci == 'true' && 'frontend:build:standalone' || 'frontend:pages:check' }}
+        install: frontend
+
+    - name: Publish Cloudflare Pages preview
+      id: pages-preview
+      if: inputs.publish-preview == 'true'
+      shell: bash
+      env:
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        PREVIEW_BRANCH: pr-${{ github.event.pull_request.number }}
+        WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/pages-preview.jsonl
+      run: task frontend:pages:deploy -- --branch "$PREVIEW_BRANCH"
+
+    - name: Record Pages preview URL
+      id: pages-preview-urls
+      if: inputs.publish-preview == 'true'
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/pages-preview.jsonl
+      with:
+        script: |
+          const { join } = await import("node:path");
+          const { pathToFileURL } = await import("node:url");
+          const { recordPagesPreview } = await import(
+            pathToFileURL(join(process.env.ACTION_PATH, "preview.mjs")).href
+          );
+          await recordPagesPreview({ core, context });
+
+    - name: Update Pages preview comment
+      if: ${{ !cancelled() && inputs.publish-preview == 'true' }}
+      continue-on-error: true
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        CHECK_RUN_ID: ${{ inputs.check-run-id }}
+        OUTCOME: ${{ steps.pages-preview.outcome == 'success' && steps.pages-preview-urls.outcome == 'success' && 'success' || 'failure' }}
+        DEPLOYMENT_URL: ${{ steps.pages-preview-urls.outputs.deployment-url }}
+        BRANCH_URL: ${{ steps.pages-preview-urls.outputs.branch-url }}
+      with:
+        script: |
+          const { join } = await import("node:path");
+          const { pathToFileURL } = await import("node:url");
+          const { upsertPagesPreviewComment } = await import(
+            pathToFileURL(join(process.env.ACTION_PATH, "preview.mjs")).href
+          );
+          await upsertPagesPreviewComment({ github, context });

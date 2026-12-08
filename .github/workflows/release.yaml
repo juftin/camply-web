@@ -36,7 +36,7 @@ jobs:
     name: frontend - publish cloudflare pages
     needs: [ci]
     if: github.repository == 'juftin/camply-web' && vars.CLOUDFLARE_ACCOUNT_ID != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       actions: read
@@ -63,7 +63,7 @@ jobs:
     name: docs - publish documentation
     needs: [ci]
     if: github.repository == 'juftin/camply-web'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       actions: read
@@ -95,12 +95,12 @@ jobs:
     name: release - semantic release
     needs: [ci]
     if: github.repository == 'juftin/camply-web'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
     outputs:
-      published: ${{ steps.result.outputs.published }}
+      published: ${{ steps.semantic-release.outputs.published }}
     steps:
       - name: checkout - release source and history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,6 +111,8 @@ jobs:
         uses: ./.github/actions/setup-backend
       - name: frontend - setup toolchain
         uses: ./.github/actions/setup-frontend
+        with:
+          install-task: "false"
       - name: auth - generate release token with renovate app
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -121,17 +123,10 @@ jobs:
           # Moving major tags across workflow changes requires this permission.
           permission-workflows: write
       - name: release - execute semantic release
+        id: semantic-release
         uses: ./.github/actions/semantic-release
         with:
           github_token: ${{ steps.app-token.outputs.token }}
-      - name: release - report whether release was published
-        id: result
-        run: |
-          if test -f .release-published; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
 
   publish-main:
     name: publish - main without release
