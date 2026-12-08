@@ -213,11 +213,11 @@ def test_workflow_publishes_chart_after_matching_images() -> None:
         assert steps.index(
             next(s for s in steps if s.get("run") == command)
         ) < steps.index(chart)
-    tools = next(s for s in steps if "ORAS_VERSION" in s.get("env", {}))
-    assert "if" not in tools
-    assert steps.index(tools) < steps.index(chart)
-    assert 'mkdir -p "$HOME/.local/bin"' in tools["run"]
-    assert 'echo "$HOME/.local/bin" >> "$GITHUB_PATH"' in tools["run"]
+    for action in ("azure/setup-helm@", "oras-project/setup-oras@"):
+        tool = next(s for s in steps if s.get("uses", "").startswith(action))
+        assert "if" not in tool
+        assert steps.index(tool) < steps.index(chart)
+        assert tool["with"]["version"]
     login = next(
         s for s in steps if s.get("uses", "").startswith("docker/login-action@")
     )

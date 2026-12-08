@@ -4,8 +4,16 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_call:
   workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: ci-workflow-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   actions: read
@@ -15,233 +23,52 @@ permissions:
   pull-requests: write
 
 jobs:
-  backend:
-    name: ${{ matrix.name }}
+  checks:
+    # Gate the workflow call so GitHub can name the skipped check without expanding a matrix.
+    name: full ci checks
+    if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')
+    uses: ./.github/workflows/ci-checks.yaml
+
+  pages:
+    name: frontend - cloudflare pages
+    if: >-
+      github.event_name != 'pull_request' ||
+      !contains(github.event.pull_request.labels.*.name, 'skip-ci') ||
+      (github.repository == 'juftin/camply-web' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
+       vars.CLOUDFLARE_ACCOUNT_ID != '')
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
+      group: ci-frontend - pages integration-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backend - format
-            task: backend:fmt:check
-            install: backend
-            annotations_ruff: true
-
-          - name: backend - lint
-            task: backend:lint
-            install: backend
-            annotations_ruff: true
-
-          - name: backend - type check
-            task: backend:check
-            install: backend
-            problem_matcher: mypy
-
-          - name: backend - test - 3.11
-            task: backend:test
-            install: backend
-            python: "3.11"
-
-          - name: backend - test - 3.12
-            task: backend:test
-            install: backend
-            python: "3.12"
-
-          - name: backend - test - 3.13
-            task: backend:test
-            install: backend
-            python: "3.13"
-
-          - name: backend - test - 3.14
-            task: backend:test
-            install: backend
-            python: "3.14"
-
-          - name: backend - test - 3.15
-            task: backend:test
-            install: backend
-            python: "3.15"
-            problem_matcher: pytest
-            coverage_comment: true
-
-          - name: backend - packaging test
-            task: backend:packaging:test
-            install: all
-            report_name: backend-packaging-tests
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
-          annotations-ruff: ${{ matrix.annotations_ruff || false }}
-          problem-matcher: ${{ matrix.problem_matcher }}
-          report-name: ${{ matrix.python && format('backend-tests-python-{0}', matrix.python) || matrix.report_name }}
-          coverage-comment: ${{ matrix.coverage_comment && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork || false }}
-          coverage-title: Backend
-        env:
-          UV_PYTHON: ${{ matrix.python || '' }}
-
-  frontend:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: frontend - format
-            task: frontend:fmt:check
-            install: frontend
-
-          - name: frontend - lint
-            task: frontend:lint
-            install: frontend
-
-          - name: frontend - type check
-            task: frontend:check
-            install: frontend
-
-          - name: frontend - test
-            task: frontend:test
-            install: frontend
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
-          report-name: ${{ matrix.task == 'frontend:test' && 'frontend-tests' || '' }}
-          coverage-comment: ${{ matrix.task == 'frontend:test' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork || false }}
-          coverage-title: Frontend
-          coverage-path-prefix: src/frontend/
-
-  verify:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: pre-commit
-            task: pre-commit
-            install: all
-            fetch_depth: "0"
-
-          - name: mcp - bundle verify
-            task: mcp:verify
-            install: none
-
-          - name: docs - check
-            task: docs:check
-            install: all
-
-          - name: frontend - Pages integration
-            task: frontend:pages:check
-            install: frontend
-
-          - name: helm - chart test
-            task: helm:test
-            install: backend
-
-          - name: release - verification
-            task: release:test
-            install: all
-
-          - name: api - contract check
-            task: api:check
-            install: all
     env:
+      CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
+      SKIP_CI: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
       PUBLISH_PAGES_PREVIEW: >-
-        ${{ matrix.task == 'frontend:pages:check' &&
-            github.event_name == 'pull_request' &&
+        ${{ github.event_name == 'pull_request' &&
             github.repository == 'juftin/camply-web' &&
             github.event.pull_request.head.repo.full_name == github.repository &&
             github.actor != 'dependabot[bot]' &&
+            github.event.pull_request.user.login != 'dependabot[bot]' &&
             vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
-      - name: Prepare Pages preview comment
-        id: pages-preview-details
-        if: env.PUBLISH_PAGES_PREVIEW == 'true'
-        env:
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: printf 'short-sha=%s\n' "${PR_HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
-
-      - name: Start Pages preview comment
-        if: env.PUBLISH_PAGES_PREVIEW == 'true'
-        continue-on-error: true
-        uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
-        with:
-          message-id: camply-cloudflare-pages
-          message: |
-            ## Deploying camply with <img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages
-
-            <table>
-            <tr><td><strong>Latest commit</strong></td><td><code>${{ steps.pages-preview-details.outputs.short-sha }}</code></td></tr>
-            <tr><td><strong>Status</strong></td><td>⏳ Preview deployment in progress</td></tr>
-            </table>
-
-            [View logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${{ job.check_run_id }})
-
-      - name: Checkout repository
+      - name: checkout - repository source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: pages - check and publish preview
+        uses: ./.github/actions/cloudflare-pages
         with:
-          fetch-depth: ${{ matrix.fetch_depth || '1' }}
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
+          skip-ci: ${{ env.SKIP_CI }}
+          publish-preview: ${{ env.PUBLISH_PAGES_PREVIEW }}
+          check-run-id: ${{ job.check_run_id }}
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
-      - name: Publish Cloudflare Pages preview
-        id: pages-preview
-        if: env.PUBLISH_PAGES_PREVIEW == 'true'
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PREVIEW_BRANCH: pr-${{ github.event.pull_request.number }}
-        run: |
-          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/pages-preview.jsonl"
-          task frontend:pages:deploy -- --branch "$PREVIEW_BRANCH"
-          deployment_url=$(jq -er 'select(.type == "pages-deploy" and .version == 1) | .url | strings' "$WRANGLER_OUTPUT_FILE_PATH")
-          branch_url="https://$PREVIEW_BRANCH.camply-81r.pages.dev/"
-          printf 'deployment-url=%s\nbranch-url=%s\n' "$deployment_url" "$branch_url" >> "$GITHUB_OUTPUT"
-          printf '[Cloudflare Pages preview](%s)\n' "$branch_url" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Update Pages preview comment
-        if: ${{ !cancelled() && env.PUBLISH_PAGES_PREVIEW == 'true' }}
-        continue-on-error: true
-        uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
-        with:
-          message-id: camply-cloudflare-pages
-          message: |
-            ## Deploying camply with <img alt="" src="https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png" width="16"> Cloudflare Pages
-
-            <table>
-            <tr><td><strong>Latest commit</strong></td><td><code>${{ steps.pages-preview-details.outputs.short-sha }}</code></td></tr>
-            <tr><td><strong>Status</strong></td><td>${{ steps.pages-preview.outcome == 'success' && '✅ Deploy successful!' || '🚫 Preview deployment failed' }}</td></tr>
-            ${{ steps.pages-preview.outcome == 'success' && format('<tr><td><strong>Preview URL</strong></td><td><a href="{0}">{0}</a></td></tr><tr><td><strong>Branch Preview URL</strong></td><td><a href="{1}">{1}</a></td></tr>', steps.pages-preview.outputs.deployment-url, steps.pages-preview.outputs.branch-url) || '' }}</table>
-
-            [View logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${{ job.check_run_id }})
-
-      - name: Upload verified Pages build
+      - name: pages - upload verified build
         if: >-
-          matrix.task == 'frontend:pages:check' &&
           github.event_name == 'push' &&
           github.ref == 'refs/heads/main' &&
           github.repository == 'juftin/camply-web' &&
@@ -254,178 +81,29 @@ jobs:
           include-hidden-files: true
           overwrite: true
 
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backend - docker build
-            task: build
-            buildx: true
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          buildx: ${{ matrix.buildx || false }}
-
-  smoke:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: search - postgres smoke
-            task: search:smoke
-            install: backend
-
-          - name: maps - browser verification
-            task: maps:verify
-            install: all
-            playwright_cache: true
-
-          - name: admin - live smoke
-            task: admin:smoke
-            install: all
-            playwright_cache: true
-
-          - name: standalone - smoke
-            task: standalone:test
-            install: all
-            playwright_cache: true
-
-          - name: helm - cluster smoke
-            task: helm:smoke
-            install: backend
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
-          playwright-cache: ${{ matrix.playwright_cache || false }}
-
-  snapshots:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-26.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
-      options: --ipc=host
-    timeout-minutes: 15
-    concurrency:
-      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ui - visual snapshots
-            task: snapshot:check
-            install: frontend
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: ${{ matrix.name }}
-        uses: ./.github/actions/taskfile
-        with:
-          task: ${{ matrix.task }}
-          install: ${{ matrix.install || 'none' }}
-
-      - name: Upload Snapshot Reports and Visual Diffs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ui-snapshots-report
-          path: |
-            tmp/snapshots/REPORT.md
-            tmp/snapshots/report.html
-            tmp/snapshots/diffs/
-            tmp/snapshots/current/
-            tmp/snapshots/before/
-          if-no-files-found: ignore
-
   status-start:
     name: ci - status (start)
     if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    continue-on-error: true
-    concurrency:
-      group: ci-status-comment-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    steps:
-      - name: Checkout status action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/actions/ci-status-comment
-      - name: Update CI status comment
-        uses: ./.github/actions/ci-status-comment
-        with:
-          stage: running
-
-  status-checks:
-    name: ci - status (checks)
-    needs: [frontend, verify, build]
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    continue-on-error: true
-    concurrency:
-      group: ci-status-comment-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    steps:
-      - name: Checkout status action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/actions/ci-status-comment
-      - name: Update CI status comment
-        uses: ./.github/actions/ci-status-comment
-        with:
-          stage: checks
+    uses: ./.github/workflows/ci-status.yaml
+    with:
+      stage: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') && 'skipped' || 'running' }}
 
   status-final:
     name: ci - status (final)
-    needs: [backend, frontend, verify, build, smoke, snapshots]
+    needs: [checks, pages, status-start]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    continue-on-error: true
-    concurrency:
-      group: ci-status-comment-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    steps:
-      - name: Checkout status action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/actions/ci-status-comment
-      - name: Update CI status comment
-        uses: ./.github/actions/ci-status-comment
-        with:
-          stage: complete
+    uses: ./.github/workflows/ci-status.yaml
+    with:
+      stage: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') && 'skipped' || 'complete' }}
 
   verification:
     name: verification
-    needs: [backend, frontend, verify, build, smoke, snapshots]
-    if: always()
+    needs: [checks, pages]
+    if: always() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci'))
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Verify all CI jobs succeeded
+      - name: ci - verify all jobs succeeded
         env:
           NEEDS_RESULTS: ${{ toJSON(needs) }}
         run: |

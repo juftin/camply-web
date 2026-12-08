@@ -1,0 +1,250 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: ci checks
+
+on:
+  workflow_call:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  checks:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    concurrency:
+      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend - format
+            description: Check Python formatting with Ruff
+            task: backend:fmt:check
+            install: backend
+            annotations_ruff: true
+
+          - name: backend - lint
+            description: Lint Python code and import boundaries
+            task: backend:lint
+            install: backend
+            annotations_ruff: true
+
+          - name: backend - type check
+            description: Run static type checks with MyPy
+            task: backend:check
+            install: backend
+            problem_matcher: mypy
+
+          - name: backend - test - 3.11
+            description: Run backend pytest suite on Python 3.11
+            task: backend:test
+            install: backend
+            python: "3.11"
+            report_name: backend-tests-python-3.11
+
+          - name: backend - test - 3.12
+            description: Run backend pytest suite on Python 3.12
+            task: backend:test
+            install: backend
+            python: "3.12"
+            report_name: backend-tests-python-3.12
+
+          - name: backend - test - 3.13
+            description: Run backend pytest suite on Python 3.13
+            task: backend:test
+            install: backend
+            python: "3.13"
+            report_name: backend-tests-python-3.13
+
+          - name: backend - test - 3.14
+            description: Run backend pytest suite on Python 3.14
+            task: backend:test
+            install: backend
+            python: "3.14"
+            report_name: backend-tests-python-3.14
+
+          - name: backend - test - 3.15
+            description: Run backend pytest suite and coverage on Python 3.15
+            task: backend:test
+            install: backend
+            python: "3.15"
+            problem_matcher: pytest
+            report_name: backend-tests-python-3.15
+            coverage_title: Backend
+
+          - name: backend - packaging test
+            description: Verify Python wheel, sdist, and CLI extras
+            task: backend:packaging:test
+            install: all
+            report_name: backend-packaging-tests
+
+          - name: frontend - format
+            description: Check frontend formatting with Oxfmt
+            task: frontend:fmt:check
+            install: frontend
+
+          - name: frontend - lint
+            description: Lint frontend code with Oxlint and Oxfmt
+            task: frontend:lint
+            install: frontend
+
+          - name: frontend - type check
+            description: Run TypeScript type checks
+            task: frontend:check
+            install: frontend
+
+          - name: frontend - test
+            description: Run frontend Vitest suite and coverage
+            task: frontend:test
+            install: frontend
+            report_name: frontend-tests
+            coverage_title: Frontend
+            coverage_path_prefix: src/frontend/
+
+          - name: pre-commit
+            description: Run repository pre-commit hooks
+            task: pre-commit
+            install: all
+            fetch_depth: "0"
+
+          - name: mcp - bundle verify
+            description: Verify MCP server bundle configuration
+            task: mcp:verify
+            install: none
+
+          - name: docs - check
+            description: Build docs and verify links and assets
+            task: docs:check
+            install: all
+
+          - name: helm - chart test
+            description: Lint Helm chart and run unit tests
+            task: helm:test
+            install: backend
+
+          - name: release - verification
+            description: Verify release, Compose, and workflow contracts
+            task: release:test
+            install: all
+
+          - name: api - contract check
+            description: Verify generated OpenAPI client matches backend
+            task: api:check
+            install: all
+
+          - name: backend - docker build
+            description: Build multi-role application Docker image
+            task: build
+            buildx: true
+    steps:
+      - name: checkout - repository source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.fetch_depth || '1' }}
+      - name: ${{ matrix.name }}
+        uses: ./.github/actions/taskfile
+        with:
+          task: ${{ matrix.task }}
+          install: ${{ matrix.install || 'none' }}
+          buildx: ${{ matrix.buildx || false }}
+          annotations-ruff: ${{ matrix.annotations_ruff || false }}
+          problem-matcher: ${{ matrix.problem_matcher }}
+          report-name: ${{ matrix.report_name }}
+          coverage-comment: ${{ matrix.coverage_title != '' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork || false }}
+          coverage-title: ${{ matrix.coverage_title }}
+          coverage-path-prefix: ${{ matrix.coverage_path_prefix }}
+        env:
+          UV_PYTHON: ${{ matrix.python || '' }}
+
+  smoke:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    concurrency:
+      group: ci-${{ matrix.name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: search - postgres smoke
+            description: Run live PostgreSQL search smoke test
+            task: search:smoke
+            install: backend
+
+          - name: maps - browser verification
+            description: Verify Explore map UI in Playwright
+            task: maps:verify
+            install: all
+            playwright_cache: true
+
+          - name: admin - live smoke
+            description: Run live admin operations smoke test
+            task: admin:smoke
+            install: all
+            playwright_cache: true
+
+          - name: standalone - smoke
+            description: Run standalone SQLite server smoke test
+            task: standalone:test
+            install: all
+            playwright_cache: true
+
+          - name: helm - cluster smoke
+            description: Deploy and smoke-test Helm chart in kind
+            task: helm:smoke
+            install: backend
+    steps:
+      - name: checkout - repository source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ${{ matrix.name }}
+        uses: ./.github/actions/taskfile
+        with:
+          task: ${{ matrix.task }}
+          install: ${{ matrix.install || 'none' }}
+          playwright-cache: ${{ matrix.playwright_cache || false }}
+
+  snapshots:
+    name: ui - visual snapshots
+    runs-on: ubuntu-26.04
+    env:
+      CI_DESCRIPTION: Compare Playwright UI visual snapshots
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --ipc=host
+    timeout-minutes: 15
+    concurrency:
+      group: ci-ui - visual snapshots-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - name: checkout - repository source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ui - visual snapshots
+        uses: ./.github/actions/taskfile
+        with:
+          task: snapshot:check
+          install: frontend
+
+      - name: snapshots - upload reports and visual diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-snapshots-report
+          path: |
+            tmp/snapshots/REPORT.md
+            tmp/snapshots/report.html
+            tmp/snapshots/diffs/
+            tmp/snapshots/current/
+            tmp/snapshots/before/
+          if-no-files-found: ignore
+
+  status-checks:
+    name: ci - status (checks)
+    needs: [checks]
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+    uses: ./.github/workflows/ci-status.yaml
+    with:
+      stage: checks

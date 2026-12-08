@@ -1,4 +1,5 @@
----
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+
 name: Setup Frontend
 description: >-
   Install Task runner, set up Node.js with pnpm caching, and install frontend
@@ -8,11 +9,18 @@ inputs:
   node-version:
     description: Node.js version to install
     default: "26"
+  install-task:
+    description: Install the go-task runner
+    default: "true"
+  install-deps:
+    description: Install frontend dependencies with task frontend:install
+    default: "true"
 
 runs:
   using: composite
   steps:
     - name: task - install task runner
+      if: inputs.install-task == 'true'
       uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
       with:
         version: 3.x
@@ -31,5 +39,6 @@ runs:
         cache-dependency-path: ./pnpm-lock.yaml
 
     - name: frontend - install dependencies
+      if: inputs.install-deps == 'true'
       shell: bash
       run: task frontend:install

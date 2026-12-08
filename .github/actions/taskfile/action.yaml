@@ -38,32 +38,18 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: uv - set up uv
+    - name: backend - setup toolchain
       if: inputs.install != 'frontend'
-      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      uses: ./.github/actions/setup-backend
       with:
-        enable-cache: ${{ inputs.install == 'backend' || inputs.install == 'all' }}
-        cache-suffix: ${{ runner.os }}-${{ env.UV_PYTHON || 'default' }}
+        python-version: ${{ env.UV_PYTHON || '' }}
+        install-deps: ${{ inputs.install == 'backend' || inputs.install == 'all' }}
 
-    - name: task - install task runner
-      uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
-      with:
-        version: 3.x
-        repo-token: ${{ github.token }}
-
-    - name: pnpm - setup package manager
+    - name: frontend - setup toolchain
       if: inputs.install == 'frontend' || inputs.install == 'all'
-      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      uses: ./.github/actions/setup-frontend
       with:
-        package_json_file: ./package.json
-
-    - name: node - setup node runtime
-      if: inputs.install == 'frontend' || inputs.install == 'all'
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: "26"
-        cache: pnpm
-        cache-dependency-path: ./pnpm-lock.yaml
+        install-task: ${{ inputs.install == 'frontend' }}
 
     - name: playwright - cache browser binaries
       if: inputs.playwright-cache == 'true'
@@ -79,22 +65,12 @@ runs:
       if: inputs.buildx == 'true'
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-    - name: task - install backend dependencies
-      if: inputs.install == 'backend' || inputs.install == 'all'
-      shell: bash
-      run: task backend:install
-
-    - name: task - install frontend dependencies
-      if: inputs.install == 'frontend' || inputs.install == 'all'
-      shell: bash
-      run: task frontend:install
-
     - name: playwright - install Linux system dependencies on cache hit
       if: inputs.playwright-cache == 'true' && runner.os == 'Linux' && steps.playwright-cache.outputs.cache-hit == 'true'
       shell: bash
       run: task frontend:browser:deps
 
-    - name: Register problem matcher
+    - name: diagnostics - register problem matcher
       if: inputs.problem-matcher != ''
       id: matcher
       shell: bash
@@ -102,21 +78,21 @@ runs:
         PROBLEM_MATCHER: ${{ inputs.problem-matcher }}
       run: echo "::add-matcher::$GITHUB_ACTION_PATH/problem-matchers/$PROBLEM_MATCHER.json"
 
-    - name: Run Taskfile target
+    - name: task - run target
       shell: bash
       env:
         TASK_TARGET: ${{ inputs.task }}
         RUFF_OUTPUT_FORMAT: ${{ inputs.annotations-ruff == 'true' && 'github' || 'full' }}
       run: task "$TASK_TARGET"
 
-    - name: Remove problem matcher
+    - name: diagnostics - remove problem matcher
       if: always() && steps.matcher.outcome == 'success'
       shell: bash
       env:
         PROBLEM_MATCHER: ${{ inputs.problem-matcher }}
       run: echo "::remove-matcher owner=$PROBLEM_MATCHER::"
 
-    - name: Upload test reports
+    - name: reports - upload test reports
       if: ${{ !cancelled() && inputs.report-name != '' }}
       continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -125,7 +101,7 @@ runs:
         path: tmp/ci-reports/
         if-no-files-found: ignore
 
-    - name: Report JUnit test results
+    - name: reports - publish junit results
       if: ${{ !cancelled() && inputs.report-name != '' }}
       continue-on-error: true
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
@@ -138,7 +114,7 @@ runs:
         detailed_summary: true
         failed_summary_logs: true
 
-    - name: Report coverage and tests on pull request
+    - name: reports - publish coverage comment
       if: ${{ !cancelled() && inputs.coverage-comment == 'true' }}
       continue-on-error: true
       uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1

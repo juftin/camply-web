@@ -1,4 +1,5 @@
----
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+
 name: Setup Backend
 description: >-
   Install Task runner, set up uv and Python, and synchronise the backend
@@ -6,13 +7,20 @@ description: >-
 
 inputs:
   python-version:
-    description: Python version to install
-    default: "3.15"
+    description: Python version override (defaults to .python-version)
+    default: ""
+  install-task:
+    description: Install the go-task runner
+    default: "true"
+  install-deps:
+    description: Install backend dependencies with task backend:install
+    default: "true"
 
 runs:
   using: composite
   steps:
     - name: task - install task runner
+      if: inputs.install-task == 'true'
       uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
       with:
         version: 3.x
@@ -21,10 +29,11 @@ runs:
     - name: uv - setup uv and python
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        enable-cache: true
-        cache-suffix: backend
+        enable-cache: ${{ inputs.install-deps == 'true' }}
+        cache-suffix: ${{ runner.os }}-${{ inputs.python-version || 'default' }}
         python-version: ${{ inputs.python-version }}
 
     - name: backend - install dependencies
+      if: inputs.install-deps == 'true'
       shell: bash
       run: task backend:install
