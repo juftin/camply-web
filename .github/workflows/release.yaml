@@ -33,7 +33,7 @@ jobs:
     uses: ./.github/workflows/ci.yaml
 
   cloudflare-pages:
-    name: frontend - publish Cloudflare Pages
+    name: frontend - publish cloudflare pages
     needs: [ci]
     if: github.repository == 'juftin/camply-web' && vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest

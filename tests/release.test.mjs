@@ -516,7 +516,7 @@ test("required Docker checks share one build and reject unsuccessful build resul
 
 test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.match(ci, /pages:\n    name: frontend - Pages integration/);
+  assert.match(ci, /pages:\n    name: frontend - pages integration/);
   assert.match(
     ci,
     /- name: Check Pages integration[\s\S]*?task: frontend:pages:check/,
@@ -564,7 +564,7 @@ test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
     "github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')";
   assert.ok(
     ci.includes(
-      `    name: Full CI checks\n    if: ${fullCI}\n    uses: ./.github/workflows/ci-checks.yaml`,
+      `    name: full ci checks\n    if: ${fullCI}\n    uses: ./.github/workflows/ci-checks.yaml`,
     ),
   );
   assert.doesNotMatch(ci, /name: \$\{\{ matrix\./);
@@ -667,7 +667,7 @@ test("CI status renders the current workflow's check suite", (t) => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const log = "https://github.com/example/camply/actions/runs/42/job/7";
   const check = {
-    name: "Full CI checks / frontend - test",
+    name: "full ci checks / frontend - test",
     details_url: log,
     status: "completed",
     conclusion: "success",
@@ -687,7 +687,7 @@ test("CI status renders the current workflow's check suite", (t) => {
         check_runs: [
           check,
           { ...check, name: "ci - status (start)" },
-          { ...check, name: "Full CI checks / ci - status (checks)" },
+          { ...check, name: "full ci checks / ci - status (checks)" },
         ],
       },
       {

@@ -22,12 +22,12 @@ permissions:
 jobs:
   checks:
     # Gate the workflow call so GitHub can name the skipped check without expanding a matrix.
-    name: Full CI checks
+    name: full ci checks
     if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')
     uses: ./.github/workflows/ci-checks.yaml
 
   pages:
-    name: frontend - Pages integration
+    name: frontend - pages integration
     if: >-
       github.event_name != 'pull_request' ||
       !contains(github.event.pull_request.labels.*.name, 'skip-ci') ||
@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
-      group: ci-frontend - Pages integration-${{ github.event.pull_request.number || github.ref }}
+      group: ci-frontend - pages integration-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
       SKIP_CI: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
