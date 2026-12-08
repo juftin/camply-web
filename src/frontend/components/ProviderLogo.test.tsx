@@ -1,119 +1,137 @@
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeProviderContext } from "@/hooks/use-theme";
-import { ProviderLogo } from "./ProviderLogo";
+import { ProviderLogo, type ProviderLogoConfig } from "./ProviderLogo";
 
-const PROVIDER_SLUGS = [
-  "reserve-california",
-  "reserve-america",
-  "arizona-state-parks",
-  "florida-state-parks",
-  "minnesota-state-parks",
-  "missouri-state-parks",
-  "ohio-state-parks",
-  "virginia-state-parks",
-  "fairfax-county-parks",
-  "oregon-metro",
-  "northern-territory",
-  "washington-state-parks",
-  "wisconsin-state-parks",
-  "michigan-state-parks",
-  "tacoma-power-parks",
-  "parks-canada",
-  "bc-parks",
-  "ontario-parks",
-  "nova-scotia-parks",
-  "manitoba-parks",
-  "newfoundland-labrador-parks",
-  "gatineau-park",
-  "long-point-region",
-  "maitland-valley",
-  "st-clair-region",
+const EXPECTED_FILES = [
+  "branding/recreation-gov.png",
+  "branding/providers/reserve-california.png",
+  "branding/providers/reserve-america.svg",
+  "branding/providers/reserve-america-dark.svg",
+  "branding/providers/arizona-state-parks.gif",
+  "branding/providers/florida-state-parks.png",
+  "branding/providers/minnesota-state-parks.svg",
+  "branding/providers/minnesota-state-parks-dark.svg",
+  "branding/providers/missouri-state-parks.png",
+  "branding/providers/ohio-state-parks.png",
+  "branding/providers/ohio-state-parks-dark.png",
+  "branding/providers/virginia-state-parks.png",
+  "branding/providers/fairfax-county-parks.png",
+  "branding/providers/oregon-metro.svg",
+  "branding/providers/northern-territory.png",
+  "branding/providers/washington-state-parks.png",
+  "branding/providers/wisconsin-state-parks.png",
+  "branding/providers/michigan-state-parks.svg",
+  "branding/providers/tacoma-power-parks.svg",
+  "branding/providers/parks-canada.svg",
+  "branding/providers/parks-canada-dark.svg",
+  "branding/providers/bc-parks.svg",
+  "branding/providers/bc-parks-dark.svg",
+  "branding/providers/ontario-parks.svg",
+  "branding/providers/manitoba-parks.png",
+  "branding/providers/newfoundland-labrador-parks.svg",
+  "branding/providers/newfoundland-labrador-parks-dark.svg",
+  "branding/providers/gatineau-park.png",
+  "branding/providers/long-point-region.png",
+  "branding/providers/maitland-valley.png",
+  "branding/providers/st-clair-region.png",
 ] as const;
 
+const makeTheme = (userTheme: "light" | "dark") => ({
+  theme: "system" as const,
+  userTheme,
+  setTheme: vi.fn(),
+  toggleTheme: vi.fn(),
+});
+
 describe("ProviderLogo", () => {
-  it("loads valid light and dark SVG emblems for every provider slug", () => {
-    const baseTheme = {
-      theme: "system" as const,
-      userTheme: "light" as const,
-      setTheme: vi.fn(),
-      toggleTheme: vi.fn(),
-    };
-
-    for (const slug of PROVIDER_SLUGS) {
-      const { rerender, unmount } = render(
-        <ThemeProviderContext.Provider value={baseTheme}>
-          <ProviderLogo name={slug} slug={slug} />
-        </ThemeProviderContext.Provider>,
-      );
-
-      const img = screen.getByRole("img", { name: `${slug} logo` });
-
-      for (const userTheme of ["light", "dark"] as const) {
-        rerender(
-          <ThemeProviderContext.Provider value={{ ...baseTheme, userTheme }}>
-            <ProviderLogo name={slug} slug={slug} />
-          </ThemeProviderContext.Provider>,
-        );
-        const src = img.getAttribute("src")!;
-        expect(src).toBe(
-          `${import.meta.env.BASE_URL}branding/providers/${slug}${userTheme === "dark" ? "-dark" : ""}.svg`,
-        );
-
-        const svg = new DOMParser().parseFromString(
-          readFileSync(
-            path.resolve(
-              import.meta.dirname,
-              "../public",
-              src.replace(import.meta.env.BASE_URL, ""),
-            ),
-            "utf8",
-          ),
-          "image/svg+xml",
-        );
-        expect(svg.querySelector("parsererror")).toBeNull();
-        expect(svg.querySelector("text, style, image")).toBeNull();
-      }
-
-      unmount();
+  it("has every referenced official logo asset on disk", () => {
+    for (const rel of EXPECTED_FILES) {
+      const fullPath = path.resolve(import.meta.dirname, "../public", rel);
+      expect(existsSync(fullPath), `Missing asset: ${rel}`).toBe(true);
     }
   });
 
-  it("adapts wordmark logos for dark mode without a white box", () => {
-    const baseTheme = {
-      theme: "system" as const,
-      userTheme: "light" as const,
-      setTheme: vi.fn(),
-      toggleTheme: vi.fn(),
+  it("switches to darkSrc in dark mode for dual logos", () => {
+    const logo: ProviderLogoConfig = {
+      src: "/branding/providers/reserve-america.svg",
+      darkSrc: "/branding/providers/reserve-america-dark.svg",
+      mode: "dual",
+    };
+    const { rerender } = render(
+      <ThemeProviderContext.Provider value={makeTheme("light")}>
+        <ProviderLogo name="ReserveAmerica" logo={logo} />
+      </ThemeProviderContext.Provider>,
+    );
+
+    const img = screen.getByRole("img", { name: "ReserveAmerica logo" });
+    expect(img).toHaveAttribute("src", logo.src);
+
+    rerender(
+      <ThemeProviderContext.Provider value={makeTheme("dark")}>
+        <ProviderLogo name="ReserveAmerica" logo={logo} />
+      </ThemeProviderContext.Provider>,
+    );
+    expect(img).toHaveAttribute("src", logo.darkSrc);
+  });
+
+  it("inverts dark-on-transparent logos in dark mode and white-on-transparent logos in light mode", () => {
+    const darkInk: ProviderLogoConfig = {
+      src: "/branding/recreation-gov.png",
+      mode: "dark-on-transparent",
+    };
+    const whiteInk: ProviderLogoConfig = {
+      src: "/branding/providers/florida-state-parks.png",
+      mode: "white-on-transparent",
     };
 
     const { rerender } = render(
-      <ThemeProviderContext.Provider value={baseTheme}>
-        <ProviderLogo
-          name="Recreation.gov"
-          wordmarkSrc="/branding/recreation-gov.png"
-        />
+      <ThemeProviderContext.Provider value={makeTheme("light")}>
+        <ProviderLogo name="Recreation.gov" logo={darkInk} />
+        <ProviderLogo name="Florida State Parks" logo={whiteInk} />
       </ThemeProviderContext.Provider>,
     );
 
-    const img = screen.getByRole("img", { name: "Recreation.gov logo" });
-    expect(img.className).not.toContain("invert");
-    expect(img.className).not.toContain("bg-white");
+    const rec = screen.getByRole("img", { name: "Recreation.gov logo" });
+    const fl = screen.getByRole("img", { name: "Florida State Parks logo" });
+    expect(rec.className).not.toContain("invert");
+    expect(fl.className).toContain("brightness-0");
 
     rerender(
-      <ThemeProviderContext.Provider
-        value={{ ...baseTheme, userTheme: "dark" }}
-      >
-        <ProviderLogo
-          name="Recreation.gov"
-          wordmarkSrc="/branding/recreation-gov.png"
-        />
+      <ThemeProviderContext.Provider value={makeTheme("dark")}>
+        <ProviderLogo name="Recreation.gov" logo={darkInk} />
+        <ProviderLogo name="Florida State Parks" logo={whiteInk} />
       </ThemeProviderContext.Provider>,
     );
 
-    expect(img.className).toContain("brightness-0");
-    expect(img.className).toContain("invert");
+    expect(rec.className).toContain("brightness-0");
+    expect(rec.className).toContain("invert");
+    expect(fl.className).not.toContain("brightness-0");
+  });
+
+  it("applies a soft light pill only in dark mode for dark-pill logos", () => {
+    const logo: ProviderLogoConfig = {
+      src: "/branding/providers/missouri-state-parks.png",
+      mode: "dark-pill",
+    };
+
+    const { rerender } = render(
+      <ThemeProviderContext.Provider value={makeTheme("light")}>
+        <ProviderLogo name="Missouri State Parks" logo={logo} />
+      </ThemeProviderContext.Provider>,
+    );
+
+    const img = screen.getByRole("img", { name: "Missouri State Parks logo" });
+    expect(img.parentElement?.className).not.toContain("bg-white");
+
+    rerender(
+      <ThemeProviderContext.Provider value={makeTheme("dark")}>
+        <ProviderLogo name="Missouri State Parks" logo={logo} />
+      </ThemeProviderContext.Provider>,
+    );
+
+    expect(img.parentElement?.className).toContain("bg-white/95");
   });
 });

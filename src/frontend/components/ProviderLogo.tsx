@@ -1,56 +1,65 @@
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
+export type ProviderLogoThemeMode =
+  | "adaptive"
+  | "dual"
+  | "dark-on-transparent"
+  | "white-on-transparent"
+  | "dark-pill";
+
+export interface ProviderLogoConfig {
+  /** Image URL for light mode (and default when `darkSrc` is not provided). */
+  src: string;
+  /** Optional dedicated dark-mode image URL when `mode` is `"dual"`. */
+  darkSrc?: string;
+  /** How the logo adapts between light and dark themes. */
+  mode: ProviderLogoThemeMode;
+}
+
 export interface ProviderLogoProps {
   /** Provider display name used for accessible alt text. */
   name: string;
-  /** File slug under `public/branding/providers/<slug>[-dark].svg` for emblems, or omitted for wordmarks. */
-  slug?: string;
-  /** Optional static image path (e.g. Recreation.gov wordmark). */
-  wordmarkSrc?: string;
+  logo?: ProviderLogoConfig;
   className?: string;
 }
 
-/** Render a provider logo that adapts cleanly to both light and dark themes. */
-export function ProviderLogo({
-  name,
-  slug,
-  wordmarkSrc,
-  className,
-}: ProviderLogoProps) {
+/** Render an official provider logo with clean light and dark mode adaptation. */
+export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
   const { userTheme } = useTheme();
   const isDark = userTheme === "dark";
 
-  if (wordmarkSrc) {
-    return (
-      <div className={cn("mb-2 flex h-11 items-center", className)}>
-        <img
-          src={wordmarkSrc}
-          alt={`${name} logo`}
-          width={185}
-          height={24}
-          className={cn(
-            "max-h-9 max-w-full object-contain self-center transition-[filter]",
-            isDark && "brightness-0 invert opacity-90",
-          )}
-        />
-      </div>
-    );
-  }
-
-  if (!slug) {
+  if (!logo) {
     return null;
   }
 
+  const src =
+    logo.mode === "dual" && isDark && logo.darkSrc ? logo.darkSrc : logo.src;
+
+  const imgFilterClass =
+    logo.mode === "dark-on-transparent" && isDark
+      ? "brightness-0 invert opacity-90"
+      : logo.mode === "white-on-transparent" && !isDark
+        ? "brightness-0 opacity-85"
+        : undefined;
+
+  const wrapperClass =
+    logo.mode === "dark-pill" && isDark
+      ? "rounded-lg bg-white/95 px-2.5 py-1.5 shadow-xs"
+      : undefined;
+
   return (
-    <div className={cn("mb-2 flex h-11 items-center", className)}>
-      <img
-        src={`${import.meta.env.BASE_URL}branding/providers/${slug}${isDark ? "-dark" : ""}.svg`}
-        alt={`${name} logo`}
-        width={44}
-        height={44}
-        className="h-11 w-11 rounded-xl shadow-xs"
-      />
+    <div className={cn("mb-2 flex h-12 items-center", className)}>
+      <div className={cn("inline-flex max-w-full items-center", wrapperClass)}>
+        <img
+          src={src}
+          alt={`${name} logo`}
+          className={cn(
+            "max-h-10 max-w-[190px] w-auto object-contain transition-[filter]",
+            imgFilterClass,
+          )}
+        />
+      </div>
     </div>
   );
 }
