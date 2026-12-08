@@ -13,8 +13,7 @@ export interface ProviderCatalogEntry {
   name: string;
   description: string;
   website: string;
-  logo: string;
-  logoKind: "wordmark" | "emblem";
+  logo?: string;
   features: string[];
   campgroundCount?: number;
   coverage: string[];
@@ -38,7 +37,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "The official federal recreation portal for reserving campsites at National Parks, National Forests, and other federal recreation areas.",
     website: "https://www.recreation.gov",
     logo: `${base}branding/recreation-gov.png`,
-    logoKind: "wordmark",
     features: [
       "National Parks",
       "National Forests",
@@ -59,8 +57,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Official reservation system for California State Parks offering diverse camping from beaches to deserts to mountains.",
     website: "https://www.reservecalifornia.com",
-    logo: `${base}branding/providers/reserve-california.svg`,
-    logoKind: "emblem",
     features: [
       "Beach Camping",
       "Desert Camping",
@@ -79,8 +75,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Campsite reservations at state parks and other campgrounds across the United States.",
     website: "https://www.reserveamerica.com",
-    logo: `${base}branding/providers/reserve-america.svg`,
-    logoKind: "emblem",
     features: ["Tent Camping", "RV Sites", "Cabins & Lodging", "Group Camping"],
     campgroundCount: 1000,
     coverage: ["State Parks", "United States"],
@@ -95,8 +89,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Official booking platform for Arizona's desert state parks and recreation areas.",
     website: "https://azstateparks.com/reserve",
-    logo: `${base}branding/providers/arizona-state-parks.svg`,
-    logoKind: "emblem",
     features: [
       "Desert Camping",
       "Hiking Trails",
@@ -113,8 +105,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Reservation system for Florida's diverse state parks from beaches to springs to wetlands.",
     website: "https://reserve.floridastateparks.org/Web",
-    logo: `${base}branding/providers/florida-state-parks.svg`,
-    logoKind: "emblem",
     features: [
       "Beach Camping",
       "Spring Sites",
@@ -131,8 +121,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Booking platform for Minnesota's state parks and recreation areas with lakes and forests.",
     website: "https://reservemn.usedirect.com/MinnesotaWeb",
-    logo: `${base}branding/providers/minnesota-state-parks.svg`,
-    logoKind: "emblem",
     features: ["Lake Camping", "Forest Sites", "Cabins", "Group Camps"],
     coverage: ["Minnesota State Parks"],
     scope: "state",
@@ -144,8 +132,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Reservation system for Missouri's state parks and historic sites.",
     website: "https://icampmo.usedirect.com/MSPWeb",
-    logo: `${base}branding/providers/missouri-state-parks.svg`,
-    logoKind: "emblem",
     features: ["Ozark Camping", "Lake Sites", "Historic Parks", "Cabins"],
     coverage: ["Missouri State Parks"],
     scope: "state",
@@ -157,8 +143,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Official booking system for Ohio's state parks and recreation facilities.",
     website: "https://reserveohio.com/OhioCampWeb",
-    logo: `${base}branding/providers/ohio-state-parks.svg`,
-    logoKind: "emblem",
     features: [
       "Lake Camping",
       "Forest Sites",
@@ -175,8 +159,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Reservation platform for Virginia's state parks from mountains to coast.",
     website: "https://reservevaparks.com/Web",
-    logo: `${base}branding/providers/virginia-state-parks.svg`,
-    logoKind: "emblem",
     features: ["Mountain Camping", "Coastal Sites", "Historic Parks", "Cabins"],
     coverage: ["Virginia State Parks"],
     scope: "state",
@@ -188,8 +170,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Local parks and recreation booking system for Fairfax County, Virginia.",
     website: "https://fairfax.usedirect.com/FairfaxFCPAWeb",
-    logo: `${base}branding/providers/fairfax-county-parks.svg`,
-    logoKind: "emblem",
     features: [
       "Local Parks",
       "Recreation Centers",
@@ -207,8 +187,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Regional parks and natural areas in the Portland metropolitan region.",
     website: "https://reservemetro.usedirect.com/MetroWeb",
-    logo: `${base}branding/providers/oregon-metro.svg`,
-    logoKind: "emblem",
     features: [
       "Regional Parks",
       "Natural Areas",
@@ -226,8 +204,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Australian park booking system for Northern Territory's unique landscapes and wildlife areas.",
     website: "https://parkbookings.nt.gov.au/Web",
-    logo: `${base}branding/providers/northern-territory.svg`,
-    logoKind: "emblem",
     features: [
       "Outback Camping",
       "Wildlife Parks",
@@ -244,8 +220,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Reservation system for Washington State Parks campgrounds, cabins, and yurts.",
     website: "https://washington.goingtocamp.com",
-    logo: `${base}branding/providers/washington-state-parks.svg`,
-    logoKind: "emblem",
     features: ["Coastal Camping", "Mountain Sites", "Cabins & Yurts"],
     coverage: ["Washington State Parks"],
     scope: "state",
@@ -257,8 +231,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Reservation portal for Wisconsin State Parks, forests, and trails.",
     website: "https://wisconsin.goingtocamp.com",
-    logo: `${base}branding/providers/wisconsin-state-parks.svg`,
-    logoKind: "emblem",
     features: ["Lake Camping", "Forest Sites", "Group Camps"],
     coverage: ["Wisconsin State Parks"],
     scope: "state",
@@ -270,8 +242,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Michigan Department of Natural Resources reservation portal for state parks and campgrounds.",
     website: "https://midnrreservations.com",
-    logo: `${base}branding/providers/michigan-state-parks.svg`,
-    logoKind: "emblem",
     features: ["Great Lakes Camping", "State Forests", "Cabins & Lodges"],
     coverage: ["Michigan State Parks"],
     scope: "state",
@@ -283,8 +253,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Camping and recreation reservations along Tacoma Power hydroelectric reservoirs.",
     website: "https://tacomapower.goingtocamp.com",
-    logo: `${base}branding/providers/tacoma-power-parks.svg`,
-    logoKind: "emblem",
     features: ["Lake Camping", "RV Sites", "Tent Sites"],
     coverage: ["Washington"],
     scope: "regional",
@@ -297,8 +265,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Federal reservation portal for Canadian National Parks, National Marine Conservation Areas, and historic sites.",
     website: "https://reservation.pc.gc.ca",
-    logo: `${base}branding/providers/parks-canada.svg`,
-    logoKind: "emblem",
     features: ["National Parks", "Backcountry", "oTENTiks & Cabins"],
     coverage: ["Canada"],
     scope: "federal",
@@ -311,8 +277,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "British Columbia provincial parks reservation portal for frontcountry and backcountry camping.",
     website: "https://camping.bcparks.ca",
-    logo: `${base}branding/providers/bc-parks.svg`,
-    logoKind: "emblem",
     features: ["Mountain Camping", "Coastal Sites", "Backcountry"],
     coverage: ["British Columbia, Canada"],
     scope: "provincial",
@@ -324,8 +288,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Ontario provincial parks reservation system for campsites, backcountry, and roofed accommodations.",
     website: "https://reservations.ontarioparks.ca",
-    logo: `${base}branding/providers/ontario-parks.svg`,
-    logoKind: "emblem",
     features: ["Lake Camping", "Backcountry", "Cabins & Yurts"],
     coverage: ["Ontario, Canada"],
     scope: "provincial",
@@ -337,8 +299,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Provincial park campground and yurt reservations across Nova Scotia.",
     website: "https://novascotia.goingtocamp.com",
-    logo: `${base}branding/providers/nova-scotia-parks.svg`,
-    logoKind: "emblem",
     features: ["Coastal Camping", "Yurts", "Tent & RV Sites"],
     coverage: ["Nova Scotia, Canada"],
     scope: "provincial",
@@ -350,8 +310,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Manitoba provincial park campground, yurt, and cabin reservations.",
     website: "https://manitoba.goingtocamp.com",
-    logo: `${base}branding/providers/manitoba-parks.svg`,
-    logoKind: "emblem",
     features: ["Lake Camping", "Yurts & Cabins", "Group Sites"],
     coverage: ["Manitoba, Canada"],
     scope: "provincial",
@@ -363,8 +321,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Camping reservations for Newfoundland and Labrador provincial parks.",
     website: "https://www.nlcamping.ca",
-    logo: `${base}branding/providers/newfoundland-labrador-parks.svg`,
-    logoKind: "emblem",
     features: ["Coastal Camping", "RV & Tent Sites", "Group Camping"],
     coverage: ["Newfoundland & Labrador, Canada"],
     scope: "provincial",
@@ -376,8 +332,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "National Capital Commission campsite and cabin reservations in Gatineau Park.",
     website: "https://reservations.ncc-ccn.gc.ca",
-    logo: `${base}branding/providers/gatineau-park.svg`,
-    logoKind: "emblem",
     features: ["Forest Camping", "Cabins & Yurts", "Backcountry"],
     coverage: ["Quebec, Canada"],
     scope: "regional",
@@ -390,8 +344,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Long Point Region Conservation Authority campground reservations along Lake Erie.",
     website: "https://longpoint.goingtocamp.com",
-    logo: `${base}branding/providers/long-point-region.svg`,
-    logoKind: "emblem",
     features: ["Lake Erie Camping", "Conservation Areas", "RV & Tent Sites"],
     coverage: ["Ontario, Canada"],
     scope: "regional",
@@ -404,8 +356,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "Maitland Valley Conservation Authority campground reservations at Falls Reserve.",
     website: "https://maitlandvalley.goingtocamp.com",
-    logo: `${base}branding/providers/maitland-valley.svg`,
-    logoKind: "emblem",
     features: ["Conservation Areas", "Family Camping", "RV & Tent Sites"],
     coverage: ["Ontario, Canada"],
     scope: "regional",
@@ -418,8 +368,6 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     description:
       "St. Clair Region Conservation Authority campground reservations in southwestern Ontario.",
     website: "https://stclair.goingtocamp.com",
-    logo: `${base}branding/providers/st-clair-region.svg`,
-    logoKind: "emblem",
     features: ["Conservation Areas", "Riverfront Camping", "RV & Tent Sites"],
     coverage: ["Ontario, Canada"],
     scope: "regional",

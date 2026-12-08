@@ -14,7 +14,6 @@ import {
   getProvidersForRegion,
   getRegionalProvidersForRegion,
   providerCoversRegion,
-  type ProviderCatalogEntry,
   type ProviderScope,
 } from "@/data/providersCatalog";
 import { cn } from "@/lib/utils";
@@ -65,26 +64,6 @@ const SCOPE_LABELS: Record<ProviderScope, string> = {
   federal: "Federal",
   "multi-state": "Nationwide",
 };
-
-function ProviderLogoThumb({ provider }: { provider: ProviderCatalogEntry }) {
-  if (provider.logoKind === "wordmark") {
-    return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1d4e3e] p-1 text-[10px] font-bold tracking-tight text-[#faf3e6] shadow-xs">
-        REC
-      </div>
-    );
-  }
-  return (
-    <img
-      src={provider.logo}
-      alt=""
-      aria-hidden="true"
-      width={36}
-      height={36}
-      className="h-9 w-9 shrink-0 rounded-lg shadow-xs"
-    />
-  );
-}
 
 export function ProviderTerritoryMap({
   selectedRegionId,
@@ -565,16 +544,13 @@ export function ProviderTerritoryMap({
           {selectedProvider ? (
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <ProviderLogoThumb provider={selectedProvider} />
-                  <div>
-                    <span className="inline-block rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                      {SCOPE_LABELS[selectedProvider.scope]}
-                    </span>
-                    <h3 className="mt-1 text-lg font-bold leading-tight">
-                      {selectedProvider.name}
-                    </h3>
-                  </div>
+                <div>
+                  <span className="inline-block rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                    {SCOPE_LABELS[selectedProvider.scope]}
+                  </span>
+                  <h3 className="mt-1 text-lg font-bold leading-tight">
+                    {selectedProvider.name}
+                  </h3>
                 </div>
                 <button
                   type="button"
@@ -654,7 +630,6 @@ export function ProviderTerritoryMap({
                     key={provider.id}
                     className="flex items-start gap-3 rounded-lg border bg-card p-3 transition-colors hover:border-brand/50"
                   >
-                    <ProviderLogoThumb provider={provider} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-semibold">

@@ -12,38 +12,9 @@ import { ProviderTerritoryMap } from "@/components/ProviderTerritoryMap";
 import {
   PROVIDERS_CATALOG,
   getProvidersForRegion,
-  type ProviderCatalogEntry,
 } from "@/data/providersCatalog";
 import { TERRITORY_REGIONS } from "@/data/territoryMapPaths";
 import { cn } from "@/lib/utils";
-
-function ProviderLogo({ provider }: { provider: ProviderCatalogEntry }) {
-  if (provider.logoKind === "wordmark") {
-    return (
-      <div className="mb-2 flex h-11 items-center">
-        <img
-          src={provider.logo}
-          alt={`${provider.name} logo`}
-          width={185}
-          height={24}
-          className="max-h-10 max-w-full rounded bg-white p-2 object-contain box-content"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mb-2 flex h-11 items-center">
-      <img
-        src={provider.logo}
-        alt={`${provider.name} logo`}
-        width={44}
-        height={44}
-        className="h-11 w-11 rounded-xl shadow-xs"
-      />
-    </div>
-  );
-}
 
 export function Providers() {
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
@@ -127,7 +98,15 @@ export function Providers() {
                 )}
               >
                 <CardHeader>
-                  <ProviderLogo provider={provider} />
+                  {provider.logo && (
+                    <img
+                      src={provider.logo}
+                      alt={`${provider.name} logo`}
+                      width={185}
+                      height={24}
+                      className="max-w-full object-contain self-start rounded bg-white p-2 box-content"
+                    />
+                  )}
                   <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                     {provider.name}
                     <a
@@ -250,7 +229,15 @@ export function Providers() {
                 )}
               >
                 <CardHeader>
-                  <ProviderLogo provider={provider} />
+                  {provider.logo && (
+                    <img
+                      src={provider.logo}
+                      alt={`${provider.name} logo`}
+                      width={185}
+                      height={24}
+                      className="max-w-full object-contain self-start rounded bg-white p-2 box-content"
+                    />
+                  )}
                   <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                     {provider.name}
                     <a

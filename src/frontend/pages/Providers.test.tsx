@@ -7,7 +7,7 @@ import { Providers } from "./Providers";
 vi.mock("@/components/SearchBar.tsx", () => ({ SearchBar: () => null }));
 
 describe("Providers", () => {
-  it("lists all supported providers with logos and canonical website links and excludes retired systems", () => {
+  it("lists all supported providers with canonical website links and excludes retired systems", () => {
     render(
       <MemoryRouter>
         <Providers />
@@ -23,11 +23,6 @@ describe("Providers", () => {
         "href",
         "https://www.reserveamerica.com",
       );
-    }
-
-    for (const provider of PROVIDERS_CATALOG) {
-      const logos = screen.getAllByAltText(`${provider.name} logo`);
-      expect(logos.length).toBeGreaterThanOrEqual(1);
     }
 
     for (const retired of [
