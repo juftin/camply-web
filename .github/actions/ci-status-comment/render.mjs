@@ -21,31 +21,41 @@ function readSkippedJobs(cwd) {
 }
 
 function formatHeading(jobs, stage) {
-  if (stage === "skipped") {
-    const skipped = jobs.filter(
-      ({ conclusion }) => conclusion === "skipped",
-    ).length;
-    return [
-      `### ⏭️ CI Status — ${skipped} skipped`,
-      "",
-      "Full CI checks skipped because this pull request has the `skip-ci` label.",
-    ];
-  }
   const passed = jobs.filter(
     ({ conclusion }) => conclusion === "success",
   ).length;
   const failed = jobs.filter(({ conclusion }) =>
     ["failure", "timed_out"].includes(conclusion),
   ).length;
+  const cancelled = jobs.filter(
+    ({ conclusion }) => conclusion === "cancelled",
+  ).length;
+  const pending = jobs.filter(({ status }) => status !== "completed").length;
+  if (stage === "skipped") {
+    const skipped = jobs.filter(
+      ({ conclusion }) => conclusion === "skipped",
+    ).length;
+    const counts = [];
+    if (failed) counts.push(`${failed} failed`);
+    if (passed) counts.push(`${passed} passed`);
+    if (cancelled) counts.push(`${cancelled} cancelled`);
+    if (pending) counts.push(`${pending} running/queued`);
+    if (skipped) counts.push(`${skipped} skipped`);
+    const icon = failed ? "❌" : pending ? "⏳" : cancelled ? "🚫" : "⏭️";
+    return [
+      `### ${icon} CI Status — ${counts.join(", ")}`,
+      "",
+      "Full CI checks skipped because this pull request has the `skip-ci` label.",
+    ];
+  }
   if (stage === "complete") {
     if (failed)
       return [`### ❌ CI Status — ${failed} failed, ${passed} passed`];
-    if (jobs.some(({ conclusion }) => conclusion === "cancelled")) {
+    if (cancelled) {
       return [`### 🚫 CI Status — Cancelled (${passed} passed)`];
     }
     return [`### ✅ CI Status — All ${passed} checks passed`];
   }
-  const pending = jobs.filter(({ status }) => status !== "completed").length;
   const progress = [`${passed} passed`];
   if (failed) progress.push(`${failed} failed`);
   progress.push(`${pending} running/queued`);

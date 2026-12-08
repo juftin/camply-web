@@ -944,6 +944,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     },
     { name: "full ci checks", status: "completed", conclusion: "skipped" },
   ]);
+  assert.match(comment, /### ⏭️ CI Status — 1 passed, 3 skipped/);
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
   assert.match(comment, /<summary>Show 4 jobs<\/summary>/);
   assert.ok(comment.includes("| Job | Status | Duration |"));
@@ -958,6 +959,33 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     ),
   );
   assert.ok(comment.includes(`[Workflow run #12](${run})`));
+
+  const failedComment = await renderCiStatus(directory, "skipped", [
+    {
+      name: "frontend - cloudflare pages",
+      details_url: pagesLog,
+      status: "completed",
+      conclusion: "failure",
+      started_at: "2026-01-01T00:00:00Z",
+      completed_at: "2026-01-01T00:01:02Z",
+    },
+  ]);
+  assert.match(failedComment, /### ❌ CI Status — 1 failed, 3 skipped/);
+
+  const runningComment = await renderCiStatus(directory, "skipped", [
+    {
+      name: "frontend - cloudflare pages",
+      details_url: pagesLog,
+      status: "in_progress",
+      conclusion: null,
+      started_at: "2026-01-01T00:00:00Z",
+      completed_at: null,
+    },
+  ]);
+  assert.match(
+    runningComment,
+    /### ⏳ CI Status — 1 running\/queued, 3 skipped/,
+  );
 });
 
 test("distributed Compose retains services, persistent storage, and API relationships", () => {
