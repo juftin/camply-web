@@ -1,25 +1,33 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { PROVIDERS_CATALOG } from "@/data/providersCatalog";
 import { Providers } from "./Providers";
 
 vi.mock("@/components/SearchBar.tsx", () => ({ SearchBar: () => null }));
 
 describe("Providers", () => {
-  it("lists all supported providers with canonical website links and excludes retired systems", () => {
+  it("lists all supported providers with logos and canonical website links and excludes retired systems", () => {
     render(
       <MemoryRouter>
         <Providers />
       </MemoryRouter>,
     );
 
-    const cards = screen.getAllByText("ReserveAmerica");
+    const cards = screen
+      .getAllByText("ReserveAmerica")
+      .filter((el) => within(el).queryByRole("link") !== null);
     expect(cards).toHaveLength(2);
     for (const title of cards) {
       expect(within(title).getByRole("link")).toHaveAttribute(
         "href",
         "https://www.reserveamerica.com",
       );
+    }
+
+    for (const provider of PROVIDERS_CATALOG) {
+      const logos = screen.getAllByAltText(`${provider.name} logo`);
+      expect(logos.length).toBeGreaterThanOrEqual(1);
     }
 
     for (const retired of [
@@ -51,5 +59,56 @@ describe("Providers", () => {
     expect(
       screen.getByText(/find campsites from thousands of campgrounds/i),
     ).toBeVisible();
+  });
+
+  it("filters providers and updates the inspector when selecting a territory or regional pin on the map", () => {
+    render(
+      <MemoryRouter>
+        <Providers />
+      </MemoryRouter>,
+    );
+
+    const california = screen.getByRole("button", {
+      name: /^California \(3 providers\)$/,
+    });
+    fireEvent.click(california);
+
+    expect(california).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/providers covering/i)).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(`Show all ${PROVIDERS_CATALOG.length} providers`),
+      }),
+    ).toBeVisible();
+
+    // Clear filter returns full directory
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(`Show all ${PROVIDERS_CATALOG.length} providers`),
+      }),
+    );
+    expect(california).toHaveAttribute("aria-pressed", "false");
+
+    // Clicking a regional pin selects that provider in the inspector
+    const oregonMetroPin = screen.getByRole("button", {
+      name: "Oregon Metro regional pin",
+    });
+    fireEvent.click(oregonMetroPin);
+    expect(oregonMetroPin).toHaveAttribute("aria-pressed", "true");
+    const visitOregonMetroLinks = screen.getAllByRole("link", {
+      name: /Visit Oregon Metro/i,
+    });
+    expect(visitOregonMetroLinks.length).toBeGreaterThanOrEqual(2);
+    expect(visitOregonMetroLinks[0]).toHaveAttribute(
+      "href",
+      "https://reservemetro.usedirect.com/MetroWeb",
+    );
+
+    // Overlay layer toggle updates pressed state
+    const recGovLayer = screen.getByRole("button", {
+      name: "Recreation.gov",
+    });
+    fireEvent.click(recGovLayer);
+    expect(recGovLayer).toHaveAttribute("aria-pressed", "true");
   });
 });

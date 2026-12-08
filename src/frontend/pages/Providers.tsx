@@ -1,4 +1,5 @@
-import { ExternalLink } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ExternalLink, MapPin, RotateCcw } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -7,278 +8,79 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { SearchBar } from "@/components/SearchBar.tsx";
+import { ProviderTerritoryMap } from "@/components/ProviderTerritoryMap";
+import {
+  PROVIDERS_CATALOG,
+  getProvidersForRegion,
+  type ProviderCatalogEntry,
+} from "@/data/providersCatalog";
+import { TERRITORY_REGIONS } from "@/data/territoryMapPaths";
+import { cn } from "@/lib/utils";
 
-interface Provider {
-  name: string;
-  description: string;
-  website: string;
-  logo?: string;
-  features: string[];
-  campgroundCount?: number;
-  coverage: string[];
-  popular?: boolean;
+function ProviderLogo({ provider }: { provider: ProviderCatalogEntry }) {
+  if (provider.logoKind === "wordmark") {
+    return (
+      <div className="mb-2 flex h-11 items-center">
+        <img
+          src={provider.logo}
+          alt={`${provider.name} logo`}
+          width={185}
+          height={24}
+          className="max-h-10 max-w-full rounded bg-white p-2 object-contain box-content"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-2 flex h-11 items-center">
+      <img
+        src={provider.logo}
+        alt={`${provider.name} logo`}
+        width={44}
+        height={44}
+        className="h-11 w-11 rounded-xl shadow-xs"
+      />
+    </div>
+  );
 }
 
-const providers: Provider[] = [
-  {
-    name: "Recreation.gov",
-    description:
-      "The official federal recreation portal for reserving campsites at National Parks, National Forests, and other federal recreation areas.",
-    website: "https://www.recreation.gov",
-    logo: `${import.meta.env.BASE_URL}branding/recreation-gov.png`,
-    features: [
-      "National Parks",
-      "National Forests",
-      "National Wildlife Refuges",
-      "Campsites & Tickets",
-      "Timed Entries",
-    ],
-    campgroundCount: 3000,
-    coverage: ["Federal Lands", "National Parks"],
-    popular: true,
-  },
-  {
-    name: "ReserveCalifornia",
-    description:
-      "Official reservation system for California State Parks offering diverse camping from beaches to deserts to mountains.",
-    website: "https://www.reservecalifornia.com",
-    features: [
-      "Beach Camping",
-      "Desert Camping",
-      "Mountain Camping",
-      "Historic Sites",
-    ],
-    campgroundCount: 280,
-    coverage: ["California State Parks"],
-    popular: true,
-  },
-  {
-    name: "ReserveAmerica",
-    description:
-      "Campsite reservations at state parks and other campgrounds across the United States.",
-    website: "https://www.reserveamerica.com",
-    features: ["Tent Camping", "RV Sites", "Cabins & Lodging", "Group Camping"],
-    campgroundCount: 1000,
-    coverage: ["State Parks", "United States"],
-    popular: true,
-  },
-  {
-    name: "Arizona State Parks",
-    description:
-      "Official booking platform for Arizona's desert state parks and recreation areas.",
-    website: "https://azstateparks.com/reserve",
-    features: [
-      "Desert Camping",
-      "Hiking Trails",
-      "Lake Recreation",
-      "Historic Sites",
-    ],
-    coverage: ["Arizona State Parks"],
-  },
-  {
-    name: "Florida State Parks",
-    description:
-      "Reservation system for Florida's diverse state parks from beaches to springs to wetlands.",
-    website: "https://reserve.floridastateparks.org/Web",
-    features: [
-      "Beach Camping",
-      "Spring Sites",
-      "Wetland Parks",
-      "Cabins & Lodges",
-    ],
-    coverage: ["Florida State Parks"],
-  },
-  {
-    name: "Minnesota State Parks",
-    description:
-      "Booking platform for Minnesota's state parks and recreation areas with lakes and forests.",
-    website: "https://reservemn.usedirect.com/MinnesotaWeb",
-    features: ["Lake Camping", "Forest Sites", "Cabins", "Group Camps"],
-    coverage: ["Minnesota State Parks"],
-  },
-  {
-    name: "Missouri State Parks",
-    description:
-      "Reservation system for Missouri's state parks and historic sites.",
-    website: "https://icampmo.usedirect.com/MSPWeb",
-    features: ["Ozark Camping", "Lake Sites", "Historic Parks", "Cabins"],
-    coverage: ["Missouri State Parks"],
-  },
-  {
-    name: "Ohio State Parks",
-    description:
-      "Official booking system for Ohio's state parks and recreation facilities.",
-    website: "https://reserveohio.com/OhioCampWeb",
-    features: [
-      "Lake Camping",
-      "Forest Sites",
-      "Cabins & Lodges",
-      "Group Facilities",
-    ],
-    coverage: ["Ohio State Parks"],
-  },
-  {
-    name: "Virginia State Parks",
-    description:
-      "Reservation platform for Virginia's state parks from mountains to coast.",
-    website: "https://reservevaparks.com/Web",
-    features: ["Mountain Camping", "Coastal Sites", "Historic Parks", "Cabins"],
-    coverage: ["Virginia State Parks"],
-  },
-  {
-    name: "Fairfax County Parks",
-    description:
-      "Local parks and recreation booking system for Fairfax County, Virginia.",
-    website: "https://fairfax.usedirect.com/FairfaxFCPAWeb",
-    features: [
-      "Local Parks",
-      "Recreation Centers",
-      "Group Sites",
-      "Special Events",
-    ],
-    coverage: ["Fairfax County, VA"],
-  },
-  {
-    name: "Oregon Metro",
-    description:
-      "Regional parks and natural areas in the Portland metropolitan region.",
-    website: "https://reservemetro.usedirect.com/MetroWeb",
-    features: [
-      "Regional Parks",
-      "Natural Areas",
-      "Trail Access",
-      "Environmental Programs",
-    ],
-    coverage: ["Portland Metro Area, OR"],
-  },
-  {
-    name: "Northern Territory",
-    description:
-      "Australian park booking system for Northern Territory's unique landscapes and wildlife areas.",
-    website: "https://parkbookings.nt.gov.au/Web",
-    features: [
-      "Outback Camping",
-      "Wildlife Parks",
-      "Cultural Sites",
-      "Adventure Tourism",
-    ],
-    coverage: ["Northern Territory, Australia"],
-  },
-  {
-    name: "Washington State Parks",
-    description:
-      "Reservation system for Washington State Parks campgrounds, cabins, and yurts.",
-    website: "https://washington.goingtocamp.com",
-    features: ["Coastal Camping", "Mountain Sites", "Cabins & Yurts"],
-    coverage: ["Washington State Parks"],
-  },
-  {
-    name: "Wisconsin State Parks",
-    description:
-      "Reservation portal for Wisconsin State Parks, forests, and trails.",
-    website: "https://wisconsin.goingtocamp.com",
-    features: ["Lake Camping", "Forest Sites", "Group Camps"],
-    coverage: ["Wisconsin State Parks"],
-  },
-  {
-    name: "Michigan State Parks",
-    description:
-      "Michigan Department of Natural Resources reservation portal for state parks and campgrounds.",
-    website: "https://midnrreservations.com",
-    features: ["Great Lakes Camping", "State Forests", "Cabins & Lodges"],
-    coverage: ["Michigan State Parks"],
-  },
-  {
-    name: "Tacoma Power Parks",
-    description:
-      "Camping and recreation reservations along Tacoma Power hydroelectric reservoirs.",
-    website: "https://tacomapower.goingtocamp.com",
-    features: ["Lake Camping", "RV Sites", "Tent Sites"],
-    coverage: ["Washington"],
-  },
-  {
-    name: "Parks Canada",
-    description:
-      "Federal reservation portal for Canadian National Parks, National Marine Conservation Areas, and historic sites.",
-    website: "https://reservation.pc.gc.ca",
-    features: ["National Parks", "Backcountry", "oTENTiks & Cabins"],
-    coverage: ["Canada"],
-  },
-  {
-    name: "BC Parks",
-    description:
-      "British Columbia provincial parks reservation portal for frontcountry and backcountry camping.",
-    website: "https://camping.bcparks.ca",
-    features: ["Mountain Camping", "Coastal Sites", "Backcountry"],
-    coverage: ["British Columbia, Canada"],
-  },
-  {
-    name: "Ontario Parks",
-    description:
-      "Ontario provincial parks reservation system for campsites, backcountry, and roofed accommodations.",
-    website: "https://reservations.ontarioparks.ca",
-    features: ["Lake Camping", "Backcountry", "Cabins & Yurts"],
-    coverage: ["Ontario, Canada"],
-  },
-  {
-    name: "Nova Scotia Parks",
-    description:
-      "Provincial park campground and yurt reservations across Nova Scotia.",
-    website: "https://novascotia.goingtocamp.com",
-    features: ["Coastal Camping", "Yurts", "Tent & RV Sites"],
-    coverage: ["Nova Scotia, Canada"],
-  },
-  {
-    name: "Manitoba Parks",
-    description:
-      "Manitoba provincial park campground, yurt, and cabin reservations.",
-    website: "https://manitoba.goingtocamp.com",
-    features: ["Lake Camping", "Yurts & Cabins", "Group Sites"],
-    coverage: ["Manitoba, Canada"],
-  },
-  {
-    name: "Newfoundland & Labrador Provincial Parks",
-    description:
-      "Camping reservations for Newfoundland and Labrador provincial parks.",
-    website: "https://www.nlcamping.ca",
-    features: ["Coastal Camping", "RV & Tent Sites", "Group Camping"],
-    coverage: ["Newfoundland & Labrador, Canada"],
-  },
-  {
-    name: "Gatineau Park",
-    description:
-      "National Capital Commission campsite and cabin reservations in Gatineau Park.",
-    website: "https://reservations.ncc-ccn.gc.ca",
-    features: ["Forest Camping", "Cabins & Yurts", "Backcountry"],
-    coverage: ["Quebec, Canada"],
-  },
-  {
-    name: "Long Point Region",
-    description:
-      "Long Point Region Conservation Authority campground reservations along Lake Erie.",
-    website: "https://longpoint.goingtocamp.com",
-    features: ["Lake Erie Camping", "Conservation Areas", "RV & Tent Sites"],
-    coverage: ["Ontario, Canada"],
-  },
-  {
-    name: "Maitland Valley",
-    description:
-      "Maitland Valley Conservation Authority campground reservations at Falls Reserve.",
-    website: "https://maitlandvalley.goingtocamp.com",
-    features: ["Conservation Areas", "Family Camping", "RV & Tent Sites"],
-    coverage: ["Ontario, Canada"],
-  },
-  {
-    name: "St. Clair Region",
-    description:
-      "St. Clair Region Conservation Authority campground reservations in southwestern Ontario.",
-    website: "https://stclair.goingtocamp.com",
-    features: ["Conservation Areas", "Riverfront Camping", "RV & Tent Sites"],
-    coverage: ["Ontario, Canada"],
-  },
-];
-
 export function Providers() {
+  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(
+    null,
+  );
+  const mapSectionRef = useRef<HTMLDivElement>(null);
+
+  const selectedRegion = useMemo(
+    () =>
+      selectedRegionId
+        ? (TERRITORY_REGIONS.find((r) => r.id === selectedRegionId) ?? null)
+        : null,
+    [selectedRegionId],
+  );
+
+  const featuredProviders = useMemo(
+    () => PROVIDERS_CATALOG.filter((p) => p.popular),
+    [],
+  );
+
+  const visibleProviders = useMemo(() => {
+    if (!selectedRegion) return PROVIDERS_CATALOG;
+    return getProvidersForRegion(selectedRegion.id, selectedRegion.country);
+  }, [selectedRegion]);
+
+  const handleShowOnMap = (providerId: string) => {
+    setSelectedRegionId(null);
+    setSelectedProviderId((curr) => (curr === providerId ? null : providerId));
+    if (typeof mapSectionRef.current?.scrollIntoView === "function") {
+      mapSectionRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  };
+
   return (
     <div className="container mx-auto py-12 px-4 max-w-6xl">
       <div className="mb-8 text-center">
@@ -292,10 +94,19 @@ export function Providers() {
         </p>
       </div>
 
-      <div className="mb-8">
+      <div className="mb-10">
         <SearchBar
           placeholder="Search campgrounds..."
           className="max-w-3xl mx-auto"
+        />
+      </div>
+
+      <div ref={mapSectionRef}>
+        <ProviderTerritoryMap
+          selectedRegionId={selectedRegionId}
+          selectedProviderId={selectedProviderId}
+          onSelectRegion={setSelectedRegionId}
+          onSelectProvider={setSelectedProviderId}
         />
       </div>
 
@@ -305,26 +116,25 @@ export function Providers() {
         </h2>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-          {providers
-            .filter((p) => p.popular)
-            .map((provider) => (
-              <Card key={provider.name}>
+          {featuredProviders.map((provider) => {
+            const isHighlighted = selectedProviderId === provider.id;
+            return (
+              <Card
+                key={provider.id}
+                className={cn(
+                  "flex flex-col transition-shadow",
+                  isHighlighted && "ring-2 ring-brand",
+                )}
+              >
                 <CardHeader>
-                  {provider.logo && (
-                    <img
-                      src={provider.logo}
-                      alt={`${provider.name} logo`}
-                      width={185}
-                      height={24}
-                      className="max-w-full object-contain self-start rounded bg-white p-2 box-content"
-                    />
-                  )}
+                  <ProviderLogo provider={provider} />
                   <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                     {provider.name}
                     <a
                       href={provider.website}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label={`Visit ${provider.name}`}
                       className="text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <ExternalLink className="h-4 w-4" />
@@ -332,7 +142,7 @@ export function Providers() {
                   </CardTitle>
                   <CardDescription>{provider.description}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="mt-auto">
                   <div className="space-y-4">
                     <div>
                       <h4 className="font-semibold text-sm mb-2">Coverage:</h4>
@@ -360,21 +170,39 @@ export function Providers() {
                       </ul>
                     </div>
 
-                    {provider.campgroundCount && (
-                      <div className="text-sm">
-                        <span className="font-semibold">
-                          {provider.campgroundCount.toLocaleString()}+
-                        </span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          campgrounds
-                        </span>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      {provider.campgroundCount ? (
+                        <div className="text-sm">
+                          <span className="font-semibold">
+                            {provider.campgroundCount.toLocaleString()}+
+                          </span>
+                          <span className="text-muted-foreground">
+                            {" "}
+                            campgrounds
+                          </span>
+                        </div>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleShowOnMap(provider.id)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                          isHighlighted
+                            ? "bg-brand text-brand-foreground"
+                            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                        )}
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        {isHighlighted ? "Shown on map" : "Show on map"}
+                      </button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            );
+          })}
         </div>
       </section>
 
@@ -383,67 +211,108 @@ export function Providers() {
         <h2 className="text-3xl font-bold text-center mb-4">
           All Supported Providers
         </h2>
-        <p className="text-muted-foreground text-center mb-12 max-w-2xl mx-auto">
+        <p className="text-muted-foreground text-center mb-8 max-w-2xl mx-auto">
           Complete list of booking platforms and reservation systems that camply
           monitors for availability.
         </p>
 
+        {selectedRegion && (
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/40 bg-card px-4 py-3 text-sm">
+            <span>
+              Showing{" "}
+              <strong className="font-semibold">
+                {visibleProviders.length}
+              </strong>{" "}
+              {visibleProviders.length === 1 ? "provider" : "providers"}{" "}
+              covering{" "}
+              <strong className="font-semibold">{selectedRegion.name}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedRegionId(null)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Show all {PROVIDERS_CATALOG.length} providers
+            </button>
+          </div>
+        )}
+
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {providers.map((provider) => (
-            <Card key={provider.name}>
-              <CardHeader>
-                {provider.logo && (
-                  <img
-                    src={provider.logo}
-                    alt={`${provider.name} logo`}
-                    width={185}
-                    height={24}
-                    className="max-w-full object-contain self-start rounded bg-white p-2 box-content"
-                  />
+          {visibleProviders.map((provider) => {
+            const isHighlighted = selectedProviderId === provider.id;
+            return (
+              <Card
+                key={provider.id}
+                className={cn(
+                  "flex flex-col transition-shadow",
+                  isHighlighted && "ring-2 ring-brand",
                 )}
-                <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
-                  {provider.name}
-                  <a
-                    href={provider.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                </CardTitle>
-                <CardDescription>{provider.description}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex flex-wrap gap-1">
-                      {provider.coverage.map((area) => (
-                        <span
-                          key={area}
-                          className="bg-secondary text-secondary-foreground px-2 py-1 rounded-md text-xs"
-                        >
-                          {area}
-                        </span>
-                      ))}
+              >
+                <CardHeader>
+                  <ProviderLogo provider={provider} />
+                  <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
+                    {provider.name}
+                    <a
+                      href={provider.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Visit ${provider.name}`}
+                      className="text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  </CardTitle>
+                  <CardDescription>{provider.description}</CardDescription>
+                </CardHeader>
+                <CardContent className="mt-auto">
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex flex-wrap gap-1">
+                        {provider.coverage.map((area) => (
+                          <span
+                            key={area}
+                            className="bg-secondary text-secondary-foreground px-2 py-1 rounded-md text-xs"
+                          >
+                            {area}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      {provider.campgroundCount ? (
+                        <div className="text-sm">
+                          <span className="font-semibold">
+                            {provider.campgroundCount.toLocaleString()}+
+                          </span>
+                          <span className="text-muted-foreground">
+                            {" "}
+                            campgrounds
+                          </span>
+                        </div>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleShowOnMap(provider.id)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                          isHighlighted
+                            ? "bg-brand text-brand-foreground"
+                            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                        )}
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        {isHighlighted ? "Shown on map" : "Show on map"}
+                      </button>
                     </div>
                   </div>
-
-                  {provider.campgroundCount && (
-                    <div className="text-sm">
-                      <span className="font-semibold">
-                        {provider.campgroundCount.toLocaleString()}+
-                      </span>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        campgrounds
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </section>
     </div>
