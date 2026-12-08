@@ -7,6 +7,10 @@
 </a>
 </div>
 
+**`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. Finding reservations at sold out campgrounds can be tough. That's where camply comes in. It searches thousands of campgrounds across the world via the APIs of booking services like [recreation.gov](https://recreation.gov). It continuously checks for cancellations and availabilities to pop up - once a campsite becomes available, camply sends you a notification to book your spot!
+
+Use it at [camply.rocks](https://camply.rocks), from the command line, or on your own server.
+
 <p align="center">
   <a href="https://github.com/juftin/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=camply-web" alt="Release"></a>
   <a href="https://github.com/fastapi/fastapi"><img src="https://img.shields.io/badge/fastapi-%23009688.svg?label=backend&logo=python" alt="FastAPI"></a>
@@ -22,10 +26,6 @@
   <a href="https://github.com/semantic-release/semantic-release"><img src="https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg" alt="semantic-release"></a>
   <a href="https://gitmoji.dev"><img src="https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg" alt="Gitmoji"></a>
 </p>
-
-**`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. Finding reservations at sold out campgrounds can be tough. That's where camply comes in. It searches thousands of campgrounds across the world via the APIs of booking services like [recreation.gov](https://recreation.gov). It continuously checks for cancellations and availabilities to pop up - once a campsite becomes available, camply sends you a notification to book your spot!
-
-Use it at [camply.rocks](https://camply.rocks), from the command line, or on your own server.
 
 > [!NOTE]
 > This repository hosts camply v2 development. When v2 reaches a stable release, it will move back to [github.com/juftin/camply](https://github.com/juftin/camply) and the package will be renamed from `camply-web` to `camply`. Version 2 introduces breaking changes to the CLI and configuration compared to v1.
