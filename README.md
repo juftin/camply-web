@@ -65,10 +65,16 @@ Use it at [camply.rocks](https://camply.rocks), from the command line, or on you
     --nights 3
   ```
 
-- **Self-hosted.** Start the web app locally with SQLite:
+- **Self-hosted.** Install the server package with [uv](https://docs.astral.sh/uv/):
 
   ```bash
-  uvx --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve
+  uv tool install "camply-web[server] @ git+https://github.com/juftin/camply-web"
+  ```
+
+  Start the web app locally with SQLite:
+
+  ```bash
+  camply serve
   ```
 
   Open <http://127.0.0.1:8000>, run **Sync Providers** in Admin Operations to load campgrounds, and configure Pushover or ntfy for alerts. Set up authentication before exposing your instance to other people.
