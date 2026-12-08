@@ -419,9 +419,8 @@ export function Providers() {
           {providers
             .filter((p) => p.popular)
             .map((provider) => (
-              <Card key={provider.name}>
+              <Card key={provider.name} className="flex flex-col">
                 <CardHeader>
-                  <ProviderLogo name={provider.name} logo={provider.logo} />
                   <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                     {provider.name}
                     <a
@@ -435,7 +434,7 @@ export function Providers() {
                   </CardTitle>
                   <CardDescription>{provider.description}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex flex-1 flex-col">
                   <div className="space-y-4">
                     <div>
                       <h4 className="font-semibold text-sm mb-2">Coverage:</h4>
@@ -462,8 +461,10 @@ export function Providers() {
                         ))}
                       </ul>
                     </div>
+                  </div>
 
-                    {provider.campgroundCount && (
+                  <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                    {provider.campgroundCount ? (
                       <div className="text-sm">
                         <span className="font-semibold">
                           {provider.campgroundCount.toLocaleString()}+
@@ -473,7 +474,10 @@ export function Providers() {
                           campgrounds
                         </span>
                       </div>
+                    ) : (
+                      <span />
                     )}
+                    <ProviderLogo name={provider.name} logo={provider.logo} />
                   </div>
                 </CardContent>
               </Card>
@@ -493,9 +497,8 @@ export function Providers() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {providers.map((provider) => (
-            <Card key={provider.name}>
+            <Card key={provider.name} className="flex flex-col">
               <CardHeader>
-                <ProviderLogo name={provider.name} logo={provider.logo} />
                 <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                   {provider.name}
                   <a
@@ -509,22 +512,22 @@ export function Providers() {
                 </CardTitle>
                 <CardDescription>{provider.description}</CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex flex-wrap gap-1">
-                      {provider.coverage.map((area) => (
-                        <span
-                          key={area}
-                          className="bg-secondary text-secondary-foreground px-2 py-1 rounded-md text-xs"
-                        >
-                          {area}
-                        </span>
-                      ))}
-                    </div>
+              <CardContent className="flex flex-1 flex-col">
+                <div>
+                  <div className="flex flex-wrap gap-1">
+                    {provider.coverage.map((area) => (
+                      <span
+                        key={area}
+                        className="bg-secondary text-secondary-foreground px-2 py-1 rounded-md text-xs"
+                      >
+                        {area}
+                      </span>
+                    ))}
                   </div>
+                </div>
 
-                  {provider.campgroundCount && (
+                <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                  {provider.campgroundCount ? (
                     <div className="text-sm">
                       <span className="font-semibold">
                         {provider.campgroundCount.toLocaleString()}+
@@ -534,7 +537,10 @@ export function Providers() {
                         campgrounds
                       </span>
                     </div>
+                  ) : (
+                    <span />
                   )}
+                  <ProviderLogo name={provider.name} logo={provider.logo} />
                 </div>
               </CardContent>
             </Card>

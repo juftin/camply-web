@@ -10,19 +10,16 @@
 	<!ENTITY ns_custom "http://ns.adobe.com/GenericCustomNamespace/1.0/">
 	<!ENTITY ns_adobe_xpath "http://ns.adobe.com/XPath/1.0/">
 ]>
-<svg version="1.1" id="Layer_1" xmlns:x="&ns_extend;" xmlns:i="&ns_ai;" xmlns:graph="&ns_graphs;"
+<svg version="1.1" id="Layer_1"
 	 xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 574 574.5"
-	 style="enable-background:new 0 0 574 574.5;" xml:space="preserve">
+	 style="enable-background:new 0 0 574 574.5;" xml:space="preserve" width="574" height="574">
 <style type="text/css">
 	.st0{fill:none;}
 	.st1{fill:#606161;}
 </style>
 <switch>
-	<foreignObject requiredExtensions="&ns_ai;" x="0" y="0" width="1" height="1">
-		<i:aipgfRef  xlink:href="#adobe_illustrator_pgf">
-		</i:aipgfRef>
-	</foreignObject>
-	<g i:extraneous="self">
+
+	<g>
 		<g>
 			<polygon class="st0" points="35.1,239.8 64.1,245.8 65.6,238.9 36.6,232.8 38.7,222.6 33,221.4 27.2,249.1 33.3,250.4 			"/>
 			<path class="st0" d="M62.9,320.1l-8.5-2.1l-1.5-14.2l7.9-3.9l-0.9-7.9l-34.1,17.8l0.9,7.6l36.9,10.3L62.9,320.1z M34.5,312.9
@@ -388,7 +385,7 @@
 		</g>
 	</g>
 </switch>
-<i:aipgf  id="adobe_illustrator_pgf" i:pgfEncoding="zstd/base64" i:pgfVersion="24">
+
 	<![CDATA[
 	KLUv/QBYPJ4ErggGqQwowJimhTZAJ6otlJxNCGKPxaYC0Pu2trLI3JIre2+TEAiIRRCEVVfRgRoQ
 YwuXCzSodUEbTSujuvlM0DSqKWbj1qG6s5XbpiyvQWT31jOv5Caq8bSz9bNBuWncWmIaWExP3QxL
@@ -4044,5 +4041,5 @@ TXuSeN1QkvXc2QX56oq/jXtPthCQubhopTZQjXCt1EcGVWKDSDgKb64cqDz+eC0t0sDJPtOW6CiS
 1GxGWFPyFjL9U5dWnKYIS1DRi45PM4AR7zqPholgAstBb0bRMCVnG82pD3rqg0/NG8inq9QXpSF6
 A2mnjyZ59bEiscNEIskYUFRt7vqE3HhshqAgd7EeeiaClRjoY9IRYhtU4et1dk6XzWJtIg==
 	]]>
-</i:aipgf>
+
 </svg>

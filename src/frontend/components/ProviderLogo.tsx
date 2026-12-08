@@ -45,21 +45,25 @@ export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
 
   const wrapperClass =
     logo.mode === "dark-pill" && isDark
-      ? "rounded-lg bg-white/95 px-2.5 py-1.5 shadow-xs"
+      ? "rounded-md bg-white/95 px-2 py-1 shadow-xs"
       : undefined;
 
   return (
-    <div className={cn("mb-2 flex h-12 items-center", className)}>
-      <div className={cn("inline-flex max-w-full items-center", wrapperClass)}>
-        <img
-          src={src}
-          alt={`${name} logo`}
-          className={cn(
-            "max-h-10 max-w-[190px] w-auto object-contain transition-[filter]",
-            imgFilterClass,
-          )}
-        />
-      </div>
+    <div
+      className={cn(
+        "ml-auto inline-flex max-w-[150px] shrink-0 items-center justify-end",
+        wrapperClass,
+        className,
+      )}
+    >
+      <img
+        src={src}
+        alt={`${name} logo`}
+        className={cn(
+          "max-h-9 max-w-full w-auto object-contain object-right transition-[filter]",
+          imgFilterClass,
+        )}
+      />
     </div>
   );
 }
