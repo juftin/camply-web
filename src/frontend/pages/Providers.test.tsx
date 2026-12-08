@@ -51,5 +51,18 @@ describe("Providers", () => {
     expect(
       screen.getByText(/find campsites from thousands of campgrounds/i),
     ).toBeVisible();
+
+    for (const name of [
+      "Recreation.gov",
+      "ReserveCalifornia",
+      "ReserveAmerica",
+      "Parks Canada",
+      "Ontario Parks",
+      "Northern Territory",
+    ]) {
+      expect(
+        screen.getAllByAltText(`${name} logo`).length,
+      ).toBeGreaterThanOrEqual(1);
+    }
   });
 });
