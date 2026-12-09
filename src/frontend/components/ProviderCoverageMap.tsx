@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Map as LibreMap,
   NavigationControl,
@@ -11,13 +11,19 @@ import {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { ChevronDown, ChevronUp, Map as MapIcon } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, Map as MapIcon } from "lucide-react";
 import {
   PROVIDERS_CATALOG,
   PROVIDER_BY_ID,
   type ProviderScope,
 } from "@/data/providersCatalog";
-import { basemapConfig, fitLocations } from "@/lib/maps";
+import {
+  basemapConfig,
+  fitLocations,
+  initialMapAttributions,
+  OPENFREEMAP_MINIMUM_ATTRIBUTIONS,
+  type MapAttributionItem,
+} from "@/lib/maps";
 import { cn } from "@/lib/utils";
 
 setWorkerUrl(workerUrl);
@@ -91,11 +97,16 @@ export function ProviderCoverageMap({
   onToggleProvider,
   onSetProviders,
 }: ProviderCoverageMapProps) {
+  const attributionId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+  const attributionRef = useRef<HTMLDivElement>(null);
+  const attributionButtonRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<LibreMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
+  const [attributions, setAttributions] = useState<MapAttributionItem[]>([]);
+  const [attributionOpen, setAttributionOpen] = useState(false);
   const [displayMode, setDisplayMode] = useState<CoverageDisplayMode>("hybrid");
   const [activePreset, setActivePreset] = useState<string>("na");
 
@@ -126,10 +137,15 @@ export function ProviderCoverageMap({
     if (!el) return;
 
     setMapError(false);
+    setAttributionOpen(false);
 
     let style: string | StyleSpecification;
+    let initialCredits: MapAttributionItem[] = [
+      ...OPENFREEMAP_MINIMUM_ATTRIBUTIONS,
+    ];
     try {
       const cfg = basemapConfig();
+      initialCredits = initialMapAttributions(cfg);
       style =
         cfg.kind === "style"
           ? cfg.styleUrl
@@ -149,6 +165,7 @@ export function ProviderCoverageMap({
     } catch {
       style = "https://tiles.openfreemap.org/styles/liberty";
     }
+    setAttributions(initialCredits);
 
     let map: LibreMap;
     try {
@@ -159,7 +176,7 @@ export function ProviderCoverageMap({
         zoom: 2.8,
         minZoom: 1.5,
         maxZoom: 14,
-        attributionControl: { compact: true },
+        attributionControl: false,
       });
     } catch {
       setMapError(true);
@@ -397,6 +414,33 @@ export function ProviderCoverageMap({
     );
   }, [soloProviderId, coverage, mapReady]);
 
+  // Close attribution popover on outside click or Escape
+  useEffect(() => {
+    if (!attributionOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        attributionRef.current &&
+        !attributionRef.current.contains(event.target as Node)
+      ) {
+        setAttributionOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const focusInside = attributionRef.current?.contains(
+        document.activeElement,
+      );
+      setAttributionOpen(false);
+      if (focusInside) attributionButtonRef.current?.focus();
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [attributionOpen]);
+
   const handleFlyTo = (preset: CameraPreset) => {
     setActivePreset(preset.id);
     mapRef.current?.flyTo({
@@ -534,6 +578,58 @@ export function ProviderCoverageMap({
               data-testid="provider-coverage-map"
               className="h-[360px] w-full sm:h-[440px]"
             />
+            {!mapError && attributions.length > 0 && (
+              <div
+                ref={attributionRef}
+                className="absolute bottom-2 right-2 z-10 flex flex-col items-end"
+              >
+                {attributionOpen && (
+                  <div
+                    id={attributionId}
+                    role="region"
+                    aria-label="Map attribution details"
+                    className="mb-1.5 flex w-max max-w-[min(18rem,calc(100vw-3rem))] flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md"
+                  >
+                    {attributions.map((item, index) => (
+                      <Fragment key={`${item.href ?? ""}|${item.text}`}>
+                        {index > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                          >
+                            ·
+                          </span>
+                        )}
+                        {item.href ? (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:underline underline-offset-2"
+                          >
+                            {item.text}
+                          </a>
+                        ) : (
+                          <span>{item.text}</span>
+                        )}
+                      </Fragment>
+                    ))}
+                  </div>
+                )}
+                <button
+                  ref={attributionButtonRef}
+                  type="button"
+                  aria-label="Map attribution"
+                  aria-expanded={attributionOpen}
+                  aria-controls={attributionId}
+                  title="Map attribution"
+                  onClick={() => setAttributionOpen((open) => !open)}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {mapError && (
               <div className="absolute inset-0 flex items-center justify-center bg-card/90 p-6 text-center text-sm text-muted-foreground">
                 Map requires WebGL.

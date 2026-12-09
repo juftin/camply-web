@@ -154,6 +154,20 @@ describe("Providers", () => {
 
     expect(screen.getByTestId("provider-coverage-map")).toBeInTheDocument();
 
+    // Attribution bubble starts collapsed and opens refined map credits on click
+    const attributionBtn = screen.getByRole("button", {
+      name: "Map attribution",
+    });
+    expect(attributionBtn).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("region", { name: "Map attribution details" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(attributionBtn);
+    expect(attributionBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "© OpenStreetMap" })).toBeVisible();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(attributionBtn).toHaveAttribute("aria-expanded", "false");
+
     await waitFor(() => {
       expect(screen.getByText(/3 campgrounds · 26 providers/)).toBeVisible();
     });
