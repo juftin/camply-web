@@ -410,54 +410,8 @@ export function AdminOverview() {
         )}
       </section>
 
-      {/* Core Fleet Totals: Users, Scans, Shared Targets + Deduplication */}
+      {/* Core Fleet Totals: Scans, Shared Targets + Deduplication, Users */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <section
-          aria-labelledby="admin-users-summary"
-          className="flex flex-col justify-between rounded-xl border bg-card p-5"
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                id="admin-users-summary"
-                className="flex items-center gap-2 text-lg font-semibold"
-              >
-                <Users className="h-4 w-4 text-primary" aria-hidden="true" />
-                Users
-              </h2>
-              <Link
-                to="/admin/users"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary-ink underline-offset-4 hover:underline"
-              >
-                View all users
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-bold tabular-nums">
-                {data.total_users}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                registered accounts
-              </span>
-            </div>
-            <dl className="mt-4 divide-y border-t text-sm [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:py-2 [&_dd]:font-semibold [&_dd]:tabular-nums">
-              <div>
-                <dt className="text-muted-foreground">Scanning Enabled</dt>
-                <dd>{data.scanning_enabled_users}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Scanning Suspended</dt>
-                <dd>{data.suspended_users}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Pending Invitations</dt>
-                <dd>{data.pending_access_requests}</dd>
-              </div>
-            </dl>
-          </div>
-        </section>
-
         <section
           aria-labelledby="admin-scans-summary"
           className="flex flex-col justify-between rounded-xl border bg-card p-5"
@@ -571,6 +525,52 @@ export function AdminOverview() {
               ? `${data.eligible_scans} eligible scans share ${data.eligible_targets} deduplicated availability checks.`
               : "Matching scans share one deduplicated availability check per target."}
           </p>
+        </section>
+
+        <section
+          aria-labelledby="admin-users-summary"
+          className="flex flex-col justify-between rounded-xl border bg-card p-5"
+        >
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="admin-users-summary"
+                className="flex items-center gap-2 text-lg font-semibold"
+              >
+                <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+                Users
+              </h2>
+              <Link
+                to="/admin/users"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary-ink underline-offset-4 hover:underline"
+              >
+                View all users
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-3xl font-bold tabular-nums">
+                {data.total_users}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                registered accounts
+              </span>
+            </div>
+            <dl className="mt-4 divide-y border-t text-sm [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:py-2 [&_dd]:font-semibold [&_dd]:tabular-nums">
+              <div>
+                <dt className="text-muted-foreground">Scanning Enabled</dt>
+                <dd>{data.scanning_enabled_users}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Scanning Suspended</dt>
+                <dd>{data.suspended_users}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Pending Invitations</dt>
+                <dd>{data.pending_access_requests}</dd>
+              </div>
+            </dl>
+          </div>
         </section>
       </div>
 

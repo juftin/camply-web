@@ -42,15 +42,18 @@ export function AdminSecondaryDiagnostics({
           <span className="text-sm font-semibold text-foreground">
             Secondary diagnostics
           </span>
-          <Badge variant="secondary" className="tabular-nums text-[11px]">
+          <Badge
+            variant="secondary"
+            className="whitespace-nowrap tabular-nums text-[11px]"
+          >
             {metrics.length} {metrics.length === 1 ? "chart" : "charts"}
           </Badge>
           {anomalyCount > 0 && (
             <Badge
               variant="outline"
-              className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px]"
+              className="gap-1 whitespace-nowrap border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px]"
             >
-              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
               Attention ({anomalyCount})
             </Badge>
           )}

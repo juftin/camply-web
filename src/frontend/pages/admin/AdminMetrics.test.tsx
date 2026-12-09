@@ -237,9 +237,36 @@ function renderMetrics(initialEntry = "/admin/metrics") {
 }
 
 describe("AdminMetrics", () => {
+  it("defaults to Worker & Notifications instead of Usage & Growth while keeping Usage accessible", async () => {
+    const user = userEvent.setup();
+    renderMetrics("/admin/metrics");
+
+    await waitFor(() => {
+      expect(api.getAdminTrends).toHaveBeenCalledWith(
+        expect.objectContaining({ group: "worker", range: "24h" }),
+      );
+    });
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Worker & Notifications",
+      "Booking Providers",
+      "API Performance",
+      "Usage & Growth",
+    ]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("tab", { name: "Usage & Growth" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("location")).toHaveTextContent(
+        "/admin/metrics?domain=usage",
+      );
+    });
+  });
+
   it("renders KPI strip, primary charts, collapsed secondary diagnostics with attention badge, and supports per-chart table and focus modal", async () => {
     const user = userEvent.setup();
-    renderMetrics();
+    renderMetrics("/admin/metrics?domain=usage");
 
     // KPI strip renders real value + honest Unavailable state
     const kpiRegion = await screen.findByRole("region", {

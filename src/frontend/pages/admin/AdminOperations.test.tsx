@@ -681,3 +681,98 @@ it("redirects legacy ?tab=api&api_range=7d query links to /admin/metrics", async
   );
   expect(api.getAdminOperations).not.toHaveBeenCalled();
 });
+
+it("renders stacked mobile cards for workers and recent task results on narrow viewports", async () => {
+  const user = userEvent.setup();
+  const originalMatchMedia = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("max-width: 767"),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+
+  try {
+    vi.mocked(api.getAdminOperations).mockResolvedValue({
+      runtime_mode: "distributed",
+      broker_connected: true,
+      inspection_available: true,
+      telemetry_available: true,
+      stale: false,
+      queue_depth: 2,
+      active_tasks_total: 1,
+      reserved_tasks_total: 0,
+      scheduled_tasks_total: 1,
+      workers: [
+        {
+          name: "celery@mobile-worker",
+          status: "online",
+          active_tasks: 1,
+          reserved_tasks: 0,
+          scheduled_tasks: 1,
+        },
+      ],
+      last_discovery: null,
+      snapshot_at: "2026-10-10T12:00:00Z",
+    });
+    vi.mocked(api.listAdminOperationsTasks).mockResolvedValue({
+      available: true,
+      tasks: [
+        {
+          task_id: "task-mobile-1234",
+          event_id: "ev-mobile-1",
+          attempt: 1,
+          task_name: "camply.worker.tasks.search.check_target",
+          worker: "celery@mobile-worker",
+          finished_at: "2026-10-10T12:00:00Z",
+          duration_ms: 210,
+          entity_type: "target",
+          entity_id: "target-1",
+          outcome: "success",
+          reason: null,
+          provider_id: 1,
+          provider_name: "Recreation.gov",
+          search_name: "Upper Pines Campground",
+          search_dates: "2026-11-15 → 2026-11-19",
+        },
+      ],
+      total: 1,
+      available_providers: [
+        { key: "1", id: 1, name: "Recreation.gov", enabled: true },
+      ],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminOperations />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const workersList = await screen.findByRole("list", { name: "Workers" });
+    expect(workersList).toHaveTextContent("celery@mobile-worker");
+    const tasksList = await screen.findByRole("list", {
+      name: "Recent task results",
+    });
+    expect(tasksList).toHaveTextContent("Upper Pines Campground");
+    expect(screen.queryAllByRole("table")).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Task Execution Details" }),
+    ).toBeInTheDocument();
+  } finally {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: originalMatchMedia,
+    });
+  }
+});

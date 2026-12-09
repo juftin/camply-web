@@ -29,18 +29,18 @@ const DOMAIN_TABS: Array<{
   icon: typeof TrendingUp;
 }> = [
   {
-    id: "usage",
-    label: "Usage & Growth",
-    description:
-      "Users, active vs. eligible scans, shared targets, and search demand",
-    icon: TrendingUp,
-  },
-  {
     id: "worker",
     label: "Worker & Notifications",
     description:
       "Task outcomes, notification deliveries, check volume, and execution time",
     icon: Cpu,
+  },
+  {
+    id: "provider",
+    label: "Booking Providers",
+    description:
+      "Per-provider availability checks, error percentages, and target health",
+    icon: Globe,
   },
   {
     id: "api",
@@ -50,11 +50,11 @@ const DOMAIN_TABS: Array<{
     icon: Server,
   },
   {
-    id: "provider",
-    label: "Booking Providers",
+    id: "usage",
+    label: "Usage & Growth",
     description:
-      "Per-provider availability checks, error percentages, and target health",
-    icon: Globe,
+      "Users, active vs. eligible scans, shared targets, and search demand",
+    icon: TrendingUp,
   },
 ];
 
@@ -84,9 +84,9 @@ export function AdminMetrics() {
 
   const rawDomain = params.get("domain");
   const domain: MetricsDomain =
-    rawDomain === "worker" || rawDomain === "api" || rawDomain === "provider"
+    rawDomain === "provider" || rawDomain === "api" || rawDomain === "usage"
       ? rawDomain
-      : "usage";
+      : "worker";
 
   const rawRange = params.get("range");
   const range: MetricsRange =
@@ -135,7 +135,7 @@ export function AdminMetrics() {
 
   const handleDomainChange = (nextDomain: MetricsDomain) => {
     update({
-      domain: nextDomain === "usage" ? null : nextDomain,
+      domain: nextDomain === "worker" ? null : nextDomain,
       provider: nextDomain === "provider" ? (providerFilter ?? null) : null,
       endpoint: nextDomain === "api" ? (endpointFilter ?? null) : null,
       task_name: nextDomain === "worker" ? (taskFilter ?? null) : null,

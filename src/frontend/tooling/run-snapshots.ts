@@ -184,7 +184,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "admin-metrics-usage-desktop-light",
-    route: "/admin/metrics",
+    route: "/admin/metrics?domain=usage",
     viewport: { width: 1280, height: 800 },
     theme: "light",
     description:
@@ -192,7 +192,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "admin-metrics-usage-desktop-dark",
-    route: "/admin/metrics",
+    route: "/admin/metrics?domain=usage",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
     description: "Metrics & Trends Usage domain in dark mode (desktop, dark)",

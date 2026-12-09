@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
+import { useCompactAdminList } from "@/hooks/useCompactAdminList";
 import { AdminPageHeader } from "@/components/admin/AdminShell";
 import { AdminFeedback } from "@/components/admin/AdminFeedback";
 import { taskDescription, taskLabel } from "@/components/admin/labels";
@@ -65,6 +66,7 @@ export function AdminOperations() {
 }
 
 function AdminOperationsContent() {
+  const compact = useCompactAdminList();
   const { params, page, update, setPage } = useAdminLocation();
   const outcomeFilter = params.get("outcome") ?? "all";
   const taskNameFilter = params.get("task_name") ?? "";
@@ -506,58 +508,124 @@ function AdminOperationsContent() {
                 processes may be offline.
               </div>
             ) : (
-              <div className="min-w-0 overflow-x-auto">
+              <div>
                 <p className="text-xs text-muted-foreground mb-3">
                   {standalone
                     ? "Background work runs in the application process."
                     : "Running tasks are executing. Reserved tasks wait to run. Scheduled tasks wait for a future start time."}
                 </p>
-                <table className="w-full min-w-[500px] text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground text-xs font-medium">
-                      <th className="pb-2">Worker Node</th>
-                      <th className="pb-2">Status</th>
-                      <th className="pb-2 text-right">Running</th>
-                      {!standalone && (
-                        <th className="pb-2 text-right">Reserved</th>
-                      )}
-                      {!standalone && (
-                        <th className="pb-2 text-right">Scheduled</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
+                {compact ? (
+                  <ul
+                    aria-label="Workers"
+                    className="divide-y border-t md:hidden"
+                  >
                     {opsData.workers.map((worker) => (
-                      <tr key={worker.name} className="hover:bg-muted/30">
-                        <td className="py-2.5 font-mono text-xs">
-                          {worker.name}
-                        </td>
-                        <td className="py-2.5">
+                      <li
+                        key={worker.name}
+                        className="min-w-0 space-y-2.5 py-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 break-all font-mono text-xs font-medium text-foreground">
+                            {worker.name}
+                          </span>
                           <Badge
                             variant={
                               worker.status === "online" ? "success" : "warning"
                             }
+                            className="shrink-0"
                           >
                             {worker.status}
                           </Badge>
-                        </td>
-                        <td className="py-2.5 text-right font-medium tabular-nums">
-                          {worker.active_tasks ?? "Unknown"}
-                        </td>
-                        {!standalone && (
-                          <td className="py-2.5 text-right text-muted-foreground tabular-nums">
-                            {worker.reserved_tasks ?? "Unknown"}
-                          </td>
-                        )}
-                        {!standalone && (
-                          <td className="py-2.5 text-right text-muted-foreground tabular-nums">
-                            {worker.scheduled_tasks ?? "Unknown"}
-                          </td>
-                        )}
-                      </tr>
+                        </div>
+                        <dl
+                          className={
+                            standalone
+                              ? "flex items-center justify-between text-xs"
+                              : "grid grid-cols-3 gap-2 border-t pt-2 text-xs"
+                          }
+                        >
+                          <div>
+                            <dt className="text-muted-foreground">Running</dt>
+                            <dd className="font-semibold tabular-nums text-foreground">
+                              {worker.active_tasks ?? "Unknown"}
+                            </dd>
+                          </div>
+                          {!standalone && (
+                            <div>
+                              <dt className="text-muted-foreground">
+                                Reserved
+                              </dt>
+                              <dd className="font-medium tabular-nums text-foreground">
+                                {worker.reserved_tasks ?? "Unknown"}
+                              </dd>
+                            </div>
+                          )}
+                          {!standalone && (
+                            <div>
+                              <dt className="text-muted-foreground">
+                                Scheduled
+                              </dt>
+                              <dd className="font-medium tabular-nums text-foreground">
+                                {worker.scheduled_tasks ?? "Unknown"}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
+                  </ul>
+                ) : (
+                  <div className="hidden min-w-0 overflow-x-auto md:block">
+                    <table className="w-full min-w-[500px] text-sm">
+                      <thead>
+                        <tr className="border-b text-left text-muted-foreground text-xs font-medium">
+                          <th className="pb-2">Worker Node</th>
+                          <th className="pb-2">Status</th>
+                          <th className="pb-2 text-right">Running</th>
+                          {!standalone && (
+                            <th className="pb-2 text-right">Reserved</th>
+                          )}
+                          {!standalone && (
+                            <th className="pb-2 text-right">Scheduled</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {opsData.workers.map((worker) => (
+                          <tr key={worker.name} className="hover:bg-muted/30">
+                            <td className="py-2.5 font-mono text-xs">
+                              {worker.name}
+                            </td>
+                            <td className="py-2.5">
+                              <Badge
+                                variant={
+                                  worker.status === "online"
+                                    ? "success"
+                                    : "warning"
+                                }
+                              >
+                                {worker.status}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 text-right font-medium tabular-nums">
+                              {worker.active_tasks ?? "Unknown"}
+                            </td>
+                            {!standalone && (
+                              <td className="py-2.5 text-right text-muted-foreground tabular-nums">
+                                {worker.reserved_tasks ?? "Unknown"}
+                              </td>
+                            )}
+                            {!standalone && (
+                              <td className="py-2.5 text-right text-muted-foreground tabular-nums">
+                                {worker.scheduled_tasks ?? "Unknown"}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
@@ -585,7 +653,7 @@ function AdminOperationsContent() {
                 onChange={(e) => {
                   update({ search: e.target.value || null });
                 }}
-                className="w-64 h-8 text-xs"
+                className="w-full sm:w-64 h-8 text-xs"
               />
               <select
                 aria-label="Filter by provider"
@@ -603,7 +671,7 @@ function AdminOperationsContent() {
                   </option>
                 ))}
               </select>
-              <div className="flex items-center space-x-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {(
                   ["all", "success", "error", "skipped", "retrying"] as const
                 ).map((out) => (
@@ -645,67 +713,62 @@ function AdminOperationsContent() {
               No recent task results match these filters.
             </div>
           ) : (
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground text-xs font-medium">
-                    <th className="pb-2">Task</th>
-                    <th className="pb-2">Provider</th>
-                    <th className="pb-2">Search / Target</th>
-                    <th className="pb-2">Worker</th>
-                    <th className="pb-2">Finished At</th>
-                    <th className="pb-2 pr-3 text-right">Duration</th>
-                    <th className="pb-2">Outcome</th>
-                    <th className="pb-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {tasksData.tasks.map((task) => (
-                    <tr
-                      key={
-                        task.event_id ?? `${task.task_id}:${task.finished_at}`
-                      }
-                      className="hover:bg-muted/30"
-                    >
-                      <td className="py-2.5">
-                        <div className="min-w-0 break-words text-xs font-medium text-foreground">
-                          {taskLabel(task.task_name)}
+            <div>
+              {compact ? (
+                <ul
+                  aria-label="Recent task results"
+                  className="divide-y border-t md:hidden"
+                >
+                  {tasksData.tasks.map((task) => {
+                    const provLabel = resolveTaskProviderName(task);
+                    return (
+                      <li
+                        key={
+                          task.event_id ?? `${task.task_id}:${task.finished_at}`
+                        }
+                        className="min-w-0 break-words space-y-2.5 py-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-foreground">
+                              {taskLabel(task.task_name)}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground font-mono">
+                              {task.task_id.slice(0, 8)}…
+                              {task.attempt ? ` · Attempt ${task.attempt}` : ""}
+                            </div>
+                          </div>
+                          <div className="shrink-0">
+                            {getOutcomeBadge(task.outcome)}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-muted-foreground font-mono">
-                          {task.task_id.slice(0, 8)}…
-                          {task.attempt ? ` · Attempt ${task.attempt}` : ""}
-                        </div>
-                      </td>
-                      <td className="py-2.5">
-                        {(() => {
-                          const provLabel = resolveTaskProviderName(task);
-                          return provLabel ? (
-                            <Badge
-                              variant="outline"
-                              className="text-xs font-medium"
-                            >
-                              {provLabel}
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              —
-                            </span>
-                          );
-                        })()}
-                      </td>
-                      <td className="py-2.5">
-                        {task.search_name ? (
-                          <div className="space-y-0.5">
-                            <div className="font-medium text-xs text-foreground">
-                              {task.search_name}
+
+                        {(provLabel ||
+                          task.search_name ||
+                          (task.entity_type && task.entity_id)) && (
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {provLabel && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs font-medium"
+                                >
+                                  {provLabel}
+                                </Badge>
+                              )}
+                              {task.search_name && (
+                                <span className="text-xs font-medium text-foreground">
+                                  {task.search_name}
+                                </span>
+                              )}
                             </div>
                             {task.search_dates && (
-                              <div className="text-[11px] text-muted-foreground font-mono">
+                              <div className="text-xs text-muted-foreground tabular-nums">
                                 {task.search_dates}
                               </div>
                             )}
                             {task.entity_type && task.entity_id && (
-                              <div>
+                              <div className="[&_a]:min-h-9 [&_a]:inline-flex [&_a]:items-center">
                                 {renderEntityLink(
                                   task.entity_type,
                                   task.entity_id,
@@ -713,40 +776,139 @@ function AdminOperationsContent() {
                               </div>
                             )}
                           </div>
-                        ) : task.entity_type && task.entity_id ? (
-                          renderEntityLink(task.entity_type, task.entity_id)
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
                         )}
-                      </td>
-                      <td className="py-2.5 font-mono text-xs text-muted-foreground">
-                        {task.worker}
-                      </td>
-                      <td className="py-2.5 text-xs text-muted-foreground">
-                        {formatTimestamp(task.finished_at)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right font-mono text-xs">
-                        {formatDuration(task.duration_ms)}
-                      </td>
-                      <td className="py-2.5">
-                        {getOutcomeBadge(task.outcome)}
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs px-2"
-                          onClick={() => setSelectedTask(task)}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="tabular-nums">
+                              {formatTimestamp(task.finished_at)} ·{" "}
+                              <span className="font-mono text-foreground">
+                                {formatDuration(task.duration_ms)}
+                              </span>
+                            </div>
+                            <div className="truncate font-mono text-[11px]">
+                              {task.worker}
+                            </div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 shrink-0 px-3 text-xs"
+                            onClick={() => setSelectedTask(task)}
+                          >
+                            Details
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="hidden min-w-0 overflow-x-auto md:block">
+                  <table className="w-full min-w-[760px] text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground text-xs font-medium">
+                        <th className="pb-2">Task</th>
+                        <th className="pb-2">Provider</th>
+                        <th className="pb-2">Search / Target</th>
+                        <th className="pb-2">Worker</th>
+                        <th className="pb-2">Finished At</th>
+                        <th className="pb-2 pr-3 text-right">Duration</th>
+                        <th className="pb-2">Outcome</th>
+                        <th className="pb-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {tasksData.tasks.map((task) => (
+                        <tr
+                          key={
+                            task.event_id ??
+                            `${task.task_id}:${task.finished_at}`
+                          }
+                          className="hover:bg-muted/30"
                         >
-                          Details
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                          <td className="py-2.5">
+                            <div className="min-w-0 break-words text-xs font-medium text-foreground">
+                              {taskLabel(task.task_name)}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground font-mono">
+                              {task.task_id.slice(0, 8)}…
+                              {task.attempt ? ` · Attempt ${task.attempt}` : ""}
+                            </div>
+                          </td>
+                          <td className="py-2.5">
+                            {(() => {
+                              const provLabel = resolveTaskProviderName(task);
+                              return provLabel ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs font-medium"
+                                >
+                                  {provLabel}
+                                </Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              );
+                            })()}
+                          </td>
+                          <td className="py-2.5">
+                            {task.search_name ? (
+                              <div className="space-y-0.5">
+                                <div className="font-medium text-xs text-foreground">
+                                  {task.search_name}
+                                </div>
+                                {task.search_dates && (
+                                  <div className="text-[11px] text-muted-foreground font-mono">
+                                    {task.search_dates}
+                                  </div>
+                                )}
+                                {task.entity_type && task.entity_id && (
+                                  <div>
+                                    {renderEntityLink(
+                                      task.entity_type,
+                                      task.entity_id,
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            ) : task.entity_type && task.entity_id ? (
+                              renderEntityLink(task.entity_type, task.entity_id)
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 font-mono text-xs text-muted-foreground">
+                            {task.worker}
+                          </td>
+                          <td className="py-2.5 text-xs text-muted-foreground">
+                            {formatTimestamp(task.finished_at)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right font-mono text-xs">
+                            {formatDuration(task.duration_ms)}
+                          </td>
+                          <td className="py-2.5">
+                            {getOutcomeBadge(task.outcome)}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs px-2"
+                              onClick={() => setSelectedTask(task)}
+                            >
+                              Details
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* Pagination */}
               <div className="flex items-center justify-between pt-4 border-t mt-4 text-xs text-muted-foreground">

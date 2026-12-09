@@ -150,9 +150,9 @@ export function AdminChartCard({
       aria-label={metric.title}
     >
       {/* Header row */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold tracking-tight text-foreground">
               {metric.title}
             </h3>
@@ -172,60 +172,58 @@ export function AdminChartCard({
               </Badge>
             )}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {metric.description}
-          </p>
-        </div>
 
-        {/* Per-chart controls: Chart/Table toggle + Focus expand */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div
-            className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5"
-            role="group"
-            aria-label={`${metric.title} display mode`}
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("chart")}
-              aria-pressed={viewMode === "chart"}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                viewMode === "chart"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+          {/* Per-chart controls: Chart/Table toggle + Focus expand */}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div
+              className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5"
+              role="group"
+              aria-label={`${metric.title} display mode`}
             >
-              <BarChart2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Chart
-            </button>
-            <button
+              <button
+                type="button"
+                onClick={() => setViewMode("chart")}
+                aria-pressed={viewMode === "chart"}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                  viewMode === "chart"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <BarChart2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Chart
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                  viewMode === "table"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <TableIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Table
+              </button>
+            </div>
+
+            <Button
               type="button"
-              onClick={() => setViewMode("table")}
-              aria-pressed={viewMode === "table"}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                viewMode === "table"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              onClick={() => setFocusOpen(true)}
+              aria-label={`Expand ${metric.title}`}
+              title="Inspect in focus view"
             >
-              <TableIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              Table
-            </button>
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            onClick={() => setFocusOpen(true)}
-            aria-label={`Expand ${metric.title}`}
-            title="Inspect in focus view"
-          >
-            <Maximize2 className="h-4 w-4" aria-hidden="true" />
-          </Button>
         </div>
+        <p className="text-xs text-muted-foreground">{metric.description}</p>
       </div>
 
       {/* Inline headline summary strip */}
