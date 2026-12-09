@@ -136,43 +136,52 @@ describe("Providers", () => {
     });
   });
 
-  it("supports interactive display modes, provider toggles, and Show on map soloing", async () => {
+  it("starts collapsed by default and supports expanding, display modes, and provider toggles", async () => {
     render(
       <MemoryRouter>
         <Providers />
       </MemoryRouter>,
     );
 
+    // Collapsed by default: map canvas is not mounted yet
+    expect(
+      screen.queryByTestId("provider-coverage-map"),
+    ).not.toBeInTheDocument();
+
+    const expandButton = screen.getByRole("button", { name: "Show map" });
+    expect(expandButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(expandButton);
+
+    expect(screen.getByTestId("provider-coverage-map")).toBeInTheDocument();
+
     await waitFor(() => {
-      expect(screen.getByText(/Showing/)).toHaveTextContent(
-        /Showing 3 campgrounds across 26 providers/,
-      );
+      expect(screen.getByText(/3 campgrounds · 26 providers/)).toBeVisible();
     });
 
-    const dotsButton = screen.getByRole("button", { name: "Provider Dots" });
+    const dotsButton = screen.getByRole("button", { name: "Dots" });
     fireEvent.click(dotsButton);
     expect(dotsButton).toHaveAttribute("aria-pressed", "true");
 
-    // Toggle off Recreation.gov -> 2 campgrounds across 25 providers
+    // Toggle off Recreation.gov -> 2 campgrounds · 25 providers
     const recGovChip = screen.getByRole("button", {
       name: /Recreation\.gov\s*3,812/,
     });
     fireEvent.click(recGovChip);
     expect(recGovChip).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText(/Showing/)).toHaveTextContent(
-      /Showing 2 campgrounds across 25 providers/,
-    );
+    expect(screen.getByText(/2 campgrounds · 25 providers/)).toBeVisible();
 
-    // Filter to Federal & US preset -> 2 providers (Recreation.gov + ReserveAmerica)
-    fireEvent.click(screen.getByRole("button", { name: "Federal & US" }));
-    expect(screen.getByText(/Showing/)).toHaveTextContent(
-      /Showing 2 campgrounds across 3 providers/,
-    );
+    // Filter to Federal preset -> 2 campgrounds · 3 providers
+    fireEvent.click(screen.getByRole("button", { name: "Federal" }));
+    expect(screen.getByText(/2 campgrounds · 3 providers/)).toBeVisible();
 
-    // Reset all restores 26 providers
-    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
-    expect(screen.getByText(/Showing/)).toHaveTextContent(
-      /Showing 3 campgrounds across 26 providers/,
-    );
+    // Reset restores all 26 providers
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText(/3 campgrounds · 26 providers/)).toBeVisible();
+
+    // Collapsing hides the map again
+    fireEvent.click(screen.getByRole("button", { name: "Hide map" }));
+    expect(
+      screen.queryByTestId("provider-coverage-map"),
+    ).not.toBeInTheDocument();
   });
 });

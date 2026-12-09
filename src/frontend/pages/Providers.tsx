@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 const ALL_PROVIDER_IDS = PROVIDERS_CATALOG.map((p) => p.providerId);
 
 export function Providers() {
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [coverage, setCoverage] = useState<ProviderCoveragePayload | null>(
     null,
   );
@@ -77,11 +78,12 @@ export function Providers() {
   };
 
   const handleShowOnMap = (providerId: number) => {
-    if (soloProviderId === providerId) {
+    if (soloProviderId === providerId && mapExpanded) {
       setSoloProviderId(null);
       setActiveProviderIds(new Set(ALL_PROVIDER_IDS));
       return;
     }
+    setMapExpanded(true);
     setSoloProviderId(providerId);
     setActiveProviderIds(new Set([providerId]));
     if (typeof mapSectionRef.current?.scrollIntoView === "function") {
@@ -128,6 +130,8 @@ export function Providers() {
 
       <div ref={mapSectionRef}>
         <ProviderCoverageMap
+          expanded={mapExpanded}
+          onExpandedChange={setMapExpanded}
           coverage={coverage}
           loading={loadingCoverage}
           activeProviderIds={activeProviderIds}

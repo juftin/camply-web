@@ -11,7 +11,7 @@ import {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { Compass, Flame, Globe, Layers, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, Map as MapIcon } from "lucide-react";
 import {
   PROVIDERS_CATALOG,
   PROVIDER_BY_ID,
@@ -54,6 +54,8 @@ const HEATMAP_LAYER_ID = "camply-coverage-heatmap";
 const DOTS_LAYER_ID = "camply-coverage-dots";
 
 interface ProviderCoverageMapProps {
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
   coverage: ProviderCoveragePayload | null;
   loading: boolean;
   activeProviderIds: ReadonlySet<number>;
@@ -80,6 +82,8 @@ function escapeHtml(value: string): string {
 }
 
 export function ProviderCoverageMap({
+  expanded,
+  onExpandedChange,
   coverage,
   loading,
   activeProviderIds,
@@ -115,10 +119,13 @@ export function ProviderCoverageMap({
     [filteredPoints],
   );
 
-  // Initialize MapLibre once
+  // Initialize MapLibre only while expanded
   useEffect(() => {
+    if (!expanded) return;
     const el = containerRef.current;
     if (!el) return;
+
+    setMapError(false);
 
     let style: string | StyleSpecification;
     try {
@@ -280,22 +287,22 @@ export function ProviderCoverageMap({
         const cgName = String(feature.properties?.name ?? "Campground");
         const provider = PROVIDER_BY_ID.get(providerId);
         const color = provider?.color ?? "#e98f23";
-        const providerName = provider?.name ?? "camply provider";
+        const providerName = provider?.name ?? "Provider";
         const searchHref = `/search?q=${encodeURIComponent(cgName)}`;
 
         popupRef.current?.remove();
         const html = `
-          <div style="min-width:170px;max-width:240px;">
+          <div style="min-width:160px;max-width:240px;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
               <span style="width:8px;height:8px;border-radius:9999px;background:${color};display:inline-block;flex-shrink:0;"></span>
               <span style="font-size:11px;font-weight:600;opacity:0.8;">${escapeHtml(providerName)}</span>
             </div>
             <div style="font-weight:700;font-size:13px;line-height:1.25;">${escapeHtml(cgName)}</div>
             <div style="margin-top:8px;display:flex;gap:10px;font-size:12px;">
-              <a href="${searchHref}" style="color:#e98f23;font-weight:600;text-decoration:underline;">Search in camply</a>
+              <a href="${searchHref}" style="color:#e98f23;font-weight:600;text-decoration:underline;">Search</a>
               ${
                 provider
-                  ? `<a href="${escapeHtml(provider.website)}" target="_blank" rel="noopener noreferrer" style="opacity:0.75;text-decoration:underline;">Booking site</a>`
+                  ? `<a href="${escapeHtml(provider.website)}" target="_blank" rel="noopener noreferrer" style="opacity:0.75;text-decoration:underline;">Website</a>`
                   : ""
               }
             </div>
@@ -319,7 +326,7 @@ export function ProviderCoverageMap({
       mapRef.current = null;
       setMapReady(false);
     };
-  }, []);
+  }, [expanded]);
 
   // Push GeoJSON updates whenever active providers or coverage change
   useEffect(() => {
@@ -329,7 +336,7 @@ export function ProviderCoverageMap({
     source?.setData(geojson);
   }, [geojson, mapReady]);
 
-  // Update layer opacities when switching between Heat + Dots / Dots / Heatmap
+  // Update layer opacities when switching between Auto / Dots / Heatmap
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -371,7 +378,7 @@ export function ProviderCoverageMap({
     }
   }, [displayMode, mapReady]);
 
-  // Fly to fit campgrounds when soloing a specific provider from a card
+  // Fit bounds when soloing a provider from a card
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || soloProviderId === null || !coverage) return;
@@ -420,210 +427,221 @@ export function ProviderCoverageMap({
   return (
     <section
       aria-labelledby="coverage-map-heading"
-      className="mb-14 rounded-2xl border bg-card/90 p-5 shadow-xs sm:p-6"
+      className="mb-12 rounded-xl border bg-card/90 shadow-xs"
     >
-      {/* Header + Display Mode Switcher */}
-      <div className="flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
-            <Flame className="h-3.5 w-3.5 text-brand" />
-            Interactive Coverage Heatmap
+      {/* Collapsible Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+            <MapIcon className="h-4 w-4 text-brand" />
           </div>
-          <h2
-            id="coverage-map-heading"
-            className="text-2xl font-bold tracking-tight sm:text-3xl"
-          >
-            Explore Campground Coverage
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Zoom in to watch the heatmap dissolve into color-coded provider
-            campgrounds, click any dot to inspect it, or toggle providers below
-            to see how territories overlap.
-          </p>
+          <div>
+            <h2
+              id="coverage-map-heading"
+              className="text-lg font-bold tracking-tight"
+            >
+              Coverage map
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {coverage
+                ? `${coverage.points.length.toLocaleString()} mapped campgrounds across ${PROVIDERS_CATALOG.length} providers`
+                : `Campground coverage across ${PROVIDERS_CATALOG.length} providers`}
+            </p>
+          </div>
         </div>
 
-        <div
-          role="group"
-          aria-label="Map display mode"
-          className="flex flex-wrap items-center gap-1.5"
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="coverage-map-panel"
+          onClick={() => onExpandedChange(!expanded)}
+          className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
         >
-          {(
-            [
-              { id: "hybrid", label: "Heat + Dots", icon: Flame },
-              { id: "dots", label: "Provider Dots", icon: Layers },
-              { id: "heatmap", label: "Heatmap Only", icon: Globe },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => {
-            const active = displayMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setDisplayMode(id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                  active
-                    ? "border-transparent bg-brand text-brand-foreground shadow-xs"
-                    : "border-border bg-background/70 text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Camera Quick-Fly Bar + Live Point Counter */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-            <Compass className="h-3.5 w-3.5" />
-            Fly to:
-          </span>
-          {CAMERA_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => handleFlyTo(preset)}
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                activePreset === preset.id
-                  ? "border-brand/60 bg-secondary text-foreground"
-                  : "border-border bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="text-xs text-muted-foreground">
-          {loading ? (
-            <span>Loading campground coordinates…</span>
+          {expanded ? (
+            <>
+              Hide map
+              <ChevronUp className="h-3.5 w-3.5" />
+            </>
           ) : (
-            <span>
-              Showing{" "}
-              <strong className="font-semibold text-foreground">
-                {filteredPoints.length.toLocaleString()}
-              </strong>{" "}
-              campgrounds across{" "}
-              <strong className="font-semibold text-foreground">
-                {activeProviderIds.size}
-              </strong>{" "}
-              {activeProviderIds.size === 1 ? "provider" : "providers"}
-            </span>
+            <>
+              Show map
+              <ChevronDown className="h-3.5 w-3.5" />
+            </>
           )}
-        </div>
+        </button>
       </div>
 
-      {/* MapLibre Canvas */}
-      <div className="relative mt-3 overflow-hidden rounded-xl border bg-muted/40">
-        <div
-          ref={containerRef}
-          data-testid="provider-coverage-map"
-          className="h-[380px] w-full sm:h-[460px]"
-        />
-        {mapError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-card/90 p-6 text-center text-sm text-muted-foreground">
-            Interactive map preview requires WebGL in your browser. Use the
-            provider filters below to explore coverage.
+      {/* Expandable Map & Controls */}
+      {expanded && (
+        <div id="coverage-map-panel" className="border-t p-4 sm:p-5">
+          {/* Mode & Region Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CAMERA_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleFlyTo(preset)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    activePreset === preset.id
+                      ? "border-brand/60 bg-secondary text-foreground"
+                      : "border-border bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Map display mode"
+              className="flex items-center gap-1"
+            >
+              {(
+                [
+                  { id: "hybrid", label: "Heat & dots" },
+                  { id: "dots", label: "Dots" },
+                  { id: "heatmap", label: "Heatmap" },
+                ] as const
+              ).map(({ id, label }) => {
+                const active = displayMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDisplayMode(id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                      active
+                        ? "border-transparent bg-brand text-brand-foreground"
+                        : "border-border bg-background/70 text-muted-foreground hover:bg-secondary hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* Interactive Provider Overlap Toggles */}
-      <div className="mt-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-foreground">
-              Toggle providers:
-            </span>
-            <button
-              type="button"
-              onClick={() => applyScopePreset("all")}
-              className={cn(
-                "rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                allSelected
-                  ? "bg-brand text-brand-foreground"
-                  : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-              )}
-            >
-              All ({PROVIDERS_CATALOG.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => applyScopePreset("federal")}
-              className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-            >
-              Federal &amp; US
-            </button>
-            <button
-              type="button"
-              onClick={() => applyScopePreset("state")}
-              className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-            >
-              State &amp; Provincial
-            </button>
-            <button
-              type="button"
-              onClick={() => applyScopePreset("regional")}
-              className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-            >
-              Regional &amp; Local
-            </button>
+          {/* MapLibre Canvas */}
+          <div className="relative mt-3 overflow-hidden rounded-lg border bg-muted/40">
+            <div
+              ref={containerRef}
+              data-testid="provider-coverage-map"
+              className="h-[360px] w-full sm:h-[440px]"
+            />
+            {mapError && (
+              <div className="absolute inset-0 flex items-center justify-center bg-card/90 p-6 text-center text-sm text-muted-foreground">
+                Map requires WebGL.
+              </div>
+            )}
           </div>
 
-          {!allSelected && (
-            <button
-              type="button"
-              onClick={() => applyScopePreset("all")}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset all
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {PROVIDERS_CATALOG.map((provider) => {
-            const active = activeProviderIds.has(provider.providerId);
-            const liveCount =
-              coverage?.providers[String(provider.providerId)]?.count;
-            return (
-              <button
-                key={provider.providerId}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onToggleProvider(provider.providerId)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
-                  active
-                    ? "border-border bg-background text-foreground shadow-2xs hover:bg-secondary"
-                    : "border-transparent bg-muted/50 text-muted-foreground opacity-55 hover:opacity-85",
+          {/* Provider Toggles */}
+          <div className="mt-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => applyScopePreset("all")}
+                  className={cn(
+                    "rounded-md px-2 py-1 font-medium transition-colors",
+                    allSelected
+                      ? "bg-brand text-brand-foreground"
+                      : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+                  )}
+                >
+                  All ({PROVIDERS_CATALOG.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyScopePreset("federal")}
+                  className="rounded-md bg-secondary px-2 py-1 font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+                >
+                  Federal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyScopePreset("state")}
+                  className="rounded-md bg-secondary px-2 py-1 font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+                >
+                  State &amp; provincial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyScopePreset("regional")}
+                  className="rounded-md bg-secondary px-2 py-1 font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+                >
+                  Regional
+                </button>
+                {!allSelected && (
+                  <button
+                    type="button"
+                    onClick={() => applyScopePreset("all")}
+                    className="rounded-md px-2 py-1 font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    Reset
+                  </button>
                 )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: active ? provider.color : "currentColor",
-                  }}
-                />
-                <span>{provider.name}</span>
-                {typeof liveCount === "number" && liveCount > 0 && (
-                  <span className="text-[11px] text-muted-foreground">
-                    {liveCount.toLocaleString()}
+              </div>
+
+              <div className="text-muted-foreground">
+                {loading ? (
+                  <span>Loading map data…</span>
+                ) : (
+                  <span>
+                    {filteredPoints.length.toLocaleString()} campgrounds ·{" "}
+                    {activeProviderIds.size}{" "}
+                    {activeProviderIds.size === 1 ? "provider" : "providers"}
                   </span>
                 )}
-              </button>
-            );
-          })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {PROVIDERS_CATALOG.map((provider) => {
+                const active = activeProviderIds.has(provider.providerId);
+                const liveCount =
+                  coverage?.providers[String(provider.providerId)]?.count;
+                return (
+                  <button
+                    key={provider.providerId}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onToggleProvider(provider.providerId)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
+                      active
+                        ? "border-border bg-background text-foreground shadow-2xs hover:bg-secondary"
+                        : "border-transparent bg-muted/50 text-muted-foreground opacity-55 hover:opacity-85",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: active
+                          ? provider.color
+                          : "currentColor",
+                      }}
+                    />
+                    <span>{provider.name}</span>
+                    {typeof liveCount === "number" && liveCount > 0 && (
+                      <span className="text-[11px] text-muted-foreground">
+                        {liveCount.toLocaleString()}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
