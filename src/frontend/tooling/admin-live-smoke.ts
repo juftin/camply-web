@@ -41,7 +41,15 @@ try {
     page.getByRole("row", { name: /admin_smoke.failure/ }),
   ).toBeVisible();
   await expect(page.getByText(/Attempt 2/)).toBeVisible();
-  await page.getByRole("button", { name: "Table", exact: true }).click();
+  await page.getByRole("link", { name: "Metrics & Trends" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Metrics & Trends" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Worker & Notifications" }).click();
+  await page
+    .getByRole("button", { name: "Table", exact: true })
+    .first()
+    .click();
   await expect(
     page.getByRole("columnheader", { name: /^Time/ }).first(),
   ).toBeVisible();

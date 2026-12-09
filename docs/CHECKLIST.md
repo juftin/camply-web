@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
 
+## Admin UI revamp
+
+- [x] Specify, plan, task out, and implement the full-stack Admin UI revamp: dedicated full-width `<AdminShell>` with collapsible grouped sidebar and live attention badges, **System Pulse** `/admin` overview (non-blocking health rollup, deduplication ratio, pending invites, 24h activity highlights), dedicated `/admin/metrics` workspace with tiered Recharts observability (`<AdminKpiStrip>`, `<AdminChartCard>`, theme-aware `<AdminChartTooltip>`, external `<AdminChartLegend>` with toggle/isolate/top-6 cap, `<AdminChartFocusDialog>`, per-chart accessible Table toggle, `<AdminSecondaryDiagnostics>` anomaly badges, and `<AdminProviderHealthTable>`), `camply_notification_outcomes_total` delivery failure tracking, focused Live Operations with dynamic multi-provider task filtering and legacy `?tab=` redirects, unified `<AdminFilterBar>` across Users/Invitations/Scans/Audit with scan free-text search, audit log filtering, DB-resolved provider display names everywhere, out-of-range pagination clamping, mobile Audit Log cards, updated visual baselines, and full quality gates. [Spec](specs/20261209-070152-admin-ui-revamp/spec.md) | [Plan](specs/20261209-070152-admin-ui-revamp/plan.md) | [Tasks](specs/20261209-070152-admin-ui-revamp/tasks.md).
+
 ## Scan expiration
 
 - [x] Stop polling on the UTC checkout date and show expired scans in My Scans and scan detail. See the [specification](specs/20261208-153948-expire-scans/spec.md).

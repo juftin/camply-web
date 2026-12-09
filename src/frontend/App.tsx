@@ -28,7 +28,9 @@ import { ScanDetail } from "@/pages/ScanDetail";
 import { DevPreview } from "@/pages/DevPreview";
 import { InviteOnly } from "@/pages/InviteOnly";
 import { AdminRoute } from "@/components/AdminRoute";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminOverview } from "@/pages/admin/AdminOverview";
+import { AdminMetrics } from "@/pages/admin/AdminMetrics";
 import { AdminUsers } from "@/pages/admin/AdminUsers";
 import { AdminUserDetail } from "@/pages/admin/AdminUserDetail";
 import { AdminInvites } from "@/pages/admin/AdminInvites";
@@ -50,6 +52,27 @@ function AppRoutes() {
     <Router basename={basename}>
       <Routes>
         <Route path="/auth" element={<Auth />} />
+
+        {/* Dedicated Admin Workspace */}
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminShell />
+            </AdminRoute>
+          }
+        >
+          <Route index element={<AdminOverview />} />
+          <Route path="metrics" element={<AdminMetrics />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="users/:userId" element={<AdminUserDetail />} />
+          <Route path="invitations" element={<AdminInvites />} />
+          <Route path="scans" element={<AdminScans />} />
+          <Route path="scans/:scanId" element={<AdminScanDetail />} />
+          <Route path="targets/:targetId" element={<AdminTargetDetail />} />
+          <Route path="operations" element={<AdminOperations />} />
+          <Route path="audit" element={<AdminAudit />} />
+        </Route>
 
         <Route
           path="/*"
@@ -110,80 +133,6 @@ function AppRoutes() {
                 />
                 <Route path="/dev/preview" element={<DevPreview />} />
                 <Route path="/invite-only" element={<InviteOnly />} />
-
-                {/* Admin routes */}
-                <Route
-                  path="/admin"
-                  element={
-                    <AdminRoute>
-                      <AdminOverview />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/users"
-                  element={
-                    <AdminRoute>
-                      <AdminUsers />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/users/:userId"
-                  element={
-                    <AdminRoute>
-                      <AdminUserDetail />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/invitations"
-                  element={
-                    <AdminRoute>
-                      <AdminInvites />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/scans"
-                  element={
-                    <AdminRoute>
-                      <AdminScans />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/scans/:scanId"
-                  element={
-                    <AdminRoute>
-                      <AdminScanDetail />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/targets/:targetId"
-                  element={
-                    <AdminRoute>
-                      <AdminTargetDetail />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/operations"
-                  element={
-                    <AdminRoute>
-                      <AdminOperations />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/audit"
-                  element={
-                    <AdminRoute>
-                      <AdminAudit />
-                    </AdminRoute>
-                  }
-                />
               </Routes>
             </Layout>
           }

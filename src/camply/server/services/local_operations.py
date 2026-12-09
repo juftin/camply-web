@@ -11,6 +11,7 @@ from camply.server.schemas import (
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
     AdminOperationsTasksResponse,
+    AdminProviderOption,
     AdminTaskTelemetryItem,
     AdminWorkerItem,
     RuntimeCapabilities,
@@ -92,6 +93,47 @@ async def get_operations_overview() -> AdminOperationsResponse:
     )
 
 
+def _merge_local_provider_options(
+    items: list[AdminTaskTelemetryItem],
+    db_providers: list[AdminProviderOption] | None = None,
+) -> list[AdminProviderOption]:
+    """Combine catalog providers with providers observed in recent local attempts."""
+    by_id: dict[int, AdminProviderOption] = {}
+    by_key: dict[str, AdminProviderOption] = {}
+
+    for opt in db_providers or []:
+        if opt.id is not None:
+            by_id[opt.id] = opt
+        by_key[opt.key.lower()] = opt
+
+    for item in items:
+        if item.provider_id is not None:
+            if item.provider_id in by_id:
+                continue
+            key = str(item.provider_id)
+            name = item.provider_name or f"Provider {item.provider_id}"
+            opt = AdminProviderOption(
+                id=item.provider_id, key=key, name=name, enabled=True
+            )
+            by_id[item.provider_id] = opt
+            by_key[key.lower()] = opt
+        elif item.provider_name:
+            norm_key = item.provider_name.strip().lower()
+            if norm_key not in by_key and not any(
+                existing.name.strip().lower() == norm_key
+                for existing in by_key.values()
+            ):
+                opt = AdminProviderOption(
+                    id=None,
+                    key=item.provider_name.strip(),
+                    name=item.provider_name.strip(),
+                    enabled=True,
+                )
+                by_key[norm_key] = opt
+
+    return sorted(by_key.values(), key=lambda p: p.name.lower())
+
+
 async def get_recent_tasks(
     limit: int = 50,
     offset: int = 0,
@@ -99,11 +141,14 @@ async def get_recent_tasks(
     outcome: str | None = None,
     provider: str | None = None,
     search: str | None = None,
+    db_providers: list[AdminProviderOption] | None = None,
 ) -> AdminOperationsTasksResponse:
     """Apply the existing task-history filters to bounded local attempt records."""
-    items = [
+    all_items = [
         AdminTaskTelemetryItem.model_validate(row) for row in get_runner().recent()
     ]
+    available_providers = _merge_local_provider_options(all_items, db_providers)
+    items = all_items
     if task_name:
         items = [item for item in items if task_name in item.task_name]
     if outcome:
@@ -123,7 +168,9 @@ async def get_recent_tasks(
             in f"{item.search_name} {item.search_dates} {item.entity_id} {item.task_name}".lower()
         ]
     return AdminOperationsTasksResponse(
-        tasks=items[offset : offset + limit], total=len(items)
+        tasks=items[offset : offset + limit],
+        total=len(items),
+        available_providers=available_providers,
     )
 
 

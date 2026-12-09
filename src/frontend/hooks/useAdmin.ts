@@ -152,6 +152,7 @@ export function useUpdateAdminAccessRequest() {
 
 export function useAdminScans(params?: {
   owner_id?: string;
+  search?: string;
   is_active?: boolean;
   is_eligible?: boolean;
   provider_id?: number;
@@ -212,7 +213,13 @@ export function useAdminTarget(
   });
 }
 
-export function useAdminAudit(params?: { limit?: number; offset?: number }) {
+export function useAdminAudit(params?: {
+  action?: string;
+  actor?: string;
+  subject_type?: "user" | "scan" | "access_request";
+  limit?: number;
+  offset?: number;
+}) {
   const authEnabled = useAdminAuthEnabled();
   return useQuery<AdminAuditListResponse>({
     queryKey: ["admin", "audit", params],

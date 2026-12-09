@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
+import {
+  AdminFilterBar,
+  type AdminFilterChip,
+} from "@/components/admin/AdminFilterBar";
 import { useCompactAdminList } from "@/hooks/useCompactAdminList";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
 import { AdminPagination } from "@/components/admin/AdminPagination";
@@ -13,6 +17,7 @@ import { AdminFeedback } from "@/components/admin/AdminFeedback";
 import { getApiErrorMessage } from "@/lib/api";
 import { parseDateTime } from "@/lib/utils";
 import { useAdminScans, useUpdateAdminScan } from "@/hooks/useAdmin";
+import { useProviders } from "@/hooks/useProviders";
 
 import type { AdminScanItem } from "@/lib/structs";
 
@@ -21,18 +26,28 @@ export function AdminScans() {
   const { params, page, update, setPage } = useAdminLocation();
   const activeFilter = params.get("status") ?? "all";
   const eligibleFilter = params.get("eligibility") ?? "all";
-  const targetStatus = params.get("target_status");
+  const targetStatus = params.get("target_status") ?? "all";
+  const providerIdParam = params.get("provider_id") ?? "all";
+  const search = params.get("search") ?? "";
   const pageSize = 50;
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [updatingScanId, setUpdatingScanId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const { data: providers = [] } = useProviders();
+
+  const parsedProviderId =
+    providerIdParam !== "all" && /^\d+$/.test(providerIdParam)
+      ? Number(providerIdParam)
+      : undefined;
   const isActiveParam =
     activeFilter === "all" ? undefined : activeFilter === "active";
   const isEligibleParam =
     eligibleFilter === "all" ? undefined : eligibleFilter === "eligible";
 
   const { data, isLoading, error, refetch } = useAdminScans({
+    search: search.trim() || undefined,
+    provider_id: parsedProviderId,
     is_active: isActiveParam,
     is_eligible: isEligibleParam,
     limit: pageSize,
@@ -44,6 +59,65 @@ export function AdminScans() {
         ? targetStatus
         : undefined,
   });
+
+  const activeChips: AdminFilterChip[] = [];
+  if (search.trim()) {
+    activeChips.push({
+      id: "search",
+      label: `Search: ${search.trim()}`,
+      onRemove: () => update({ search: null }),
+    });
+  }
+  if (parsedProviderId !== undefined) {
+    const provName =
+      providers.find((p) => p.id === parsedProviderId)?.name ??
+      `Provider #${parsedProviderId}`;
+    activeChips.push({
+      id: "provider",
+      label: `Provider: ${provName}`,
+      onRemove: () => update({ provider_id: null }),
+    });
+  }
+  if (
+    targetStatus === "overdue" ||
+    targetStatus === "active" ||
+    targetStatus === "dormant"
+  ) {
+    const labelMap = {
+      overdue: "Overdue for check",
+      active: "Eligible, not overdue",
+      dormant: "Dormant",
+    };
+    activeChips.push({
+      id: "target_status",
+      label: `Target: ${labelMap[targetStatus]}`,
+      onRemove: () => update({ target_status: null }),
+    });
+  }
+  if (activeFilter !== "all") {
+    activeChips.push({
+      id: "status",
+      label: `Setting: ${activeFilter === "active" ? "Active" : "Paused"}`,
+      onRemove: () => update({ status: null }),
+    });
+  }
+  if (eligibleFilter !== "all") {
+    activeChips.push({
+      id: "eligibility",
+      label: `Eligibility: ${eligibleFilter === "eligible" ? "Eligible" : "Ineligible"}`,
+      onRemove: () => update({ eligibility: null }),
+    });
+  }
+
+  const handleClearFilters = () => {
+    update({
+      search: null,
+      provider_id: null,
+      target_status: null,
+      status: null,
+      eligibility: null,
+    });
+  };
 
   const updateScanMutation = useUpdateAdminScan();
 
@@ -100,7 +174,7 @@ export function AdminScans() {
       <>
         <div className="font-medium">{destination}</div>
         <div className="text-xs text-muted-foreground">
-          {s.provider_id === 1 ? "Recreation.gov" : `Provider ${s.provider_id}`}
+          {s.provider_name || `Provider #${s.provider_id}`}
           {s.destination_type === "recreation_area" && (
             <>
               {" · "}
@@ -127,34 +201,38 @@ export function AdminScans() {
       </div>
     );
     const eligibility = s.is_eligible ? (
-      <Badge variant="success" className="text-xs">
+      <Badge variant="success" className="whitespace-nowrap text-xs">
         Eligible
       </Badge>
     ) : (
-      <Badge variant="secondary" className="text-xs">
+      <Badge variant="secondary" className="whitespace-nowrap text-xs">
         {s.user_scanning_enabled ? "Scan paused" : "Owner scanning suspended"}
       </Badge>
     );
-    const lastChecked = s.last_checked_at ? (
-      <>
-        <time dateTime={s.last_checked_at}>
-          {parseDateTime(s.last_checked_at).toLocaleString()}
-        </time>
-        <p className="text-muted-foreground">
-          {Math.max(
+    const lastChecked = s.last_checked_at
+      ? (() => {
+          const parsed = parseDateTime(s.last_checked_at);
+          const secondsAgo = Math.max(
             0,
-            Math.floor(
-              (Date.now() - parseDateTime(s.last_checked_at).getTime()) / 1000,
-            ),
-          )}
-          s ago
-        </p>
-      </>
-    ) : (
-      "Never"
-    );
+            Math.floor((Date.now() - parsed.getTime()) / 1000),
+          );
+          return (
+            <time
+              dateTime={s.last_checked_at}
+              className="block leading-tight tabular-nums"
+            >
+              <span className="block whitespace-nowrap">
+                {parsed.toLocaleDateString()}
+              </span>
+              <span className="block whitespace-nowrap text-muted-foreground">
+                {parsed.toLocaleTimeString()} · {secondsAgo}s ago
+              </span>
+            </time>
+          );
+        })()
+      : "Never";
     const target = (
-      <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
+      <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
         <Link
           to={
             s.target_id
@@ -168,7 +246,7 @@ export function AdminScans() {
       </Button>
     );
     const actions = (
-      <Button asChild variant="ghost" size="sm">
+      <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
         <Link
           to={`/admin/scans/${s.id}`}
           className="inline-flex items-center gap-1"
@@ -202,55 +280,35 @@ export function AdminScans() {
     }
     return (
       <tr key={s.id} className="hover:bg-muted/30 transition-colors">
-        <td className="py-3 px-4">{owner}</td>
-        <td className="py-3 px-4">{place}</td>
-        <td className="py-3 px-4 text-xs whitespace-nowrap">{dates}</td>
-        <td className="py-3 px-4">{setting}</td>
-        <td className="py-3 px-4">{eligibility}</td>
-        <td className="py-3 px-4 text-xs">{lastChecked}</td>
-        <td className="py-3 px-4">{target}</td>
-        <td className="py-3 px-4 text-right">{actions}</td>
+        <td className="py-3 pl-4 pr-2.5">{owner}</td>
+        <td className="py-3 px-2.5">{place}</td>
+        <td className="py-3 px-2.5 text-xs tabular-nums leading-tight">
+          <span className="block whitespace-nowrap">{s.start_date}</span>
+          <span className="block whitespace-nowrap text-muted-foreground">
+            → {s.end_date}
+          </span>
+        </td>
+        <td className="py-3 px-2.5">{setting}</td>
+        <td className="py-3 px-2.5">{eligibility}</td>
+        <td className="py-3 px-2.5 text-xs">{lastChecked}</td>
+        <td className="py-3 px-2.5">{target}</td>
+        <td className="py-3 pl-2.5 pr-4 text-right">{actions}</td>
       </tr>
     );
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-2">
-        <div>
-          <h1 className="text-3xl font-bold">Scan Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Review all users’ scans, pause or resume them, and inspect shared
-            targets.
-          </p>
-        </div>
-      </div>
-
-      <AdminNav />
+    <div>
+      <AdminPageHeader
+        title="Scan Management"
+        description="Review all users’ scans, pause or resume them, and inspect shared targets."
+      />
       <AdminFeedback message={successMessage} />
       <p className="text-sm text-muted-foreground mb-4">
         Active is the saved scan setting. A scan is eligible for checks only
         when it is active and its owner has scanning access. Matching scans
         share a target.
       </p>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {(["all", "overdue", "active", "dormant"] as const).map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={(targetStatus ?? "all") === value ? "default" : "outline"}
-            onClick={() => update({ target_status: value })}
-          >
-            {value === "all"
-              ? "All targets"
-              : {
-                  overdue: "Overdue for check",
-                  active: "Eligible, not overdue",
-                  dormant: "Dormant (no eligible scans)",
-                }[value]}
-          </Button>
-        ))}
-      </div>
 
       {errorMessage && (
         <div
@@ -268,60 +326,75 @@ export function AdminScans() {
         </div>
       )}
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>Scan setting:</span>
-            <Button
-              variant={activeFilter === "all" ? "default" : "outline"}
-              size="sm"
-              onClick={() => update({ status: "all" })}
-            >
-              All
-            </Button>
-            <Button
-              variant={activeFilter === "active" ? "default" : "outline"}
-              size="sm"
-              onClick={() => update({ status: "active" })}
-            >
-              Active
-            </Button>
-            <Button
-              variant={activeFilter === "paused" ? "default" : "outline"}
-              size="sm"
-              onClick={() => update({ status: "paused" })}
-            >
-              Paused
-            </Button>
-          </div>
+      <AdminFilterBar
+        search={search}
+        onSearchChange={(val) => update({ search: val || null })}
+        searchPlaceholder="Search by email, campground, area, or scan ID..."
+        activeChips={activeChips}
+        onClearAll={handleClearFilters}
+      >
+        <select
+          aria-label="Filter by provider"
+          value={providerIdParam}
+          onChange={(e) =>
+            update({
+              provider_id: e.target.value === "all" ? null : e.target.value,
+            })
+          }
+          className="h-9 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="all">All providers</option>
+          {providers.map((p) => (
+            <option key={p.id} value={String(p.id)}>
+              {p.name}
+            </option>
+          ))}
+        </select>
 
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>Eligible for checks:</span>
-            <Button
-              variant={eligibleFilter === "all" ? "default" : "outline"}
-              size="sm"
-              onClick={() => update({ eligibility: "all" })}
-            >
-              All
-            </Button>
-            <Button
-              variant={eligibleFilter === "eligible" ? "default" : "outline"}
-              size="sm"
-              onClick={() => update({ eligibility: "eligible" })}
-            >
-              Eligible
-            </Button>
-            <Button
-              variant={eligibleFilter === "ineligible" ? "default" : "outline"}
-              size="sm"
-              onClick={() => update({ eligibility: "ineligible" })}
-            >
-              Ineligible
-            </Button>
-          </div>
-        </div>
-      </div>
+        <select
+          aria-label="Filter by target status"
+          value={targetStatus}
+          onChange={(e) =>
+            update({
+              target_status: e.target.value === "all" ? null : e.target.value,
+            })
+          }
+          className="h-9 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="all">All targets</option>
+          <option value="overdue">Overdue for check</option>
+          <option value="active">Eligible, not overdue</option>
+          <option value="dormant">Dormant (no eligible scans)</option>
+        </select>
+
+        <select
+          aria-label="Filter by scan setting"
+          value={activeFilter}
+          onChange={(e) =>
+            update({ status: e.target.value === "all" ? null : e.target.value })
+          }
+          className="h-9 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="all">All settings</option>
+          <option value="active">Active</option>
+          <option value="paused">Paused</option>
+        </select>
+
+        <select
+          aria-label="Filter by check eligibility"
+          value={eligibleFilter}
+          onChange={(e) =>
+            update({
+              eligibility: e.target.value === "all" ? null : e.target.value,
+            })
+          }
+          className="h-9 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="all">All eligibility</option>
+          <option value="eligible">Eligible</option>
+          <option value="ineligible">Ineligible</option>
+        </select>
+      </AdminFilterBar>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
@@ -362,22 +435,28 @@ export function AdminScans() {
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 border-b">
                   <tr>
-                    <th className="py-3 px-4 text-left font-medium">Owner</th>
-                    <th className="py-3 px-4 text-left font-medium">
+                    <th className="py-3 pl-4 pr-2.5 text-left font-medium whitespace-nowrap">
+                      Owner
+                    </th>
+                    <th className="py-3 px-2.5 text-left font-medium whitespace-nowrap">
                       Campground
                     </th>
-                    <th className="py-3 px-4 text-left font-medium">Dates</th>
-                    <th className="py-3 px-4 text-left font-medium">
+                    <th className="py-3 px-2.5 text-left font-medium whitespace-nowrap">
+                      Dates
+                    </th>
+                    <th className="py-3 px-2.5 text-left font-medium whitespace-nowrap">
                       Scan setting
                     </th>
-                    <th className="py-3 px-4 text-left font-medium">
+                    <th className="py-3 px-2.5 text-left font-medium whitespace-nowrap">
                       Eligibility
                     </th>
-                    <th className="py-3 px-4 text-left font-medium">
+                    <th className="py-3 px-2.5 text-left font-medium whitespace-nowrap">
                       Last Checked
                     </th>
-                    <th className="py-3 px-4 text-left font-medium">Target</th>
-                    <th className="py-3 px-4 text-right font-medium">
+                    <th className="py-3 px-2.5 text-left font-medium whitespace-nowrap">
+                      Target
+                    </th>
+                    <th className="py-3 pl-2.5 pr-4 text-right font-medium whitespace-nowrap">
                       Actions
                     </th>
                   </tr>

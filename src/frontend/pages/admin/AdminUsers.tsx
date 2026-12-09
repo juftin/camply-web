@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Search,
   Loader2,
   Shield,
   User as UserIcon,
@@ -24,7 +23,11 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
+import {
+  AdminFilterBar,
+  type AdminFilterChip,
+} from "@/components/admin/AdminFilterBar";
 import { useCompactAdminList } from "@/hooks/useCompactAdminList";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
 import { AdminPagination } from "@/components/admin/AdminPagination";
@@ -315,26 +318,22 @@ export function AdminUsers() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-2">
-        <div>
-          <h1 className="text-3xl font-bold">User Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Find users, enable or suspend scanning access, and inspect their
-            scans. Suspension preserves login and saved scans, and prevents new
-            scans.
-          </p>
-        </div>
-        {authMode === "session" && (
-          <Button
-            onClick={() => setIsCreateOpen(true)}
-            className="gap-2 shrink-0"
-          >
-            <UserPlus className="h-4 w-4" />
-            Create User
-          </Button>
-        )}
-      </div>
+    <div>
+      <AdminPageHeader
+        title="User Management"
+        description="Find users, enable or suspend scanning access, and inspect their scans. Suspension preserves login and saved scans, and prevents new scans."
+        actions={
+          authMode === "session" ? (
+            <Button
+              onClick={() => setIsCreateOpen(true)}
+              className="gap-2 shrink-0"
+            >
+              <UserPlus className="h-4 w-4" />
+              Create User
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
         <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
@@ -520,21 +519,36 @@ export function AdminUsers() {
         </DialogContent>
       </Dialog>
 
-      <AdminNav />
       <AdminFeedback message={message} error={actionError} />
 
       {/* Filters and Search */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by email or user ID..."
-            value={search}
-            onChange={(e) => update({ search: e.target.value })}
-            className="pl-9"
-          />
-        </div>
-        <div className="flex gap-2">
+      <AdminFilterBar
+        search={search}
+        onSearchChange={(val) => update({ search: val || null })}
+        searchPlaceholder="Search by email or user ID..."
+        activeChips={[
+          ...(search.trim()
+            ? [
+                {
+                  id: "search",
+                  label: `Search: ${search.trim()}`,
+                  onRemove: () => update({ search: null }),
+                } satisfies AdminFilterChip,
+              ]
+            : []),
+          ...(filter !== "all"
+            ? [
+                {
+                  id: "status",
+                  label: `Status: ${filter === "enabled" ? "Scanning Enabled" : "Suspended"}`,
+                  onRemove: () => update({ status: null }),
+                } satisfies AdminFilterChip,
+              ]
+            : []),
+        ]}
+        onClearAll={() => update({ search: null, status: null })}
+      >
+        <div className="flex flex-wrap gap-1.5">
           <Button
             variant={filter === "all" ? "default" : "outline"}
             size="sm"
@@ -557,7 +571,7 @@ export function AdminUsers() {
             Suspended
           </Button>
         </div>
-      </div>
+      </AdminFilterBar>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">

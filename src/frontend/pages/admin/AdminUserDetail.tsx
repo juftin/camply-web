@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
-  ArrowLeft,
   Loader2,
   Shield,
   User as UserIcon,
@@ -35,7 +34,7 @@ import { AdminFeedback } from "@/components/admin/AdminFeedback";
 import { AdminPasswordInput } from "@/components/admin/AdminPasswordInput";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
 import { getApiErrorMessage } from "@/lib/api";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
 import {
   useAdminUser,
   useUpdateAdminUser,
@@ -81,8 +80,14 @@ export function AdminUserDetail() {
 
   if (userLoading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <AdminNav />
+      <div>
+        <AdminPageHeader
+          title="Loading user…"
+          breadcrumbs={[
+            { label: "Users", to: "/admin/users" },
+            { label: "User Detail" },
+          ]}
+        />
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
@@ -92,8 +97,14 @@ export function AdminUserDetail() {
 
   if (userError || !user) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <AdminNav />
+      <div>
+        <AdminPageHeader
+          title="User not found"
+          breadcrumbs={[
+            { label: "Users", to: "/admin/users" },
+            { label: "Not found" },
+          ]}
+        />
         <div className="rounded-md bg-destructive/10 p-6 text-center">
           <p className="text-destructive font-medium">
             User not found or error loading user
@@ -231,57 +242,52 @@ export function AdminUserDetail() {
   const scans = scansData?.scans ?? [];
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="mb-4">
-        <Button asChild variant="ghost" size="sm" className="gap-1 mb-2">
-          <Link to="/admin/users">
-            <ArrowLeft className="h-4 w-4" /> Back to Users
-          </Link>
-        </Button>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="flex min-w-0 items-center gap-2 break-all text-2xl font-bold sm:text-3xl [&>svg]:shrink-0">
-              {user.email}
-              {user.is_admin ? (
-                <Badge variant="default" className="text-xs">
-                  <Shield className="h-3 w-3 mr-1" /> Admin
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="text-xs">
-                  <UserIcon className="h-3 w-3 mr-1" /> User
-                </Badge>
-              )}
-              {user.must_change_password && (
-                <Badge
-                  variant="outline"
-                  className="text-amber-600 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-xs"
-                >
-                  Password change required
-                </Badge>
-              )}
-            </h1>
-            <p className="text-xs font-mono text-muted-foreground mt-1">
-              UUID: {user.id}
-            </p>
-          </div>
-          {authMode === "session" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
+    <div>
+      <AdminPageHeader
+        title={user.email}
+        description={<span className="font-mono text-xs">UUID: {user.id}</span>}
+        breadcrumbs={[
+          { label: "Users", to: "/admin/users" },
+          { label: user.email },
+        ]}
+        badge={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {user.is_admin ? (
+              <Badge variant="default" className="text-xs">
+                <Shield className="h-3 w-3 mr-1" /> Admin
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="text-xs">
+                <UserIcon className="h-3 w-3 mr-1" /> User
+              </Badge>
+            )}
+            {user.must_change_password && (
+              <Badge
                 variant="outline"
-                size="sm"
-                onClick={() => {
-                  setResetPassword("");
-                  setResetError(null);
-                  setIsResetPasswordOpen(true);
-                }}
-                className="gap-1.5"
+                className="text-amber-600 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-xs"
               >
-                <KeyRound className="h-4 w-4" /> Reset Password
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
+                Password change required
+              </Badge>
+            )}
+          </div>
+        }
+        actions={
+          authMode === "session" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setResetPassword("");
+                setResetError(null);
+                setIsResetPasswordOpen(true);
+              }}
+              className="gap-1.5"
+            >
+              <KeyRound className="h-4 w-4" /> Reset Password
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Dialog
         open={isResetPasswordOpen}
@@ -355,8 +361,6 @@ export function AdminUserDetail() {
           </form>
         </DialogContent>
       </Dialog>
-
-      <AdminNav />
 
       <AdminFeedback message={message} error={actionError} />
       {/* User Information & Suspension Controls */}
@@ -618,10 +622,8 @@ export function AdminUserDetail() {
                       >
                         <td className="py-3 px-4">
                           <div className="font-medium">{destination}</div>
-                          <div className="text-xs text-muted-foreground font-mono">
-                            {s.provider_id === 1
-                              ? "Recreation.gov"
-                              : `Provider ${s.provider_id}`}
+                          <div className="text-xs text-muted-foreground">
+                            {s.provider_name || `Provider #${s.provider_id}`}
                             {s.destination_type === "recreation_area" && (
                               <>
                                 {" · "}
