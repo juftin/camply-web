@@ -46,6 +46,8 @@ interface CameraPreset {
   zoom: number;
 }
 
+const MOBILE_BREAKPOINT_PX = 640;
+
 const CAMERA_PRESETS: readonly CameraPreset[] = [
   { id: "na", label: "North America", center: [-97, 43], zoom: 2.8 },
   { id: "west", label: "West Coast", center: [-120.5, 41.5], zoom: 4.8 },
@@ -54,6 +56,12 @@ const CAMERA_PRESETS: readonly CameraPreset[] = [
   { id: "canada", label: "Canada", center: [-96, 54], zoom: 3.1 },
   { id: "nt", label: "Northern Territory", center: [133.5, -19.5], zoom: 4.7 },
 ];
+
+function presetZoomForViewport(preset: CameraPreset): number {
+  const isMobile =
+    typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT_PX;
+  return preset.id === "na" && isMobile ? preset.zoom - 1 : preset.zoom;
+}
 
 const SOURCE_ID = "camply-provider-coverage";
 const HEATMAP_LAYER_ID = "camply-coverage-heatmap";
@@ -167,13 +175,14 @@ export function ProviderCoverageMap({
     }
     setAttributions(initialCredits);
 
+    const defaultPreset = CAMERA_PRESETS[0];
     let map: LibreMap;
     try {
       map = new LibreMap({
         container: el,
         style,
-        center: [-97, 43],
-        zoom: 2.8,
+        center: defaultPreset.center,
+        zoom: presetZoomForViewport(defaultPreset),
         minZoom: 1.5,
         maxZoom: 14,
         attributionControl: false,
@@ -445,7 +454,7 @@ export function ProviderCoverageMap({
     setActivePreset(preset.id);
     mapRef.current?.flyTo({
       center: preset.center,
-      zoom: preset.zoom,
+      zoom: presetZoomForViewport(preset),
       duration: 750,
     });
   };
