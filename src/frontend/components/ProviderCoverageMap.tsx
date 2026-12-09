@@ -60,7 +60,7 @@ const CAMERA_PRESETS: readonly CameraPreset[] = [
 function presetZoomForViewport(preset: CameraPreset): number {
   const isMobile =
     typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT_PX;
-  return preset.id === "na" && isMobile ? preset.zoom - 1 : preset.zoom;
+  return isMobile ? Math.max(1.5, preset.zoom - 1) : preset.zoom;
 }
 
 const SOURCE_ID = "camply-provider-coverage";
