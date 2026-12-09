@@ -320,7 +320,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                         opening,
                         scan,
                         target,
-                        datetime.datetime.now(datetime.timezone.utc).date(),
+                        local_today(tz=target_tz),
                     )
                     if current is not None and any(
                         (current.metadata["campsite_id"], night) not in previously_seen

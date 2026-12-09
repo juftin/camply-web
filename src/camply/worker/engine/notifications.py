@@ -1,6 +1,5 @@
 """Shared async notification lookup and delivery, independent of task transports."""
 
-import datetime as dt
 import uuid as uuid_mod
 from collections.abc import Callable
 from typing import Optional
@@ -9,7 +8,8 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import UniqueTarget, User, UserScan
+from camply.db.eligibility import local_today
+from camply.db.models import Campground, UniqueTarget, User, UserScan
 from camply.db.notification_config import ntfy_config as ntfy_defaults
 from camply.worker.config import worker_config
 from camply.worker.notifications.base import NotificationDTO
@@ -166,8 +166,17 @@ async def send_notification(  # noqa: C901, PLR0912
                     return {"status": "skipped", "reason": "target_not_found"}
                 if payload.metadata.get("target_id", str(target.id)) != str(target.id):
                     return {"status": "skipped", "reason": "target_changed"}
+                campground = await session.get(
+                    Campground, (target.campground_id, target.provider_id)
+                )
                 current = current_payload(
-                    payload, scan, target, dt.datetime.now(dt.timezone.utc).date()
+                    payload,
+                    scan,
+                    target,
+                    local_today(
+                        latitude=campground.latitude if campground else None,
+                        longitude=campground.longitude if campground else None,
+                    ),
                 )
                 if current is None:
                     return {"status": "skipped", "reason": "no_matching_openings"}
