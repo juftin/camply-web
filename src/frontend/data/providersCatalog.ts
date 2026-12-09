@@ -1,42 +1,41 @@
-import type { MapCountry } from "./territoryMapPaths";
+import type { ProviderLogoConfig } from "@/components/ProviderLogo";
 
-export type ProviderScope =
-  | "federal"
-  | "multi-state"
-  | "state"
-  | "provincial"
-  | "regional"
-  | "territory";
+export type ProviderScope = "federal" | "multi-state" | "state" | "regional";
 
 export interface ProviderCatalogEntry {
-  id: string;
+  /** Canonical backend provider ID (`camply.db.data.providers`). */
+  providerId: number;
+  slug: string;
   name: string;
   description: string;
   website: string;
-  logo?: string;
+  logo: ProviderLogoConfig;
+  /** Distinct map dot color for this provider on the interactive coverage map. */
+  color: string;
+  scope: ProviderScope;
   features: string[];
   campgroundCount?: number;
   coverage: string[];
   popular?: boolean;
-  scope: ProviderScope;
-  /** Specific state/province/territory IDs (e.g., "US-CA", "CA-ON", "AU-NT"). */
-  regionIds: string[];
-  /** Set when the provider covers an entire country (e.g., Recreation.gov, Parks Canada). */
-  countryScope?: MapCountry;
-  /** Optional regional pin ID from REGIONAL_MAP_PINS for metro/county/conservation providers. */
-  pinId?: string;
 }
 
 const base = import.meta.env.BASE_URL;
 
 export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
   {
-    id: "recreation-gov",
+    providerId: 1,
+    slug: "recreation-gov",
     name: "Recreation.gov",
     description:
       "The official federal recreation portal for reserving campsites at National Parks, National Forests, and other federal recreation areas.",
     website: "https://www.recreation.gov",
-    logo: `${base}branding/recreation-gov.png`,
+    logo: {
+      src: `${base}branding/recreation-gov.png`,
+      mode: "dark-on-transparent",
+      size: "wide",
+    },
+    color: "#e98f23",
+    scope: "federal",
     features: [
       "National Parks",
       "National Forests",
@@ -47,16 +46,22 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     campgroundCount: 3000,
     coverage: ["Federal Lands", "National Parks"],
     popular: true,
-    scope: "federal",
-    regionIds: [],
-    countryScope: "US",
   },
   {
-    id: "reserve-california",
+    providerId: 2,
+    slug: "reserve-california",
     name: "ReserveCalifornia",
     description:
       "Official reservation system for California State Parks offering diverse camping from beaches to deserts to mountains.",
     website: "https://www.reservecalifornia.com",
+    logo: {
+      src: `${base}branding/providers/reserve-california.png`,
+      darkSrc: `${base}branding/providers/reserve-california-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
+    color: "#16a34a",
+    scope: "state",
     features: [
       "Beach Camping",
       "Desert Camping",
@@ -66,29 +71,40 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
     campgroundCount: 280,
     coverage: ["California State Parks"],
     popular: true,
-    scope: "state",
-    regionIds: ["US-CA"],
   },
   {
-    id: "reserve-america",
+    providerId: 13,
+    slug: "reserve-america",
     name: "ReserveAmerica",
     description:
       "Campsite reservations at state parks and other campgrounds across the United States.",
     website: "https://www.reserveamerica.com",
+    logo: {
+      src: `${base}branding/providers/reserve-america.svg`,
+      darkSrc: `${base}branding/providers/reserve-america-dark.svg`,
+      mode: "dual",
+    },
+    color: "#2563eb",
+    scope: "multi-state",
     features: ["Tent Camping", "RV Sites", "Cabins & Lodging", "Group Camping"],
     campgroundCount: 1000,
     coverage: ["State Parks", "United States"],
     popular: true,
-    scope: "multi-state",
-    regionIds: [],
-    countryScope: "US",
   },
   {
-    id: "arizona-state-parks",
+    providerId: 7,
+    slug: "arizona-state-parks",
     name: "Arizona State Parks",
     description:
       "Official booking platform for Arizona's desert state parks and recreation areas.",
     website: "https://azstateparks.com/reserve",
+    logo: {
+      src: `${base}branding/providers/arizona-state-parks.gif`,
+      mode: "dark-on-transparent",
+      size: "wide",
+    },
+    color: "#ea580c",
+    scope: "state",
     features: [
       "Desert Camping",
       "Hiking Trails",
@@ -96,15 +112,21 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "Historic Sites",
     ],
     coverage: ["Arizona State Parks"],
-    scope: "state",
-    regionIds: ["US-AZ"],
   },
   {
-    id: "florida-state-parks",
+    providerId: 3,
+    slug: "florida-state-parks",
     name: "Florida State Parks",
     description:
       "Reservation system for Florida's diverse state parks from beaches to springs to wetlands.",
     website: "https://reserve.floridastateparks.org/Web",
+    logo: {
+      src: `${base}branding/providers/florida-state-parks.png`,
+      mode: "white-on-transparent",
+      size: "wide",
+    },
+    color: "#06b6d4",
+    scope: "state",
     features: [
       "Beach Camping",
       "Spring Sites",
@@ -112,37 +134,57 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "Cabins & Lodges",
     ],
     coverage: ["Florida State Parks"],
-    scope: "state",
-    regionIds: ["US-FL"],
   },
   {
-    id: "minnesota-state-parks",
+    providerId: 5,
+    slug: "minnesota-state-parks",
     name: "Minnesota State Parks",
     description:
       "Booking platform for Minnesota's state parks and recreation areas with lakes and forests.",
     website: "https://reservemn.usedirect.com/MinnesotaWeb",
+    logo: {
+      src: `${base}branding/providers/minnesota-state-parks.svg`,
+      darkSrc: `${base}branding/providers/minnesota-state-parks-dark.svg`,
+      mode: "dual",
+      size: "wide",
+    },
+    color: "#65a30d",
+    scope: "state",
     features: ["Lake Camping", "Forest Sites", "Cabins", "Group Camps"],
     coverage: ["Minnesota State Parks"],
-    scope: "state",
-    regionIds: ["US-MN"],
   },
   {
-    id: "missouri-state-parks",
+    providerId: 8,
+    slug: "missouri-state-parks",
     name: "Missouri State Parks",
     description:
       "Reservation system for Missouri's state parks and historic sites.",
     website: "https://icampmo.usedirect.com/MSPWeb",
+    logo: {
+      src: `${base}branding/providers/missouri-state-parks.png`,
+      darkSrc: `${base}branding/providers/missouri-state-parks-dark.png`,
+      mode: "dual",
+    },
+    color: "#ca8a04",
+    scope: "state",
     features: ["Ozark Camping", "Lake Sites", "Historic Parks", "Cabins"],
     coverage: ["Missouri State Parks"],
-    scope: "state",
-    regionIds: ["US-MO"],
   },
   {
-    id: "ohio-state-parks",
+    providerId: 6,
+    slug: "ohio-state-parks",
     name: "Ohio State Parks",
     description:
       "Official booking system for Ohio's state parks and recreation facilities.",
     website: "https://reserveohio.com/OhioCampWeb",
+    logo: {
+      src: `${base}branding/providers/ohio-state-parks.png`,
+      darkSrc: `${base}branding/providers/ohio-state-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
+    color: "#15803d",
+    scope: "state",
     features: [
       "Lake Camping",
       "Forest Sites",
@@ -150,26 +192,38 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "Group Facilities",
     ],
     coverage: ["Ohio State Parks"],
-    scope: "state",
-    regionIds: ["US-OH"],
   },
   {
-    id: "virginia-state-parks",
+    providerId: 4,
+    slug: "virginia-state-parks",
     name: "Virginia State Parks",
     description:
       "Reservation platform for Virginia's state parks from mountains to coast.",
     website: "https://reservevaparks.com/Web",
+    logo: {
+      src: `${base}branding/providers/virginia-state-parks.png`,
+      mode: "white-on-transparent",
+      size: "wide",
+    },
+    color: "#7c3aed",
+    scope: "state",
     features: ["Mountain Camping", "Coastal Sites", "Historic Parks", "Cabins"],
     coverage: ["Virginia State Parks"],
-    scope: "state",
-    regionIds: ["US-VA"],
   },
   {
-    id: "fairfax-county-parks",
+    providerId: 9,
+    slug: "fairfax-county-parks",
     name: "Fairfax County Parks",
     description:
       "Local parks and recreation booking system for Fairfax County, Virginia.",
     website: "https://fairfax.usedirect.com/FairfaxFCPAWeb",
+    logo: {
+      src: `${base}branding/providers/fairfax-county-parks.png`,
+      mode: "white-on-transparent",
+      size: "badge",
+    },
+    color: "#ec4899",
+    scope: "regional",
     features: [
       "Local Parks",
       "Recreation Centers",
@@ -177,16 +231,20 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "Special Events",
     ],
     coverage: ["Fairfax County, VA"],
-    scope: "regional",
-    regionIds: ["US-VA"],
-    pinId: "fairfax-county",
   },
   {
-    id: "oregon-metro",
+    providerId: 10,
+    slug: "oregon-metro",
     name: "Oregon Metro",
     description:
       "Regional parks and natural areas in the Portland metropolitan region.",
     website: "https://reservemetro.usedirect.com/MetroWeb",
+    logo: {
+      src: `${base}branding/providers/oregon-metro.svg`,
+      mode: "dark-on-transparent",
+    },
+    color: "#0ea5e9",
+    scope: "regional",
     features: [
       "Regional Parks",
       "Natural Areas",
@@ -194,16 +252,21 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "Environmental Programs",
     ],
     coverage: ["Portland Metro Area, OR"],
-    scope: "regional",
-    regionIds: ["US-OR"],
-    pinId: "oregon-metro",
   },
   {
-    id: "northern-territory",
+    providerId: 11,
+    slug: "northern-territory",
     name: "Northern Territory",
     description:
       "Australian park booking system for Northern Territory's unique landscapes and wildlife areas.",
     website: "https://parkbookings.nt.gov.au/Web",
+    logo: {
+      src: `${base}branding/providers/northern-territory.png`,
+      darkSrc: `${base}branding/providers/northern-territory-dark.png`,
+      mode: "dual",
+    },
+    color: "#c2410c",
+    scope: "state",
     features: [
       "Outback Camping",
       "Wildlife Parks",
@@ -211,222 +274,253 @@ export const PROVIDERS_CATALOG: readonly ProviderCatalogEntry[] = [
       "Adventure Tourism",
     ],
     coverage: ["Northern Territory, Australia"],
-    scope: "territory",
-    regionIds: ["AU-NT"],
   },
   {
-    id: "washington-state-parks",
+    providerId: 12,
+    slug: "washington-state-parks",
     name: "Washington State Parks",
     description:
       "Reservation system for Washington State Parks campgrounds, cabins, and yurts.",
     website: "https://washington.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/washington-state-parks.png`,
+      darkSrc: `${base}branding/providers/washington-state-parks-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
+    color: "#059669",
+    scope: "state",
     features: ["Coastal Camping", "Mountain Sites", "Cabins & Yurts"],
     coverage: ["Washington State Parks"],
-    scope: "state",
-    regionIds: ["US-WA"],
   },
   {
-    id: "wisconsin-state-parks",
+    providerId: 14,
+    slug: "wisconsin-state-parks",
     name: "Wisconsin State Parks",
     description:
       "Reservation portal for Wisconsin State Parks, forests, and trails.",
     website: "https://wisconsin.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/wisconsin-state-parks.png`,
+      darkSrc: `${base}branding/providers/wisconsin-state-parks-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
+    color: "#10b981",
+    scope: "state",
     features: ["Lake Camping", "Forest Sites", "Group Camps"],
     coverage: ["Wisconsin State Parks"],
-    scope: "state",
-    regionIds: ["US-WI"],
   },
   {
-    id: "michigan-state-parks",
+    providerId: 15,
+    slug: "michigan-state-parks",
     name: "Michigan State Parks",
     description:
       "Michigan Department of Natural Resources reservation portal for state parks and campgrounds.",
     website: "https://midnrreservations.com",
+    logo: {
+      src: `${base}branding/providers/michigan-state-parks.svg`,
+      mode: "dark-on-transparent",
+      size: "badge",
+    },
+    color: "#0284c7",
+    scope: "state",
     features: ["Great Lakes Camping", "State Forests", "Cabins & Lodges"],
     coverage: ["Michigan State Parks"],
-    scope: "state",
-    regionIds: ["US-MI"],
   },
   {
-    id: "tacoma-power-parks",
+    providerId: 16,
+    slug: "tacoma-power-parks",
     name: "Tacoma Power Parks",
     description:
       "Camping and recreation reservations along Tacoma Power hydroelectric reservoirs.",
     website: "https://tacomapower.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/tacoma-power-parks.svg`,
+      mode: "white-on-transparent",
+      size: "wide",
+    },
+    color: "#f59e0b",
+    scope: "regional",
     features: ["Lake Camping", "RV Sites", "Tent Sites"],
     coverage: ["Washington"],
-    scope: "regional",
-    regionIds: ["US-WA"],
-    pinId: "tacoma-power",
   },
   {
-    id: "parks-canada",
+    providerId: 17,
+    slug: "parks-canada",
     name: "Parks Canada",
     description:
       "Federal reservation portal for Canadian National Parks, National Marine Conservation Areas, and historic sites.",
     website: "https://reservation.pc.gc.ca",
+    logo: {
+      src: `${base}branding/providers/parks-canada.svg`,
+      darkSrc: `${base}branding/providers/parks-canada-dark.svg`,
+      mode: "dual",
+      size: "wide",
+    },
+    color: "#dc2626",
+    scope: "federal",
     features: ["National Parks", "Backcountry", "oTENTiks & Cabins"],
     coverage: ["Canada"],
-    scope: "federal",
-    regionIds: [],
-    countryScope: "CA",
   },
   {
-    id: "bc-parks",
+    providerId: 18,
+    slug: "bc-parks",
     name: "BC Parks",
     description:
       "British Columbia provincial parks reservation portal for frontcountry and backcountry camping.",
     website: "https://camping.bcparks.ca",
+    logo: {
+      src: `${base}branding/providers/bc-parks.svg`,
+      darkSrc: `${base}branding/providers/bc-parks-dark.svg`,
+      mode: "dual",
+    },
+    color: "#0d9488",
+    scope: "state",
     features: ["Mountain Camping", "Coastal Sites", "Backcountry"],
     coverage: ["British Columbia, Canada"],
-    scope: "provincial",
-    regionIds: ["CA-BC"],
   },
   {
-    id: "ontario-parks",
+    providerId: 19,
+    slug: "ontario-parks",
     name: "Ontario Parks",
     description:
       "Ontario provincial parks reservation system for campsites, backcountry, and roofed accommodations.",
     website: "https://reservations.ontarioparks.ca",
+    logo: {
+      src: `${base}branding/providers/ontario-parks.svg`,
+      darkSrc: `${base}branding/providers/ontario-parks-dark.svg`,
+      mode: "dual",
+      size: "badge",
+    },
+    color: "#22c55e",
+    scope: "state",
     features: ["Lake Camping", "Backcountry", "Cabins & Yurts"],
     coverage: ["Ontario, Canada"],
-    scope: "provincial",
-    regionIds: ["CA-ON"],
   },
   {
-    id: "nova-scotia-parks",
+    providerId: 20,
+    slug: "nova-scotia-parks",
     name: "Nova Scotia Parks",
     description:
       "Provincial park campground and yurt reservations across Nova Scotia.",
     website: "https://novascotia.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/nova-scotia-parks.png`,
+      darkSrc: `${base}branding/providers/nova-scotia-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
+    color: "#3b82f6",
+    scope: "state",
     features: ["Coastal Camping", "Yurts", "Tent & RV Sites"],
     coverage: ["Nova Scotia, Canada"],
-    scope: "provincial",
-    regionIds: ["CA-NS"],
   },
   {
-    id: "manitoba-parks",
+    providerId: 21,
+    slug: "manitoba-parks",
     name: "Manitoba Parks",
     description:
       "Manitoba provincial park campground, yurt, and cabin reservations.",
     website: "https://manitoba.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/manitoba-parks.png`,
+      darkSrc: `${base}branding/providers/manitoba-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
+    color: "#84cc16",
+    scope: "state",
     features: ["Lake Camping", "Yurts & Cabins", "Group Sites"],
     coverage: ["Manitoba, Canada"],
-    scope: "provincial",
-    regionIds: ["CA-MB"],
   },
   {
-    id: "newfoundland-labrador-parks",
+    providerId: 22,
+    slug: "newfoundland-labrador-parks",
     name: "Newfoundland & Labrador Provincial Parks",
     description:
       "Camping reservations for Newfoundland and Labrador provincial parks.",
     website: "https://www.nlcamping.ca",
+    logo: {
+      src: `${base}branding/providers/newfoundland-labrador-parks.svg`,
+      darkSrc: `${base}branding/providers/newfoundland-labrador-parks-dark.svg`,
+      mode: "dual",
+    },
+    color: "#f97316",
+    scope: "state",
     features: ["Coastal Camping", "RV & Tent Sites", "Group Camping"],
     coverage: ["Newfoundland & Labrador, Canada"],
-    scope: "provincial",
-    regionIds: ["CA-NL"],
   },
   {
-    id: "gatineau-park",
+    providerId: 23,
+    slug: "gatineau-park",
     name: "Gatineau Park",
     description:
       "National Capital Commission campsite and cabin reservations in Gatineau Park.",
     website: "https://reservations.ncc-ccn.gc.ca",
+    logo: {
+      src: `${base}branding/providers/gatineau-park.png`,
+      mode: "white-on-transparent",
+    },
+    color: "#e11d48",
+    scope: "regional",
     features: ["Forest Camping", "Cabins & Yurts", "Backcountry"],
     coverage: ["Quebec, Canada"],
-    scope: "regional",
-    regionIds: ["CA-QC"],
-    pinId: "gatineau-park",
   },
   {
-    id: "long-point-region",
+    providerId: 24,
+    slug: "long-point-region",
     name: "Long Point Region",
     description:
       "Long Point Region Conservation Authority campground reservations along Lake Erie.",
     website: "https://longpoint.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/long-point-region.png`,
+      darkSrc: `${base}branding/providers/long-point-region-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
+    color: "#14b8a6",
+    scope: "regional",
     features: ["Lake Erie Camping", "Conservation Areas", "RV & Tent Sites"],
     coverage: ["Ontario, Canada"],
-    scope: "regional",
-    regionIds: ["CA-ON"],
-    pinId: "long-point-region",
   },
   {
-    id: "maitland-valley",
+    providerId: 25,
+    slug: "maitland-valley",
     name: "Maitland Valley",
     description:
       "Maitland Valley Conservation Authority campground reservations at Falls Reserve.",
     website: "https://maitlandvalley.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/maitland-valley.png`,
+      darkSrc: `${base}branding/providers/maitland-valley-dark.png`,
+      mode: "dual",
+    },
+    color: "#8b5cf6",
+    scope: "regional",
     features: ["Conservation Areas", "Family Camping", "RV & Tent Sites"],
     coverage: ["Ontario, Canada"],
-    scope: "regional",
-    regionIds: ["CA-ON"],
-    pinId: "maitland-valley",
   },
   {
-    id: "st-clair-region",
+    providerId: 26,
+    slug: "st-clair-region",
     name: "St. Clair Region",
     description:
       "St. Clair Region Conservation Authority campground reservations in southwestern Ontario.",
     website: "https://stclair.goingtocamp.com",
+    logo: {
+      src: `${base}branding/providers/st-clair-region.png`,
+      darkSrc: `${base}branding/providers/st-clair-region-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
+    color: "#06b6d4",
+    scope: "regional",
     features: ["Conservation Areas", "Riverfront Camping", "RV & Tent Sites"],
     coverage: ["Ontario, Canada"],
-    scope: "regional",
-    regionIds: ["CA-ON"],
-    pinId: "st-clair-region",
   },
 ];
 
-const SCOPE_ORDER: Record<ProviderScope, number> = {
-  state: 0,
-  provincial: 0,
-  territory: 0,
-  regional: 1,
-  federal: 2,
-  "multi-state": 3,
-};
-
-/** Return all providers that cover a given region ID (e.g. "US-CA", "CA-ON", "AU-NT"). */
-export function getProvidersForRegion(
-  regionId: string,
-  country: MapCountry,
-): ProviderCatalogEntry[] {
-  return PROVIDERS_CATALOG.filter(
-    (provider) =>
-      provider.regionIds.includes(regionId) ||
-      provider.countryScope === country,
-  ).sort((a, b) => SCOPE_ORDER[a.scope] - SCOPE_ORDER[b.scope]);
-}
-
-/** Return dedicated state, provincial, or territory providers (excluding federal/multi-state and local pins). */
-export function getDedicatedProvidersForRegion(
-  regionId: string,
-): ProviderCatalogEntry[] {
-  return PROVIDERS_CATALOG.filter(
-    (provider) =>
-      provider.regionIds.includes(regionId) &&
-      (provider.scope === "state" ||
-        provider.scope === "provincial" ||
-        provider.scope === "territory"),
-  );
-}
-
-/** Return regional/local providers located in a given region ID. */
-export function getRegionalProvidersForRegion(
-  regionId: string,
-): ProviderCatalogEntry[] {
-  return PROVIDERS_CATALOG.filter(
-    (provider) =>
-      provider.regionIds.includes(regionId) && provider.scope === "regional",
-  );
-}
-
-/** Whether a region is covered by a given provider. */
-export function providerCoversRegion(
-  provider: ProviderCatalogEntry,
-  regionId: string,
-  country: MapCountry,
-): boolean {
-  return (
-    provider.regionIds.includes(regionId) || provider.countryScope === country
-  );
-}
+export const PROVIDER_BY_ID: ReadonlyMap<number, ProviderCatalogEntry> =
+  new Map(PROVIDERS_CATALOG.map((p) => [p.providerId, p]));

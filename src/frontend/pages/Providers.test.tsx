@@ -1,13 +1,76 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
-import { PROVIDERS_CATALOG } from "@/data/providersCatalog";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "./Providers";
 
 vi.mock("@/components/SearchBar.tsx", () => ({ SearchBar: () => null }));
 
+vi.mock("maplibre-gl", () => {
+  class MockMap {
+    on = vi.fn();
+    off = vi.fn();
+    remove = vi.fn();
+    addControl = vi.fn();
+    getSource = vi.fn();
+    addSource = vi.fn();
+    getLayer = vi.fn();
+    addLayer = vi.fn();
+    setPaintProperty = vi.fn();
+    flyTo = vi.fn();
+    fitBounds = vi.fn();
+    getCanvas = vi.fn(() => ({ style: {} }));
+  }
+  class MockControl {}
+  class MockPopup {
+    setLngLat = vi.fn(() => this);
+    setHTML = vi.fn(() => this);
+    addTo = vi.fn(() => this);
+    remove = vi.fn();
+  }
+  return {
+    Map: MockMap,
+    NavigationControl: MockControl,
+    Popup: MockPopup,
+    setWorkerUrl: vi.fn(),
+  };
+});
+
+const MOCK_COVERAGE = {
+  generatedAt: "2026-12-09T06:55:00Z",
+  providers: {
+    "1": { name: "Recreation.gov", count: 3812 },
+    "2": { name: "ReserveCalifornia", count: 294 },
+    "13": { name: "ReserveAmerica", count: 1120 },
+  },
+  points: [
+    [-119.583, 37.745, 1, "Upper Pines"],
+    [-121.895, 36.251, 2, "Pfeiffer Big Sur"],
+    [-105.581, 40.342, 13, "Moraine Park"],
+  ],
+};
+
 describe("Providers", () => {
-  it("lists all supported providers with canonical website links and excludes retired systems", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => MOCK_COVERAGE,
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("lists all supported providers with logos and canonical website links and excludes retired systems", async () => {
     render(
       <MemoryRouter>
         <Providers />
@@ -67,56 +130,49 @@ describe("Providers", () => {
         screen.getAllByAltText(`${name} logo`).length,
       ).toBeGreaterThanOrEqual(1);
     }
+
+    await waitFor(() => {
+      expect(screen.getAllByText("3,812").length).toBeGreaterThanOrEqual(2);
+    });
   });
 
-  it("filters providers and updates the inspector when selecting a territory or regional pin on the map", () => {
+  it("supports interactive display modes, provider toggles, and Show on map soloing", async () => {
     render(
       <MemoryRouter>
         <Providers />
       </MemoryRouter>,
     );
 
-    const california = screen.getByRole("button", {
-      name: /^California \(3 providers\)$/,
+    await waitFor(() => {
+      expect(screen.getByText(/Showing/)).toHaveTextContent(
+        /Showing 3 campgrounds across 26 providers/,
+      );
     });
-    fireEvent.click(california);
 
-    expect(california).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText(/providers covering/i)).toBeVisible();
-    expect(
-      screen.getByRole("button", {
-        name: new RegExp(`Show all ${PROVIDERS_CATALOG.length} providers`),
-      }),
-    ).toBeVisible();
+    const dotsButton = screen.getByRole("button", { name: "Provider Dots" });
+    fireEvent.click(dotsButton);
+    expect(dotsButton).toHaveAttribute("aria-pressed", "true");
 
-    // Clear filter returns full directory
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: new RegExp(`Show all ${PROVIDERS_CATALOG.length} providers`),
-      }),
-    );
-    expect(california).toHaveAttribute("aria-pressed", "false");
-
-    // Clicking a regional pin selects that provider in the inspector
-    const oregonMetroPin = screen.getByRole("button", {
-      name: "Oregon Metro regional pin",
+    // Toggle off Recreation.gov -> 2 campgrounds across 25 providers
+    const recGovChip = screen.getByRole("button", {
+      name: /Recreation\.gov\s*3,812/,
     });
-    fireEvent.click(oregonMetroPin);
-    expect(oregonMetroPin).toHaveAttribute("aria-pressed", "true");
-    const visitOregonMetroLinks = screen.getAllByRole("link", {
-      name: /Visit Oregon Metro/i,
-    });
-    expect(visitOregonMetroLinks.length).toBeGreaterThanOrEqual(2);
-    expect(visitOregonMetroLinks[0]).toHaveAttribute(
-      "href",
-      "https://reservemetro.usedirect.com/MetroWeb",
+    fireEvent.click(recGovChip);
+    expect(recGovChip).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(/Showing/)).toHaveTextContent(
+      /Showing 2 campgrounds across 25 providers/,
     );
 
-    // Overlay layer toggle updates pressed state
-    const recGovLayer = screen.getByRole("button", {
-      name: "Recreation.gov",
-    });
-    fireEvent.click(recGovLayer);
-    expect(recGovLayer).toHaveAttribute("aria-pressed", "true");
+    // Filter to Federal & US preset -> 2 providers (Recreation.gov + ReserveAmerica)
+    fireEvent.click(screen.getByRole("button", { name: "Federal & US" }));
+    expect(screen.getByText(/Showing/)).toHaveTextContent(
+      /Showing 2 campgrounds across 3 providers/,
+    );
+
+    // Reset all restores 26 providers
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    expect(screen.getByText(/Showing/)).toHaveTextContent(
+      /Showing 3 campgrounds across 26 providers/,
+    );
   });
 });
