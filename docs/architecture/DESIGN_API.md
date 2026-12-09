@@ -18,7 +18,7 @@ When `CAMPLY_INVITE_ONLY=true`, `/api/scans` routes require `is_invited=true`. U
 
 ## Scan lifecycle
 
-Scan responses include `status` (`active`, `paused`, or `expired`), where checkout dates are exclusive and expire at UTC midnight so workers skip those targets during discovery and before queued checks. `is_active` remains the saved monitoring preference and applies again if the user edits the scan to a future checkout. Expired recreation-area scans report `coverage_status: "expired"` and show unfinished campground checks as `unchecked`.
+Scan responses include `status` (`active`, `paused`, or `expired`), where checkout dates are exclusive and expire at local midnight in the campground's IANA timezone (falling back to Anywhere-on-Earth UTC-12 when coordinates are unavailable, or the westernmost timezone for multi-timezone recreation areas) so workers skip expired targets during discovery and before queued checks. `is_active` remains the saved monitoring preference and applies again if the user edits the scan to a future checkout. Expired recreation-area scans report `coverage_status: "expired"` and show unfinished campground checks as `unchecked`.
 
 ## Core endpoint groups
 

@@ -57,7 +57,11 @@ def test_expired_area_scan_stops_showing_active_coverage(
     asyncio.run(start_round())
     path = f"/api/scans/{scan_id}"
     assert test_client.get(path).json()["coverage_status"] == "checking"
-    monkeypatch.setattr(eligibility, "utc_today", lambda: checkout)
+    monkeypatch.setattr(
+        eligibility,
+        "utc_now",
+        lambda: dt.datetime.combine(checkout, dt.time(12, 0), tzinfo=dt.timezone.utc),
+    )
 
     detail = test_client.get(path).json()
     assert detail["status"] == detail["coverage_status"] == "expired"

@@ -33,7 +33,7 @@ graph TD
 A `UniqueTarget` transitions through four states:
 
 1. **Initialized:** Created when the first scan references a campground and date range.
-2. **Active:** Eligible for checks while at least one linked `UserScan` is active and enabled and the target's checkout date is later than the current UTC date.
+2. **Active:** Eligible for checks while at least one linked `UserScan` is active and enabled and the target's checkout date is later than the current local date in the campground's timezone (or UTC-12 when coordinates are unavailable).
 3. **Cooldown:** After a check updates `last_checked_at`, the target waits until `CAMPLY_TARGET_COOLDOWN` (default `55` seconds) elapses.
 4. **Dormant:** Kept for inspection and skipped during discovery once checkout arrives or no eligible scans remain.
 

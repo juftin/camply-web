@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from sqlalchemy.orm.exc import StaleDataError
 
+from camply.db import eligibility
 from camply.db.availability import matching_scan_results, validate_scan_dates
 from camply.db.coverage import (
     definition_hash,
@@ -33,7 +34,7 @@ from camply.db.coverage import (
     reconcile_coverage,
     scan_load_options,
 )
-from camply.db.eligibility import scan_lifecycle_status
+from camply.db.eligibility import scan_lifecycle_status, scan_timezone
 from camply.db.models import (
     Campground as CampgroundDB,
 )
@@ -133,8 +134,19 @@ def _members(scan: UserScanDB, *, expired: bool) -> list[ScanCampgroundItem]:
 async def _scan_to_response(scan: UserScanDB, **unused: object) -> ScanResponse:
     """Represent one saved definition with qualified, truthful coverage counts."""
     targets = live_targets(scan)
-    matches = matching_scan_results(scan)
-    lifecycle = scan_lifecycle_status(scan.end_date, is_active=scan.is_active)
+    now = eligibility.utc_now()
+    tz = scan_timezone(
+        [
+            (target.campground.latitude, target.campground.longitude)
+            for target in targets
+            if target.campground is not None
+        ],
+        now=now,
+    )
+    matches = matching_scan_results(scan, tz=tz, now=now)
+    lifecycle = scan_lifecycle_status(
+        scan.end_date, is_active=scan.is_active, tz=tz, now=now
+    )
     expired = lifecycle == "expired"
     rows = _members(scan, expired=expired)
     area = scan.destination_type == "recreation_area"

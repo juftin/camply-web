@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.availability import matches_scan_filters
 from camply.db.coverage import subscriber_condition
-from camply.db.eligibility import eligible_scan_condition, scan_has_expired
+from camply.db.eligibility import (
+    eligible_scan_condition,
+    local_today,
+    resolve_timezone,
+    scan_has_expired,
+)
 from camply.db.models import (
     Campground,
     NotificationOutbox,
@@ -50,10 +55,13 @@ def _matches_scan_filters(campsite: CampsiteDTO, scan: UserScan) -> bool:
 
 
 async def _find_current_availabilities(
-    provider: BaseProvider, target: UniqueTarget
+    provider: BaseProvider,
+    target: UniqueTarget,
+    *,
+    tz: datetime.tzinfo,
 ) -> list[CampsiteDTO] | None:
     """Check checkout when the timed provider coroutine begins executing."""
-    if scan_has_expired(target.end_date):
+    if scan_has_expired(target.end_date, tz=tz):
         return None
     return await provider.find_availabilities(
         park_id=target.campground_id,
@@ -93,10 +101,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
             logger.warning("Target not found", target_id=target_id)
             return {"status": "error", "reason": "target_not_found"}
 
-        if scan_has_expired(target.end_date):
-            return {"status": "skipped", "reason": EXPIRED_TARGET_ERROR}
-
-        # Load campground for name/booking URL
+        # Load campground for name/booking URL and local timezone
         cg_stmt = select(Campground).where(
             Campground.id == target.campground_id,
             Campground.provider_id == target.provider_id,
@@ -110,6 +115,10 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                 campground_id=target.campground_id,
             )
             return {"status": "error", "reason": "campground_not_found"}
+
+        target_tz = resolve_timezone(campground.latitude, campground.longitude)
+        if scan_has_expired(target.end_date, tz=target_tz):
+            return {"status": "skipped", "reason": EXPIRED_TARGET_ERROR}
 
         # Check for eligible subscribers before provider call
         sub_stmt = (
@@ -156,10 +165,11 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
         provider = None
         availabilities = None
         try:
-            if not scan_has_expired(target.end_date):
+            if not scan_has_expired(target.end_date, tz=target_tz):
                 provider = provider_cls()
                 availabilities = await asyncio.wait_for(
-                    _find_current_availabilities(provider, target), timeout=90
+                    _find_current_availabilities(provider, target, tz=target_tz),
+                    timeout=90,
                 )
         except Exception:
             await record_attempt(
@@ -188,9 +198,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
             on_provider_result(target.provider_id, True)
 
         # Keep snapshots and alerts aligned with the current results API.
-        first_night = max(
-            target.start_date, datetime.datetime.now(datetime.timezone.utc).date()
-        )
+        first_night = max(target.start_date, local_today(tz=target_tz))
         availabilities = [
             campsite.model_copy(update={"available_dates": dates})
             for campsite in availabilities

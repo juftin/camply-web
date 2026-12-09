@@ -1,7 +1,11 @@
 # Expire saved scans
 
 A campground or recreation-area scan is expired when its checkout date is
-today or earlier in UTC. Checkout is exclusive, so no searchable nights remain.
+today or earlier in the campground's local IANA timezone (derived from
+campground coordinates, using the westernmost timezone for multi-timezone
+recreation areas, and falling back to Anywhere-on-Earth UTC-12 when
+coordinates are unavailable). Checkout is exclusive, so no searchable nights
+remain.
 
 - Existing and new saved scans expose `active`, `paused` or `expired` in list
   and detail responses. Expiration takes precedence over the pause preference.

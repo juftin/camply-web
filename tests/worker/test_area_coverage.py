@@ -323,7 +323,11 @@ async def test_expired_targets_are_not_discovered_or_checked(
     """Both worker modes skip checkout day and already expired dates."""
     database, target, scan = local_data
     today = dt.date(2030, 1, 4)
-    monkeypatch.setattr(eligibility, "utc_today", lambda: today)
+    monkeypatch.setattr(
+        eligibility,
+        "utc_now",
+        lambda: dt.datetime.combine(today, dt.time(12, 0), tzinfo=dt.timezone.utc),
+    )
     checkout = today - dt.timedelta(days=days_ago)
     async with database.get_session() as session:
         stored_target = await session.get(type(target), target.id)
@@ -379,7 +383,11 @@ async def test_checkout_during_attempt_preparation_skips_provider(
 
     if expires_at == "commit":
         monkeypatch.setattr(AsyncSession, "commit", commit_then_expire)
-    monkeypatch.setattr(eligibility, "utc_today", lambda: today)
+    monkeypatch.setattr(
+        eligibility,
+        "utc_now",
+        lambda: dt.datetime.combine(today, dt.time(12, 0), tzinfo=dt.timezone.utc),
+    )
     provider = MagicMock(side_effect=construct_then_expire)
 
     assert await check_target(
@@ -398,3 +406,47 @@ async def test_checkout_during_attempt_preparation_skips_provider(
         assert stored.last_checked_at is None
         member = await session.get(ScanTarget, (scan.id, target.id))
         assert member is not None and member.outcome == "pending"
+
+
+@pytest.mark.anyio
+async def test_discovery_respects_campground_local_timezone(
+    local_data: tuple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """West-coast campground stays due after UTC midnight while east-coast expires."""
+    database, target, scan = local_data
+    checkout = dt.date(2030, 7, 11)
+    five_am_utc = dt.datetime(2030, 7, 11, 5, 0, tzinfo=dt.timezone.utc)
+    monkeypatch.setattr(eligibility, "utc_now", lambda: five_am_utc)
+
+    async with database.get_session() as session:
+        stored_target = await session.get(UniqueTarget, target.id)
+        stored_scan = await session.get(UserScan, scan.id)
+        stored_cg = await session.get(
+            Campground, (target.campground_id, target.provider_id)
+        )
+        assert (
+            stored_target is not None
+            and stored_scan is not None
+            and stored_cg is not None
+        )
+        stored_target.start_date = stored_scan.start_date = checkout - dt.timedelta(
+            days=1
+        )
+        stored_target.end_date = stored_scan.end_date = checkout
+        # Yosemite (PDT, UTC-7): 2030-07-11 05:00 UTC is 22:00 PDT on Jul 10 -> still due
+        stored_cg.latitude, stored_cg.longitude = 37.8651, -119.5383
+        await session.commit()
+
+    due = await due_targets(sessions=database.get_session, cooldown=55)
+    assert [item.id for item in due] == [target.id]
+
+    async with database.get_session() as session:
+        stored_cg = await session.get(
+            Campground, (target.campground_id, target.provider_id)
+        )
+        assert stored_cg is not None
+        # Acadia (EDT, UTC-4): 2030-07-11 05:00 UTC is 01:00 EDT on Jul 11 -> expired
+        stored_cg.latitude, stored_cg.longitude = 44.3386, -68.2733
+        await session.commit()
+
+    assert await due_targets(sessions=database.get_session, cooldown=55) == []
