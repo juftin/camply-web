@@ -2,10 +2,89 @@
 Tests for Pydantic schema validation in the backend package.
 """
 
+import datetime as dt
+
 import pytest
 from pydantic import ValidationError
 
+from camply.db import eligibility
 from camply.server.models.campgrounds import Campground
+from camply.server.schemas import ScanResponse
+
+
+@pytest.mark.parametrize(
+    ("days_until_checkout", "is_active", "expected"),
+    [
+        (0, True, "expired"),
+        (-2, False, "expired"),
+        (1, True, "active"),
+        (1, False, "paused"),
+    ],
+)
+def test_scan_response_status(
+    days_until_checkout: int,
+    is_active: bool,
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Saved scan status uses local checkout and takes precedence over pause."""
+    now = dt.datetime(2030, 1, 4, 12, 0, tzinfo=dt.timezone.utc)
+    monkeypatch.setattr(eligibility, "utc_now", lambda: now)
+    checkout = now.date() + dt.timedelta(days=days_until_checkout)
+    scan = ScanResponse(
+        id="b0cb43c1-bbc3-42e0-8213-a8162545c772",
+        provider_id=1,
+        campground_id="park",
+        start_date=checkout - dt.timedelta(days=3),
+        end_date=checkout,
+        status=eligibility.scan_lifecycle_status(checkout, is_active=is_active),
+        is_active=is_active,
+        min_stay_length=1,
+        require_electric=False,
+        created_at=now,
+    )
+
+    assert scan.model_dump(mode="json")["status"] == expected
+
+
+def test_scan_expiration_respects_campground_local_timezone() -> None:
+    """Expiration follows campground IANA timezone with AoE fallback and westernmost area tie-break."""
+    checkout = dt.date(2026, 7, 11)
+    yosemite = (37.8651, -119.5383)  # America/Los_Angeles (UTC-7 in July)
+    acadia = (44.3386, -68.2733)  # America/New_York (UTC-4 in July)
+
+    # 2026-07-11 05:00 UTC = 01:00 EDT (Acadia expired) / 22:00 PDT Jul 10 (Yosemite active)
+    five_am_utc = dt.datetime(2026, 7, 11, 5, 0, tzinfo=dt.timezone.utc)
+    assert eligibility.scan_has_expired(
+        checkout, latitude=acadia[0], longitude=acadia[1], now=five_am_utc
+    )
+    assert not eligibility.scan_has_expired(
+        checkout, latitude=yosemite[0], longitude=yosemite[1], now=five_am_utc
+    )
+
+    # 2026-07-11 07:00 UTC = 00:00 PDT Jul 11 (Yosemite now expired)
+    seven_am_utc = dt.datetime(2026, 7, 11, 7, 0, tzinfo=dt.timezone.utc)
+    assert eligibility.scan_has_expired(
+        checkout, latitude=yosemite[0], longitude=yosemite[1], now=seven_am_utc
+    )
+
+    # Multi-timezone recreation area stays active until westernmost campground reaches checkout
+    area_tz = eligibility.scan_timezone([acadia, yosemite], now=five_am_utc)
+    assert not eligibility.scan_has_expired(checkout, tz=area_tz, now=five_am_utc)
+    assert eligibility.scan_has_expired(checkout, tz=area_tz, now=seven_am_utc)
+
+    # Missing or placeholder (0, 0) coordinates fall back to Anywhere-on-Earth (UTC-12)
+    before_aoe = dt.datetime(2026, 7, 11, 11, 59, tzinfo=dt.timezone.utc)
+    at_aoe = dt.datetime(2026, 7, 11, 12, 0, tzinfo=dt.timezone.utc)
+    assert not eligibility.scan_has_expired(
+        checkout, latitude=None, longitude=None, now=before_aoe
+    )
+    assert not eligibility.scan_has_expired(
+        checkout, latitude=0.0, longitude=0.0, now=before_aoe
+    )
+    assert eligibility.scan_has_expired(
+        checkout, latitude=None, longitude=None, now=at_aoe
+    )
 
 
 class TestCampgroundSchema:
@@ -206,6 +285,7 @@ class TestScanResponseDatetime:
             campground_id="123",
             start_date=datetime.date(2026, 11, 1),
             end_date=datetime.date(2026, 11, 3),
+            status="active",
             is_active=True,
             min_stay_length=1,
             require_electric=False,
@@ -240,6 +320,7 @@ class TestScanResponseDatetime:
             campground_id="123",
             start_date=datetime.date(2026, 11, 1),
             end_date=datetime.date(2026, 11, 3),
+            status="active",
             is_active=True,
             min_stay_length=1,
             require_electric=False,
@@ -268,6 +349,7 @@ class TestScanResponseDatetime:
             campground_id="123",
             start_date=datetime.date(2026, 11, 1),
             end_date=datetime.date(2026, 11, 3),
+            status="active",
             is_active=True,
             min_stay_length=1,
             require_electric=False,

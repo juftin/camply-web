@@ -1019,7 +1019,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
         class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
       >
         <div
-          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md ring-1 ring-yellow-400/30"
+          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md"
         >
           <a
             class="block rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1049,11 +1049,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 <div
                   class="flex items-center gap-1.5 flex-wrap"
                 >
-                  <div
-                    class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
-                  >
-                    Ended
-                  </div>
                   <div
                     class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 text-[10px] px-1.5 py-0"
                   >
@@ -1321,12 +1316,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   <div
                     class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
                   >
-                    Ended
-                  </div>
-                  <div
-                    class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-[10px] px-1.5 py-0"
-                  >
-                    Paused
+                    Expired
                   </div>
                 </div>
               </div>
@@ -1459,30 +1449,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="items-center p-6 border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0"
           >
             <div
-              class="flex items-center gap-2"
-            >
-              <button
-                aria-checked="false"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
-                data-state="unchecked"
-                id="active-scan-mock-2"
-                role="switch"
-                type="button"
-                value="on"
-              >
-                <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
-                  data-state="unchecked"
-                />
-              </button>
-              <label
-                class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
-                for="active-scan-mock-2"
-              >
-                Paused
-              </label>
-            </div>
-            <div
               class="flex items-center gap-1"
             >
               <button
@@ -1552,7 +1518,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
           </div>
         </div>
         <div
-          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md ring-1 ring-yellow-400/30"
+          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md"
         >
           <a
             class="block rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1582,11 +1548,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 <div
                   class="flex items-center gap-1.5 flex-wrap"
                 >
-                  <div
-                    class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
-                  >
-                    Ended
-                  </div>
                   <div
                     class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 text-[10px] px-1.5 py-0"
                   >
@@ -3250,7 +3211,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
 </DocumentFragment>
 `;
 
-exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan 1`] = `
+exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for expired scan 1`] = `
 <DocumentFragment>
   <div
     class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md opacity-60 ring-1 ring-yellow-400/30"
@@ -3286,12 +3247,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
             <div
               class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
             >
-              Ended
-            </div>
-            <div
-              class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-[10px] px-1.5 py-0"
-            >
-              Paused
+              Expired
             </div>
           </div>
         </div>
@@ -3418,30 +3374,6 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
     <div
       class="items-center p-6 border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0"
     >
-      <div
-        class="flex items-center gap-2"
-      >
-        <button
-          aria-checked="false"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
-          data-state="unchecked"
-          id="active-snap-scan-3"
-          role="switch"
-          type="button"
-          value="on"
-        >
-          <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
-            data-state="unchecked"
-          />
-        </button>
-        <label
-          class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
-          for="active-snap-scan-3"
-        >
-          Paused
-        </label>
-      </div>
       <div
         class="flex items-center gap-1"
       >

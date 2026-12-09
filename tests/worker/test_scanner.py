@@ -217,6 +217,9 @@ class TestScannerTaskAsync:
         mock_target.id = target_uuid
         mock_target.provider_id = 1
         mock_target.campground_id = "cg_missing"
+        mock_target.end_date = datetime.datetime.now(
+            datetime.timezone.utc
+        ).date() + datetime.timedelta(days=1)
 
         with patch(
             "camply.worker.tasks.scanner.ValkeyLock.acquire",

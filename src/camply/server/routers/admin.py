@@ -29,13 +29,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from sqlalchemy.sql.elements import ColumnElement
 
+from camply.db import eligibility
 from camply.db.availability import matching_scan_results
 from camply.db.coverage import (
     live_target_condition,
     scan_load_options,
     subscriber_condition,
 )
-from camply.db.eligibility import eligible_scan_condition, is_scan_eligible
+from camply.db.eligibility import (
+    eligible_scan_condition,
+    is_scan_eligible,
+    resolve_timezone,
+    scan_lifecycle_status,
+)
 from camply.db.models import (
     AccessRequest,
     AdminAuditEvent,
@@ -1074,6 +1080,11 @@ async def list_admin_scans(
             )
             continue
         cg_obj = cg_map.get((s.target.provider_id, s.target.campground_id))
+        cg_tz = resolve_timezone(
+            cg_obj.latitude if cg_obj else None,
+            cg_obj.longitude if cg_obj else None,
+        )
+        now = eligibility.utc_now()
         campground_name = (
             cg_obj.name if cg_obj is not None else (s.destination_name or "")
         )
@@ -1096,11 +1107,14 @@ async def list_admin_scans(
                 campground_name=campground_name,
                 start_date=s.target.start_date,
                 end_date=s.target.end_date,
+                status=scan_lifecycle_status(
+                    s.target.end_date, is_active=s.is_active, tz=cg_tz, now=now
+                ),
                 is_active=s.is_active,
                 is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
                 user_scanning_enabled=s.user.scanning_enabled,
                 last_checked_at=s.target.last_checked_at,
-                found_count=len(matching_scan_results(s)),
+                found_count=len(matching_scan_results(s, tz=cg_tz, now=now)),
                 min_stay_length=s.min_stay_length,
                 preferred_types=s.preferred_types or [],
                 require_electric=s.require_electric,
@@ -1113,7 +1127,12 @@ async def list_admin_scans(
     return AdminScanListResponse(scans=items, total=total)
 
 
-def _filtered_campground_result_items(scan: UserScan) -> list[ScanResultItem]:
+def _filtered_campground_result_items(
+    scan: UserScan,
+    *,
+    tz: datetime.tzinfo | None = None,
+    now: datetime.datetime | None = None,
+) -> list[ScanResultItem]:
     """Build criteria-filtered admin result items for a single-campground scan."""
     return [
         ScanResultItem(
@@ -1124,7 +1143,7 @@ def _filtered_campground_result_items(scan: UserScan) -> list[ScanResultItem]:
             is_accessible=sr.is_accessible,
             available_dates=dates,
         )
-        for sr, dates in matching_scan_results(scan)
+        for sr, dates in matching_scan_results(scan, tz=tz, now=now)
     ]
 
 
@@ -1154,6 +1173,11 @@ async def _build_admin_scan_detail(
         session, {(scan.target.provider_id, scan.target.campground_id)}
     )
     cg = cg_map.get((scan.target.provider_id, scan.target.campground_id))
+    cg_tz = resolve_timezone(
+        cg.latitude if cg else None,
+        cg.longitude if cg else None,
+    )
+    now = eligibility.utc_now()
 
     return AdminScanDetailResponse(
         id=scan.id,
@@ -1168,6 +1192,9 @@ async def _build_admin_scan_detail(
         ),
         start_date=scan.target.start_date,
         end_date=scan.target.end_date,
+        status=scan_lifecycle_status(
+            scan.target.end_date, is_active=scan.is_active, tz=cg_tz, now=now
+        ),
         is_active=scan.is_active,
         is_eligible=is_scan_eligible(scan.user.scanning_enabled, scan.is_active),
         user_scanning_enabled=scan.user.scanning_enabled,
@@ -1178,7 +1205,7 @@ async def _build_admin_scan_detail(
         row_version=scan.row_version,
         last_checked_at=scan.target.last_checked_at,
         created_at=scan.created_at,
-        results=_filtered_campground_result_items(scan),
+        results=_filtered_campground_result_items(scan, tz=cg_tz, now=now),
     )
 
 

@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
 
+## Scan expiration
+
+- [x] Stop polling on the UTC checkout date and show expired scans in My Scans and scan detail. See the [specification](specs/20261208-153948-expire-scans/spec.md).
+
 ## Camply UI polish
 
 - [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).

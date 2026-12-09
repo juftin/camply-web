@@ -33,6 +33,7 @@ const baseScan: ScanResponse = {
   recreation_area_name: "Yosemite National Park",
   start_date: "2026-07-01",
   end_date: "2026-07-05",
+  status: "active",
   is_active: true,
   min_stay_length: 1,
   preferred_types: [],
@@ -69,13 +70,28 @@ describe("ScanCard", () => {
   it("shows paused badge for inactive scan", () => {
     renderWithRouter(
       <ScanCard
-        scan={{ ...baseScan, is_active: false }}
+        scan={{ ...baseScan, status: "paused", is_active: false }}
         onToggleActive={vi.fn()}
         onDelete={vi.fn()}
       />,
     );
     const badges = screen.getAllByText("Paused");
     expect(badges.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows expired scans without a monitoring switch", () => {
+    renderWithRouter(
+      <ScanCard
+        scan={{ ...baseScan, status: "expired" }}
+        onToggleActive={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.queryByText("Active")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit scan" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete scan" })).toBeEnabled();
   });
 
   it("shows found count", () => {

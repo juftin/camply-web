@@ -124,6 +124,9 @@ class TestSuspensionWorker:
         mock_target.id = uuid_mod.UUID(target_id)
         mock_target.provider_id = 1
         mock_target.campground_id = "cg_1"
+        mock_target.end_date = datetime.datetime.now(
+            datetime.timezone.utc
+        ).date() + datetime.timedelta(days=1)
 
         mock_campground = MagicMock()
         mock_campground.id = "cg_1"

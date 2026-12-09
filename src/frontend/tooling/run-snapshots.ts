@@ -1819,6 +1819,7 @@ const MOCK_SCANS = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-07-15",
     end_date: "2026-07-19",
+    status: "active",
     is_active: true,
     min_stay_length: 2,
     preferred_types: ["STANDARD NONELECTRIC", "TENT ONLY"],
@@ -1835,6 +1836,7 @@ const MOCK_SCANS = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-08-01",
     end_date: "2026-08-03",
+    status: "expired",
     is_active: false,
     min_stay_length: 1,
     preferred_types: ["TENT ONLY"],
@@ -1851,6 +1853,7 @@ const MOCK_SCANS = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-09-10",
     end_date: "2026-09-14",
+    status: "active",
     is_active: true,
     min_stay_length: 3,
     preferred_types: ["RV NONELECTRIC"],
@@ -1884,6 +1887,7 @@ const MOCK_AREA_SCANS = [
     row_version: 2,
     start_date: "2026-11-15",
     end_date: "2026-11-19",
+    status: "active",
     is_active: true,
     min_stay_length: 2,
     preferred_types: ["TENT ONLY"],
@@ -1914,6 +1918,7 @@ const MOCK_AREA_SCANS = [
     row_version: 1,
     start_date: "2026-12-01",
     end_date: "2026-12-05",
+    status: "active",
     is_active: true,
     min_stay_length: 1,
     preferred_types: [],
@@ -2265,7 +2270,7 @@ async function setupPageMocks(
     route.fulfill({ status: 204 });
   });
 
-  await page.route("**/api/scans", (route) => {
+  await page.route(/\/api\/scans(?:\?.*)?$/, (route) => {
     route.fulfill({
       status: 200,
       contentType: "application/json",

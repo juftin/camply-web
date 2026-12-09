@@ -31,6 +31,8 @@ import {
 import type { ScanResponse } from "@/lib/structs";
 import { formatDate, toTitleCase } from "@/lib/utils";
 
+const SCANS_PER_PAGE = 50;
+
 export function Dashboard() {
   const {
     user,
@@ -41,12 +43,14 @@ export function Dashboard() {
     autoLogin,
   } = useAuth();
 
+  const [page, setPage] = useState(0);
+  const offset = page * SCANS_PER_PAGE;
   const {
     data: scanList,
     isLoading: scansLoading,
     error: scansError,
     refetch: refetchScans,
-  } = useScans();
+  } = useScans({ limit: SCANS_PER_PAGE, offset });
 
   const updateScan = useUpdateScan();
   const deleteScan = useDeleteScan();
@@ -115,7 +119,10 @@ export function Dashboard() {
   };
 
   const scans = scanList?.scans ?? [];
-  const activeScans = scans.filter((s) => s.is_active);
+  const totalScans = scanList?.total ?? 0;
+  const isPaginated = page > 0 || totalScans > SCANS_PER_PAGE;
+  const activeScans = scans.filter((s) => s.status === "active");
+  const expiredCount = scans.filter((s) => s.status === "expired").length;
   const foundCount = scans.reduce((acc, s) => acc + s.found_count, 0);
   const scansWithOpenings = scans.filter((scan) => scan.found_count > 0);
   const campgroundGroups = new Map<string, ScanResponse[]>();
@@ -139,7 +146,9 @@ export function Dashboard() {
           </h1>
           {!scansLoading && !scansError && scans.length > 0 && (
             <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-              {activeScans.length} active · {foundCount}{" "}
+              {isPaginated && "On this page · "}
+              {activeScans.length} active
+              {expiredCount > 0 && ` · ${expiredCount} expired`} · {foundCount}{" "}
               {foundCount === 1 ? "site" : "sites"} found
             </p>
           )}
@@ -264,7 +273,7 @@ export function Dashboard() {
             className="h-11 gap-1.5 rounded-none border-b-2 border-transparent px-1 text-muted-foreground hover:bg-transparent aria-pressed:border-primary aria-pressed:text-foreground"
             onClick={() => setOnlyOpenings(false)}
           >
-            <span>All scans</span>
+            <span>{isPaginated ? "All on page" : "All scans"}</span>
             <span className="tabular-nums">{scans.length}</span>
           </Button>
           <Button
@@ -274,7 +283,7 @@ export function Dashboard() {
             className="h-11 gap-1.5 rounded-none border-b-2 border-transparent px-1 text-muted-foreground hover:bg-transparent aria-pressed:border-primary aria-pressed:text-foreground"
             onClick={() => setOnlyOpenings(true)}
           >
-            <span>With openings</span>
+            <span>{isPaginated ? "Openings on page" : "With openings"}</span>
             <span className="tabular-nums">{scansWithOpenings.length}</span>
           </Button>
         </div>
@@ -299,7 +308,7 @@ export function Dashboard() {
             Retry
           </Button>
         </div>
-      ) : scans.length === 0 ? (
+      ) : totalScans === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <Frown className="h-12 w-12 text-muted-foreground mb-3" />
@@ -329,7 +338,11 @@ export function Dashboard() {
           role="status"
           className="rounded-lg border bg-card p-5 text-muted-foreground"
         >
-          None of your scans have openings right now.
+          {scans.length === 0
+            ? "This page has no scans."
+            : isPaginated
+              ? "No scans on this page have openings."
+              : "None of your scans have openings right now."}
         </p>
       ) : (
         <div className="divide-y rounded-lg border bg-card">
@@ -394,6 +407,39 @@ export function Dashboard() {
             );
           })}
         </div>
+      )}
+      {isPaginated && (
+        <nav
+          aria-label="Scan pages"
+          className="mt-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <p
+            className="text-sm text-muted-foreground tabular-nums"
+            role="status"
+          >
+            {scans.length > 0
+              ? `Showing ${offset + 1}–${offset + scans.length} of ${totalScans} scans`
+              : scanList && `${totalScans} saved scans`}
+          </p>
+          <div className="flex gap-2 [&_button]:min-h-11 sm:[&_button]:min-h-0">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!scanList || offset + SCANS_PER_PAGE >= totalScans}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </nav>
       )}
     </div>
   );
