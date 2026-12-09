@@ -82,6 +82,17 @@ export async function waitForSnapshotAssets(page: Page): Promise<void> {
   );
   await page.evaluate(async () => {
     await document.fonts.ready;
+    // Blink's native <select> shadow text can retain fallback font metrics if
+    // painted before webfonts finish loading; force a style flush so snapshots
+    // consistently render selects with the loaded webfont.
+    for (const select of document.querySelectorAll<HTMLSelectElement>(
+      "select",
+    )) {
+      const prev = select.style.fontFeatureSettings;
+      select.style.fontFeatureSettings = '"liga" 1';
+      void select.offsetWidth;
+      select.style.fontFeatureSettings = prev;
+    }
     await Promise.all(
       Array.from(document.images)
         .filter((image) => {
@@ -93,6 +104,9 @@ export async function waitForSnapshotAssets(page: Page): Promise<void> {
           );
         })
         .map((image) => image.decode()),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
   });
   await waitForRenderedMaps(page);
