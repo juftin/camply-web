@@ -22,6 +22,8 @@ import {
   fitLocations,
   initialMapAttributions,
   OPENFREEMAP_MINIMUM_ATTRIBUTIONS,
+  viewportBounds,
+  type GeoBounds,
   type MapAttributionItem,
 } from "@/lib/maps";
 import { cn } from "@/lib/utils";
@@ -95,6 +97,15 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function isPointInBounds(lng: number, lat: number, bounds: GeoBounds): boolean {
+  if (lat < bounds.south || lat > bounds.north) return false;
+  if (bounds.west <= bounds.east) {
+    return lng >= bounds.west && lng <= bounds.east;
+  }
+  // Viewport crosses the antimeridian
+  return lng >= bounds.west || lng <= bounds.east;
+}
+
 export function ProviderCoverageMap({
   expanded,
   onExpandedChange,
@@ -117,11 +128,48 @@ export function ProviderCoverageMap({
   const [attributionOpen, setAttributionOpen] = useState(false);
   const [displayMode, setDisplayMode] = useState<CoverageDisplayMode>("hybrid");
   const [activePreset, setActivePreset] = useState<string>("na");
+  const [viewBounds, setViewBounds] = useState<GeoBounds | null>(null);
 
   const filteredPoints = useMemo(() => {
     if (!coverage) return [];
     return coverage.points.filter((pt) => activeProviderIds.has(pt[2]));
   }, [coverage, activeProviderIds]);
+
+  const inViewCountsByProvider = useMemo(() => {
+    if (!coverage || !viewBounds) return null;
+    const counts = new Map<number, number>();
+    for (const [lng, lat, providerId] of coverage.points) {
+      if (isPointInBounds(lng, lat, viewBounds)) {
+        counts.set(providerId, (counts.get(providerId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [coverage, viewBounds]);
+
+  const visibleLegendProviders = useMemo(() => {
+    if (!inViewCountsByProvider) return PROVIDERS_CATALOG;
+    return PROVIDERS_CATALOG.filter(
+      (provider) =>
+        (inViewCountsByProvider.get(provider.providerId) ?? 0) > 0 ||
+        soloProviderId === provider.providerId,
+    );
+  }, [inViewCountsByProvider, soloProviderId]);
+
+  const visibleActiveCount = useMemo(() => {
+    if (!inViewCountsByProvider) return filteredPoints.length;
+    let total = 0;
+    for (const [providerId, count] of inViewCountsByProvider) {
+      if (activeProviderIds.has(providerId)) total += count;
+    }
+    return total;
+  }, [inViewCountsByProvider, filteredPoints.length, activeProviderIds]);
+
+  const visibleActiveProviderCount = useMemo(() => {
+    if (!inViewCountsByProvider) return activeProviderIds.size;
+    return visibleLegendProviders.filter((p) =>
+      activeProviderIds.has(p.providerId),
+    ).length;
+  }, [inViewCountsByProvider, visibleLegendProviders, activeProviderIds]);
 
   const geojson = useMemo(
     () => ({
@@ -340,6 +388,15 @@ export function ProviderCoverageMap({
           .addTo(map);
       });
 
+      const syncBounds = () => {
+        const b = map.getBounds();
+        setViewBounds(
+          viewportBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()),
+        );
+      };
+      syncBounds();
+      map.on("moveend", syncBounds);
+
       setMapReady(true);
     };
 
@@ -351,6 +408,7 @@ export function ProviderCoverageMap({
       map.remove();
       mapRef.current = null;
       setMapReady(false);
+      setViewBounds(null);
     };
   }, [expanded]);
 
@@ -699,51 +757,61 @@ export function ProviderCoverageMap({
                   <span>Loading map data…</span>
                 ) : (
                   <span>
-                    {filteredPoints.length.toLocaleString()} campgrounds ·{" "}
-                    {activeProviderIds.size}{" "}
-                    {activeProviderIds.size === 1 ? "provider" : "providers"}
+                    {visibleActiveCount.toLocaleString()} campgrounds ·{" "}
+                    {visibleActiveProviderCount}{" "}
+                    {visibleActiveProviderCount === 1
+                      ? "provider"
+                      : "providers"}
+                    {inViewCountsByProvider ? " in view" : ""}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {PROVIDERS_CATALOG.map((provider) => {
-                const active = activeProviderIds.has(provider.providerId);
-                const liveCount =
-                  coverage?.providers[String(provider.providerId)]?.count;
-                return (
-                  <button
-                    key={provider.providerId}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onToggleProvider(provider.providerId)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
-                      active
-                        ? "border-border bg-background text-foreground shadow-2xs hover:bg-secondary"
-                        : "border-transparent bg-muted/50 text-muted-foreground opacity-55 hover:opacity-85",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: active
-                          ? provider.color
-                          : "currentColor",
-                      }}
-                    />
-                    <span>{provider.name}</span>
-                    {typeof liveCount === "number" && liveCount > 0 && (
-                      <span className="text-[11px] text-muted-foreground">
-                        {liveCount.toLocaleString()}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            {visibleLegendProviders.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No mapped campgrounds in the current map view.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {visibleLegendProviders.map((provider) => {
+                  const active = activeProviderIds.has(provider.providerId);
+                  const liveCount = inViewCountsByProvider
+                    ? inViewCountsByProvider.get(provider.providerId)
+                    : coverage?.providers[String(provider.providerId)]?.count;
+                  return (
+                    <button
+                      key={provider.providerId}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onToggleProvider(provider.providerId)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
+                        active
+                          ? "border-border bg-background text-foreground shadow-2xs hover:bg-secondary"
+                          : "border-transparent bg-muted/50 text-muted-foreground opacity-55 hover:opacity-85",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: active
+                            ? provider.color
+                            : "currentColor",
+                        }}
+                      />
+                      <span>{provider.name}</span>
+                      {typeof liveCount === "number" && liveCount > 0 && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {liveCount.toLocaleString()}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

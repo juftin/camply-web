@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,10 +12,29 @@ import { Providers } from "./Providers";
 
 vi.mock("@/components/SearchBar.tsx", () => ({ SearchBar: () => null }));
 
+const mapMock = vi.hoisted(() => ({
+  handlers: new Map<string, Set<(...args: unknown[]) => void>>(),
+  bounds: { west: -180, south: -85, east: 180, north: 85 },
+  fire(event: string) {
+    this.handlers.get(event)?.forEach((fn) => fn());
+  },
+}));
+
 vi.mock("maplibre-gl", () => {
   class MockMap {
-    on = vi.fn();
-    off = vi.fn();
+    on = vi.fn((event: string, fnOrLayer: unknown, maybeFn?: unknown) => {
+      const fn = (typeof fnOrLayer === "function" ? fnOrLayer : maybeFn) as
+        | ((...args: unknown[]) => void)
+        | undefined;
+      if (fn) {
+        if (!mapMock.handlers.has(event))
+          mapMock.handlers.set(event, new Set());
+        mapMock.handlers.get(event)!.add(fn);
+      }
+    });
+    off = vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      mapMock.handlers.get(event)?.delete(fn);
+    });
     remove = vi.fn();
     addControl = vi.fn();
     getSource = vi.fn();
@@ -24,6 +44,12 @@ vi.mock("maplibre-gl", () => {
     setPaintProperty = vi.fn();
     flyTo = vi.fn();
     fitBounds = vi.fn();
+    getBounds = vi.fn(() => ({
+      getWest: () => mapMock.bounds.west,
+      getSouth: () => mapMock.bounds.south,
+      getEast: () => mapMock.bounds.east,
+      getNorth: () => mapMock.bounds.north,
+    }));
     getCanvas = vi.fn(() => ({ style: {} }));
   }
   class MockControl {}
@@ -57,6 +83,8 @@ const MOCK_COVERAGE = {
 
 describe("Providers", () => {
   beforeEach(() => {
+    mapMock.handlers.clear();
+    mapMock.bounds = { west: -180, south: -85, east: 180, north: 85 };
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -191,6 +219,21 @@ describe("Providers", () => {
     // Reset restores all 26 providers
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByText(/3 campgrounds · 26 providers/)).toBeVisible();
+
+    // Pan/zoom into California bounds -> legend filters to only providers in view (Rec.gov + ReserveCalifornia)
+    mapMock.bounds = { west: -125, south: 32, east: -114, north: 42 };
+    act(() => {
+      mapMock.fire("load");
+    });
+    expect(
+      screen.getByText(/2 campgrounds · 2 providers in view/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /ReserveCalifornia\s*1/ }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /ReserveAmerica/ }),
+    ).not.toBeInTheDocument();
 
     // Collapsing hides the map again
     fireEvent.click(screen.getByRole("button", { name: "Hide map" }));
