@@ -6,6 +6,8 @@ export type ProviderLogoThemeMode =
   | "dark-on-transparent"
   | "white-on-transparent";
 
+export type ProviderLogoSize = "badge" | "default" | "wide";
+
 export interface ProviderLogoConfig {
   /** Image URL for light mode (and default when `darkSrc` is not provided). */
   src: string;
@@ -13,6 +15,8 @@ export interface ProviderLogoConfig {
   darkSrc?: string;
   /** How the logo adapts between light and dark themes. */
   mode: ProviderLogoThemeMode;
+  /** Optical sizing tier so square/tall badges and ultra-wide wordmarks feel balanced. */
+  size?: ProviderLogoSize;
 }
 
 export interface ProviderLogoProps {
@@ -21,6 +25,22 @@ export interface ProviderLogoProps {
   logo?: ProviderLogoConfig;
   className?: string;
 }
+
+const SIZE_CLASSES: Record<ProviderLogoSize, { wrapper: string; img: string }> =
+  {
+    badge: {
+      wrapper: "max-w-[120px]",
+      img: "max-h-14",
+    },
+    default: {
+      wrapper: "max-w-[180px]",
+      img: "max-h-11",
+    },
+    wide: {
+      wrapper: "max-w-[220px]",
+      img: "max-h-10",
+    },
+  };
 
 /** Render an official provider logo with native transparent light and dark mode adaptation. */
 export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
@@ -41,10 +61,13 @@ export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
         ? "brightness-0 opacity-85"
         : undefined;
 
+  const sizing = SIZE_CLASSES[logo.size ?? "default"];
+
   return (
     <div
       className={cn(
-        "ml-auto inline-flex max-w-[150px] shrink-0 items-center justify-end",
+        "ml-auto inline-flex min-w-0 shrink items-center justify-end",
+        sizing.wrapper,
         className,
       )}
     >
@@ -52,7 +75,8 @@ export function ProviderLogo({ name, logo, className }: ProviderLogoProps) {
         src={src}
         alt={`${name} logo`}
         className={cn(
-          "max-h-9 max-w-full w-auto object-contain object-right transition-[filter]",
+          "max-w-full w-auto object-contain object-right transition-[filter]",
+          sizing.img,
           imgFilterClass,
         )}
       />

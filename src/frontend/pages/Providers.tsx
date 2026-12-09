@@ -34,6 +34,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/recreation-gov.png`,
       mode: "dark-on-transparent",
+      size: "wide",
     },
     features: [
       "National Parks",
@@ -52,6 +53,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/reserve-california.png`,
       darkSrc: `${base}branding/providers/reserve-california-dark.png`,
       mode: "dual",
+      size: "badge",
     },
     description:
       "Official reservation system for California State Parks offering diverse camping from beaches to deserts to mountains.",
@@ -86,6 +88,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/providers/arizona-state-parks.gif`,
       mode: "dark-on-transparent",
+      size: "wide",
     },
     description:
       "Official booking platform for Arizona's desert state parks and recreation areas.",
@@ -103,6 +106,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/providers/florida-state-parks.png`,
       mode: "white-on-transparent",
+      size: "wide",
     },
     description:
       "Reservation system for Florida's diverse state parks from beaches to springs to wetlands.",
@@ -121,6 +125,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/minnesota-state-parks.svg`,
       darkSrc: `${base}branding/providers/minnesota-state-parks-dark.svg`,
       mode: "dual",
+      size: "wide",
     },
     description:
       "Booking platform for Minnesota's state parks and recreation areas with lakes and forests.",
@@ -147,6 +152,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/ohio-state-parks.png`,
       darkSrc: `${base}branding/providers/ohio-state-parks-dark.png`,
       mode: "dual",
+      size: "wide",
     },
     description:
       "Official booking system for Ohio's state parks and recreation facilities.",
@@ -164,6 +170,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/providers/virginia-state-parks.png`,
       mode: "white-on-transparent",
+      size: "wide",
     },
     description:
       "Reservation platform for Virginia's state parks from mountains to coast.",
@@ -176,6 +183,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/providers/fairfax-county-parks.png`,
       mode: "white-on-transparent",
+      size: "badge",
     },
     description:
       "Local parks and recreation booking system for Fairfax County, Virginia.",
@@ -229,6 +237,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/washington-state-parks.png`,
       darkSrc: `${base}branding/providers/washington-state-parks-dark.png`,
       mode: "dual",
+      size: "badge",
     },
     description:
       "Reservation system for Washington State Parks campgrounds, cabins, and yurts.",
@@ -242,6 +251,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/wisconsin-state-parks.png`,
       darkSrc: `${base}branding/providers/wisconsin-state-parks-dark.png`,
       mode: "dual",
+      size: "badge",
     },
     description:
       "Reservation portal for Wisconsin State Parks, forests, and trails.",
@@ -254,6 +264,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/providers/michigan-state-parks.svg`,
       mode: "dark-on-transparent",
+      size: "badge",
     },
     description:
       "Michigan Department of Natural Resources reservation portal for state parks and campgrounds.",
@@ -266,6 +277,7 @@ const providers: Provider[] = [
     logo: {
       src: `${base}branding/providers/tacoma-power-parks.svg`,
       mode: "white-on-transparent",
+      size: "wide",
     },
     description:
       "Camping and recreation reservations along Tacoma Power hydroelectric reservoirs.",
@@ -279,6 +291,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/parks-canada.svg`,
       darkSrc: `${base}branding/providers/parks-canada-dark.svg`,
       mode: "dual",
+      size: "wide",
     },
     description:
       "Federal reservation portal for Canadian National Parks, National Marine Conservation Areas, and historic sites.",
@@ -305,6 +318,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/ontario-parks.svg`,
       darkSrc: `${base}branding/providers/ontario-parks-dark.svg`,
       mode: "dual",
+      size: "badge",
     },
     description:
       "Ontario provincial parks reservation system for campsites, backcountry, and roofed accommodations.",
@@ -326,6 +340,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/manitoba-parks.png`,
       darkSrc: `${base}branding/providers/manitoba-parks-dark.png`,
       mode: "dual",
+      size: "wide",
     },
     description:
       "Manitoba provincial park campground, yurt, and cabin reservations.",
@@ -364,6 +379,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/long-point-region.png`,
       darkSrc: `${base}branding/providers/long-point-region-dark.png`,
       mode: "dual",
+      size: "wide",
     },
     description:
       "Long Point Region Conservation Authority campground reservations along Lake Erie.",
@@ -390,6 +406,7 @@ const providers: Provider[] = [
       src: `${base}branding/providers/st-clair-region.png`,
       darkSrc: `${base}branding/providers/st-clair-region-dark.png`,
       mode: "dual",
+      size: "badge",
     },
     description:
       "St. Clair Region Conservation Authority campground reservations in southwestern Ontario.",
