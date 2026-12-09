@@ -6,18 +6,24 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  ProviderLogo,
+  type ProviderLogoConfig,
+} from "@/components/ProviderLogo";
 import { SearchBar } from "@/components/SearchBar.tsx";
 
 interface Provider {
   name: string;
   description: string;
   website: string;
-  logo?: string;
+  logo?: ProviderLogoConfig;
   features: string[];
   campgroundCount?: number;
   coverage: string[];
   popular?: boolean;
 }
+
+const base = import.meta.env.BASE_URL;
 
 const providers: Provider[] = [
   {
@@ -25,7 +31,11 @@ const providers: Provider[] = [
     description:
       "The official federal recreation portal for reserving campsites at National Parks, National Forests, and other federal recreation areas.",
     website: "https://www.recreation.gov",
-    logo: `${import.meta.env.BASE_URL}branding/recreation-gov.png`,
+    logo: {
+      src: `${base}branding/recreation-gov.png`,
+      mode: "dark-on-transparent",
+      size: "wide",
+    },
     features: [
       "National Parks",
       "National Forests",
@@ -39,6 +49,12 @@ const providers: Provider[] = [
   },
   {
     name: "ReserveCalifornia",
+    logo: {
+      src: `${base}branding/providers/reserve-california.png`,
+      darkSrc: `${base}branding/providers/reserve-california-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
     description:
       "Official reservation system for California State Parks offering diverse camping from beaches to deserts to mountains.",
     website: "https://www.reservecalifornia.com",
@@ -54,6 +70,11 @@ const providers: Provider[] = [
   },
   {
     name: "ReserveAmerica",
+    logo: {
+      src: `${base}branding/providers/reserve-america.svg`,
+      darkSrc: `${base}branding/providers/reserve-america-dark.svg`,
+      mode: "dual",
+    },
     description:
       "Campsite reservations at state parks and other campgrounds across the United States.",
     website: "https://www.reserveamerica.com",
@@ -64,6 +85,11 @@ const providers: Provider[] = [
   },
   {
     name: "Arizona State Parks",
+    logo: {
+      src: `${base}branding/providers/arizona-state-parks.gif`,
+      mode: "dark-on-transparent",
+      size: "wide",
+    },
     description:
       "Official booking platform for Arizona's desert state parks and recreation areas.",
     website: "https://azstateparks.com/reserve",
@@ -77,6 +103,11 @@ const providers: Provider[] = [
   },
   {
     name: "Florida State Parks",
+    logo: {
+      src: `${base}branding/providers/florida-state-parks.png`,
+      mode: "white-on-transparent",
+      size: "wide",
+    },
     description:
       "Reservation system for Florida's diverse state parks from beaches to springs to wetlands.",
     website: "https://reserve.floridastateparks.org/Web",
@@ -90,6 +121,12 @@ const providers: Provider[] = [
   },
   {
     name: "Minnesota State Parks",
+    logo: {
+      src: `${base}branding/providers/minnesota-state-parks.svg`,
+      darkSrc: `${base}branding/providers/minnesota-state-parks-dark.svg`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Booking platform for Minnesota's state parks and recreation areas with lakes and forests.",
     website: "https://reservemn.usedirect.com/MinnesotaWeb",
@@ -98,6 +135,11 @@ const providers: Provider[] = [
   },
   {
     name: "Missouri State Parks",
+    logo: {
+      src: `${base}branding/providers/missouri-state-parks.png`,
+      darkSrc: `${base}branding/providers/missouri-state-parks-dark.png`,
+      mode: "dual",
+    },
     description:
       "Reservation system for Missouri's state parks and historic sites.",
     website: "https://icampmo.usedirect.com/MSPWeb",
@@ -106,6 +148,12 @@ const providers: Provider[] = [
   },
   {
     name: "Ohio State Parks",
+    logo: {
+      src: `${base}branding/providers/ohio-state-parks.png`,
+      darkSrc: `${base}branding/providers/ohio-state-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Official booking system for Ohio's state parks and recreation facilities.",
     website: "https://reserveohio.com/OhioCampWeb",
@@ -119,6 +167,11 @@ const providers: Provider[] = [
   },
   {
     name: "Virginia State Parks",
+    logo: {
+      src: `${base}branding/providers/virginia-state-parks.png`,
+      mode: "white-on-transparent",
+      size: "wide",
+    },
     description:
       "Reservation platform for Virginia's state parks from mountains to coast.",
     website: "https://reservevaparks.com/Web",
@@ -127,6 +180,11 @@ const providers: Provider[] = [
   },
   {
     name: "Fairfax County Parks",
+    logo: {
+      src: `${base}branding/providers/fairfax-county-parks.png`,
+      mode: "white-on-transparent",
+      size: "badge",
+    },
     description:
       "Local parks and recreation booking system for Fairfax County, Virginia.",
     website: "https://fairfax.usedirect.com/FairfaxFCPAWeb",
@@ -140,6 +198,10 @@ const providers: Provider[] = [
   },
   {
     name: "Oregon Metro",
+    logo: {
+      src: `${base}branding/providers/oregon-metro.svg`,
+      mode: "dark-on-transparent",
+    },
     description:
       "Regional parks and natural areas in the Portland metropolitan region.",
     website: "https://reservemetro.usedirect.com/MetroWeb",
@@ -153,6 +215,11 @@ const providers: Provider[] = [
   },
   {
     name: "Northern Territory",
+    logo: {
+      src: `${base}branding/providers/northern-territory.png`,
+      darkSrc: `${base}branding/providers/northern-territory-dark.png`,
+      mode: "dual",
+    },
     description:
       "Australian park booking system for Northern Territory's unique landscapes and wildlife areas.",
     website: "https://parkbookings.nt.gov.au/Web",
@@ -166,6 +233,12 @@ const providers: Provider[] = [
   },
   {
     name: "Washington State Parks",
+    logo: {
+      src: `${base}branding/providers/washington-state-parks.png`,
+      darkSrc: `${base}branding/providers/washington-state-parks-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
     description:
       "Reservation system for Washington State Parks campgrounds, cabins, and yurts.",
     website: "https://washington.goingtocamp.com",
@@ -174,6 +247,12 @@ const providers: Provider[] = [
   },
   {
     name: "Wisconsin State Parks",
+    logo: {
+      src: `${base}branding/providers/wisconsin-state-parks.png`,
+      darkSrc: `${base}branding/providers/wisconsin-state-parks-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
     description:
       "Reservation portal for Wisconsin State Parks, forests, and trails.",
     website: "https://wisconsin.goingtocamp.com",
@@ -182,6 +261,11 @@ const providers: Provider[] = [
   },
   {
     name: "Michigan State Parks",
+    logo: {
+      src: `${base}branding/providers/michigan-state-parks.svg`,
+      mode: "dark-on-transparent",
+      size: "badge",
+    },
     description:
       "Michigan Department of Natural Resources reservation portal for state parks and campgrounds.",
     website: "https://midnrreservations.com",
@@ -190,6 +274,11 @@ const providers: Provider[] = [
   },
   {
     name: "Tacoma Power Parks",
+    logo: {
+      src: `${base}branding/providers/tacoma-power-parks.svg`,
+      mode: "white-on-transparent",
+      size: "wide",
+    },
     description:
       "Camping and recreation reservations along Tacoma Power hydroelectric reservoirs.",
     website: "https://tacomapower.goingtocamp.com",
@@ -198,6 +287,12 @@ const providers: Provider[] = [
   },
   {
     name: "Parks Canada",
+    logo: {
+      src: `${base}branding/providers/parks-canada.svg`,
+      darkSrc: `${base}branding/providers/parks-canada-dark.svg`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Federal reservation portal for Canadian National Parks, National Marine Conservation Areas, and historic sites.",
     website: "https://reservation.pc.gc.ca",
@@ -206,6 +301,11 @@ const providers: Provider[] = [
   },
   {
     name: "BC Parks",
+    logo: {
+      src: `${base}branding/providers/bc-parks.svg`,
+      darkSrc: `${base}branding/providers/bc-parks-dark.svg`,
+      mode: "dual",
+    },
     description:
       "British Columbia provincial parks reservation portal for frontcountry and backcountry camping.",
     website: "https://camping.bcparks.ca",
@@ -214,6 +314,12 @@ const providers: Provider[] = [
   },
   {
     name: "Ontario Parks",
+    logo: {
+      src: `${base}branding/providers/ontario-parks.svg`,
+      darkSrc: `${base}branding/providers/ontario-parks-dark.svg`,
+      mode: "dual",
+      size: "badge",
+    },
     description:
       "Ontario provincial parks reservation system for campsites, backcountry, and roofed accommodations.",
     website: "https://reservations.ontarioparks.ca",
@@ -222,6 +328,12 @@ const providers: Provider[] = [
   },
   {
     name: "Nova Scotia Parks",
+    logo: {
+      src: `${base}branding/providers/nova-scotia-parks.png`,
+      darkSrc: `${base}branding/providers/nova-scotia-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Provincial park campground and yurt reservations across Nova Scotia.",
     website: "https://novascotia.goingtocamp.com",
@@ -230,6 +342,12 @@ const providers: Provider[] = [
   },
   {
     name: "Manitoba Parks",
+    logo: {
+      src: `${base}branding/providers/manitoba-parks.png`,
+      darkSrc: `${base}branding/providers/manitoba-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Manitoba provincial park campground, yurt, and cabin reservations.",
     website: "https://manitoba.goingtocamp.com",
@@ -238,6 +356,11 @@ const providers: Provider[] = [
   },
   {
     name: "Newfoundland & Labrador Provincial Parks",
+    logo: {
+      src: `${base}branding/providers/newfoundland-labrador-parks.svg`,
+      darkSrc: `${base}branding/providers/newfoundland-labrador-parks-dark.svg`,
+      mode: "dual",
+    },
     description:
       "Camping reservations for Newfoundland and Labrador provincial parks.",
     website: "https://www.nlcamping.ca",
@@ -246,6 +369,10 @@ const providers: Provider[] = [
   },
   {
     name: "Gatineau Park",
+    logo: {
+      src: `${base}branding/providers/gatineau-park.png`,
+      mode: "white-on-transparent",
+    },
     description:
       "National Capital Commission campsite and cabin reservations in Gatineau Park.",
     website: "https://reservations.ncc-ccn.gc.ca",
@@ -254,6 +381,12 @@ const providers: Provider[] = [
   },
   {
     name: "Long Point Region",
+    logo: {
+      src: `${base}branding/providers/long-point-region.png`,
+      darkSrc: `${base}branding/providers/long-point-region-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Long Point Region Conservation Authority campground reservations along Lake Erie.",
     website: "https://longpoint.goingtocamp.com",
@@ -262,6 +395,11 @@ const providers: Provider[] = [
   },
   {
     name: "Maitland Valley",
+    logo: {
+      src: `${base}branding/providers/maitland-valley.png`,
+      darkSrc: `${base}branding/providers/maitland-valley-dark.png`,
+      mode: "dual",
+    },
     description:
       "Maitland Valley Conservation Authority campground reservations at Falls Reserve.",
     website: "https://maitlandvalley.goingtocamp.com",
@@ -270,6 +408,12 @@ const providers: Provider[] = [
   },
   {
     name: "St. Clair Region",
+    logo: {
+      src: `${base}branding/providers/st-clair-region.png`,
+      darkSrc: `${base}branding/providers/st-clair-region-dark.png`,
+      mode: "dual",
+      size: "badge",
+    },
     description:
       "St. Clair Region Conservation Authority campground reservations in southwestern Ontario.",
     website: "https://stclair.goingtocamp.com",
@@ -308,17 +452,8 @@ export function Providers() {
           {providers
             .filter((p) => p.popular)
             .map((provider) => (
-              <Card key={provider.name}>
+              <Card key={provider.name} className="flex flex-col">
                 <CardHeader>
-                  {provider.logo && (
-                    <img
-                      src={provider.logo}
-                      alt={`${provider.name} logo`}
-                      width={185}
-                      height={24}
-                      className="max-w-full object-contain self-start rounded bg-white p-2 box-content"
-                    />
-                  )}
                   <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                     {provider.name}
                     <a
@@ -332,7 +467,7 @@ export function Providers() {
                   </CardTitle>
                   <CardDescription>{provider.description}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex flex-1 flex-col">
                   <div className="space-y-4">
                     <div>
                       <h4 className="font-semibold text-sm mb-2">Coverage:</h4>
@@ -359,8 +494,10 @@ export function Providers() {
                         ))}
                       </ul>
                     </div>
+                  </div>
 
-                    {provider.campgroundCount && (
+                  <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                    {provider.campgroundCount ? (
                       <div className="text-sm">
                         <span className="font-semibold">
                           {provider.campgroundCount.toLocaleString()}+
@@ -370,7 +507,10 @@ export function Providers() {
                           campgrounds
                         </span>
                       </div>
+                    ) : (
+                      <span />
                     )}
+                    <ProviderLogo name={provider.name} logo={provider.logo} />
                   </div>
                 </CardContent>
               </Card>
@@ -390,17 +530,8 @@ export function Providers() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {providers.map((provider) => (
-            <Card key={provider.name}>
+            <Card key={provider.name} className="flex flex-col">
               <CardHeader>
-                {provider.logo && (
-                  <img
-                    src={provider.logo}
-                    alt={`${provider.name} logo`}
-                    width={185}
-                    height={24}
-                    className="max-w-full object-contain self-start rounded bg-white p-2 box-content"
-                  />
-                )}
                 <CardTitle className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-2">
                   {provider.name}
                   <a
@@ -414,22 +545,22 @@ export function Providers() {
                 </CardTitle>
                 <CardDescription>{provider.description}</CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex flex-wrap gap-1">
-                      {provider.coverage.map((area) => (
-                        <span
-                          key={area}
-                          className="bg-secondary text-secondary-foreground px-2 py-1 rounded-md text-xs"
-                        >
-                          {area}
-                        </span>
-                      ))}
-                    </div>
+              <CardContent className="flex flex-1 flex-col">
+                <div>
+                  <div className="flex flex-wrap gap-1">
+                    {provider.coverage.map((area) => (
+                      <span
+                        key={area}
+                        className="bg-secondary text-secondary-foreground px-2 py-1 rounded-md text-xs"
+                      >
+                        {area}
+                      </span>
+                    ))}
                   </div>
+                </div>
 
-                  {provider.campgroundCount && (
+                <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                  {provider.campgroundCount ? (
                     <div className="text-sm">
                       <span className="font-semibold">
                         {provider.campgroundCount.toLocaleString()}+
@@ -439,7 +570,10 @@ export function Providers() {
                         campgrounds
                       </span>
                     </div>
+                  ) : (
+                    <span />
                   )}
+                  <ProviderLogo name={provider.name} logo={provider.logo} />
                 </div>
               </CardContent>
             </Card>
