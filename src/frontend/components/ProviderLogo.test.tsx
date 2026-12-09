@@ -36,6 +36,8 @@ const EXPECTED_FILES = [
   "branding/providers/bc-parks-dark.svg",
   "branding/providers/ontario-parks.svg",
   "branding/providers/ontario-parks-dark.svg",
+  "branding/providers/nova-scotia-parks.png",
+  "branding/providers/nova-scotia-parks-dark.png",
   "branding/providers/manitoba-parks.png",
   "branding/providers/manitoba-parks-dark.png",
   "branding/providers/newfoundland-labrador-parks.svg",

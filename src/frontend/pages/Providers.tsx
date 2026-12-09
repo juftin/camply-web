@@ -328,6 +328,12 @@ const providers: Provider[] = [
   },
   {
     name: "Nova Scotia Parks",
+    logo: {
+      src: `${base}branding/providers/nova-scotia-parks.png`,
+      darkSrc: `${base}branding/providers/nova-scotia-parks-dark.png`,
+      mode: "dual",
+      size: "wide",
+    },
     description:
       "Provincial park campground and yurt reservations across Nova Scotia.",
     website: "https://novascotia.goingtocamp.com",
