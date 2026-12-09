@@ -203,7 +203,9 @@ async def test_alerts_only_use_remaining_nights(
     """Expired nights cannot make a provider opening qualify for an alert."""
     maker, target_id, _, sites, _, dispatch = scanner_setup
     monkeypatch.setattr(scanner, "worker_config", WorkerConfig(notification_mode=mode))
-    today = datetime.datetime.now(tz=datetime.timezone.utc).date()
+    from camply.db.eligibility import local_today
+
+    today = local_today()
     yesterday = today - datetime.timedelta(days=1)
     current_dates = [
         today + datetime.timedelta(days=offset) for offset in range(remaining_nights)

@@ -36,7 +36,8 @@ export const ScanDetailContent = ({
   exampleProviderUrl,
 }: ScanDetailContentProps) => {
   const daysDiff = daysBetween(scan.start_date, scan.end_date);
-  const isEnded = !example && new Date(scan.end_date) < new Date();
+  const isExpired = !example && scan.status === "expired";
+  const isMonitoring = !example && scan.status === "active";
   const lastChecked = scan.last_checked_at
     ? formatRelativeTime(scan.last_checked_at)
     : "Not checked yet";
@@ -56,11 +57,16 @@ export const ScanDetailContent = ({
                 )}
               </h1>
               <Badge
-                variant={!example && scan.is_active ? "success" : "secondary"}
+                variant={
+                  isExpired ? "warning" : isMonitoring ? "success" : "secondary"
+                }
               >
-                {example ? "Example" : scan.is_active ? "Monitoring" : "Paused"}
+                {example
+                  ? "Example"
+                  : isMonitoring
+                    ? "Monitoring"
+                    : toTitleCase(scan.status)}
               </Badge>
-              {isEnded && <Badge variant="warning">Ended</Badge>}
             </div>
 
             {scan.recreation_area_name && scan.campground_name && (

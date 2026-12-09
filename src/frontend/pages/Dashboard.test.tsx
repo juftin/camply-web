@@ -76,6 +76,7 @@ const baseScan: ScanResponse = {
   recreation_area_name: "Synthetic Park",
   start_date: "2027-07-01",
   end_date: "2027-07-05",
+  status: "active",
   is_active: true,
   min_stay_length: 1,
   preferred_types: [],
@@ -105,6 +106,79 @@ describe("Dashboard campground groups", () => {
       error: null,
       refetch: mockRefetch,
     } as unknown as ReturnType<typeof useScans>);
+  });
+
+  it("counts expired scans separately from active scans", () => {
+    vi.mocked(useScans).mockReturnValue({
+      data: {
+        scans: [
+          baseScan,
+          { ...baseScan, id: "two", status: "expired", found_count: 0 },
+        ],
+        total: 2,
+      },
+      isLoading: false,
+      error: null,
+      refetch: mockRefetch,
+    } as unknown as ReturnType<typeof useScans>);
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/1 active · 1 expired/)).toBeInTheDocument();
+  });
+
+  it("reaches an older expired scan beyond the first page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useScans).mockImplementation(
+      (params) =>
+        ({
+          data: {
+            scans:
+              params?.offset === 50
+                ? [
+                    {
+                      ...baseScan,
+                      id: "old",
+                      status: "expired",
+                      found_count: 0,
+                    },
+                  ]
+                : Array.from({ length: 50 }, (_, index) => ({
+                    ...baseScan,
+                    id: String(index),
+                  })),
+            total: 51,
+          },
+          isLoading: false,
+          error: null,
+          refetch: mockRefetch,
+        }) as unknown as ReturnType<typeof useScans>,
+    );
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /All on page\s*50/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Openings on page\s*50/ }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText(/51–51 of 51/)).toBeInTheDocument();
+    expect(screen.getByText(/0 active · 1 expired/)).toBeInTheDocument();
+    await user.click(screen.getByText("Synthetic Pines"));
+    expect(screen.getByRole("link", { name: "Scan old" })).toHaveAttribute(
+      "href",
+      "/dashboard/scans/old",
+    );
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByText(/1–50 of 51/)).toBeInTheDocument();
   });
 
   it("collapses scans into one campground summary and expands their links", async () => {
@@ -333,7 +407,9 @@ describe("Dashboard campground groups", () => {
     };
     vi.mocked(useScans).mockReturnValue({
       data: {
-        scans: [{ ...baseScan, id: "paused-1", is_active: false }],
+        scans: [
+          { ...baseScan, id: "paused-1", status: "paused", is_active: false },
+        ],
         total: 1,
       },
       isLoading: false,

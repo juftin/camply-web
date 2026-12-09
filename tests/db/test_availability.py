@@ -55,7 +55,9 @@ def test_unknown_attributes_require_a_refresh_for_restrictive_filters() -> None:
 
 def test_expire_nights_before_applying_minimum_stay() -> None:
     """Paused snapshots cannot use past or out-of-range nights to qualify stays."""
-    today = datetime.datetime.now(tz=datetime.timezone.utc).date()
+    from camply.db.eligibility import local_today
+
+    today = local_today()
     yesterday = today - datetime.timedelta(days=1)
     tomorrow = today + datetime.timedelta(days=1)
     checkout = today + datetime.timedelta(days=2)
@@ -92,9 +94,10 @@ def test_expire_nights_before_applying_minimum_stay() -> None:
 
 def test_area_qualified_matching_and_per_campground_expiration() -> None:
     """Identical campsite IDs across area campgrounds stay separated and expire independently."""
+    from camply.db.eligibility import local_today
     from camply.db.models import Campground, RecreationArea, ScanTarget
 
-    today = datetime.datetime.now(tz=datetime.timezone.utc).date()
+    today = local_today()
     yesterday = today - datetime.timedelta(days=1)
     tomorrow = today + datetime.timedelta(days=1)
     checkout = today + datetime.timedelta(days=3)

@@ -175,22 +175,23 @@ class TestDiscoverTargetsAsync:
         """
         from camply.worker.tasks.heartbeat import _discover_targets_async
 
+        future_checkout = datetime.datetime.now(
+            tz=datetime.timezone.utc
+        ).date() + datetime.timedelta(days=5)
         mock_target_1 = MagicMock(spec=UniqueTarget)
         mock_target_1.id = "target-1"
+        mock_target_1.end_date = future_checkout
         mock_target_2 = MagicMock(spec=UniqueTarget)
         mock_target_2.id = "target-2"
+        mock_target_2.end_date = future_checkout
 
         # Mock the DB session
-        # NB: execute returns a CursorResult, .scalars() is sync and returns
-        # a ScalarResult, .all() is sync
         mock_session = AsyncMock()
         mock_cursor = MagicMock()
-        mock_scalar = MagicMock()
-        mock_scalar.all.return_value = [
-            mock_target_1,
-            mock_target_2,
+        mock_cursor.all.return_value = [
+            (mock_target_1, None, None),
+            (mock_target_2, None, None),
         ]
-        mock_cursor.scalars.return_value = mock_scalar
         mock_session.execute.return_value = mock_cursor
         mock_session.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
 
@@ -219,9 +220,7 @@ class TestDiscoverTargetsAsync:
 
         mock_session = AsyncMock()
         mock_cursor = MagicMock()
-        mock_scalar = MagicMock()
-        mock_scalar.all.return_value = []
-        mock_cursor.scalars.return_value = mock_scalar
+        mock_cursor.all.return_value = []
         mock_session.execute.return_value = mock_cursor
         mock_session.scalars.return_value = MagicMock(all=MagicMock(return_value=[]))
 

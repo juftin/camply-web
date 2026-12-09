@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import noload, selectinload
 
 from camply.db.coverage import reconcile_coverage, scan_load_options
+from camply.db.eligibility import earliest_unexpired_date
 from camply.db.models import Provider, ScanTarget, UniqueTarget, UserScan
 
 ATTEMPT_STALE_SECONDS = 105
@@ -110,7 +111,7 @@ async def prepare_rounds(
                 .where(
                     UserScan.destination_type == "recreation_area",
                     UserScan.is_active.is_(True),
-                    UserScan.end_date > now.date(),
+                    UserScan.end_date > earliest_unexpired_date(now=now),
                 )
                 .distinct()
             )
@@ -131,7 +132,7 @@ async def prepare_rounds(
                     .where(
                         UserScan.destination_type == "recreation_area",
                         UserScan.is_active.is_(True),
-                        UserScan.end_date > now.date(),
+                        UserScan.end_date > earliest_unexpired_date(now=now),
                     )
                     .options(*scan_load_options())
                     .with_for_update(of=UserScan)
@@ -222,6 +223,9 @@ async def register_attempt(
     return attempt
 
 
+EXPIRED_TARGET_ERROR = "expired_target"
+
+
 async def record_attempt(
     session: AsyncSession,
     target: UniqueTarget,
@@ -235,6 +239,8 @@ async def record_attempt(
     if target.attempt_id != attempt:
         return
     target.attempt_finished_at, target.attempt_error_category = now, error
+    if error == EXPIRED_TARGET_ERROR:
+        return
     links = (
         await session.scalars(
             select(ScanTarget).where(

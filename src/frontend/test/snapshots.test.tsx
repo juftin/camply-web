@@ -81,6 +81,7 @@ const mockActiveScan: ScanResponse = {
   recreation_area_name: "Yosemite National Park",
   start_date: "2026-11-15",
   end_date: "2026-11-19",
+  status: "active",
   is_active: true,
   min_stay_length: 2,
   preferred_types: ["STANDARD NONELECTRIC", "TENT ONLY"],
@@ -98,6 +99,7 @@ const mockPausedScan: ScanResponse = {
   recreation_area_name: "Yosemite National Park",
   start_date: "2026-11-01",
   end_date: "2026-11-03",
+  status: "paused",
   is_active: false,
   min_stay_length: 1,
   preferred_types: [],
@@ -107,7 +109,7 @@ const mockPausedScan: ScanResponse = {
   created_at: "2026-10-05T12:00:00Z",
 };
 
-const mockEndedScan: ScanResponse = {
+const mockExpiredScan: ScanResponse = {
   id: "snap-scan-3",
   provider_id: 1,
   campground_id: "232449",
@@ -115,6 +117,7 @@ const mockEndedScan: ScanResponse = {
   recreation_area_name: "Yosemite National Park",
   start_date: "2026-09-01",
   end_date: "2026-09-05",
+  status: "expired",
   is_active: false,
   min_stay_length: 1,
   preferred_types: [],
@@ -296,11 +299,11 @@ describe("UI Component DOM Snapshots", () => {
       expect(asFragment()).toMatchSnapshot();
     });
 
-    it("matches snapshot for ended scan", () => {
+    it("matches snapshot for expired scan", () => {
       const { asFragment } = render(
         <MemoryRouter>
           <ScanCard
-            scan={mockEndedScan}
+            scan={mockExpiredScan}
             onToggleActive={vi.fn()}
             onDelete={vi.fn()}
           />

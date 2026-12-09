@@ -54,6 +54,19 @@ describe("Providers", () => {
     expect(
       screen.getByText(/find campsites from thousands of campgrounds/i),
     ).toBeVisible();
+
+    for (const name of [
+      "Recreation.gov",
+      "ReserveCalifornia",
+      "ReserveAmerica",
+      "Parks Canada",
+      "Ontario Parks",
+      "Northern Territory",
+    ]) {
+      expect(
+        screen.getAllByAltText(`${name} logo`).length,
+      ).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it("filters providers and updates the inspector when selecting a territory or regional pin on the map", () => {
