@@ -746,18 +746,18 @@ function AdminOperationsContent() {
                         {(provLabel ||
                           task.search_name ||
                           (task.entity_type && task.entity_id)) && (
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
                               {provLabel && (
                                 <Badge
                                   variant="outline"
-                                  className="text-xs font-medium"
+                                  className="shrink-0 text-xs font-medium"
                                 >
                                   {provLabel}
                                 </Badge>
                               )}
                               {task.search_name && (
-                                <span className="text-xs font-medium text-foreground">
+                                <span className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-medium text-foreground">
                                   {task.search_name}
                                 </span>
                               )}
@@ -778,15 +778,15 @@ function AdminOperationsContent() {
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
-                          <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
+                          <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="tabular-nums">
                               {formatTimestamp(task.finished_at)} ·{" "}
                               <span className="font-mono text-foreground">
                                 {formatDuration(task.duration_ms)}
                               </span>
                             </div>
-                            <div className="truncate font-mono text-[11px]">
+                            <div className="break-all font-mono text-[11px]">
                               {task.worker}
                             </div>
                           </div>
