@@ -20,6 +20,18 @@
   --border: 35 22% 84%;
   --input: 35 22% 84%;
   --radius: 0.5rem;
+  --chart-1: #c86d10;
+  --chart-2: #0f6e78;
+  --chart-3: #2a7b4f;
+  --chart-4: #35599c;
+  --chart-5: #7d4685;
+  --chart-6: #c04632;
+  --chart-7: #8a6414;
+  --chart-8: #4f6473;
+  --chart-success: #1f7a49;
+  --chart-warning: #c86d10;
+  --chart-danger: #c4372d;
+  --chart-grid: hsl(35 20% 80%);
 }
 
 .dark {
@@ -40,4 +52,16 @@
   --destructive-foreground: 38 28% 95%;
   --border: 28 12% 22%;
   --input: 28 12% 22%;
+  --chart-1: #f2a43b;
+  --chart-2: #48b8c2;
+  --chart-3: #57c285;
+  --chart-4: #7aa5eb;
+  --chart-5: #c48ed1;
+  --chart-6: #eb7863;
+  --chart-7: #deb354;
+  --chart-8: #9ab2c4;
+  --chart-success: #52c786;
+  --chart-warning: #f2a43b;
+  --chart-danger: #f06a5f;
+  --chart-grid: hsl(28 12% 28%);
 }

@@ -64,12 +64,15 @@ from camply.server.schemas import (
     AdminAccessRequestItem,
     AdminAccessRequestListResponse,
     AdminAccessRequestUpdateRequest,
+    AdminActivityHighlights,
     AdminAuditEventItem,
     AdminAuditListResponse,
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
     AdminOperationsTasksResponse,
+    AdminOverviewHealthSummary,
     AdminOverviewResponse,
+    AdminProviderOption,
     AdminScanDetailResponse,
     AdminScanItem,
     AdminScanListResponse,
@@ -92,7 +95,10 @@ from camply.server.services.operations import (
     get_task_detail,
     trigger_provider_sync,
 )
-from camply.server.services.trends import get_admin_trends
+from camply.server.services.trends import (
+    get_admin_trends,
+    get_overview_activity_highlights,
+)
 from camply.server.services.users import flush_new_user
 
 logger = structlog.getLogger(__name__)
@@ -193,6 +199,37 @@ def _target_status_condition(
     return and_(has_eligible, ~has_overdue)
 
 
+async def _lookup_providers_map(
+    session: AsyncSession,
+) -> dict[int, Provider]:
+    """Load all booking providers keyed by provider ID for dynamic display names."""
+    result = await session.execute(select(Provider).order_by(Provider.name.asc()))
+    return {provider.id: provider for provider in result.scalars().all()}
+
+
+def _provider_display_name(provider_id: int, providers_map: dict[int, Provider]) -> str:
+    """Resolve a human-readable provider name with a safe numeric fallback."""
+    provider = providers_map.get(provider_id)
+    if provider is not None and provider.name:
+        return provider.name
+    return f"Provider {provider_id}"
+
+
+def _provider_options_from_map(
+    providers_map: dict[int, Provider],
+) -> list[AdminProviderOption]:
+    """Convert catalog provider rows into canonical admin filter options."""
+    return [
+        AdminProviderOption(
+            id=provider.id,
+            key=str(provider.id),
+            name=provider.name,
+            enabled=provider.enabled,
+        )
+        for provider in sorted(providers_map.values(), key=lambda p: p.name.lower())
+    ]
+
+
 async def _lookup_campgrounds_map(
     session: AsyncSession,
     keys: set[tuple[int, str]],
@@ -209,6 +246,81 @@ async def _lookup_campgrounds_map(
     result = await session.execute(stmt)
     cgs = result.unique().scalars().all()
     return {(cg.provider_id, cg.id): cg for cg in cgs}
+
+
+async def _build_overview_health_and_highlights(
+    overdue_targets: int,
+) -> tuple[AdminOverviewHealthSummary, Optional[AdminActivityHighlights]]:
+    """Build non-blocking runtime health summary and 24h Prometheus highlights."""
+    runtime_mode: Literal["standalone", "distributed"] = (
+        "standalone" if backend_config.runtime_mode == "standalone" else "distributed"
+    )
+    queue_status: Literal["connected", "disconnected", "standalone", "unknown"] = (
+        "standalone" if runtime_mode == "standalone" else "unknown"
+    )
+    scheduler_status: Literal["running", "stopping", "failed"] | None = None
+    responding_workers: int | None = None
+    operations_stale = False
+    historical_trends_enabled = runtime_mode != "standalone"
+    ops_error_message: Optional[str] = None
+
+    try:
+        ops = await get_operations_overview()
+        runtime_mode = ops.runtime_mode
+        historical_trends_enabled = ops.capabilities.historical_trends
+        operations_stale = ops.stale
+        ops_error_message = ops.error_message
+        scheduler_status = ops.scheduler_status
+        responding_workers = (
+            sum(1 for w in ops.workers if w.status == "online")
+            if ops.inspection_available
+            else None
+        )
+        if runtime_mode == "standalone":
+            queue_status = "standalone"
+        elif ops.broker_connected is True:
+            queue_status = "connected"
+        elif ops.broker_connected is False:
+            queue_status = "disconnected"
+        else:
+            queue_status = "unknown"
+    except Exception as exc:
+        logger.debug("Operations overview unavailable for admin pulse", error=str(exc))
+        operations_stale = True
+        ops_error_message = "Runtime health inspection unavailable"
+
+    (
+        activity_highlights,
+        monitoring_available,
+        degraded_providers,
+    ) = await get_overview_activity_highlights()
+
+    overall_status: Literal["healthy", "degraded", "offline"]
+    if queue_status == "disconnected" or scheduler_status == "failed":
+        overall_status = "offline"
+    elif (
+        operations_stale
+        or (runtime_mode == "distributed" and responding_workers == 0)
+        or overdue_targets > 0
+        or degraded_providers > 0
+    ):
+        overall_status = "degraded"
+    else:
+        overall_status = "healthy"
+
+    health = AdminOverviewHealthSummary(
+        runtime_mode=runtime_mode,
+        queue_status=queue_status,
+        scheduler_status=scheduler_status,
+        responding_workers=responding_workers,
+        operations_stale=operations_stale,
+        historical_trends_enabled=historical_trends_enabled,
+        monitoring_available=monitoring_available,
+        degraded_providers=degraded_providers,
+        overall_status=overall_status,
+        error_message=ops_error_message,
+    )
+    return health, activity_highlights
 
 
 # ===========================================================================
@@ -288,6 +400,21 @@ async def get_overview(
     )
     overdue_targets = (await session.execute(overdue_stmt)).scalar() or 0
 
+    pending_stmt = select(func.count(AccessRequest.id)).where(
+        AccessRequest.status == AccessRequestStatus.PENDING
+    )
+    pending_access_requests = (await session.execute(pending_stmt)).scalar() or 0
+
+    deduplication_ratio = (
+        round((eligible_scans or 0) / eligible_targets, 2)
+        if eligible_targets > 0
+        else None
+    )
+
+    health, activity_highlights = await _build_overview_health_and_highlights(
+        overdue_targets
+    )
+
     return AdminOverviewResponse(
         total_users=total_users or 0,
         scanning_enabled_users=scanning_enabled_users or 0,
@@ -299,9 +426,13 @@ async def get_overview(
         overdue_targets=overdue_targets,
         suspended_users=(total_users or 0) - (scanning_enabled_users or 0),
         dormant_targets=total_targets - eligible_targets,
+        pending_access_requests=pending_access_requests,
+        deduplication_ratio=deduplication_ratio,
         heartbeat_interval_seconds=backend_config.heartbeat_interval,
         target_cooldown_seconds=backend_config.target_cooldown,
         overdue_threshold_seconds=_get_target_grace_period_seconds(),
+        health=health,
+        activity_highlights=activity_highlights,
     )
 
 
@@ -990,9 +1121,104 @@ async def update_access_request(
     return _access_request_item(access_request)
 
 
+def _build_scan_search_condition(raw_search: str) -> ColumnElement[bool]:
+    """Build a cross-dialect case-insensitive scan search filter."""
+    pattern = f"%{raw_search}%"
+    compact_id_pattern = f"%{raw_search.replace('-', '')}%"
+    search_clauses: list[ColumnElement[bool]] = [
+        User.email.ilike(pattern),
+        UserScan.destination_name.ilike(pattern),
+        cast(UserScan.id, String).ilike(pattern),
+        cast(UserScan.id, String).ilike(compact_id_pattern),
+        exists(
+            select(1).where(
+                and_(
+                    Campground.provider_id == UserScan.provider_id,
+                    Campground.id == UserScan.campground_id,
+                    Campground.name.ilike(pattern),
+                )
+            )
+        ),
+        exists(
+            select(1).where(
+                and_(
+                    RecreationArea.provider_id == UserScan.provider_id,
+                    RecreationArea.id == UserScan.recreation_area_id,
+                    RecreationArea.name.ilike(pattern),
+                )
+            )
+        ),
+    ]
+    try:
+        parsed_uuid = uuid.UUID(raw_search)
+    except ValueError:
+        parsed_uuid = None
+    if parsed_uuid is not None:
+        search_clauses.append(UserScan.id == parsed_uuid)
+    return or_(*search_clauses)
+
+
 # ===========================================================================
 # 5. GET /api/admin/scans
 # ===========================================================================
+
+
+async def _serialize_admin_scan_item(
+    s: UserScan,
+    cg_map: dict[tuple[int, str], Campground],
+    providers_map: dict[int, Provider],
+) -> AdminScanItem:
+    """Serialize one UserScan row for the cross-user admin scan list."""
+    if s.destination_type == "recreation_area":
+        response = await _scan_to_response(s)
+        return AdminScanItem(
+            **response.model_dump(),
+            user_id=s.user_id,
+            user_email=s.user.email,
+            target_id=None,
+            provider_name=_provider_display_name(s.provider_id, providers_map),
+            is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
+            user_scanning_enabled=s.user.scanning_enabled,
+        )
+    cg_obj = cg_map.get((s.target.provider_id, s.target.campground_id))
+    cg_tz = resolve_timezone(
+        cg_obj.latitude if cg_obj else None,
+        cg_obj.longitude if cg_obj else None,
+    )
+    now = eligibility.utc_now()
+    campground_name = cg_obj.name if cg_obj is not None else (s.destination_name or "")
+    return AdminScanItem(
+        id=s.id,
+        user_id=s.user_id,
+        user_email=s.user.email,
+        target_id=s.target_id,
+        provider_id=s.target.provider_id,
+        provider_name=_provider_display_name(s.target.provider_id, providers_map),
+        destination_type="campground",
+        destination_name=campground_name,
+        recreation_area_id=cg_obj.recreation_area_id if cg_obj else None,
+        recreation_area_name=(
+            cg_obj.recreation_area.name if cg_obj and cg_obj.recreation_area else ""
+        ),
+        campground_id=s.target.campground_id,
+        campground_name=campground_name,
+        start_date=s.target.start_date,
+        end_date=s.target.end_date,
+        status=scan_lifecycle_status(
+            s.target.end_date, is_active=s.is_active, tz=cg_tz, now=now
+        ),
+        is_active=s.is_active,
+        is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
+        user_scanning_enabled=s.user.scanning_enabled,
+        last_checked_at=s.target.last_checked_at,
+        found_count=len(matching_scan_results(s, tz=cg_tz, now=now)),
+        min_stay_length=s.min_stay_length,
+        preferred_types=s.preferred_types or [],
+        require_electric=s.require_electric,
+        allowed_weekdays=s.allowed_weekdays or list(range(7)),
+        row_version=s.row_version,
+        created_at=s.created_at,
+    )
 
 
 @admin_router.get("/scans")
@@ -1001,6 +1227,7 @@ async def list_admin_scans(
     session: SessionDep,
     owner_id: Optional[uuid.UUID] = Query(default=None),
     provider_id: Optional[int] = Query(default=None),
+    search: Optional[str] = Query(default=None),
     is_active: Optional[bool] = Query(default=None),
     is_eligible: Optional[bool] = Query(default=None),
     target_status: Optional[Literal["active", "overdue", "dormant"]] = Query(
@@ -1032,6 +1259,9 @@ async def list_admin_scans(
     if target_status is not None:
         conditions.append(_target_status_condition(target_status))
 
+    if search and search.strip():
+        conditions.append(_build_scan_search_condition(search.strip()))
+
     base_query = (
         select(UserScan)
         .join(User, User.id == UserScan.user_id)
@@ -1060,69 +1290,12 @@ async def list_admin_scans(
     )
     scans = (await session.execute(scans_stmt)).unique().scalars().all()
 
-    # Batch campgrounds
+    # Batch campgrounds and providers
     cg_keys = {(s.provider_id, s.campground_id) for s in scans if s.campground_id}
     cg_map = await _lookup_campgrounds_map(session, cg_keys)
+    providers_map = await _lookup_providers_map(session)
 
-    items: list[AdminScanItem] = []
-    for s in scans:
-        if s.destination_type == "recreation_area":
-            response = await _scan_to_response(s)
-            items.append(
-                AdminScanItem(
-                    **response.model_dump(),
-                    user_id=s.user_id,
-                    user_email=s.user.email,
-                    target_id=None,
-                    is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
-                    user_scanning_enabled=s.user.scanning_enabled,
-                )
-            )
-            continue
-        cg_obj = cg_map.get((s.target.provider_id, s.target.campground_id))
-        cg_tz = resolve_timezone(
-            cg_obj.latitude if cg_obj else None,
-            cg_obj.longitude if cg_obj else None,
-        )
-        now = eligibility.utc_now()
-        campground_name = (
-            cg_obj.name if cg_obj is not None else (s.destination_name or "")
-        )
-        items.append(
-            AdminScanItem(
-                id=s.id,
-                user_id=s.user_id,
-                user_email=s.user.email,
-                target_id=s.target_id,
-                provider_id=s.target.provider_id,
-                destination_type="campground",
-                destination_name=campground_name,
-                recreation_area_id=cg_obj.recreation_area_id if cg_obj else None,
-                recreation_area_name=(
-                    cg_obj.recreation_area.name
-                    if cg_obj and cg_obj.recreation_area
-                    else ""
-                ),
-                campground_id=s.target.campground_id,
-                campground_name=campground_name,
-                start_date=s.target.start_date,
-                end_date=s.target.end_date,
-                status=scan_lifecycle_status(
-                    s.target.end_date, is_active=s.is_active, tz=cg_tz, now=now
-                ),
-                is_active=s.is_active,
-                is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
-                user_scanning_enabled=s.user.scanning_enabled,
-                last_checked_at=s.target.last_checked_at,
-                found_count=len(matching_scan_results(s, tz=cg_tz, now=now)),
-                min_stay_length=s.min_stay_length,
-                preferred_types=s.preferred_types or [],
-                require_electric=s.require_electric,
-                allowed_weekdays=s.allowed_weekdays or list(range(7)),
-                row_version=s.row_version,
-                created_at=s.created_at,
-            )
-        )
+    items = [await _serialize_admin_scan_item(s, cg_map, providers_map) for s in scans]
 
     return AdminScanListResponse(scans=items, total=total)
 
@@ -1151,6 +1324,7 @@ async def _build_admin_scan_detail(
     session: AsyncSession, scan: UserScan
 ) -> AdminScanDetailResponse:
     """Serialize one admin scan detail consistently after reads or updates."""
+    providers_map = await _lookup_providers_map(session)
     if scan.destination_type == "recreation_area":
         owner = _current_user_from_row(scan.user)
         owner_email = owner.email
@@ -1165,6 +1339,7 @@ async def _build_admin_scan_detail(
             user_id=scan.user_id,
             user_email=owner_email,
             target_id=None,
+            provider_name=_provider_display_name(scan.provider_id, providers_map),
             is_eligible=is_scan_eligible(owner_scanning_enabled, detail.is_active),
             user_scanning_enabled=owner_scanning_enabled,
         )
@@ -1185,6 +1360,7 @@ async def _build_admin_scan_detail(
         user_email=scan.user.email,
         target_id=scan.target_id,
         provider_id=scan.target.provider_id,
+        provider_name=_provider_display_name(scan.target.provider_id, providers_map),
         campground_id=scan.target.campground_id,
         campground_name=cg.name if cg else "",
         recreation_area_name=(
@@ -1330,6 +1506,7 @@ async def get_admin_target(
         session, {(target.provider_id, target.campground_id)}
     )
     cg = cg_map.get((target.provider_id, target.campground_id))
+    providers_map = await _lookup_providers_map(session)
 
     # Count subscribers (retaining linked scans even when catalog membership is disabled)
     sub_count_stmt = (
@@ -1399,6 +1576,7 @@ async def get_admin_target(
     return AdminTargetDetailResponse(
         id=target.id,
         provider_id=target.provider_id,
+        provider_name=_provider_display_name(target.provider_id, providers_map),
         campground_id=target.campground_id,
         campground_name=cg.name if cg else "",
         start_date=target.start_date,
@@ -1424,19 +1602,43 @@ async def get_admin_target(
 async def list_admin_audit(
     admin: AdminUserDep,
     session: SessionDep,
+    action: Optional[str] = Query(default=None),
+    actor: Optional[str] = Query(default=None),
+    subject_type: Optional[Literal["user", "scan", "access_request"]] = Query(
+        default=None
+    ),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> AdminAuditListResponse:
     """
     Paginated audit log of administrator actions.
     """
-    count_stmt = select(func.count(AdminAuditEvent.id))
+    conditions: list[ColumnElement[bool]] = []
+    if action and action.strip():
+        conditions.append(AdminAuditEvent.action == action.strip())
+    if subject_type is not None:
+        conditions.append(AdminAuditEvent.subject_type == subject_type)
+    if actor and actor.strip():
+        actor_pattern = f"%{actor.strip()}%"
+        conditions.append(User.email.ilike(actor_pattern))
+
+    count_stmt = select(func.count(AdminAuditEvent.id)).outerjoin(
+        User, User.id == AdminAuditEvent.actor_id
+    )
+    stmt = (
+        select(AdminAuditEvent)
+        .outerjoin(User, User.id == AdminAuditEvent.actor_id)
+        .options(joinedload(AdminAuditEvent.actor))
+    )
+    if conditions:
+        where_clause = and_(*conditions)
+        count_stmt = count_stmt.where(where_clause)
+        stmt = stmt.where(where_clause)
+
     total = (await session.execute(count_stmt)).scalar() or 0
 
     stmt = (
-        select(AdminAuditEvent)
-        .options(joinedload(AdminAuditEvent.actor))
-        .order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc())
+        stmt.order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc())
         .offset(offset)
         .limit(limit)
     )
@@ -1478,6 +1680,7 @@ async def get_admin_operations(
 @admin_router.get("/operations/tasks")
 async def list_admin_operations_tasks(
     admin: AdminUserDep,
+    session: SessionDep,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     task_name: Optional[str] = Query(default=None),
@@ -1488,6 +1691,8 @@ async def list_admin_operations_tasks(
     """
     Paginated recent task executions from the Valkey telemetry stream.
     """
+    providers_map = await _lookup_providers_map(session)
+    db_providers = _provider_options_from_map(providers_map)
     return await get_recent_tasks(
         limit=limit,
         offset=offset,
@@ -1495,6 +1700,7 @@ async def list_admin_operations_tasks(
         outcome=outcome,
         provider=provider,
         search=search,
+        db_providers=db_providers,
     )
 
 
@@ -1583,6 +1789,7 @@ async def sync_providers(
 @admin_router.get("/trends")
 async def get_trends(
     admin: AdminUserDep,
+    session: SessionDep,
     group: str = Query(default="usage", pattern="^(usage|api|worker|provider)$"),
     range: str = Query(default="24h", pattern="^(24h|7d|30d)$"),
     endpoint: Optional[str] = Query(default=None),
@@ -1592,10 +1799,48 @@ async def get_trends(
     """
     Historical metrics and operational trends proxied from Prometheus.
     """
+    providers_map = await _lookup_providers_map(session)
+    provider_names = {str(pid): p.name for pid, p in providers_map.items()}
+    provider_options = _provider_options_from_map(providers_map)
+
+    provider_target_counts: dict[int, tuple[int, int]] = {}
+    if group == "provider":
+        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        cutoff = now - datetime.timedelta(seconds=_get_target_grace_period_seconds())
+        overdue_expr = or_(
+            and_(
+                UniqueTarget.last_checked_at.is_(None),
+                UniqueTarget.created_at < cutoff,
+            ),
+            and_(
+                UniqueTarget.last_checked_at.is_not(None),
+                UniqueTarget.last_checked_at < cutoff,
+            ),
+        )
+        counts_stmt = (
+            select(
+                UniqueTarget.provider_id,
+                func.count(func.distinct(UniqueTarget.id)),
+                func.count(func.distinct(case((overdue_expr, UniqueTarget.id)))),
+            )
+            .join(UserScan, subscriber_condition())
+            .join(User, User.id == UserScan.user_id)
+            .where(eligible_scan_condition())
+            .group_by(UniqueTarget.provider_id)
+        )
+        for pid, active_cnt, overdue_cnt in (await session.execute(counts_stmt)).all():
+            provider_target_counts[int(pid)] = (
+                int(active_cnt or 0),
+                int(overdue_cnt or 0),
+            )
+
     return await get_admin_trends(
         group=group,
         range_param=range,
         endpoint_filter=endpoint,
         task_name_filter=task_name,
         provider_filter=provider,
+        provider_names=provider_names,
+        provider_options=provider_options,
+        provider_target_counts=provider_target_counts,
     )

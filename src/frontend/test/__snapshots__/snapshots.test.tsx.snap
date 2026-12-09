@@ -24,450 +24,660 @@ exports[`UI Component DOM Snapshots > AdminFeedback > matches snapshot for succe
 
 exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin operations 1`] = `
 <DocumentFragment>
-  <div
-    class="border-b mb-6"
+  <nav
+    aria-label="Admin navigation"
+    class="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-3"
   >
     <div
-      class="flex min-w-0 items-center space-x-1 sm:space-x-2 overflow-x-auto pb-2"
+      class="space-y-1"
     >
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin"
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-layout-dashboard h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="3"
-            y="3"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="14"
-            y="3"
-          />
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="14"
-            y="12"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="3"
-            y="16"
-          />
-        </svg>
-        Overview
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/users"
+        Monitor
+      </div>
+      <ul
+        class="space-y-0.5"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-users h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-          />
-          <path
-            d="M16 3.128a4 4 0 0 1 0 7.744"
-          />
-          <path
-            d="M22 21v-2a4 4 0 0 0-3-3.87"
-          />
-          <circle
-            cx="9"
-            cy="7"
-            r="4"
-          />
-        </svg>
-        Users
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/invitations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-mail h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
-          />
-          <rect
-            height="16"
-            rx="2"
-            width="20"
-            x="2"
-            y="4"
-          />
-        </svg>
-        Invitations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/scans"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-radio h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16.247 7.761a6 6 0 0 1 0 8.478"
-          />
-          <path
-            d="M19.075 4.933a10 10 0 0 1 0 14.134"
-          />
-          <path
-            d="M4.925 19.067a10 10 0 0 1 0-14.134"
-          />
-          <path
-            d="M7.753 16.239a6 6 0 0 1 0-8.478"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="2"
-          />
-        </svg>
-        Scans
-      </a>
-      <a
-        aria-current="page"
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-brand text-brand-foreground shadow-sm"
-        data-discover="true"
-        href="/admin/operations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-activity h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
-          />
-        </svg>
-        Operations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/audit"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-          />
-          <path
-            d="M3 3v5h5"
-          />
-          <path
-            d="M12 7v5l4 2"
-          />
-        </svg>
-        Audit Log
-      </a>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-layout-dashboard h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="3"
+                y="3"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="14"
+                y="3"
+              />
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="14"
+                y="12"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="3"
+                y="16"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Overview
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            aria-current="page"
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-brand text-brand-foreground"
+            data-discover="true"
+            href="/admin/operations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-activity h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Operations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/metrics"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-chart-line lucide-line-chart h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 3v16a2 2 0 0 0 2 2h16"
+              />
+              <path
+                d="m19 9-5 5-4-4-3 3"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Metrics & Trends
+            </span>
+          </a>
+        </li>
+      </ul>
     </div>
-  </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Manage
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/users"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-users h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+              />
+              <path
+                d="M16 3.128a4 4 0 0 1 0 7.744"
+              />
+              <path
+                d="M22 21v-2a4 4 0 0 0-3-3.87"
+              />
+              <circle
+                cx="9"
+                cy="7"
+                r="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Users
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/invitations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-mail h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
+              />
+              <rect
+                height="16"
+                rx="2"
+                width="20"
+                x="2"
+                y="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Invitations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/scans"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-radio h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16.247 7.761a6 6 0 0 1 0 8.478"
+              />
+              <path
+                d="M19.075 4.933a10 10 0 0 1 0 14.134"
+              />
+              <path
+                d="M4.925 19.067a10 10 0 0 1 0-14.134"
+              />
+              <path
+                d="M7.753 16.239a6 6 0 0 1 0-8.478"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Scans
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Governance
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/audit"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+              />
+              <path
+                d="M3 3v5h5"
+              />
+              <path
+                d="M12 7v5l4 2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Audit Log
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
 </DocumentFragment>
 `;
 
 exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin overview 1`] = `
 <DocumentFragment>
-  <div
-    class="border-b mb-6"
+  <nav
+    aria-label="Admin navigation"
+    class="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-3"
   >
     <div
-      class="flex min-w-0 items-center space-x-1 sm:space-x-2 overflow-x-auto pb-2"
+      class="space-y-1"
     >
-      <a
-        aria-current="page"
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-brand text-brand-foreground shadow-sm"
-        data-discover="true"
-        href="/admin"
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-layout-dashboard h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="3"
-            y="3"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="14"
-            y="3"
-          />
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="14"
-            y="12"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="3"
-            y="16"
-          />
-        </svg>
-        Overview
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/users"
+        Monitor
+      </div>
+      <ul
+        class="space-y-0.5"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-users h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-          />
-          <path
-            d="M16 3.128a4 4 0 0 1 0 7.744"
-          />
-          <path
-            d="M22 21v-2a4 4 0 0 0-3-3.87"
-          />
-          <circle
-            cx="9"
-            cy="7"
-            r="4"
-          />
-        </svg>
-        Users
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/invitations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-mail h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
-          />
-          <rect
-            height="16"
-            rx="2"
-            width="20"
-            x="2"
-            y="4"
-          />
-        </svg>
-        Invitations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/scans"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-radio h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16.247 7.761a6 6 0 0 1 0 8.478"
-          />
-          <path
-            d="M19.075 4.933a10 10 0 0 1 0 14.134"
-          />
-          <path
-            d="M4.925 19.067a10 10 0 0 1 0-14.134"
-          />
-          <path
-            d="M7.753 16.239a6 6 0 0 1 0-8.478"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="2"
-          />
-        </svg>
-        Scans
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/operations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-activity h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
-          />
-        </svg>
-        Operations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/audit"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-          />
-          <path
-            d="M3 3v5h5"
-          />
-          <path
-            d="M12 7v5l4 2"
-          />
-        </svg>
-        Audit Log
-      </a>
+        <li>
+          <a
+            aria-current="page"
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-brand text-brand-foreground"
+            data-discover="true"
+            href="/admin"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-layout-dashboard h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="3"
+                y="3"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="14"
+                y="3"
+              />
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="14"
+                y="12"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="3"
+                y="16"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Overview
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/operations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-activity h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Operations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/metrics"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-chart-line lucide-line-chart h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 3v16a2 2 0 0 0 2 2h16"
+              />
+              <path
+                d="m19 9-5 5-4-4-3 3"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Metrics & Trends
+            </span>
+          </a>
+        </li>
+      </ul>
     </div>
-  </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Manage
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/users"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-users h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+              />
+              <path
+                d="M16 3.128a4 4 0 0 1 0 7.744"
+              />
+              <path
+                d="M22 21v-2a4 4 0 0 0-3-3.87"
+              />
+              <circle
+                cx="9"
+                cy="7"
+                r="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Users
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/invitations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-mail h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
+              />
+              <rect
+                height="16"
+                rx="2"
+                width="20"
+                x="2"
+                y="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Invitations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/scans"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-radio h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16.247 7.761a6 6 0 0 1 0 8.478"
+              />
+              <path
+                d="M19.075 4.933a10 10 0 0 1 0 14.134"
+              />
+              <path
+                d="M4.925 19.067a10 10 0 0 1 0-14.134"
+              />
+              <path
+                d="M7.753 16.239a6 6 0 0 1 0-8.478"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Scans
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Governance
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/audit"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+              />
+              <path
+                d="M3 3v5h5"
+              />
+              <path
+                d="M12 7v5l4 2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Audit Log
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
 </DocumentFragment>
 `;
 
 exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for empty records 1`] = `
 <DocumentFragment>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t"
+    class="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums"
   >
     <span>
       No records
@@ -495,7 +705,7 @@ exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for emp
 exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for first page 1`] = `
 <DocumentFragment>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t"
+    class="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums"
   >
     <span>
       Showing 1–25 of 100
@@ -522,7 +732,7 @@ exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for fir
 exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for last page 1`] = `
 <DocumentFragment>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t"
+    class="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums"
   >
     <span>
       Showing 76–100 of 100

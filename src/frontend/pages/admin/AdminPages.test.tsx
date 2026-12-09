@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
@@ -93,16 +93,17 @@ it("describes audit changes as scanning access and scan settings rather than raw
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText("Scanning access")).toBeInTheDocument();
-  expect(screen.getByText("Enabled")).toBeInTheDocument();
-  expect(screen.getByText("Suspended")).toBeInTheDocument();
-  expect(screen.getByText("Scan setting")).toBeInTheDocument();
-  expect(screen.getByText("Paused")).toBeInTheDocument();
-  expect(screen.getByText("Not recorded")).toBeInTheDocument();
-  expect(screen.getByText("Invitation access")).toBeInTheDocument();
-  expect(screen.getByText("Invited")).toBeInTheDocument();
-  expect(screen.getByText("Not invited")).toBeInTheDocument();
-  expect(screen.queryByText("false")).not.toBeInTheDocument();
+  const table = await screen.findByRole("table");
+  expect(within(table).getByText("Scanning access")).toBeInTheDocument();
+  expect(within(table).getByText("Enabled")).toBeInTheDocument();
+  expect(within(table).getByText("Suspended")).toBeInTheDocument();
+  expect(within(table).getByText("Scan setting")).toBeInTheDocument();
+  expect(within(table).getByText("Paused")).toBeInTheDocument();
+  expect(within(table).getByText("Not recorded")).toBeInTheDocument();
+  expect(within(table).getByText("Invitation access")).toBeInTheDocument();
+  expect(within(table).getByText("Invited")).toBeInTheDocument();
+  expect(within(table).getByText("Not invited")).toBeInTheDocument();
+  expect(within(table).queryByText("false")).not.toBeInTheDocument();
 });
 
 let queryClient: QueryClient;
@@ -139,7 +140,7 @@ beforeEach(() => {
 });
 
 describe("AdminOverview", () => {
-  it("renders overview metrics and alerts", async () => {
+  it("renders system pulse, attention queue, fleet KPIs with deduplication ratio, and activity highlights", async () => {
     vi.mocked(api.getAdminOverview).mockResolvedValue({
       total_users: 15,
       scanning_enabled_users: 12,
@@ -151,9 +152,31 @@ describe("AdminOverview", () => {
       eligible_targets: 8,
       dormant_targets: 2,
       overdue_targets: 1,
+      pending_access_requests: 4,
+      deduplication_ratio: 3.5,
       heartbeat_interval_seconds: 30,
       target_cooldown_seconds: 120,
       overdue_threshold_seconds: 180,
+      health: {
+        runtime_mode: "distributed",
+        queue_status: "connected",
+        scheduler_status: null,
+        responding_workers: 2,
+        operations_stale: false,
+        historical_trends_enabled: true,
+        monitoring_available: true,
+        degraded_providers: 1,
+        overall_status: "degraded",
+        error_message: null,
+      },
+      activity_highlights: {
+        window: "24h",
+        checks_performed_24h: 1240,
+        notifications_sent_24h: 42,
+        notifications_failed_24h: 2,
+        api_error_rate_pct: 0.15,
+        provider_error_rate_pct: 6.2,
+      },
     });
 
     render(
@@ -166,19 +189,80 @@ describe("AdminOverview", () => {
 
     await waitFor(() => {
       expect(screen.getByText("15")).toBeInTheDocument();
-      expect(screen.getByText("12")).toBeInTheDocument();
-      expect(screen.getByText("3")).toBeInTheDocument();
       expect(screen.getByText("40")).toBeInTheDocument();
+      expect(screen.getByText("3.5× sharing")).toBeInTheDocument();
       expect(
         screen.getByText(/1 Target Overdue for Checking/i),
       ).toBeInTheDocument();
+      expect(
+        screen.getByText(/4 Pending Invitation Requests/i),
+      ).toBeInTheDocument();
+      expect(screen.getByText("1,240")).toBeInTheDocument();
+      expect(screen.getByText("2 failed deliveries")).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("link", { name: "View scans with overdue targets" }),
+      screen.getByRole("link", { name: "View overdue scans" }),
     ).toHaveAttribute("href", "/admin/scans?target_status=overdue");
     expect(
       screen.getByRole("link", { name: "Review pending access requests" }),
     ).toHaveAttribute("href", "/admin/invitations?status=pending");
+    expect(
+      screen.getByRole("link", { name: "Inspect provider metrics" }),
+    ).toHaveAttribute("href", "/admin/metrics?domain=provider");
+  });
+
+  it("renders calm healthy state and standalone capability message when in standalone mode", async () => {
+    vi.mocked(api.getAdminOverview).mockResolvedValue({
+      total_users: 2,
+      scanning_enabled_users: 2,
+      suspended_users: 0,
+      total_scans: 3,
+      saved_active_scans: 3,
+      eligible_scans: 3,
+      total_targets: 1,
+      eligible_targets: 1,
+      dormant_targets: 0,
+      overdue_targets: 0,
+      pending_access_requests: 0,
+      deduplication_ratio: 3,
+      heartbeat_interval_seconds: 300,
+      target_cooldown_seconds: 55,
+      overdue_threshold_seconds: 655,
+      health: {
+        runtime_mode: "standalone",
+        queue_status: "standalone",
+        scheduler_status: "running",
+        responding_workers: 1,
+        operations_stale: false,
+        historical_trends_enabled: false,
+        monitoring_available: null,
+        degraded_providers: 0,
+        overall_status: "healthy",
+        error_message: null,
+      },
+      activity_highlights: null,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminOverview />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/All systems healthy — no pending actions/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/24-Hour Activity Highlights/i),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: /Explore Metrics/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/distributed mode/i)).not.toBeInTheDocument();
+    });
   });
 });
 
@@ -267,6 +351,7 @@ describe("AdminScans", () => {
             user_email: "alice@example.com",
             target_id: "t-1",
             provider_id: 1,
+            provider_name: "Recreation.gov",
             campground_id: "cg-1",
             campground_name: "Yosemite Pines",
             start_date: "2026-10-10",
@@ -308,6 +393,7 @@ describe("AdminScans", () => {
       user_email: "alice@example.com",
       target_id: null,
       provider_id: 1,
+      provider_name: "Recreation.gov",
       destination_type: "recreation_area",
       destination_name: "Yosemite Area",
       campground_id: null,
@@ -406,6 +492,7 @@ describe("AdminScans", () => {
           user_email: "active@example.test",
           target_id: "t-1",
           provider_id: 1,
+          provider_name: "Recreation.gov",
           campground_id: "cg-1",
           campground_name: "Upper Pines",
           start_date: "2027-07-01",
@@ -424,6 +511,7 @@ describe("AdminScans", () => {
           user_email: "suspended@example.test",
           target_id: "t-2",
           provider_id: 1,
+          provider_name: "Recreation.gov",
           campground_id: "cg-2",
           campground_name: "Lower Pines",
           start_date: "2027-07-01",
@@ -499,6 +587,7 @@ describe("AdminScans", () => {
       user_email: "suspended@example.test",
       target_id: "t-2",
       provider_id: 1,
+      provider_name: "Recreation.gov",
       destination_type: "campground",
       destination_name: "Lower Pines",
       campground_id: "cg-2",
@@ -567,19 +656,44 @@ describe("AdminScans", () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByRole("button", { name: "Overdue for check" });
-    await user.click(screen.getByRole("button", { name: "Overdue for check" }));
+    const targetSelect = await screen.findByRole("combobox", {
+      name: "Filter by target status",
+    });
+    await user.selectOptions(targetSelect, "overdue");
     await waitFor(() => {
       expect(api.listAdminScans).toHaveBeenLastCalledWith(
         expect.objectContaining({ target_status: "overdue" }),
       );
     });
-    await user.click(
-      screen.getByRole("button", { name: "Dormant (no eligible scans)" }),
-    );
+    expect(screen.getByText("Target: Overdue for check")).toBeInTheDocument();
+
+    await user.selectOptions(targetSelect, "dormant");
     await waitFor(() => {
       expect(api.listAdminScans).toHaveBeenLastCalledWith(
         expect.objectContaining({ target_status: "dormant" }),
+      );
+    });
+
+    // Free-text scan search + one-click Clear filters
+    await user.type(
+      screen.getByPlaceholderText(/Search by email, campground/i),
+      "Yosemite",
+    );
+    await waitFor(() => {
+      expect(api.listAdminScans).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          search: "Yosemite",
+          target_status: "dormant",
+        }),
+      );
+    });
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(api.listAdminScans).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          search: undefined,
+          target_status: undefined,
+        }),
       );
     });
     scansView.unmount();
@@ -591,6 +705,7 @@ describe("AdminScans", () => {
       user_email: "active@example.test",
       target_id: "t-1",
       provider_id: 1,
+      provider_name: "Recreation.gov",
       destination_type: "campground",
       destination_name: "Upper Pines",
       campground_id: "cg-1",
@@ -710,7 +825,7 @@ describe("AdminAudit", () => {
         ],
         total: 60,
       })
-      .mockResolvedValueOnce({ events: [], total: 0 });
+      .mockResolvedValueOnce({ events: [], total: 60 });
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -725,15 +840,17 @@ describe("AdminAudit", () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByText("Administrator access")).toBeInTheDocument();
-    expect(screen.getByText("Admin")).toBeInTheDocument();
-    expect(screen.getByText("User")).toBeInTheDocument();
-    expect(screen.getAllByText("Invitation request")).toHaveLength(2);
-    expect(screen.getAllByText("Approved")).toHaveLength(2);
-    expect(screen.getAllByText("Not approved")).toHaveLength(2);
-    expect(screen.getByText("custom.action")).toBeInTheDocument();
-    expect(screen.getByText("true")).toBeInTheDocument();
-    expect(screen.getByText("false")).toBeInTheDocument();
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Administrator access")).toBeInTheDocument();
+    expect(within(table).getByText("Admin")).toBeInTheDocument();
+    expect(within(table).getByText("User")).toBeInTheDocument();
+    expect(within(table).getByText("Invitation approved")).toBeInTheDocument();
+    expect(within(table).getByText("Invitation rejected")).toBeInTheDocument();
+    expect(within(table).getAllByText("Approved")).toHaveLength(2);
+    expect(within(table).getAllByText("Not approved")).toHaveLength(2);
+    expect(within(table).getByText("custom.action")).toBeInTheDocument();
+    expect(within(table).getByText("true")).toBeInTheDocument();
+    expect(within(table).getByText("false")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(
@@ -753,6 +870,7 @@ describe("AdminTargetDetail", () => {
       .mockResolvedValueOnce({
         id: "target-1",
         provider_id: 1,
+        provider_name: "Recreation.gov",
         campground_id: "232447",
         campground_name: "Upper Pines",
         start_date: "2027-07-01",
@@ -789,6 +907,7 @@ describe("AdminTargetDetail", () => {
       .mockResolvedValueOnce({
         id: "target-2",
         provider_id: 2,
+        provider_name: "ReserveCalifornia",
         campground_id: "99",
         campground_name: "Lower Pines",
         start_date: "2027-07-01",
@@ -806,6 +925,7 @@ describe("AdminTargetDetail", () => {
       .mockResolvedValueOnce({
         id: "target-3",
         provider_id: 1,
+        provider_name: "Recreation.gov",
         campground_id: "100",
         campground_name: "North Pines",
         start_date: "2027-07-01",
@@ -861,7 +981,7 @@ describe("AdminTargetDetail", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText("Overdue for check")).toBeInTheDocument();
-    expect(screen.getByText("Provider 2")).toBeInTheDocument();
+    expect(screen.getByText("ReserveCalifornia")).toBeInTheDocument();
     expect(screen.getByText("Never")).toBeInTheDocument();
     expect(
       screen.getByText("No scans attached to this target."),
@@ -883,5 +1003,116 @@ describe("AdminTargetDetail", () => {
     expect(
       await screen.findByText("Dormant (no eligible scans)"),
     ).toBeInTheDocument();
+  });
+
+  it("clamps out-of-range pagination back to the last valid page when total shrinks", async () => {
+    const { AdminPagination } =
+      await import("@/components/admin/AdminPagination");
+    const onPage = vi.fn();
+    const { rerender } = render(
+      <AdminPagination page={2} pageSize={50} total={120} onPage={onPage} />,
+    );
+    expect(onPage).not.toHaveBeenCalled();
+
+    // Filtered total drops to 10 (only page 0 exists)
+    rerender(
+      <AdminPagination page={2} pageSize={50} total={10} onPage={onPage} />,
+    );
+    await waitFor(() => {
+      expect(onPage).toHaveBeenCalledWith(0);
+    });
+  });
+
+  it("filters Audit Log by action, actor, and subject_type, supports reset, and renders mobile cards", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    vi.mocked(api.listAdminAudit).mockResolvedValue({
+      events: [
+        {
+          id: "audit-filter-1",
+          actor_id: "admin-1",
+          actor_email: "ops@example.test",
+          action: "scan.is_active",
+          subject_type: "scan",
+          subject_id: "scan-12345678",
+          prev_value: true,
+          new_value: false,
+          created_at: "2026-10-09T00:00:00Z",
+        },
+      ],
+      total: 1,
+    });
+
+    const desktopView = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/audit"]}>
+          <AdminAudit />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("ops@example.test");
+    await user.type(
+      screen.getByPlaceholderText(/Filter by administrator email/i),
+      "ops@",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter by action" }),
+      "scan.is_active",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter by subject type" }),
+      "scan",
+    );
+
+    await waitFor(() => {
+      expect(api.listAdminAudit).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          actor: "ops@",
+          action: "scan.is_active",
+          subject_type: "scan",
+        }),
+      );
+    });
+    expect(screen.getByText("Admin: ops@")).toBeInTheDocument();
+    expect(screen.getByText("Action: Scan setting")).toBeInTheDocument();
+    expect(screen.getByText("Subject: Scan")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(api.listAdminAudit).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          actor: undefined,
+          action: undefined,
+          subject_type: undefined,
+        }),
+      );
+    });
+    desktopView.unmount();
+
+    // Mobile stacked card rendering (< 768px)
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 767"),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/audit"]}>
+          <AdminAudit />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const list = await screen.findByRole("list", { name: "Audit events" });
+    expect(within(list).getByText("ops@example.test")).toBeInTheDocument();
+    expect(
+      within(list).getByRole("link", { name: "scan-123..." }),
+    ).toHaveAttribute("href", "/admin/scans/scan-12345678");
   });
 });

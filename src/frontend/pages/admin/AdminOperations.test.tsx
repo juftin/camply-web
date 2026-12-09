@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { AdminOperations } from "./AdminOperations";
@@ -91,9 +91,11 @@ describe("AdminOperations", () => {
       </QueryClientProvider>,
     );
     expect(
-      await screen.findByText(/historical trends are disabled in standalone/i),
+      await screen.findByText(/history clears on restart/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/history clears on restart/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/historical trends are disabled/i),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("Disconnected")).not.toBeInTheDocument();
     expect(api.getAdminTrends).not.toHaveBeenCalled();
   });
@@ -173,7 +175,7 @@ describe("AdminOperations", () => {
     expect(screen.getByText("12")).toBeInTheDocument(); // targets discovered
     expect(screen.getByText("4")).toBeInTheDocument(); // targets enqueued
 
-    expect(screen.getByText("online")).toHaveClass("bg-emerald-600");
+    expect(screen.getByText("online")).toHaveClass("bg-green-100");
 
     // Worker node table
     expect(screen.getAllByText("celery@worker-node-1").length).toBeGreaterThan(
@@ -487,6 +489,10 @@ it("filters tasks by search, provider, and outcome, switches trends tabs, and pa
   vi.mocked(api.listAdminOperationsTasks).mockResolvedValue({
     available: true,
     total: 45,
+    available_providers: [
+      { id: 1, key: "1", name: "Recreation.gov", enabled: true },
+      { id: 2, key: "2", name: "ReserveCalifornia", enabled: true },
+    ],
     tasks: [
       {
         task_id: "task-retrying-1",
@@ -548,22 +554,12 @@ it("filters tasks by search, provider, and outcome, switches trends tabs, and pa
     "href",
     "/admin/users/user-1234567890",
   );
-
-  // Switch trends tabs
-  await user.click(screen.getByRole("button", { name: /^API$/i }));
-  await waitFor(() =>
-    expect(api.getAdminTrends).toHaveBeenCalledWith(
-      expect.objectContaining({ group: "api" }),
-    ),
-  );
-  await user.click(screen.getByRole("button", { name: /Booking Providers/i }));
-  await waitFor(() =>
-    expect(api.getAdminTrends).toHaveBeenCalledWith(
-      expect.objectContaining({ group: "provider" }),
-    ),
+  expect(screen.getByRole("link", { name: /Worker Trends/i })).toHaveAttribute(
+    "href",
+    "/admin/metrics?domain=worker",
   );
 
-  // Filter by search, provider, and outcome
+  // Filter by search, dynamic provider dropdown, and outcome
   const searchInput = screen.getByPlaceholderText(
     /Search tasks, campgrounds, IDs/i,
   );
@@ -574,10 +570,13 @@ it("filters tasks by search, provider, and outcome, switches trends tabs, and pa
     ),
   );
 
-  await user.click(screen.getByRole("button", { name: "Recreation.gov" }));
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Filter by provider" }),
+    "2",
+  );
   await waitFor(() =>
     expect(api.listAdminOperationsTasks).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: "recreation_gov" }),
+      expect.objectContaining({ provider: "2" }),
     ),
   );
 
@@ -658,4 +657,27 @@ it("shows task list error banner and retries when clicked", async () => {
   expect(
     await screen.findByText("No recent task results match these filters."),
   ).toBeInTheDocument();
+});
+
+it("redirects legacy ?tab=api&api_range=7d query links to /admin/metrics", async () => {
+  function MetricsTarget() {
+    const loc = useLocation();
+    return <div data-testid="redirected">{`${loc.pathname}${loc.search}`}</div>;
+  }
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/admin/operations?tab=api&api_range=7d"]}>
+        <Routes>
+          <Route path="/admin/operations" element={<AdminOperations />} />
+          <Route path="/admin/metrics" element={<MetricsTarget />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByTestId("redirected")).toHaveTextContent(
+    "/admin/metrics?domain=api&range=7d",
+  );
+  expect(api.getAdminOperations).not.toHaveBeenCalled();
 });

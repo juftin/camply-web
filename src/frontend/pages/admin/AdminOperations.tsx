@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
@@ -8,15 +8,15 @@ import {
   Database,
   ExternalLink,
   Layers,
+  LineChart,
   Loader2,
   RefreshCw,
   Server,
   Zap,
 } from "lucide-react";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
 import { AdminFeedback } from "@/components/admin/AdminFeedback";
-import { AdminTrendsPanel } from "@/components/admin/AdminTrendsPanel";
 import { taskDescription, taskLabel } from "@/components/admin/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,13 +41,35 @@ import { getApiErrorMessage } from "@/lib/api";
 import type { AdminTaskTelemetryItem } from "@/lib/structs";
 
 export function AdminOperations() {
+  const { params } = useAdminLocation();
+  const tab = params.get("tab");
+  const legacyTrendsTab =
+    tab === "worker" || tab === "api" || tab === "provider" ? tab : null;
+
+  if (legacyTrendsTab) {
+    const nextParams = new URLSearchParams();
+    nextParams.set("domain", legacyTrendsTab);
+    const legacyRange =
+      params.get(`${legacyTrendsTab}_range`) ?? params.get("range");
+    if (
+      legacyRange === "24h" ||
+      legacyRange === "7d" ||
+      legacyRange === "30d"
+    ) {
+      nextParams.set("range", legacyRange);
+    }
+    return <Navigate to={`/admin/metrics?${nextParams.toString()}`} replace />;
+  }
+
+  return <AdminOperationsContent />;
+}
+
+function AdminOperationsContent() {
   const { params, page, update, setPage } = useAdminLocation();
   const outcomeFilter = params.get("outcome") ?? "all";
   const taskNameFilter = params.get("task_name") ?? "";
   const providerFilter = params.get("provider") ?? "all";
   const searchQuery = params.get("search") ?? "";
-  const tab = params.get("tab");
-  const activeTrendsTab = tab === "api" || tab === "provider" ? tab : "worker";
   const [selectedTask, setSelectedTask] =
     useState<AdminTaskTelemetryItem | null>(null);
   const pageSize = 20;
@@ -76,6 +98,23 @@ export function AdminOperations() {
   });
 
   const standalone = opsData?.runtime_mode === "standalone";
+  const availableProviders = tasksData?.available_providers ?? [];
+  const providerNameById = new Map(
+    availableProviders
+      .filter((p) => p.id != null)
+      .map((p) => [p.id as number, p.name]),
+  );
+  const resolveTaskProviderName = (
+    task: AdminTaskTelemetryItem,
+  ): string | null => {
+    if (task.provider_name) return task.provider_name;
+    if (task.provider_id != null) {
+      return (
+        providerNameById.get(task.provider_id) ?? `Provider ${task.provider_id}`
+      );
+    }
+    return null;
+  };
 
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [syncFeedbackError, setSyncFeedbackError] = useState(false);
@@ -122,12 +161,12 @@ export function AdminOperations() {
     const norm = outcome.toLowerCase();
     switch (norm) {
       case "success":
-        return <Badge className="bg-green-600 text-white">Success</Badge>;
+        return <Badge variant="success">Success</Badge>;
       case "error":
       case "failure":
         return <Badge variant="destructive">Error</Badge>;
       case "retrying":
-        return <Badge className="bg-amber-500 text-white">Retrying</Badge>;
+        return <Badge variant="warning">Retrying</Badge>;
       case "skipped":
         return <Badge variant="secondary">Skipped</Badge>;
       default:
@@ -168,55 +207,56 @@ export function AdminOperations() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-2">
-        <div>
-          <h1 className="text-3xl font-bold">System Operations</h1>
-          <p className="text-muted-foreground mt-1">
-            Worker status, queued tasks, scheduling activity, recent task
-            results, and provider catalog synchronization. Data refreshes every
-            15 seconds.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
-          <Button
-            size="sm"
-            onClick={handleSyncProviders}
-            disabled={syncMutation.isPending}
-            className="flex items-center gap-2"
-            title="Sync metadata from all providers"
-          >
-            {syncMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Database className="h-4 w-4" />
+    <div>
+      <AdminPageHeader
+        title="System Operations"
+        description="Worker status, queued tasks, scheduling activity, recent task results, and provider catalog synchronization. Data refreshes every 15 seconds."
+        actions={
+          <>
+            {!standalone && (
+              <Button variant="outline" size="sm" asChild className="gap-1.5">
+                <Link to="/admin/metrics?domain=worker">
+                  <LineChart className="h-4 w-4" aria-hidden="true" />
+                  Worker Trends
+                </Link>
+              </Button>
             )}
-            {syncMutation.isPending ? "Syncing Providers…" : "Sync Providers"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isOpsFetching || isTasksFetching}
-            className="flex items-center gap-2"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${isOpsFetching || isTasksFetching ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </Button>
-        </div>
-      </div>
-
-      <AdminNav />
+            <Button
+              size="sm"
+              onClick={handleSyncProviders}
+              disabled={syncMutation.isPending}
+              className="flex items-center gap-2"
+              title="Sync metadata from all providers"
+            >
+              {syncMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Database className="h-4 w-4" />
+              )}
+              {syncMutation.isPending ? "Syncing Providers…" : "Sync Providers"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isOpsFetching || isTasksFetching}
+              className="flex items-center gap-2"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${isOpsFetching || isTasksFetching ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       <AdminFeedback message={syncFeedback} error={syncFeedbackError} />
 
       {standalone && (
         <p className="mb-4 text-sm text-muted-foreground">
-          Historical trends are disabled in standalone mode. Recent history
-          keeps up to 1,000 attempts for 24 hours; history clears on restart.
-          Pending alerts remain saved.
+          Recent history keeps up to 1,000 attempts for 24 hours; history clears
+          on restart. Pending alerts remain saved.
         </p>
       )}
 
@@ -242,7 +282,7 @@ export function AdminOperations() {
                 {opsData.scheduler_status}
               </Badge>
             ) : opsData.broker_connected ? (
-              <Badge className="bg-emerald-600 text-white flex items-center gap-1">
+              <Badge variant="success" className="flex items-center gap-1">
                 <CheckCircle2 className="h-3 w-3" /> Connected
               </Badge>
             ) : (
@@ -252,13 +292,13 @@ export function AdminOperations() {
             )}
           </div>
           {opsData?.snapshot_at && (
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground tabular-nums">
               Checked at: {formatTimestamp(opsData.snapshot_at)}
             </div>
           )}
         </div>
         <div className="text-xs text-muted-foreground">
-          Auto-refreshes every 15s • Read-only inspection
+          Auto-refreshes every 15s • Read-only queue inspection
         </div>
       </div>
 
@@ -296,7 +336,7 @@ export function AdminOperations() {
       )}
       {/* Top workload summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <Card>
+        <Card className="rounded-xl shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Queued Tasks
@@ -307,7 +347,7 @@ export function AdminOperations() {
             {isOpsLoading ? (
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             ) : (
-              <div className="text-2xl font-bold">
+              <div className="text-2xl font-bold tabular-nums">
                 {(opsData?.telemetry_available === false &&
                   !opsData.last_successful_at) ||
                 !opsData
@@ -321,7 +361,7 @@ export function AdminOperations() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-xl shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Running Tasks
@@ -332,7 +372,7 @@ export function AdminOperations() {
             {isOpsLoading ? (
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             ) : (
-              <div className="text-2xl font-bold">
+              <div className="text-2xl font-bold tabular-nums">
                 {!opsData
                   ? "Unavailable"
                   : (opsData.active_tasks_total ?? "Unknown")}
@@ -345,7 +385,7 @@ export function AdminOperations() {
         </Card>
 
         {!standalone && (
-          <Card>
+          <Card className="rounded-xl shadow-none">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Reserved Tasks
@@ -356,7 +396,7 @@ export function AdminOperations() {
               {isOpsLoading ? (
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               ) : (
-                <div className="text-2xl font-bold">
+                <div className="text-2xl font-bold tabular-nums">
                   {!opsData
                     ? "Unavailable"
                     : (opsData.reserved_tasks_total ?? "Unknown")}
@@ -369,7 +409,7 @@ export function AdminOperations() {
           </Card>
         )}
 
-        <Card>
+        <Card className="rounded-xl shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               {standalone ? "Application Process" : "Worker Nodes"}
@@ -380,14 +420,14 @@ export function AdminOperations() {
             {isOpsLoading ? (
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             ) : (
-              <div className="text-2xl font-bold">
+              <div className="text-2xl font-bold tabular-nums">
                 {opsData?.workers?.length ?? 0}
               </div>
             )}
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-1 tabular-nums">
               {standalone
                 ? "One local process"
-                : `${opsData?.scheduled_tasks_total ?? "Unknown"} scheduled tasks`}
+                : `${opsData?.scheduled_tasks_total ?? "Unknown"} scheduled ${opsData?.scheduled_tasks_total === 1 ? "task" : "tasks"}`}
             </p>
           </CardContent>
         </Card>
@@ -396,7 +436,7 @@ export function AdminOperations() {
       {/* Discovery Metadata & Worker Nodes */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Latest Scheduling Run Card */}
-        <Card className="lg:col-span-1">
+        <Card className="rounded-xl shadow-none lg:col-span-1">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Zap className="h-4 w-4 text-primary" />
@@ -448,7 +488,7 @@ export function AdminOperations() {
         </Card>
 
         {/* Worker Nodes Table */}
-        <Card className="lg:col-span-2">
+        <Card className="rounded-xl shadow-none lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Server className="h-4 w-4 text-primary" />
@@ -494,25 +534,23 @@ export function AdminOperations() {
                         </td>
                         <td className="py-2.5">
                           <Badge
-                            className={
-                              worker.status === "online"
-                                ? "bg-emerald-600 text-white"
-                                : "bg-amber-500 text-white"
+                            variant={
+                              worker.status === "online" ? "success" : "warning"
                             }
                           >
                             {worker.status}
                           </Badge>
                         </td>
-                        <td className="py-2.5 text-right font-medium">
+                        <td className="py-2.5 text-right font-medium tabular-nums">
                           {worker.active_tasks ?? "Unknown"}
                         </td>
                         {!standalone && (
-                          <td className="py-2.5 text-right text-muted-foreground">
+                          <td className="py-2.5 text-right text-muted-foreground tabular-nums">
                             {worker.reserved_tasks ?? "Unknown"}
                           </td>
                         )}
                         {!standalone && (
-                          <td className="py-2.5 text-right text-muted-foreground">
+                          <td className="py-2.5 text-right text-muted-foreground tabular-nums">
                             {worker.scheduled_tasks ?? "Unknown"}
                           </td>
                         )}
@@ -526,69 +564,8 @@ export function AdminOperations() {
         </Card>
       </div>
 
-      {/* Operational Trends Section (Worker, API, Provider) */}
-      {opsData && opsData.capabilities?.historical_trends !== false && (
-        <div className="mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Activity className="h-5 w-5 text-primary" />
-                System Performance Trends
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Review task results, API traffic, and booking provider
-                availability checks over time.
-              </p>
-            </div>
-            <div className="flex items-center space-x-1 border rounded-md p-1 bg-muted/40">
-              {(
-                [
-                  { id: "worker", label: "Workers" },
-                  { id: "api", label: "API" },
-                  { id: "provider", label: "Booking Providers" },
-                ] as const
-              ).map((t) => (
-                <Button
-                  key={t.id}
-                  size="sm"
-                  variant={activeTrendsTab === t.id ? "default" : "ghost"}
-                  className="h-7 text-xs px-3"
-                  onClick={() => update({ tab: t.id }, false)}
-                >
-                  {t.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {activeTrendsTab === "worker" && (
-            <AdminTrendsPanel
-              group="worker"
-              title="Worker and Task Trends"
-              description="Task volume, completion results, execution time, and shared-target scheduling."
-            />
-          )}
-
-          {activeTrendsTab === "api" && (
-            <AdminTrendsPanel
-              group="api"
-              title="API Traffic and Response Times"
-              description="Requests per second by API route, response status, and how long requests take."
-            />
-          )}
-
-          {activeTrendsTab === "provider" && (
-            <AdminTrendsPanel
-              group="provider"
-              title="Booking Provider Trends"
-              description="Availability checks and errors reported when contacting booking providers."
-            />
-          )}
-        </div>
-      )}
-
       {/* Recent Task Executions Section */}
-      <Card>
+      <Card className="rounded-xl shadow-none">
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
@@ -608,28 +585,24 @@ export function AdminOperations() {
                 onChange={(e) => {
                   update({ search: e.target.value || null });
                 }}
-                className="w-48 h-8 text-xs"
+                className="w-64 h-8 text-xs"
               />
-              <div className="flex items-center space-x-1 border rounded-md p-0.5 bg-background">
-                {(
-                  [
-                    { id: "all", label: "All Providers" },
-                    { id: "recreation_gov", label: "Recreation.gov" },
-                  ] as const
-                ).map((prov) => (
-                  <Button
-                    key={prov.id}
-                    size="sm"
-                    variant={providerFilter === prov.id ? "default" : "ghost"}
-                    className="h-7 text-xs px-2.5"
-                    onClick={() => {
-                      update({ provider: prov.id });
-                    }}
-                  >
-                    {prov.label}
-                  </Button>
+              <select
+                aria-label="Filter by provider"
+                value={providerFilter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  update({ provider: next === "all" ? null : next });
+                }}
+                className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">All Providers</option>
+                {availableProviders.map((prov) => (
+                  <option key={prov.key} value={prov.key}>
+                    {prov.name}
+                  </option>
                 ))}
-              </div>
+              </select>
               <div className="flex items-center space-x-1">
                 {(
                   ["all", "success", "error", "skipped", "retrying"] as const
@@ -640,7 +613,7 @@ export function AdminOperations() {
                     variant={outcomeFilter === out ? "default" : "outline"}
                     className="h-8 text-xs px-2.5 capitalize"
                     onClick={() => {
-                      update({ outcome: out });
+                      update({ outcome: out === "all" ? null : out });
                     }}
                   >
                     {out}
@@ -673,7 +646,7 @@ export function AdminOperations() {
             </div>
           ) : (
             <div className="min-w-0 overflow-x-auto">
-              <table className="w-full min-w-[950px] text-sm">
+              <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground text-xs font-medium">
                     <th className="pb-2">Task</th>
@@ -695,7 +668,7 @@ export function AdminOperations() {
                       className="hover:bg-muted/30"
                     >
                       <td className="py-2.5">
-                        <div className="min-w-0 break-all font-mono text-xs font-medium">
+                        <div className="min-w-0 break-words text-xs font-medium text-foreground">
                           {taskLabel(task.task_name)}
                         </div>
                         <div className="text-[11px] text-muted-foreground font-mono">
@@ -704,27 +677,21 @@ export function AdminOperations() {
                         </div>
                       </td>
                       <td className="py-2.5">
-                        {task.provider_name ? (
-                          <Badge
-                            variant="outline"
-                            className="text-xs font-medium bg-blue-50/60 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
-                          >
-                            {task.provider_name}
-                          </Badge>
-                        ) : task.provider_id ? (
-                          <Badge
-                            variant="outline"
-                            className="text-xs font-medium"
-                          >
-                            {task.provider_id === 1
-                              ? "Recreation.gov"
-                              : `Provider ${task.provider_id}`}
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
-                        )}
+                        {(() => {
+                          const provLabel = resolveTaskProviderName(task);
+                          return provLabel ? (
+                            <Badge
+                              variant="outline"
+                              className="text-xs font-medium"
+                            >
+                              {provLabel}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5">
                         {task.search_name ? (
@@ -876,19 +843,14 @@ export function AdminOperations() {
                     Provider:
                   </span>
                   <span>
-                    {selectedTask.provider_name ? (
-                      <Badge variant="outline">
-                        {selectedTask.provider_name}
-                      </Badge>
-                    ) : selectedTask.provider_id ? (
-                      <Badge variant="outline">
-                        {selectedTask.provider_id === 1
-                          ? "Recreation.gov"
-                          : `Provider ${selectedTask.provider_id}`}
-                      </Badge>
-                    ) : (
-                      <span className="text-muted-foreground text-xs">—</span>
-                    )}
+                    {(() => {
+                      const provLabel = resolveTaskProviderName(selectedTask);
+                      return provLabel ? (
+                        <Badge variant="outline">{provLabel}</Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      );
+                    })()}
                   </span>
                 </div>
                 {(selectedTask.search_name || selectedTask.search_dates) && (

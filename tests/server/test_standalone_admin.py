@@ -8,7 +8,9 @@ from fastapi import Response
 
 from camply.db.config import DatabaseConfig
 from camply.db.migration import upgrade_database
+from camply.server.auth import CurrentUser
 from camply.server.config import RuntimeMode, backend_config
+from camply.server.routers import admin as admin_router_mod
 from camply.server.routers import health
 from camply.server.services import local_operations, operations, trends
 from camply.worker.runtime import LocalRunner
@@ -56,13 +58,45 @@ def test_local_overview_and_disabled_trends(
                 assert overview.runtime_mode == "standalone"
                 assert overview.broker_connected is None
                 assert not overview.capabilities.historical_trends
+                async with database.get_session() as session:
+                    import uuid
+
+                    admin_user = CurrentUser(
+                        id=uuid.uuid4(),
+                        email="owner@local",
+                        is_invited=True,
+                        is_admin=True,
+                        scanning_enabled=True,
+                    )
+                    pulse = await admin_router_mod.get_overview(
+                        admin=admin_user, session=session
+                    )
+                    assert (
+                        pulse.health.runtime_mode,
+                        pulse.health.queue_status,
+                        pulse.health.scheduler_status,
+                        pulse.health.historical_trends_enabled,
+                        pulse.health.monitoring_available,
+                    ) == ("standalone", "standalone", "running", False, None)
+                    assert pulse.activity_highlights is None
+                    assert pulse.deduplication_ratio is None
                 first = await operations.trigger_provider_sync()
                 assert await operations.trigger_provider_sync() == first
                 response = await trends.get_admin_trends()
                 assert not response.available and not response.metrics
-                runner.record("synthetic", outcome="failure", task_id="failed-job")
+                runner.record(
+                    "synthetic",
+                    outcome="failure",
+                    task_id="failed-job",
+                    provider_id=2,
+                    provider_name="ReserveCalifornia",
+                )
                 runner.record("synthetic", outcome="retry", task_id="retry-job")
-                assert (await operations.get_recent_tasks(outcome="error")).total == 1
+                err_tasks = await operations.get_recent_tasks(outcome="error")
+                assert err_tasks.total == 1
+                assert any(
+                    p.name == "ReserveCalifornia" for p in err_tasks.available_providers
+                )
                 assert (
                     await operations.get_recent_tasks(outcome="retrying")
                 ).total == 1

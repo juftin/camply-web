@@ -581,6 +581,58 @@ class SearchExploreResponse(BaseModel):
 # ===========================================================================
 
 
+class AdminOverviewHealthSummary(BaseModel):
+    """High-level runtime health rollup attached to the administration overview."""
+
+    runtime_mode: Literal["standalone", "distributed"] = "distributed"
+    queue_status: Literal["connected", "disconnected", "standalone", "unknown"] = (
+        "unknown"
+    )
+    scheduler_status: Literal["running", "stopping", "failed"] | None = None
+    responding_workers: int | None = None
+    operations_stale: bool = False
+    historical_trends_enabled: bool = True
+    monitoring_available: bool | None = None
+    degraded_providers: int = 0
+    overall_status: Literal["healthy", "degraded", "offline"] = "healthy"
+    error_message: Optional[str] = None
+
+
+class AdminActivityHighlights(BaseModel):
+    """Compact 24-hour operational activity pulse for the administration overview."""
+
+    window: Literal["24h"] = "24h"
+    checks_performed_24h: Optional[float] = None
+    notifications_sent_24h: Optional[float] = None
+    notifications_failed_24h: Optional[float] = None
+    api_error_rate_pct: Optional[float] = None
+    provider_error_rate_pct: Optional[float] = None
+
+
+class AdminProviderOption(BaseModel):
+    """Canonical booking provider filter option across admin views."""
+
+    id: Optional[int] = None
+    key: str
+    name: str
+    enabled: bool = True
+
+
+class ProviderHealthItem(BaseModel):
+    """Per-provider operational health rollup combining DB targets and trend volume."""
+
+    provider_id: Optional[int] = None
+    provider_key: str
+    provider_name: str
+    enabled: bool = True
+    active_targets: int = 0
+    overdue_targets: int = 0
+    checks_total: Optional[float] = None
+    errors_total: Optional[float] = None
+    error_rate_pct: Optional[float] = None
+    status: Literal["healthy", "degraded", "idle", "unavailable"] = "unavailable"
+
+
 class AdminOverviewResponse(BaseModel):
     """Aggregate statistics for the administration overview."""
 
@@ -594,9 +646,15 @@ class AdminOverviewResponse(BaseModel):
     overdue_targets: int
     suspended_users: int
     dormant_targets: int
+    pending_access_requests: int = 0
+    deduplication_ratio: Optional[float] = None
     heartbeat_interval_seconds: int
     target_cooldown_seconds: int
     overdue_threshold_seconds: int
+    health: AdminOverviewHealthSummary = Field(
+        default_factory=AdminOverviewHealthSummary
+    )
+    activity_highlights: Optional[AdminActivityHighlights] = None
 
 
 class AdminUserItem(BaseModel):
@@ -700,6 +758,7 @@ class AdminScanItem(ScanResponse):
     user_email: str
     target_id: uuid.UUID | None
     provider_id: int
+    provider_name: str = ""
     campground_id: str | None
     campground_name: str | None
     start_date: datetime.date
@@ -727,6 +786,7 @@ class AdminScanDetailResponse(ScanDetailResponse):
     user_email: str
     target_id: uuid.UUID | None
     provider_id: int
+    provider_name: str = ""
     campground_id: str | None
     campground_name: str | None
     recreation_area_name: str
@@ -766,6 +826,7 @@ class AdminTargetDetailResponse(BaseModel):
 
     id: uuid.UUID
     provider_id: int
+    provider_name: str = ""
     campground_id: str
     campground_name: str
     start_date: datetime.date
@@ -882,6 +943,7 @@ class AdminOperationsTasksResponse(BaseModel):
     total: int
     available: bool = True
     error_message: Optional[str] = None
+    available_providers: list[AdminProviderOption] = Field(default_factory=list)
 
 
 class AdminOperationsTaskDetail(AdminTaskTelemetryItem):
@@ -908,12 +970,47 @@ class TrendPoint(BaseModel):
     value: float | None
 
 
+class TrendSeriesSummary(BaseModel):
+    """Server-computed summary statistics across non-null points in a series."""
+
+    latest: Optional[float] = None
+    average: Optional[float] = None
+    min: Optional[float] = None
+    max: Optional[float] = None
+    total: Optional[float] = None
+    delta: Optional[float] = None
+    delta_pct: Optional[float] = None
+    sample_count: int = 0
+
+
+class TrendMetricSummary(BaseModel):
+    """Inline headline summary displayed inside a chart card header."""
+
+    headline_label: str
+    headline_value: Optional[float] = None
+    secondary_label: Optional[str] = None
+    secondary_value: Optional[float] = None
+
+
+class TrendDomainKpi(BaseModel):
+    """Scannable domain-level KPI card for the top of a metrics domain."""
+
+    id: str
+    label: str
+    value: Optional[float] = None
+    unit: str
+    context: Optional[str] = None
+    status: Literal["neutral", "good", "warning", "danger", "unavailable"] = "neutral"
+    sparkline: list[float | None] = Field(default_factory=list)
+
+
 class TrendSeries(BaseModel):
     """A named time series containing data points."""
 
     name: str
     labels: dict[str, str] = Field(default_factory=dict)
     points: list[TrendPoint] = Field(default_factory=list)
+    summary: Optional[TrendSeriesSummary] = None
 
 
 class TrendMetric(BaseModel):
@@ -924,6 +1021,10 @@ class TrendMetric(BaseModel):
     description: str
     unit: str
     chart_type: str
+    tier: Literal["primary", "secondary"] = "primary"
+    layout: Literal["wide", "standard"] = "standard"
+    summary: Optional[TrendMetricSummary] = None
+    has_anomaly: bool = False
     series: list[TrendSeries] = Field(default_factory=list)
 
 
@@ -939,6 +1040,9 @@ class AdminTrendsResponse(BaseModel):
     last_successful_at: Optional[UtcDateTime] = None
     available: bool
     error_message: Optional[str] = None
+    kpis: list[TrendDomainKpi] = Field(default_factory=list)
+    provider_health: list[ProviderHealthItem] = Field(default_factory=list)
+    available_providers: list[AdminProviderOption] = Field(default_factory=list)
     metrics: list[TrendMetric] = Field(default_factory=list)
 
 

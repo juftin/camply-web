@@ -172,12 +172,72 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "admin-api-trends-table-desktop-light",
-    route: "/admin/operations?tab=api&api_view=table",
+    route: "/admin/metrics?domain=api",
     viewport: { width: 1280, height: 800 },
     theme: "light",
     description:
-      "API trend table distinguishes missing measurements from measured zero",
+      "API trend per-chart table distinguishes missing measurements from measured zero",
     missingMeasurements: true,
+    action: async (page: Page) => {
+      await page.getByRole("button", { name: "Table" }).first().click();
+    },
+  },
+  {
+    name: "admin-metrics-usage-desktop-light",
+    route: "/admin/metrics",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description:
+      "Metrics & Trends Usage domain with KPI strip and tiered charts (desktop, light)",
+  },
+  {
+    name: "admin-metrics-usage-desktop-dark",
+    route: "/admin/metrics",
+    viewport: { width: 1280, height: 800 },
+    theme: "dark",
+    description: "Metrics & Trends Usage domain in dark mode (desktop, dark)",
+  },
+  {
+    name: "admin-metrics-provider-desktop-light",
+    route: "/admin/metrics?domain=provider",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description:
+      "Metrics & Trends Booking Providers domain with Provider Health table (desktop, light)",
+  },
+  {
+    name: "admin-metrics-focus-modal-desktop-light",
+    route: "/admin/metrics?domain=worker",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description:
+      "Metrics & Trends chart Focus modal with expanded plot and stats table (desktop, light)",
+    action: async (page: Page) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page
+        .getByRole("button", { name: /^Expand / })
+        .first()
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor({ state: "visible" });
+      await dialog
+        .locator(".recharts-line")
+        .first()
+        .waitFor({ state: "visible" });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+    },
+  },
+  {
+    name: "admin-metrics-mobile-light",
+    route: "/admin/metrics",
+    viewport: { width: 390, height: 844 },
+    theme: "light",
+    description: "Metrics & Trends responsive layout (mobile, light)",
   },
   {
     name: "admin-overview-desktop-light",

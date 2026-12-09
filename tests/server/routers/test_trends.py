@@ -334,7 +334,10 @@ async def test_trends_promql_aggregates_across_workers() -> None:
         )
 
     assert "sum(rate(camply_targets_discovered_total[1h])) * 60" in executed_queries
-    assert "sum(rate(camply_http_requests_total[1d])) by (endpoint)" in executed_queries
+    assert (
+        "sum(rate(camply_http_requests_total[1d])) by (endpoint) * 60"
+        in executed_queries
+    )
     assert any(
         "or (sum(rate(camply_provider_checks_total" in query
         and r'provider="1\"} or vector(1) #"' in query
@@ -372,3 +375,276 @@ async def test_trends_handles_prometheus_error_status_and_partial_metric_failure
         assert result.available is True
         assert result.group == group
         assert result.metrics == []
+
+
+def test_series_summary_handles_null_gaps_and_rates() -> None:
+    """Per-series summaries ignore null gaps and compute gauge deltas or rate totals."""
+    import datetime as dt
+
+    from camply.server.schemas import TrendPoint
+    from camply.server.services.trends import _compute_series_summary
+
+    base = dt.datetime(2026, 10, 1, 0, 0, tzinfo=dt.timezone.utc)
+    points = [
+        TrendPoint(timestamp=base, value=10.0),
+        TrendPoint(timestamp=base + dt.timedelta(minutes=15), value=None),
+        TrendPoint(timestamp=base + dt.timedelta(minutes=30), value=20.0),
+    ]
+    gauge_sum = _compute_series_summary(
+        points, unit="users", step_seconds=900, kind="gauge"
+    )
+    assert gauge_sum.latest == 20.0
+    assert gauge_sum.average == 15.0
+    assert gauge_sum.min == 10.0
+    assert gauge_sum.max == 20.0
+    assert gauge_sum.delta == 10.0
+    assert gauge_sum.delta_pct == 100.0
+    assert gauge_sum.sample_count == 2
+
+    rate_sum = _compute_series_summary(
+        points, unit="req/min", step_seconds=900, kind="rate"
+    )
+    # 10 + 20 = 30 req/min * (900 / 60) = 450 estimated requests
+    assert rate_sum.total == 450.0
+    assert rate_sum.delta is None
+
+    empty_sum = _compute_series_summary(
+        [TrendPoint(timestamp=base, value=None)],
+        unit="users",
+        step_seconds=900,
+        kind="gauge",
+    )
+    assert empty_sum.sample_count == 0
+    assert empty_sum.latest is None
+
+
+@pytest.mark.asyncio
+async def test_trends_tier_classification_summaries_and_anomalies() -> None:
+    """All four domains return tiered metrics, KPIs, summaries, and anomaly flags."""
+    from typing import Any
+
+    async def fake_query(
+        client: httpx2.AsyncClient,
+        prometheus_url: str,
+        query: str,
+        start: float,
+        end: float,
+        step: int,
+    ) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = [
+            {"metric": {}, "values": [[1760000000.0, "5.0"], [1760000900.0, "8.0"]]}
+        ]
+        if 'status=~"5.."' in query and "by (endpoint)" in query:
+            result = [
+                {
+                    "metric": {"endpoint": "/api/scans"},
+                    "values": [[1760000000.0, "0.5"], [1760000900.0, "1.2"]],
+                }
+            ]
+        elif 'status="failure"' in query:
+            result = [{"metric": {}, "values": [[1760000000.0, "2.5"]]}]
+        elif "camply_http_requests_total" in query and "by (endpoint)" in query:
+            result = [
+                {
+                    "metric": {"endpoint": "/api/scans"},
+                    "values": [[1760000000.0, "12.0"], [1760000900.0, "18.0"]],
+                }
+            ]
+        elif "camply_notification_outcomes_total" in query:
+            val = "4.0" if 'outcome="success"' in query else "0.5"
+            result = [{"metric": {}, "values": [[1760000000.0, val]]}]
+        elif "camply_application_outcomes_total" in query:
+            result = [
+                {
+                    "metric": {"outcome": "success"},
+                    "values": [[1760000000.0, "10.0"]],
+                },
+                {
+                    "metric": {"outcome": "error"},
+                    "values": [[1760000000.0, "0.0"]],
+                },
+            ]
+        return result
+
+    with patch(
+        "camply.server.services.trends._query_prometheus_range",
+        side_effect=fake_query,
+    ):
+        usage = await get_admin_trends(group="usage", range_param="24h")
+        api = await get_admin_trends(group="api", range_param="24h")
+        worker = await get_admin_trends(group="worker", range_param="24h")
+
+    # Usage tiers & KPIs
+    usage_by_id = {m.metric_id: m for m in usage.metrics}
+    assert usage_by_id["registered_users"].tier == "primary"
+    assert usage_by_id["registered_users"].layout == "wide"
+    assert usage_by_id["registered_users"].summary is not None
+    assert usage_by_id["registered_users"].summary.headline_value == 8.0
+    assert usage_by_id["new_users"].tier == "secondary"
+    assert usage_by_id["scans_created"].tier == "secondary"
+    assert len(usage.kpis) == 4
+
+    # API tiers, per-minute unit & 5xx anomaly flag
+    api_by_id = {m.metric_id: m for m in api.metrics}
+    assert api_by_id["api_requests_by_endpoint"].tier == "primary"
+    assert api_by_id["api_requests_by_endpoint"].unit == "req/min"
+    assert api_by_id["server_errors_by_endpoint"].tier == "secondary"
+    assert api_by_id["server_errors_by_endpoint"].unit == "errors/min"
+    assert api_by_id["server_errors_by_endpoint"].has_anomaly is True
+    assert len(api.kpis) == 4
+
+    # Worker tiers, notification outcomes & task failure anomaly
+    worker_by_id = {m.metric_id: m for m in worker.metrics}
+    assert worker_by_id["application_outcomes"].tier == "primary"
+    assert worker_by_id["results_and_notifications"].tier == "primary"
+    notif_names = [s.name for s in worker_by_id["results_and_notifications"].series]
+    assert "Notifications Delivered" in notif_names
+    assert "Notification Failures" in notif_names
+    assert worker_by_id["tasks_executed_per_min"].tier == "secondary"
+    assert worker_by_id["task_success_failure_rate"].tier == "secondary"
+    assert worker_by_id["task_success_failure_rate"].has_anomaly is True
+    assert len(worker.kpis) == 4
+
+
+@pytest.mark.asyncio
+async def test_trends_zero_denominator_kpis_mark_unavailable() -> None:
+    """When Prometheus returns no samples, rate/ratio KPIs report status='unavailable'."""
+    with patch(
+        "camply.server.services.trends._query_prometheus_range",
+        new_callable=AsyncMock,
+        return_value=[],
+    ):
+        worker = await get_admin_trends(group="worker", range_param="24h")
+        api = await get_admin_trends(group="api", range_param="24h")
+
+    worker_kpis = {k.id: k for k in worker.kpis}
+    assert worker_kpis["worker_success_rate"].value is None
+    assert worker_kpis["worker_success_rate"].status == "unavailable"
+
+    api_kpis = {k.id: k for k in api.kpis}
+    assert api_kpis["api_5xx_rate"].value is None
+    assert api_kpis["api_5xx_rate"].status == "unavailable"
+
+
+@pytest.mark.asyncio
+async def test_trends_provider_health_db_names_and_degraded_rules() -> None:
+    """Provider group resolves DB provider names, computes per-provider error rates, and marks degraded providers."""
+    from typing import Any
+
+    from camply.server.schemas import AdminProviderOption
+
+    options = [
+        AdminProviderOption(id=1, key="1", name="Recreation.gov", enabled=True),
+        AdminProviderOption(id=2, key="2", name="ReserveCalifornia", enabled=True),
+        AdminProviderOption(id=3, key="3", name="Yellowstone", enabled=True),
+        AdminProviderOption(id=4, key="4", name="IdlePark", enabled=True),
+    ]
+    provider_names = {opt.key: opt.name for opt in options}
+    # Provider 1: 10 active, 0 overdue (healthy);
+    # Provider 2: 5 active, 0 overdue but 10% error rate (degraded);
+    # Provider 3: 4 active, 2 overdue with 0% error rate (degraded);
+    # Provider 4: 0 active, 0 checks (idle)
+    target_counts = {1: (10, 0), 2: (5, 0), 3: (4, 2), 4: (0, 0)}
+
+    async def fake_query(
+        client: httpx2.AsyncClient,
+        prometheus_url: str,
+        query: str,
+        start: float,
+        end: float,
+        step: int,
+    ) -> list[dict[str, Any]]:
+        if "by (provider, status)" in query:
+            return [
+                {
+                    "metric": {"provider": "1", "status": "success"},
+                    "values": [[1760000000.0, "20.0"]],
+                },
+                {
+                    "metric": {"provider": "2", "status": "success"},
+                    "values": [[1760000000.0, "10.0"]],
+                },
+                {
+                    "metric": {"provider": "3", "status": "success"},
+                    "values": [[1760000000.0, "8.0"]],
+                },
+            ]
+        if "/ sum(rate(camply_provider_checks_total" in query:
+            return [
+                {"metric": {"provider": "1"}, "values": [[1760000000.0, "0.5"]]},
+                {"metric": {"provider": "2"}, "values": [[1760000000.0, "10.0"]]},
+                {"metric": {"provider": "3"}, "values": [[1760000000.0, "0.0"]]},
+            ]
+        # provider_errors
+        return [
+            {"metric": {"provider": "1"}, "values": [[1760000000.0, "0.1"]]},
+            {"metric": {"provider": "2"}, "values": [[1760000000.0, "1.0"]]},
+            {"metric": {"provider": "3"}, "values": [[1760000000.0, "0.0"]]},
+        ]
+
+    with patch(
+        "camply.server.services.trends._query_prometheus_range",
+        side_effect=fake_query,
+    ):
+        resp = await get_admin_trends(
+            group="provider",
+            range_param="24h",
+            provider_names=provider_names,
+            provider_options=options,
+            provider_target_counts=target_counts,
+        )
+
+    assert resp.available is True
+    by_id = {m.metric_id: m for m in resp.metrics}
+    err_rate = by_id["provider_error_rate"]
+    assert err_rate.tier == "primary"
+    assert err_rate.has_anomaly is True
+    assert {s.name for s in err_rate.series} == {
+        "Recreation.gov",
+        "ReserveCalifornia",
+        "Yellowstone",
+    }
+    assert by_id["provider_errors"].tier == "secondary"
+    assert by_id["provider_errors"].has_anomaly is True
+
+    health_by_key = {p.provider_key: p for p in resp.provider_health}
+    assert health_by_key["1"].status == "healthy"
+    assert health_by_key["1"].provider_name == "Recreation.gov"
+    assert health_by_key["1"].active_targets == 10
+    assert health_by_key["2"].status == "degraded"
+    assert health_by_key["2"].error_rate_pct == 10.0
+    assert health_by_key["3"].status == "degraded"
+    assert health_by_key["3"].overdue_targets == 2
+    assert health_by_key["4"].status == "idle"
+
+
+@pytest.mark.asyncio
+async def test_trends_standalone_provider_health_returns_db_counts() -> None:
+    """In standalone mode, provider group still returns DB target counts with status='unavailable'."""
+    from camply.server.config import RuntimeMode
+    from camply.server.schemas import AdminProviderOption
+
+    options = [
+        AdminProviderOption(id=1, key="1", name="Recreation.gov", enabled=True),
+    ]
+    with patch(
+        "camply.server.services.trends.backend_config.runtime_mode",
+        RuntimeMode.STANDALONE,
+    ):
+        resp = await get_admin_trends(
+            group="provider",
+            range_param="24h",
+            provider_options=options,
+            provider_target_counts={1: (7, 1)},
+        )
+
+    assert resp.available is False
+    assert resp.metrics == []
+    assert len(resp.provider_health) == 1
+    item = resp.provider_health[0]
+    assert item.provider_name == "Recreation.gov"
+    assert item.active_targets == 7
+    assert item.overdue_targets == 1
+    assert item.checks_total is None
+    assert item.error_rate_pct is None
+    assert item.status == "unavailable"

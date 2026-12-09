@@ -824,6 +824,7 @@ export async function updateAdminUser(
 
 export async function listAdminScans(params?: {
   owner_id?: string;
+  search?: string;
   is_active?: boolean;
   is_eligible?: boolean;
   provider_id?: number;
@@ -869,6 +870,9 @@ export async function getAdminTarget(
 }
 
 export async function listAdminAudit(params?: {
+  action?: string;
+  actor?: string;
+  subject_type?: "user" | "scan" | "access_request";
   limit?: number;
   offset?: number;
 }): Promise<AdminAuditListResponse> {

@@ -252,6 +252,12 @@ export interface ApiError {
 
 // ---- Admin UI ----
 
+export type AdminOverviewHealthSummary =
+  components["schemas"]["AdminOverviewHealthSummary"];
+export type AdminActivityHighlights =
+  components["schemas"]["AdminActivityHighlights"];
+export type AdminProviderOption = components["schemas"]["AdminProviderOption"];
+export type ProviderHealthItem = components["schemas"]["ProviderHealthItem"];
 export type AdminOverviewResponse =
   components["schemas"]["AdminOverviewResponse"];
 export type AdminUserItem = components["schemas"]["AdminUserItem"];
@@ -306,6 +312,9 @@ export type AdminOperationsTaskDetail =
 export type AdminSyncProvidersResponse =
   components["schemas"]["AdminSyncProvidersResponse"];
 export type TrendPoint = components["schemas"]["TrendPoint"];
+export type TrendSeriesSummary = components["schemas"]["TrendSeriesSummary"];
+export type TrendMetricSummary = components["schemas"]["TrendMetricSummary"];
+export type TrendDomainKpi = components["schemas"]["TrendDomainKpi"];
 export type TrendSeries = components["schemas"]["TrendSeries"];
 export type TrendMetric = components["schemas"]["TrendMetric"];
 export type AdminTrendsResponse = components["schemas"]["AdminTrendsResponse"];

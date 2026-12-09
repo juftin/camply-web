@@ -165,14 +165,15 @@ class TestOperationsEndpoints:
             assert data["tasks"][0]["provider_name"] == "Recreation.gov"
             assert data["tasks"][0]["search_name"] == "Lower Pines"
             assert data["tasks"][0]["search_dates"] == "2026-07-01 → 2026-07-03"
-            mock_get_recent.assert_called_once_with(
-                limit=10,
-                offset=0,
-                outcome=None,
-                task_name=None,
-                provider="recreation_gov",
-                search="pines",
-            )
+            mock_get_recent.assert_called_once()
+            call_kwargs = mock_get_recent.call_args.kwargs
+            assert call_kwargs["limit"] == 10
+            assert call_kwargs["offset"] == 0
+            assert call_kwargs["outcome"] is None
+            assert call_kwargs["task_name"] is None
+            assert call_kwargs["provider"] == "recreation_gov"
+            assert call_kwargs["search"] == "pines"
+            assert isinstance(call_kwargs["db_providers"], list)
 
     def test_get_task_detail_found_and_not_found(
         self, test_client: TestClient, admin_user: CurrentUser
@@ -674,6 +675,10 @@ class TestOperationsServiceDetails:
             )
             assert filtered.total == 1
             assert filtered.tasks[0].task_id == "local-1"
+            assert {p.name for p in filtered.available_providers} == {
+                "Recreation.gov",
+                "ReserveCalifornia",
+            }
 
             detail = await operations.get_task_detail("local-2")
             assert detail is not None
@@ -683,3 +688,59 @@ class TestOperationsServiceDetails:
             with pytest.raises(HTTPException) as unhealthy_exc:
                 await local_operations.trigger_provider_sync()
             assert unhealthy_exc.value.status_code == 503
+
+
+def test_operations_tasks_merges_db_and_observed_providers(
+    test_client: TestClient, admin_user: CurrentUser
+) -> None:
+    """GET /api/admin/operations/tasks merges DB catalog providers with observed task providers."""
+    from camply.server.schemas import AdminProviderOption
+    from camply.server.services.operations import _get_recent_tasks_sync
+
+    now = dt.datetime.now(tz=dt.timezone.utc)
+    db_opts = [
+        AdminProviderOption(id=1, key="1", name="Recreation.gov", enabled=True),
+        AdminProviderOption(id=2, key="2", name="ReserveCalifornia", enabled=True),
+    ]
+    with patch("camply.server.services.operations._get_redis_client") as client:
+        client.return_value.xrevrange.return_value = [
+            (
+                "2-0",
+                {
+                    "task_id": "t-1",
+                    "task_name": "search.check_availability",
+                    "finished_at": now.isoformat(),
+                    "outcome": "success",
+                    "provider_id": "99",
+                    "provider_name": "GoingToCamp",
+                },
+            ),
+            (
+                "1-0",
+                {
+                    "task_id": "t-2",
+                    "task_name": "search.check_availability",
+                    "finished_at": now.isoformat(),
+                    "outcome": "success",
+                    "provider_id": "1",
+                    "provider_name": "Recreation.gov",
+                },
+            ),
+        ]
+        # Filtering by provider=1 still returns all available_providers
+        resp = _get_recent_tasks_sync(provider="1", db_providers=db_opts)
+
+    assert resp.total == 1
+    assert [p.name for p in resp.available_providers] == [
+        "GoingToCamp",
+        "Recreation.gov",
+        "ReserveCalifornia",
+    ]
+
+
+def test_operations_tasks_non_admin_forbidden(
+    test_client: TestClient, non_admin_user: CurrentUser
+) -> None:
+    """Non-admin users receive 403 on /api/admin/operations/tasks."""
+    resp = test_client.get("/api/admin/operations/tasks")
+    assert resp.status_code == 403
