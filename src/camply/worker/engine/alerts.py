@@ -49,6 +49,26 @@ def matching_opening(
     )
 
 
+_EN_DASH = "\u2013"
+
+
+def format_date_range(start_date: dt.date, end_date: dt.date) -> str:
+    """Format a date range compactly for notification copy."""
+    if start_date == end_date:
+        return f"{start_date.strftime('%b')} {start_date.day}"
+    if start_date.year != end_date.year:
+        return (
+            f"{start_date.strftime('%b')} {start_date.day}, {start_date.year}"
+            f"{_EN_DASH}{end_date.strftime('%b')} {end_date.day}, {end_date.year}"
+        )
+    if start_date.month == end_date.month:
+        return f"{start_date.strftime('%b')} {start_date.day}{_EN_DASH}{end_date.day}"
+    return (
+        f"{start_date.strftime('%b')} {start_date.day}"
+        f"{_EN_DASH}{end_date.strftime('%b')} {end_date.day}"
+    )
+
+
 def summarize_openings(
     openings: list[NotificationDTO],
     scan: UserScan,
@@ -59,14 +79,10 @@ def summarize_openings(
     """Summarize a scan's new matching sites and retain snapshots for revalidation."""
     count = len(openings)
     park_name = openings[0].park_name
+    date_range = format_date_range(target.start_date, target.end_date)
     return NotificationDTO(
         title=f"{count} new campsite{'s' if count != 1 else ''}: {park_name}",
-        message=(
-            f"{count} campsite{'s' if count != 1 else ''} with new availability "
-            f"matching your scan at {park_name}.\n"
-            f"{target.start_date.isoformat()} to {target.end_date.isoformat()}.\n"
-            "View available stays and booking options in Camply."
-        ),
+        message=f"{count} campsite{'s' if count != 1 else ''} available · {date_range}",
         booking_url=f"{app_url.rstrip('/')}/dashboard/scans/{scan.id}#results",
         url_title="View campsites",
         park_name=park_name,

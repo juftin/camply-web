@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.coverage import live_targets, scan_load_options
 from camply.db.models import NotificationOutbox, UniqueTarget, UserScan
-from camply.worker.engine.alerts import matching_opening
+from camply.worker.engine.alerts import format_date_range, matching_opening
 from camply.worker.notifications.base import NotificationDTO
 
 
@@ -29,9 +29,15 @@ def summary(
         }
     )
     campgrounds = len({item.metadata["campground_id"] for item in openings})
+    date_range = format_date_range(scan.start_date, scan.end_date)
     return NotificationDTO(
-        title=f"{count} new campsites: {scan.destination_name}",
-        message=f"{count} campsites with new availability across {campgrounds} campgrounds at {scan.destination_name}. View matching stays and booking options in Camply.",
+        title=(
+            f"{count} new campsite{'s' if count != 1 else ''}: {scan.destination_name}"
+        ),
+        message=(
+            f"{count} campsite{'s' if count != 1 else ''} across "
+            f"{campgrounds} campground{'s' if campgrounds != 1 else ''} · {date_range}"
+        ),
         booking_url=f"{app_url.rstrip('/')}/dashboard/scans/{scan.id}#results",
         url_title="View campsites",
         park_name=scan.destination_name,
