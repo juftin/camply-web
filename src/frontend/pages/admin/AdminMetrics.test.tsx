@@ -56,6 +56,7 @@ const DISTRIBUTED_OVERVIEW: AdminOverviewResponse = {
   heartbeat_interval_seconds: 60,
   target_cooldown_seconds: 300,
   overdue_threshold_seconds: 900,
+  version: "2.0.0",
   health: {
     overall_status: "healthy",
     runtime_mode: "distributed",

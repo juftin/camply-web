@@ -28,6 +28,7 @@ function makeOverview(
     heartbeat_interval_seconds: 300,
     target_cooldown_seconds: 55,
     overdue_threshold_seconds: 655,
+    version: "2.0.0",
     health: {
       runtime_mode: "distributed",
       queue_status: "connected",

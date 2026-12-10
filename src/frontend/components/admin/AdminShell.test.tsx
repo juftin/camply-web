@@ -50,6 +50,7 @@ const sampleOverview: AdminOverviewResponse = {
   heartbeat_interval_seconds: 300,
   target_cooldown_seconds: 55,
   overdue_threshold_seconds: 655,
+  version: "2.0.0",
   health: {
     runtime_mode: "distributed",
     queue_status: "disconnected",
@@ -126,6 +127,7 @@ describe("AdminShell", () => {
       );
       expect(screen.getByLabelText("2 overdue targets")).toHaveTextContent("2");
       expect(screen.getByLabelText("Operations degraded")).toBeInTheDocument();
+      expect(screen.getByText("camply v2.0.0")).toBeInTheDocument();
     });
 
     expect(

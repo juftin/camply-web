@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   LineChart,
-  Loader2,
   Mail,
   Radio,
   Server,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AdminPageHeader } from "@/components/admin/AdminShell";
 import { isOperationsDegraded } from "@/components/admin/adminNavConfig";
 import { AdminKpiStrip } from "@/components/admin/AdminKpiStrip";
@@ -53,21 +53,155 @@ function healthPillBadge(
   return <Badge variant="secondary">{label}</Badge>;
 }
 
+function AdminOverviewSkeleton() {
+  return (
+    <div
+      className="space-y-6"
+      aria-busy="true"
+      aria-label="Loading system overview"
+    >
+      <AdminPageHeader
+        title="System Pulse"
+        description="Live service health, items needing attention, and core user and polling totals."
+        badge={<Skeleton className="h-5 w-32 rounded-full" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/admin/operations" className="gap-1.5">
+                <Activity className="h-4 w-4" aria-hidden="true" />
+                Live Operations
+              </Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link to="/admin/metrics" className="gap-1.5">
+                <LineChart className="h-4 w-4" aria-hidden="true" />
+                Explore Metrics
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+
+      <section
+        aria-label="System health and attention queue"
+        className="rounded-xl border bg-card divide-y"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-foreground mr-1">
+              Runtime status:
+            </span>
+            <Skeleton className="h-5 w-28 rounded-full" />
+            <Skeleton className="h-5 w-28 rounded-full" />
+            <Skeleton className="h-5 w-28 rounded-full" />
+          </div>
+          <Link
+            to="/admin/operations"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary-ink underline-offset-4 hover:underline"
+          >
+            Inspect workers & queue
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="px-4 py-3.5">
+          <Skeleton className="h-4 w-64" />
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {[
+          { title: "User Scans", icon: Radio },
+          { title: "Shared Targets", icon: Target },
+          { title: "Users", icon: Users },
+        ].map(({ title, icon: Icon }) => (
+          <section
+            key={title}
+            className="flex flex-col justify-between rounded-xl border bg-card p-5"
+          >
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+                {title}
+              </h2>
+              <div className="mt-3 flex items-baseline gap-2">
+                <Skeleton className="h-9 w-16" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <div className="mt-4 divide-y border-t">
+                {[0, 1, 2].map((row) => (
+                  <div
+                    key={row}
+                    className="flex items-center justify-between py-2"
+                  >
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-4 w-10" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <Skeleton className="mt-3 h-3 w-48" />
+          </section>
+        ))}
+      </div>
+
+      <section aria-label="24-Hour Activity Highlights" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <LineChart className="h-4 w-4 text-primary" aria-hidden="true" />
+              24-Hour Activity Highlights
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Recent operational pulse across polling, alerts, booking
+              providers, and API traffic.
+            </p>
+          </div>
+          <Link
+            to="/admin/metrics"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
+          >
+            Open Metrics & Trends
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="rounded-xl border bg-card p-4 space-y-2">
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-7 w-16" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer
+        aria-label="Availability check timing configuration"
+        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border bg-muted/20 px-4 py-3 text-xs text-muted-foreground"
+      >
+        <div className="flex items-center gap-2 font-medium text-foreground">
+          <Clock
+            className="h-3.5 w-3.5 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span>Availability Check Timing</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-28" />
+        </div>
+      </footer>
+    </div>
+  );
+}
+
 export function AdminOverview() {
   const { data, isLoading, error, refetch } = useAdminOverview();
 
   if (isLoading) {
-    return (
-      <div>
-        <AdminPageHeader
-          title="System Pulse"
-          description="Live service health, items needing attention, and core user and polling totals."
-        />
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      </div>
-    );
+    return <AdminOverviewSkeleton />;
   }
 
   if (error || !data) {
@@ -636,6 +770,12 @@ export function AdminOverview() {
           <span>Availability Check Timing</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 tabular-nums">
+          <span>
+            Version:{" "}
+            <strong className="font-mono text-foreground">
+              v{data.version}
+            </strong>
+          </span>
           {!standalone && (
             <span className="inline-flex items-center gap-1.5">
               <Server className="h-3.5 w-3.5" aria-hidden="true" />

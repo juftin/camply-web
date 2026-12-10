@@ -8,6 +8,7 @@ All endpoints require the ``require_admin`` dependency.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import uuid
 from typing import Literal, Optional
@@ -55,6 +56,7 @@ from camply.db.models import (
     UserSession,
 )
 from camply.db.models.access_request import AccessRequestStatus
+from camply.server.__about__ import __version__
 from camply.server.auth import AdminUserDep, CurrentUser, hash_password
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
@@ -264,8 +266,24 @@ async def _build_overview_health_and_highlights(
     historical_trends_enabled = runtime_mode != "standalone"
     ops_error_message: Optional[str] = None
 
-    try:
-        ops = await get_operations_overview()
+    async def _fetch_operations_overview() -> Optional[AdminOperationsResponse]:
+        try:
+            return await get_operations_overview()
+        except Exception as exc:
+            logger.debug(
+                "Operations overview unavailable for admin pulse", error=str(exc)
+            )
+            return None
+
+    (
+        ops,
+        (activity_highlights, monitoring_available, degraded_providers),
+    ) = await asyncio.gather(
+        _fetch_operations_overview(),
+        get_overview_activity_highlights(),
+    )
+
+    if ops is not None:
         runtime_mode = ops.runtime_mode
         historical_trends_enabled = ops.capabilities.historical_trends
         operations_stale = ops.stale
@@ -284,16 +302,9 @@ async def _build_overview_health_and_highlights(
             queue_status = "disconnected"
         else:
             queue_status = "unknown"
-    except Exception as exc:
-        logger.debug("Operations overview unavailable for admin pulse", error=str(exc))
+    else:
         operations_stale = True
         ops_error_message = "Runtime health inspection unavailable"
-
-    (
-        activity_highlights,
-        monitoring_available,
-        degraded_providers,
-    ) = await get_overview_activity_highlights()
 
     overall_status: Literal["healthy", "degraded", "offline"]
     if queue_status == "disconnected" or scheduler_status == "failed":
@@ -431,6 +442,7 @@ async def get_overview(
         heartbeat_interval_seconds=backend_config.heartbeat_interval,
         target_cooldown_seconds=backend_config.target_cooldown,
         overdue_threshold_seconds=_get_target_grace_period_seconds(),
+        version=__version__,
         health=health,
         activity_highlights=activity_highlights,
     )

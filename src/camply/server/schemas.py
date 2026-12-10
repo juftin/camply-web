@@ -651,6 +651,7 @@ class AdminOverviewResponse(BaseModel):
     heartbeat_interval_seconds: int
     target_cooldown_seconds: int
     overdue_threshold_seconds: int
+    version: str
     health: AdminOverviewHealthSummary = Field(
         default_factory=AdminOverviewHealthSummary
     )
