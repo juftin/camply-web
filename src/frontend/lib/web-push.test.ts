@@ -539,6 +539,7 @@ describe("public/sw.js service worker", () => {
       "1 new campsite: Upper Pines",
       expect.objectContaining({
         body: "Site 42 is available.",
+        icon: "https://camply.rocks/icons/notification-icon-192.png",
         badge: "https://camply.rocks/icons/badge-96.png",
         tag: "camply-scan-scan-99",
         renotify: true,
@@ -548,32 +549,19 @@ describe("public/sw.js service worker", () => {
         },
       }),
     );
-    const notificationOptions = sw.showNotification.mock.calls[0]?.[1];
-    expect(notificationOptions).not.toHaveProperty("icon");
   });
 
-  it("includes icon only when explicitly provided in the push payload", async () => {
-    const sw = loadServiceWorker("https://camply.rocks/");
-    const waitPromises: Promise<unknown>[] = [];
-    sw.listeners.get("push")?.({
-      data: {
-        json: () => ({
-          title: "1 new campsite: Upper Pines",
-          body: "1 campsite available · Dec 18–25",
-          icon: "/icons/custom.png",
-          renotify: false,
-        }),
-      },
-      waitUntil: (p: Promise<unknown>) => waitPromises.push(p),
-    });
-    await Promise.all(waitPromises);
-    expect(sw.showNotification).toHaveBeenCalledWith(
-      "1 new campsite: Upper Pines",
-      expect.objectContaining({
-        icon: "https://camply.rocks/icons/custom.png",
-        renotify: false,
-      }),
+  it("ships a transparent 192x192 notification-icon-192.png asset without an opaque white backdrop", () => {
+    const iconPath = path.resolve(
+      import.meta.dirname,
+      "../public/icons/notification-icon-192.png",
     );
+    const png = PNG.sync.read(readFileSync(iconPath));
+    expect(png.width).toBe(192);
+    expect(png.height).toBe(192);
+    expect(png.alpha).toBe(true);
+    // Corner pixel must be fully transparent so dark-mode notifications don't show a white square.
+    expect(png.data[3]).toBe(0);
   });
 
   it("ships a transparent monochrome badge-96.png asset for Android status-bar masking", () => {

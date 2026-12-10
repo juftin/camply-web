@@ -158,7 +158,7 @@ def test_encrypt_decrypt_round_trip_and_vapid_jwt_signature() -> None:
     parsed = json.loads(decrypted.decode("utf-8"))
     assert parsed["title"] == "2 new campsites: Upper Pines"
     assert parsed["body"] == "Sites 101 and 102 opened up!"
-    assert "icon" not in parsed
+    assert parsed["icon"] == "/icons/notification-icon-192.png"
     assert parsed["badge"] == "/icons/badge-96.png"
     assert parsed["tag"] == "camply-scan-scan-123"
     assert parsed["renotify"] is True

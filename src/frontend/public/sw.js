@@ -75,6 +75,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("push", (event) => {
   const payload = parsePushPayload(event);
   const scopeUrl = self.registration.scope || self.location.origin + "/";
+  const defaultIcon = new URL("icons/notification-icon-192.png", scopeUrl).href;
   const defaultBadge = new URL("icons/badge-96.png", scopeUrl).href;
 
   const title =
@@ -101,7 +102,7 @@ self.addEventListener("push", (event) => {
   const icon =
     typeof payload.icon === "string" && payload.icon.trim()
       ? resolveSafeTargetUrl(payload.icon, scopeUrl)
-      : null;
+      : defaultIcon;
   const badge =
     typeof payload.badge === "string" && payload.badge.trim()
       ? resolveSafeTargetUrl(payload.badge, scopeUrl)
@@ -109,6 +110,7 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body,
+    icon,
     badge,
     tag:
       typeof payload.tag === "string" && payload.tag.trim()
@@ -122,9 +124,6 @@ self.addEventListener("push", (event) => {
       scan_id: scanId,
     },
   };
-  if (icon) {
-    options.icon = icon;
-  }
 
   event.waitUntil(self.registration.showNotification(title, options));
 });
