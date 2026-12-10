@@ -353,9 +353,11 @@ def test_overview_frontend_contract(
     test_client: TestClient, override_admin: CurrentUser
 ) -> None:
     """Overview includes every displayed count and the actual overdue threshold."""
+    from camply.server.__about__ import __version__
     from camply.server.config import backend_config
 
     data = test_client.get("/api/admin/overview").json()
+    assert data["version"] == __version__
     assert (
         data["suspended_users"] == data["total_users"] - data["scanning_enabled_users"]
     )

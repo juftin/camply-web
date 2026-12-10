@@ -51,6 +51,7 @@ export function useAdminOverview() {
     queryFn: getAdminOverview,
     enabled: authEnabled,
     retry: shouldRetryProtectedQuery,
+    staleTime: 10_000,
     refetchInterval: 15000,
   });
 }

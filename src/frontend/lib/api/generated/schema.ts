@@ -1262,6 +1262,8 @@ export interface components {
             target_cooldown_seconds: number;
             /** Overdue Threshold Seconds */
             overdue_threshold_seconds: number;
+            /** Version */
+            version: string;
             health?: components["schemas"]["AdminOverviewHealthSummary"];
             activity_highlights?: components["schemas"]["AdminActivityHighlights"] | null;
         };

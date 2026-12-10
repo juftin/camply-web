@@ -595,6 +595,7 @@ export async function setupAdminSnapshotMocks(
         heartbeat_interval_seconds: 300,
         target_cooldown_seconds: 55,
         overdue_threshold_seconds: 655,
+        version: "2.0.0",
         health: {
           overall_status: "degraded",
           runtime_mode: "distributed",

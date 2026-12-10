@@ -140,6 +140,37 @@ beforeEach(() => {
 });
 
 describe("AdminOverview", () => {
+  it("renders the System Pulse layout skeleton immediately while overview data is pending", () => {
+    vi.mocked(api.getAdminOverview).mockImplementation(
+      () => new Promise(() => {}),
+    );
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminOverview />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "System Pulse" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Loading system overview")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "User Scans" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Shared Targets" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Users" }),
+    ).toBeInTheDocument();
+  });
+
   it("renders system pulse, attention queue, fleet KPIs with deduplication ratio, and activity highlights", async () => {
     vi.mocked(api.getAdminOverview).mockResolvedValue({
       total_users: 15,
@@ -157,6 +188,7 @@ describe("AdminOverview", () => {
       heartbeat_interval_seconds: 30,
       target_cooldown_seconds: 120,
       overdue_threshold_seconds: 180,
+      version: "2.0.0",
       health: {
         runtime_mode: "distributed",
         queue_status: "connected",
@@ -199,6 +231,7 @@ describe("AdminOverview", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("1,240")).toBeInTheDocument();
       expect(screen.getByText("2 failed deliveries")).toBeInTheDocument();
+      expect(screen.getByText("v2.0.0")).toBeInTheDocument();
     });
     expect(
       screen.getByRole("link", { name: "View overdue scans" }),
@@ -228,6 +261,7 @@ describe("AdminOverview", () => {
       heartbeat_interval_seconds: 300,
       target_cooldown_seconds: 55,
       overdue_threshold_seconds: 655,
+      version: "2.0.0",
       health: {
         runtime_mode: "standalone",
         queue_status: "standalone",

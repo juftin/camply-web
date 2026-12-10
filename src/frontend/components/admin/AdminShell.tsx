@@ -235,6 +235,11 @@ export function AdminShell({ children }: AdminShellProps) {
               {user.email}
             </div>
           )}
+          {!collapsed && overview?.version && (
+            <div className="px-2.5 text-[11px] font-mono text-muted-foreground">
+              camply v{overview.version}
+            </div>
+          )}
         </div>
       </aside>
 
@@ -295,6 +300,11 @@ export function AdminShell({ children }: AdminShellProps) {
                   {user?.email && (
                     <div className="truncate rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
                       {user.email}
+                    </div>
+                  )}
+                  {overview?.version && (
+                    <div className="px-2.5 text-[11px] font-mono text-muted-foreground">
+                      camply v{overview.version}
                     </div>
                   )}
                 </div>
