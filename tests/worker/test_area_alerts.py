@@ -133,9 +133,13 @@ async def test_area_summary_vs_direct_and_window_coalescing(local_data: tuple) -
 
     agg = summary([o1, o2], scan, app_url="https://camply.test/")
     assert agg.metadata["new_campsite_count"] == 2
-    assert "2 new campsites: Summary Basin" == agg.title
-    assert "2 campgrounds" in agg.message
+    assert agg.title == "2 new campsites: Summary Basin"
+    assert agg.message.startswith("2 campsites across 2 campgrounds · ")
     assert agg.booking_url == f"https://camply.test/dashboard/scans/{scan.id}#results"
+
+    single = summary([o1], scan, app_url="https://camply.test/")
+    assert single.title == "1 new campsite: Summary Basin"
+    assert single.message.startswith("1 campsite across 1 campground · ")
 
     base_now = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=30)
     window_start = dt.datetime.fromtimestamp(

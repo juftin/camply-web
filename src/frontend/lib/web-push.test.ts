@@ -539,13 +539,39 @@ describe("public/sw.js service worker", () => {
       "1 new campsite: Upper Pines",
       expect.objectContaining({
         body: "Site 42 is available.",
-        icon: "https://camply.rocks/icons/icon-192.png",
         badge: "https://camply.rocks/icons/badge-96.png",
         tag: "camply-scan-scan-99",
+        renotify: true,
         data: {
           url: "https://camply.rocks/dashboard/scans/scan-99#results",
           scan_id: "scan-99",
         },
+      }),
+    );
+    const notificationOptions = sw.showNotification.mock.calls[0]?.[1];
+    expect(notificationOptions).not.toHaveProperty("icon");
+  });
+
+  it("includes icon only when explicitly provided in the push payload", async () => {
+    const sw = loadServiceWorker("https://camply.rocks/");
+    const waitPromises: Promise<unknown>[] = [];
+    sw.listeners.get("push")?.({
+      data: {
+        json: () => ({
+          title: "1 new campsite: Upper Pines",
+          body: "1 campsite available · Dec 18–25",
+          icon: "/icons/custom.png",
+          renotify: false,
+        }),
+      },
+      waitUntil: (p: Promise<unknown>) => waitPromises.push(p),
+    });
+    await Promise.all(waitPromises);
+    expect(sw.showNotification).toHaveBeenCalledWith(
+      "1 new campsite: Upper Pines",
+      expect.objectContaining({
+        icon: "https://camply.rocks/icons/custom.png",
+        renotify: false,
       }),
     );
   });
