@@ -22,13 +22,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: android - build debug apk
+          - name: mobile - android debug apk
             platform: android
             description: Build debug Android APK with Capacitor
             task: mobile:android:debug
             runner: ubuntu-26.04
             asset: camply-android-debug.apk
-          - name: ios - build simulator app
+          - name: mobile - ios simulator app
             platform: ios
             description: Build unsigned iOS Simulator app with Capacitor
             task: mobile:ios:simulator

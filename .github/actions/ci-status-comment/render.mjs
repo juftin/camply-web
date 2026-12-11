@@ -27,10 +27,7 @@ function readJobCatalog(cwd) {
         { name: job.name ?? id, description: job.env?.CI_DESCRIPTION },
       ];
       for (const entry of entries) {
-        const name =
-          filename === "mobile-build.yaml"
-            ? `mobile / ${entry.name ?? entry.platform}`
-            : entry.name;
+        const name = entry.name;
         if (entry.description) descriptions.set(name, entry.description);
         if (filename === "ci-checks.yaml" || filename === "mobile-build.yaml") {
           skippedJobs.push({
@@ -137,7 +134,7 @@ export async function renderCiStatusComment({
   const jobs = checkRuns
     .map((job) => ({
       ...job,
-      name: job.name.replace(/^full ci checks \/ /, ""),
+      name: job.name.replace(/^(?:full ci checks|mobile) \/ /, ""),
     }))
     .filter(({ name }) =>
       stage === "skipped"
