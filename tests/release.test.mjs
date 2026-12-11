@@ -470,6 +470,8 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.doesNotMatch(build, /contents: write|secrets\./);
   assert.match(publish, /if: github\.event_name == 'release'/);
   assert.match(publish, /needs: \[build\]/);
+  assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
+  assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
     "camply-android-debug.apk",
     "camply-ios-simulator.zip",
