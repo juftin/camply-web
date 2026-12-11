@@ -1399,5 +1399,9 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
     },
   );
   assert.notEqual(missingSecrets.status, 0);
-  assert.match(missingSecrets.stderr, /POSTGRES_PASSWORD/);
+  // Compose reports whichever missing required variable it visits first.
+  assert.match(
+    missingSecrets.stderr,
+    /required variable (?:POSTGRES_PASSWORD|CAMPLY_APP_URL) is missing a value/,
+  );
 });
