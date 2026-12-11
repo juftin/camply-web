@@ -1,6 +1,6 @@
 ARG PYTHON_VERSION=3.15
-FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS node
-FROM ghcr.io/astral-sh/uv:latest@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS node
+FROM ghcr.io/astral-sh/uv:latest@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 FROM python:${PYTHON_VERSION}-slim-bookworm AS python-base
 WORKDIR /app
@@ -16,7 +16,7 @@ COPY --from=node /usr/local/ /usr/local/
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libatomic1 && \
     rm -rf /var/lib/apt/lists/* && \
-    npm install -g pnpm@12.24.0
+    npm install -g pnpm@12.26.0
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .python-version ./
 COPY src/ src/
