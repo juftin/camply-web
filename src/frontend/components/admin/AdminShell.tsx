@@ -319,10 +319,6 @@ export function AdminShell({ children }: AdminShellProps) {
               <span className="text-sm font-semibold">Admin</span>
             </Link>
           </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <ThemeToggle />
-          </div>
         </header>
 
         <main className="flex-1 w-full max-w-[1520px] mx-auto px-4 py-6 sm:px-6 lg:px-8">

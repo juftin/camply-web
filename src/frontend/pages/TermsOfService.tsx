@@ -70,10 +70,6 @@ export function TermsOfService() {
             <li>
               Create excessive load on our systems through automated means
             </li>
-            <li>
-              Reverse engineer, decompile, or disassemble our software for
-              commercial purposes or profit
-            </li>
             <li>Use the service to compete with or replicate our business</li>
             <li>Share your account credentials with others</li>
           </ul>
@@ -143,17 +139,22 @@ export function TermsOfService() {
               laws
             </li>
             <li>
-              As a publicly hosted application, reverse engineering for
-              educational or non-commercial purposes is acknowledged as
-              technically possible
+              camply&apos;s source code is open source and licensed under the{" "}
+              <a
+                href="https://github.com/juftin/camply-web/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline"
+              >
+                GNU Affero General Public License v3.0
+              </a>
+              ; your rights to use, modify, and redistribute the code, including
+              commercially, are governed by that license
             </li>
             <li>
-              However, you may not use any reverse engineered code or knowledge
-              to create commercial products or services for profit
-            </li>
-            <li>
-              You may not copy, distribute, or create derivative works for
-              commercial purposes without permission
+              The camply name, logo, and branding are not licensed for use in
+              ways that imply endorsement of or affiliation with the hosted
+              service
             </li>
             <li>
               User feedback and suggestions may be used to improve our service

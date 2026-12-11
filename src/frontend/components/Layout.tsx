@@ -11,11 +11,11 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen min-h-dvh flex-col bg-background">
       <Header />
 
       {/* Main Content */}
-      <main>{children}</main>
+      <main className="flex-1">{children}</main>
 
       <footer className="border-t">
         <div className="container mx-auto px-4 py-2 sm:px-6">
