@@ -468,12 +468,13 @@ export function DatePicker({
                       "font-bold underline decoration-primary decoration-2 underline-offset-4",
                     // Check-in start date marker
                     day.isStartDate &&
-                      "border-2 border-primary text-primary font-bold bg-primary/10",
+                      "border-2 border-primary text-primary-ink font-bold bg-primary/10",
                     // In-range preview
-                    day.isInRange && "bg-primary/15 text-primary rounded-none",
+                    day.isInRange &&
+                      "bg-primary/15 text-primary-ink rounded-none",
                     // Selected state
                     day.isSelected &&
-                      "bg-primary text-primary-foreground font-semibold shadow hover:bg-primary/90",
+                      "bg-brand text-brand-foreground font-semibold shadow hover:bg-brand/90",
                     // Hover state for valid unselected days
                     !day.isSelected &&
                       !day.isDisabled &&
@@ -499,7 +500,7 @@ export function DatePicker({
 
           {/* Live stay duration preview if in check-out mode */}
           {startDate && previewStayNights !== null && (
-            <div className="mt-2 text-center text-xs font-medium text-primary bg-primary/10 rounded py-1">
+            <div className="mt-2 text-center text-xs font-medium text-primary-ink bg-primary/10 rounded py-1">
               {previewStayNights}{" "}
               {previewStayNights === 1 ? "night stay" : "nights stay"}
             </div>
@@ -520,7 +521,7 @@ export function DatePicker({
                     className={cn(
                       "rounded border border-input bg-background/50 px-2 py-1 text-xs font-medium hover:bg-accent hover:text-accent-foreground transition-colors text-center truncate",
                       value === preset.date &&
-                        "border-primary bg-primary/10 text-primary font-semibold",
+                        "border-primary bg-primary/10 text-primary-ink font-semibold",
                     )}
                   >
                     {preset.label}

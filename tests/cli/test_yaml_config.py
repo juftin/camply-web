@@ -211,3 +211,80 @@ searches:
         "2030-06-08",
     ]
     assert {"rv_length", "electric", "notifications"} <= search.model_fields_set
+
+
+def test_yaml_config_error_paths_unreadable_past_window_impossible_weekdays_and_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reject unreadable files, past date windows, impossible weekday combos, duplicate names, and unresolvable paths."""
+    from camply.cli.yaml_config import _resolve_state_file
+
+    # Unreadable file raises ConfigError
+    missing = tmp_path / "does-not-exist.yaml"
+    with pytest.raises(ConfigError, match="Could not read"):
+        load_config(missing)
+
+    # Past booking window
+    past_cfg = tmp_path / "past.yaml"
+    past_cfg.write_text(
+        """
+version: 2
+searches:
+  - name: past-trip
+    provider: RecreationDotGov
+    campgrounds: ["232447"]
+    dates:
+      - {start_date: "2020-06-01", end_date: "2020-06-05"}
+"""
+    )
+    with pytest.raises(ConfigError, match="current or future booking nights"):
+        prepare_searches(past_cfg)
+
+    # Weekdays cannot satisfy consecutive nights
+    impossible_cfg = tmp_path / "impossible.yaml"
+    impossible_cfg.write_text(
+        """
+version: 2
+searches:
+  - name: impossible-nights
+    provider: RecreationDotGov
+    campgrounds: ["232447"]
+    nights: 3
+    days: ["mon", "wed"]
+    dates:
+      - {start_date: "2030-06-03", end_date: "2030-06-10"}
+"""
+    )
+    with pytest.raises(ConfigError, match="consecutive nights"):
+        prepare_searches(impossible_cfg)
+
+    # Duplicate search names
+    dup_cfg = tmp_path / "dup.yaml"
+    dup_cfg.write_text(
+        """
+version: 2
+searches:
+  - name: yosemite
+    provider: RecreationDotGov
+    campgrounds: ["232447"]
+    dates:
+      - {start_date: "2030-06-03", end_date: "2030-06-05"}
+  - name: yosemite
+    provider: RecreationDotGov
+    campgrounds: ["232447"]
+    dates:
+      - {start_date: "2030-06-06", end_date: "2030-06-08"}
+"""
+    )
+    with pytest.raises(ConfigError, match="unique search name"):
+        prepare_searches(dup_cfg)
+
+    # Path resolution errors in _resolve_state_file and prepare_searches
+    def _raise_oserror(self: Path, *_args: object, **_kwargs: object) -> Path:
+        raise OSError("symlink loop")
+
+    monkeypatch.setattr(Path, "resolve", _raise_oserror)
+    with pytest.raises(ConfigError, match="could not resolve this path"):
+        _resolve_state_file("state.json", tmp_path / "cfg.yaml", tmp_path, set())
+    with pytest.raises(ConfigError, match="Could not resolve the YAML"):
+        prepare_searches(dup_cfg)

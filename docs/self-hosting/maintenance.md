@@ -35,7 +35,7 @@ To restore into a fresh database, stop the `backend`, `celery-worker`, and `cele
 
 ## Upgrades and migrations
 
-- **Standalone (`uv`):** Upgrade `camply-web` via `uv tool upgrade camply-web` (or install the new wheel) and run `camply serve`. Standalone automatically runs pending Alembic migrations on startup.
+- **Standalone (`uv`):** Upgrade `camply-web` via `uv tool upgrade camply-web` and run `camply serve`. Standalone automatically runs pending Alembic migrations on startup.
 - **Docker Compose (published images):** Pull the updated image and recreate containers with `docker compose -f deploy/compose/docker-compose.production.yaml pull && docker compose -f deploy/compose/docker-compose.production.yaml up -d` (or substitute `docker-compose.yaml` / `docker-compose.standalone.yaml` under `deploy/compose/`).
 - **Docker Compose (local checkout):** Rebuild and restart with `docker compose up -d --build` (or `task compose:up`). In distributed stacks, `backend` applies pending migrations before serving traffic or allowing workers to start.
 - **Manual database tools:** Inspect or migrate your configured database directly with the CLI:

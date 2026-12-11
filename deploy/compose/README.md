@@ -60,3 +60,16 @@ docker compose up -d --build
 Or run `task compose:up` from the repository root.
 
 For full documentation covering authentication, reverse-proxy TLS termination, backups, and upgrades, see the [Docker & Kubernetes self-hosting guide](../../docs/self-hosting/containers.md).
+
+### Private access with Tailscale
+
+The [Tailscale Compose example](docker-compose.tailscale.yaml) runs standalone
+Camply behind Tailscale Serve without publishing a host port. Follow the setup
+comments in the file, enable HTTPS for your tailnet, and use your tailnet access
+policy to restrict access. Camply session authentication remains enabled. The
+Tailscale auth key is used to register the container; keep it and the session
+credentials out of source control. The persisted Tailscale state retains the
+node identity and Serve configuration across restarts.
+
+See [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) and
+[Tailscale Docker configuration](https://tailscale.com/docs/features/containers/docker/docker-params).

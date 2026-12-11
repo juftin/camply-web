@@ -13,12 +13,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from camply.db.models import (
+    AccessRequest,
     AdminAuditEvent,
     ScanResult,
     UniqueTarget,
     User,
     UserScan,
 )
+from camply.db.models.access_request import AccessRequestStatus
 from camply.server.app import app
 from camply.server.auth import CurrentUser, resolve_current_user
 from tests.server.conftest import maker
@@ -94,6 +96,8 @@ class TestAdminAuthorization:
         ("PATCH", f"/api/admin/scans/{uuid.uuid4()}", {"is_active": False}),
         ("GET", f"/api/admin/targets/{uuid.uuid4()}", None),
         ("GET", "/api/admin/audit", None),
+        ("GET", "/api/admin/trends", None),
+        ("GET", "/api/admin/operations/tasks", None),
     ]
 
     def test_non_admin_forbidden_on_all_endpoints(
@@ -349,9 +353,11 @@ def test_overview_frontend_contract(
     test_client: TestClient, override_admin: CurrentUser
 ) -> None:
     """Overview includes every displayed count and the actual overdue threshold."""
+    from camply.server.__about__ import __version__
     from camply.server.config import backend_config
 
     data = test_client.get("/api/admin/overview").json()
+    assert data["version"] == __version__
     assert (
         data["suspended_users"] == data["total_users"] - data["scanning_enabled_users"]
     )
@@ -574,3 +580,259 @@ async def test_admin_scans_expose_criteria_and_filter_results_by_weekdays(
     assert detail["preferred_types"] == ["Standard Electric"]
     assert detail["found_count"] == 0
     assert detail["results"] == []
+
+
+@pytest.mark.asyncio
+async def test_admin_overview_pulse_pending_invites_dedup_and_outage_resilience(
+    test_client: TestClient,
+    override_admin: CurrentUser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Overview returns pending invite counts, deduplication ratio, and non-blocking health."""
+    from unittest.mock import AsyncMock
+
+    from camply.server.routers import admin as admin_mod
+
+    async with maker() as session:
+        session.add(
+            AccessRequest(
+                id=uuid.uuid4(),
+                email=f"pending_{uuid.uuid4().hex[:6]}@camply.local",
+                name="Waiting Camper",
+                status=AccessRequestStatus.PENDING,
+            )
+        )
+        await session.commit()
+
+    monkeypatch.setattr(
+        admin_mod,
+        "get_operations_overview",
+        AsyncMock(side_effect=RuntimeError("broker unreachable")),
+    )
+    monkeypatch.setattr(
+        admin_mod,
+        "get_overview_activity_highlights",
+        AsyncMock(return_value=(None, False, 0)),
+    )
+
+    resp = test_client.get("/api/admin/overview")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["pending_access_requests"] >= 1
+    assert body["health"]["operations_stale"] is True
+    assert body["health"]["monitoring_available"] is False
+    assert body["health"]["overall_status"] == "degraded"
+    assert body["activity_highlights"] is None
+    if body["eligible_targets"] > 0:
+        assert body["deduplication_ratio"] == round(
+            body["eligible_scans"] / body["eligible_targets"], 2
+        )
+    else:
+        assert body["deduplication_ratio"] is None
+
+
+@pytest.mark.asyncio
+async def test_admin_scans_search_and_resolved_provider_name(
+    test_client: TestClient,
+    override_admin: CurrentUser,
+) -> None:
+    """Scans list supports case-insensitive search and returns DB provider_name on list, detail, and target."""
+    import datetime
+
+    from camply.db.models import Campground, Provider, RecreationArea, UniqueTarget
+
+    unique_tag = uuid.uuid4().hex[:6]
+    user_id, area_scan_id, _, cg1_target_id = await _seed_admin_area_fixture()
+
+    async with maker() as session:
+        # Ensure provider 1 exists with a distinct readable name & add a second provider
+        prov2_id = 77
+        prov2 = await session.get(Provider, prov2_id)
+        if prov2 is None:
+            prov2 = Provider(
+                id=prov2_id,
+                name="ReserveCalifornia",
+                url="https://reservecalifornia.com",
+                enabled=True,
+            )
+            session.add(prov2)
+            await session.flush()
+
+        rec_area2 = RecreationArea(
+            id=f"ra-{unique_tag}",
+            provider_id=prov2_id,
+            name=f"BigSurCoast-{unique_tag}",
+        )
+        cg2 = Campground(
+            id=f"cg-{unique_tag}",
+            provider_id=prov2_id,
+            recreation_area_id=rec_area2.id,
+            name=f"PfeifferCamp-{unique_tag}",
+        )
+        user_row = await session.get(User, uuid.UUID(user_id))
+        assert user_row is not None
+        owner_email = user_row.email
+
+        target2 = UniqueTarget(
+            id=uuid.uuid4(),
+            provider_id=prov2_id,
+            campground_id=cg2.id,
+            start_date=datetime.date(2027, 8, 1),
+            end_date=datetime.date(2027, 8, 3),
+            hash=f"hash-{unique_tag}",
+        )
+        cg_scan = UserScan(
+            id=uuid.uuid4(),
+            user_id=user_row.id,
+            target_id=target2.id,
+            provider_id=prov2_id,
+            destination_type="campground",
+            campground_id=cg2.id,
+            destination_name=f"DestAlias-{unique_tag}",
+            start_date=datetime.date(2027, 8, 1),
+            end_date=datetime.date(2027, 8, 3),
+            is_active=True,
+        )
+        session.add_all([rec_area2, cg2, target2, cg_scan])
+        await session.commit()
+        cg_scan_id = str(cg_scan.id)
+        target2_id = str(target2.id)
+
+    # Search by campground name (case-insensitive)
+    by_cg = test_client.get(f"/api/admin/scans?search=pfeiffercamp-{unique_tag}").json()
+    assert by_cg["total"] == 1
+    assert by_cg["scans"][0]["id"] == cg_scan_id
+    assert by_cg["scans"][0]["provider_name"] == "ReserveCalifornia"
+
+    # Search by destination_name
+    by_dest = test_client.get(f"/api/admin/scans?search=destalias-{unique_tag}").json()
+    assert by_dest["total"] == 1
+    assert by_dest["scans"][0]["id"] == cg_scan_id
+
+    # Search by scan UUID substring
+    by_id = test_client.get(f"/api/admin/scans?search={cg_scan_id[:12]}").json()
+    assert any(row["id"] == cg_scan_id for row in by_id["scans"])
+
+    # Search by owner email finds both area_scan and cg_scan
+    by_email = test_client.get(f"/api/admin/scans?search={owner_email.upper()}").json()
+    found_ids = {row["id"] for row in by_email["scans"]}
+    assert area_scan_id in found_ids
+    assert cg_scan_id in found_ids
+    for row in by_email["scans"]:
+        assert row["provider_name"]
+
+    # Search by recreation area name matches the recreation_area scan
+    area_detail = test_client.get(f"/api/admin/scans/{area_scan_id}").json()
+    assert area_detail["provider_name"]
+    by_area = test_client.get(
+        f"/api/admin/scans?search={area_detail['recreation_area_name']}"
+    ).json()
+    assert any(row["id"] == area_scan_id for row in by_area["scans"])
+
+    # Detail and Target endpoints expose resolved provider_name
+    cg_detail = test_client.get(f"/api/admin/scans/{cg_scan_id}").json()
+    assert cg_detail["provider_name"] == "ReserveCalifornia"
+
+    target_detail = test_client.get(f"/api/admin/targets/{target2_id}").json()
+    assert target_detail["provider_name"] == "ReserveCalifornia"
+
+    target1_detail = test_client.get(f"/api/admin/targets/{cg1_target_id}").json()
+    assert target1_detail["provider_name"]
+
+
+def test_admin_scans_search_non_admin_forbidden(
+    test_client: TestClient,
+    override_non_admin: CurrentUser,
+) -> None:
+    """Non-admin users receive 403 when searching admin scans."""
+    resp = test_client.get("/api/admin/scans?search=yosemite")
+    assert resp.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_audit_filters_by_action_actor_and_subject_type(
+    test_client: TestClient,
+    override_admin: CurrentUser,
+) -> None:
+    """GET /api/admin/audit filters accurately by action, actor substring, and subject_type."""
+    tag = uuid.uuid4().hex[:6]
+    actor1_id = uuid.uuid4()
+    actor2_id = uuid.uuid4()
+    actor1_email = f"alpha_admin_{tag}@camply.local"
+    actor2_email = f"beta_admin_{tag}@camply.local"
+
+    async with maker() as session:
+        session.add_all(
+            [
+                User(
+                    id=actor1_id,
+                    email=actor1_email,
+                    is_admin=True,
+                    is_invited=True,
+                    scanning_enabled=True,
+                ),
+                User(
+                    id=actor2_id,
+                    email=actor2_email,
+                    is_admin=True,
+                    is_invited=True,
+                    scanning_enabled=True,
+                ),
+            ]
+        )
+        await session.flush()
+        e1 = AdminAuditEvent(
+            id=uuid.uuid4(),
+            actor_id=actor1_id,
+            action="user.scanning_enabled",
+            subject_type="user",
+            subject_id=uuid.uuid4(),
+            prev_value=True,
+            new_value=False,
+        )
+        e2 = AdminAuditEvent(
+            id=uuid.uuid4(),
+            actor_id=actor2_id,
+            action="scan.is_active",
+            subject_type="scan",
+            subject_id=uuid.uuid4(),
+            prev_value=True,
+            new_value=False,
+        )
+        e3 = AdminAuditEvent(
+            id=uuid.uuid4(),
+            actor_id=actor1_id,
+            action="access_request.approve",
+            subject_type="access_request",
+            subject_id=uuid.uuid4(),
+            prev_value=False,
+            new_value=True,
+        )
+        session.add_all([e1, e2, e3])
+        await session.commit()
+        e1_id, e2_id, e3_id = str(e1.id), str(e2.id), str(e3.id)
+
+    by_actor = test_client.get(f"/api/admin/audit?actor=ALPHA_ADMIN_{tag}").json()
+    assert by_actor["total"] == 2
+    assert {e["id"] for e in by_actor["events"]} == {e1_id, e3_id}
+
+    by_action = test_client.get(
+        f"/api/admin/audit?actor=alpha_admin_{tag}&action=access_request.approve"
+    ).json()
+    assert by_action["total"] == 1
+    assert by_action["events"][0]["id"] == e3_id
+
+    by_subject = test_client.get(
+        f"/api/admin/audit?actor=beta_admin_{tag}&subject_type=scan"
+    ).json()
+    assert by_subject["total"] == 1
+    assert by_subject["events"][0]["id"] == e2_id
+
+
+def test_admin_audit_filters_non_admin_forbidden(
+    test_client: TestClient,
+    override_non_admin: CurrentUser,
+) -> None:
+    """Non-admin users receive 403 when querying filtered admin audit log."""
+    resp = test_client.get("/api/admin/audit?action=scan.is_active")
+    assert resp.status_code == 403

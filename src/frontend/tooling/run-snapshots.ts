@@ -30,6 +30,8 @@ import {
 } from "./snapshot-navigation";
 import {
   generateHtmlReport,
+  pruneSnapshotFiles,
+  reconcileSnapshotChanges,
   recordSnapshot,
   type SnapshotResult,
 } from "./snapshot-report";
@@ -109,6 +111,12 @@ async function scrollToTop(page: Page): Promise<void> {
     window.scrollTo({ top: 0, behavior: "instant" });
     return false;
   });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
 }
 
 /**
@@ -164,12 +172,72 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "admin-api-trends-table-desktop-light",
-    route: "/admin/operations?tab=api&api_view=table",
+    route: "/admin/metrics?domain=api",
     viewport: { width: 1280, height: 800 },
     theme: "light",
     description:
-      "API trend table distinguishes missing measurements from measured zero",
+      "API trend per-chart table distinguishes missing measurements from measured zero",
     missingMeasurements: true,
+    action: async (page: Page) => {
+      await page.getByRole("button", { name: "Table" }).first().click();
+    },
+  },
+  {
+    name: "admin-metrics-usage-desktop-light",
+    route: "/admin/metrics?domain=usage",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description:
+      "Metrics & Trends Usage domain with KPI strip and tiered charts (desktop, light)",
+  },
+  {
+    name: "admin-metrics-usage-desktop-dark",
+    route: "/admin/metrics?domain=usage",
+    viewport: { width: 1280, height: 800 },
+    theme: "dark",
+    description: "Metrics & Trends Usage domain in dark mode (desktop, dark)",
+  },
+  {
+    name: "admin-metrics-provider-desktop-light",
+    route: "/admin/metrics?domain=provider",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description:
+      "Metrics & Trends Booking Providers domain with Provider Health table (desktop, light)",
+  },
+  {
+    name: "admin-metrics-focus-modal-desktop-light",
+    route: "/admin/metrics?domain=worker",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description:
+      "Metrics & Trends chart Focus modal with expanded plot and stats table (desktop, light)",
+    action: async (page: Page) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page
+        .getByRole("button", { name: /^Expand / })
+        .first()
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor({ state: "visible" });
+      await dialog
+        .locator(".recharts-line")
+        .first()
+        .waitFor({ state: "visible" });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+    },
+  },
+  {
+    name: "admin-metrics-mobile-light",
+    route: "/admin/metrics",
+    viewport: { width: 390, height: 844 },
+    theme: "light",
+    description: "Metrics & Trends responsive layout (mobile, light)",
   },
   {
     name: "admin-overview-desktop-light",
@@ -361,7 +429,10 @@ const SCENARIOS: Scenario[] = [
         .getByRole("button", { name: "Edit scan", exact: true })
         .first()
         .click();
-      await page.getByRole("dialog", { name: "Edit Scan" }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Edit Scan" })
+        .getByText(/Provider: Recreation\.gov/)
+        .waitFor();
     },
   },
   {
@@ -376,7 +447,10 @@ const SCENARIOS: Scenario[] = [
         .getByRole("button", { name: "Edit scan", exact: true })
         .first()
         .click();
-      await page.getByRole("dialog", { name: "Edit Scan" }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Edit Scan" })
+        .getByText(/Provider: Recreation\.gov/)
+        .waitFor();
     },
   },
   {
@@ -524,14 +598,6 @@ const SCENARIOS: Scenario[] = [
     description: "Design system catalog mobile layout (Mobile, Light)",
   },
   {
-    name: "ethos-desktop-light",
-    route: "/ethos",
-    viewport: { width: 1280, height: 800 },
-    theme: "light",
-    description:
-      "Project Ethos and open-source principles page (Desktop, Light)",
-  },
-  {
     name: "providers-desktop-light",
     route: "/providers",
     viewport: { width: 1280, height: 800 },
@@ -550,30 +616,32 @@ const SCENARIOS: Scenario[] = [
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description:
-      "How Camply Works architecture and lifecycle explanation (Desktop, Light)",
+    description: "How It Works guide and example scan (Desktop, Light)",
   },
   {
     name: "how-it-works-desktop-dark",
     route: "/how-it-works",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
-    description:
-      "How Camply Works architecture and lifecycle explanation (Desktop, Dark)",
+    description: "How It Works guide and example scan (Desktop, Dark)",
   },
   {
-    name: "faq-desktop-light",
-    route: "/faq",
+    name: "example-scan-grid-desktop-light",
+    route: "/how-it-works/example",
     viewport: { width: 1280, height: 800 },
     theme: "light",
-    description: "Frequently Asked Questions catalog (Desktop, Light)",
-  },
-  {
-    name: "faq-desktop-dark",
-    route: "/faq",
-    viewport: { width: 1280, height: 800 },
-    theme: "dark",
-    description: "Frequently Asked Questions catalog (Desktop, Dark)",
+    description: "Many Glacier example scan with an opening selected",
+    action: async (page: Page) => {
+      const results = page.getByRole("region", { name: "Found campsites" });
+      await results.getByRole("button", { name: "Grid" }).click();
+      await results
+        .getByRole("button", { name: /^Site 012, Fri, Aug 13/i })
+        .click();
+      await results
+        .getByRole("region", { name: "Selected stay details" })
+        .waitFor();
+      await scrollToTop(page);
+    },
   },
   {
     name: "profile-desktop-light",
@@ -586,6 +654,20 @@ const SCENARIOS: Scenario[] = [
       await page.getByLabel("Notification provider").waitFor();
     },
   },
+  {
+    name: "ethos-desktop-light",
+    route: "/ethos",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description: "Camply's mission and commitments (Desktop, Light)",
+  },
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `faq-desktop-${theme}`,
+    route: "/faq",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    description: `FAQ with collapsed answers (Desktop, ${theme})`,
+  })),
   {
     name: "profile-desktop-dark",
     route: "/profile",
@@ -1159,6 +1241,7 @@ const desktopScenariosWithMobile = [
   ["auth", "light"],
   ["providers", "light"],
   ["how-it-works", "dark"],
+  ["example-scan-grid", "dark"],
   ["faq", "light"],
   ["ethos", "light"],
   ["home-search-dropdown", "light"],
@@ -1316,10 +1399,11 @@ const AUDIT_ROUTES = [
   ["/", "Find Campsites at Sold-Out Campgrounds"],
   ["/search?q=yosemite", "Upper Pines Campground", "text"],
   ["/providers", "Supported Providers"],
-  ["/how-it-works", "How camply Works"],
+  ["/how-it-works", "How camply works"],
+  ["/how-it-works/example", "Many Glacier Campground"],
   ["/faq", "Frequently Asked Questions"],
-  ["/contact", "Get in Touch"],
   ["/ethos", "Making the Great Outdoors Accessible to All"],
+  ["/contact", "Get in Touch"],
   ["/contribute", "Contribute to camply"],
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"],
@@ -1676,17 +1760,26 @@ for (const viewport of [compactPhone, phone]) {
     reducedMotion: true,
     touch: true,
     action: async (page) => {
-      const input = page.getByPlaceholder("Search campgrounds...");
+      const input = page.getByRole("textbox", { name: "Search by name" });
       const panel = page.locator("[data-search-suggestions]");
       await input.fill("Yosemite".repeat(24));
       const first = panel.getByText("Synthetic Camp 1", { exact: true });
       const last = panel.getByText("Synthetic Camp 8", { exact: true });
       await first.waitFor();
-      // Put the search field near the bottom of the visible viewport.
-      await input.evaluate((element) => {
-        const bottom = element.getBoundingClientRect().bottom;
-        window.scrollBy(0, bottom - (innerHeight - 24));
+      // Simulate the reduced space available with the keyboard open.
+      const viewportSize = page.viewportSize()!;
+      const fieldBottom = await input.evaluate(
+        (element) => element.getBoundingClientRect().bottom,
+      );
+      await page.setViewportSize({
+        width: viewportSize.width,
+        height: Math.min(viewportSize.height, Math.ceil(fieldBottom) + 24),
       });
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector<HTMLElement>("[data-search-suggestions]")
+            ?.style.bottom,
+      );
       await assertViewportBounds(panel);
       const anchorBounds = (await input.boundingBox())!;
       const panelBounds = (await panel.boundingBox())!;
@@ -1734,14 +1827,26 @@ for (const viewport of [compactPhone, phone]) {
           `Autocomplete overflows or animates with reduced motion: ${JSON.stringify(styles)}`,
         );
       }
-      const visible = await last.evaluate((element) => {
-        const panel = element
-          .closest("[data-search-suggestions]")!
-          .getBoundingClientRect();
+      const bounds = await last.evaluate((element) => {
+        const container = element.closest("[data-search-suggestions]")!;
+        const panel = container.getBoundingClientRect();
         const row = element.getBoundingClientRect();
-        return row.top >= panel.top && row.bottom <= panel.bottom;
+        return {
+          panelTop: panel.top,
+          panelBottom: panel.bottom,
+          rowTop: row.top,
+          rowBottom: row.bottom,
+          scrollTop: container.scrollTop,
+        };
       });
-      if (!visible) throw new Error("Keyboard-selected result is clipped");
+      if (
+        bounds.rowTop < bounds.panelTop ||
+        bounds.rowBottom > bounds.panelBottom
+      ) {
+        throw new Error(
+          `Keyboard-selected result is clipped: ${JSON.stringify(bounds)}`,
+        );
+      }
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await panel.waitFor({ state: "hidden" });
       await input.scrollIntoViewIfNeeded();
@@ -1774,6 +1879,7 @@ const MOCK_SCANS = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-07-15",
     end_date: "2026-07-19",
+    status: "active",
     is_active: true,
     min_stay_length: 2,
     preferred_types: ["STANDARD NONELECTRIC", "TENT ONLY"],
@@ -1790,6 +1896,7 @@ const MOCK_SCANS = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-08-01",
     end_date: "2026-08-03",
+    status: "expired",
     is_active: false,
     min_stay_length: 1,
     preferred_types: ["TENT ONLY"],
@@ -1806,6 +1913,7 @@ const MOCK_SCANS = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-09-10",
     end_date: "2026-09-14",
+    status: "active",
     is_active: true,
     min_stay_length: 3,
     preferred_types: ["RV NONELECTRIC"],
@@ -1839,6 +1947,7 @@ const MOCK_AREA_SCANS = [
     row_version: 2,
     start_date: "2026-11-15",
     end_date: "2026-11-19",
+    status: "active",
     is_active: true,
     min_stay_length: 2,
     preferred_types: ["TENT ONLY"],
@@ -1869,6 +1978,7 @@ const MOCK_AREA_SCANS = [
     row_version: 1,
     start_date: "2026-12-01",
     end_date: "2026-12-05",
+    status: "active",
     is_active: true,
     min_stay_length: 1,
     preferred_types: [],
@@ -2220,7 +2330,7 @@ async function setupPageMocks(
     route.fulfill({ status: 204 });
   });
 
-  await page.route("**/api/scans", (route) => {
+  await page.route(/\/api\/scans(?:\?.*)?$/, (route) => {
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -2744,16 +2854,21 @@ async function preparePage(page: Page, scenario: Scenario): Promise<void> {
  * string
  *     Formatted GitHub markdown report.
  */
-function generateMarkdownReport(results: SnapshotResult[]): string {
-  const total = results.length;
-  const unchanged = results.filter((r) => r.status === "UNCHANGED").length;
-  const modified = results.filter((r) => r.status === "MODIFIED").length;
-  const newCount = results.filter((r) => r.status === "NEW").length;
+function generateMarkdownReport(
+  allResults: SnapshotResult[],
+  changedResults: SnapshotResult[],
+): string {
+  const total = allResults.length;
+  const unchanged = allResults.filter((r) => r.status === "UNCHANGED").length;
+  const modified = allResults.filter((r) => r.status === "MODIFIED").length;
+  const newCount = allResults.filter((r) => r.status === "NEW").length;
+  const renamed = allResults.filter((r) => r.status === "RENAMED").length;
+  const deleted = allResults.filter((r) => r.status === "DELETED").length;
   const timestamp = new Date().toISOString();
 
   let md = `# 📸 UI Snapshot & Visual Feedback Report\n\n`;
   md += `**Generated**: \`${timestamp}\`  \n`;
-  md += `**Total Views**: **${total}** | ✅ Unchanged: **${unchanged}** | ⚠️ Modified: **${modified}** | 🆕 New: **${newCount}**\n\n`;
+  md += `**Total Views**: **${total}** | ✅ Unchanged: **${unchanged}** | ⚠️ Modified: **${modified}** | 🆕 New: **${newCount}** | 🔄 Renamed: **${renamed}** | 🗑️ Deleted: **${deleted}**\n\n`;
 
   md += `---\n\n`;
 
@@ -2769,23 +2884,31 @@ function generateMarkdownReport(results: SnapshotResult[]): string {
   md += `   - If the change is intended, run \`task snapshot:update\` to bless the updated baseline.\n\n`;
 
   md += `---\n\n`;
-  md += `## 📊 Snapshot Results Summary\n\n`;
+  md += `## 📊 Changed Snapshots Summary\n\n`;
+  if (changedResults.length === 0) {
+    md += `All **${total}** snapshots match their baselines.\n`;
+    return md;
+  }
   md += `| Snapshot | Viewport | Theme | Status | Diff % | Baseline Image | Current Image | Visual Diff |\n`;
   md += `| :--- | :---: | :---: | :---: | :---: | :--- | :--- | :--- |\n`;
 
-  for (const r of results) {
+  for (const r of changedResults) {
     const statusIcon =
-      r.status === "UNCHANGED"
-        ? "✅ UNCHANGED"
-        : r.status === "MODIFIED"
-          ? "⚠️ MODIFIED"
-          : "🆕 NEW";
+      r.status === "MODIFIED"
+        ? "⚠️ MODIFIED"
+        : r.status === "NEW"
+          ? "🆕 NEW"
+          : r.status === "RENAMED"
+            ? `🔄 RENAMED (from \`${r.previousName}\`)`
+            : "🗑️ DELETED";
 
     const diffPctStr = r.diffPercentage.toFixed(2) + "%";
     const baseLink = r.baselinePath
       ? `[\`${path.basename(r.baselinePath)}\`](file://${r.baselinePath})`
       : "-";
-    const currLink = `[\`${path.basename(r.currentPath)}\`](file://${r.currentPath})`;
+    const currLink = r.currentPath
+      ? `[\`${path.basename(r.currentPath)}\`](file://${r.currentPath})`
+      : "-";
     const diffLink = r.diffPath
       ? `[\`diff\` (🔍 view)](file://${r.diffPath})`
       : "-";
@@ -2795,7 +2918,7 @@ function generateMarkdownReport(results: SnapshotResult[]): string {
 
   if (modified > 0) {
     md += `\n---\n\n## ⚠️ Modified Visual Snapshots\n\n`;
-    for (const r of results.filter((x) => x.status === "MODIFIED")) {
+    for (const r of changedResults.filter((x) => x.status === "MODIFIED")) {
       md += `### \`${r.name}\` (${r.diffPercentage.toFixed(2)}% pixel mismatch)\n\n`;
       md += `> ${r.description}\n\n`;
       md += `| Baseline | Current | Highlighted Diff |\n`;
@@ -2807,11 +2930,13 @@ function generateMarkdownReport(results: SnapshotResult[]): string {
   return md;
 }
 
-/** Save the Markdown index and HTML gallery pointing to local screenshots. */
-function writeReports(results: SnapshotResult[]): void {
+/** Save the Markdown index and HTML gallery for changed screenshots only. */
+function writeReports(allResults: SnapshotResult[]): void {
+  const changedResults = allResults.filter((r) => r.status !== "UNCHANGED");
+  pruneSnapshotFiles(SNAPSHOTS_DIR, changedResults);
   for (const [file, contents] of [
-    [REPORT_MD_PATH, generateMarkdownReport(results)],
-    [REPORT_HTML_PATH, generateHtmlReport(results)],
+    [REPORT_MD_PATH, generateMarkdownReport(allResults, changedResults)],
+    [REPORT_HTML_PATH, generateHtmlReport(changedResults)],
   ]) {
     fs.writeFileSync(
       file,
@@ -2994,7 +3119,17 @@ async function main(): Promise<void> {
 
     await Promise.all(workerPromises);
 
-    const results = captures.filter((result) => result !== undefined);
+    const rawResults = captures.filter((result) => result !== undefined);
+    const detectDeleted =
+      !filterArg &&
+      !args.includes("--overflow-only") &&
+      !args.includes("--overlay-only");
+    const results = reconcileSnapshotChanges(
+      SNAPSHOTS_DIR,
+      BASELINES_DIR,
+      rawResults,
+      { detectDeleted },
+    );
     if (results.length) writeReports(results);
     if (failures.length) {
       throw new Error(
@@ -3005,9 +3140,27 @@ async function main(): Promise<void> {
 
     const modifiedViews = results.filter((r) => r.status === "MODIFIED");
     const newViews = results.filter((result) => result.status === "NEW");
+    const renamedViews = results.filter(
+      (result) => result.status === "RENAMED",
+    );
+    const deletedViews = results.filter(
+      (result) => result.status === "DELETED",
+    );
     if (isCheck && newViews.length) {
       console.error(
         `Missing baselines: ${newViews.map(({ name }) => name).join(", ")}`,
+      );
+      hasRegressions = true;
+    }
+    if (isCheck && renamedViews.length) {
+      console.error(
+        `Renamed baselines: ${renamedViews.map(({ name, previousName }) => `${previousName} -> ${name}`).join(", ")}`,
+      );
+      hasRegressions = true;
+    }
+    if (isCheck && deletedViews.length) {
+      console.error(
+        `Deleted baselines: ${deletedViews.map(({ name }) => name).join(", ")}`,
       );
       hasRegressions = true;
     }

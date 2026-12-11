@@ -203,7 +203,9 @@ async def test_alerts_only_use_remaining_nights(
     """Expired nights cannot make a provider opening qualify for an alert."""
     maker, target_id, _, sites, _, dispatch = scanner_setup
     monkeypatch.setattr(scanner, "worker_config", WorkerConfig(notification_mode=mode))
-    today = datetime.datetime.now(tz=datetime.timezone.utc).date()
+    from camply.db.eligibility import local_today
+
+    today = local_today()
     yesterday = today - datetime.timedelta(days=1)
     current_dates = [
         today + datetime.timedelta(days=offset) for offset in range(remaining_nights)
@@ -350,3 +352,61 @@ async def test_worker_persists_equipment_and_enforces_min_rv_length(
         )
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (datetime.date(2026, 12, 18), datetime.date(2026, 12, 25), "Dec 18\u201325"),
+        (datetime.date(2026, 7, 30), datetime.date(2026, 8, 3), "Jul 30\u2013Aug 3"),
+        (
+            datetime.date(2026, 12, 28),
+            datetime.date(2027, 1, 2),
+            "Dec 28, 2026\u2013Jan 2, 2027",
+        ),
+        (datetime.date(2026, 12, 18), datetime.date(2026, 12, 18), "Dec 18"),
+    ],
+)
+def test_format_date_range(
+    start: datetime.date, end: datetime.date, expected: str
+) -> None:
+    """Format date ranges compactly for notification copy."""
+    from camply.worker.engine.alerts import format_date_range
+
+    assert format_date_range(start, end) == expected
+
+
+def test_summarize_openings_copy() -> None:
+    """Summarize campground openings with concise count and human-readable dates."""
+    from camply.worker.engine.alerts import summarize_openings
+    from camply.worker.notifications.base import NotificationDTO
+
+    scan = UserScan(id=uuid.uuid4())
+    target = UniqueTarget(
+        id=uuid.uuid4(),
+        start_date=datetime.date(2026, 12, 18),
+        end_date=datetime.date(2026, 12, 25),
+    )
+    opening = NotificationDTO(
+        title="Campsite Available: Upper Pines Campground",
+        message="Site 042 is available",
+        booking_url="https://book.example/site",
+        park_name="Upper Pines Campground",
+        campsite_name="042",
+        start_date=datetime.date(2026, 12, 18),
+        end_date=datetime.date(2026, 12, 20),
+        metadata={"campsite_id": "42", "available_dates": ["2026-12-18", "2026-12-19"]},
+    )
+
+    single = summarize_openings([opening], scan, target, app_url="https://camply.rocks")
+    assert single.title == "1 new campsite: Upper Pines Campground"
+    assert single.message == "1 campsite available · Dec 18\u201325"
+
+    multiple = summarize_openings(
+        [opening, opening.model_copy(update={"campsite_name": "058"})],
+        scan,
+        target,
+        app_url="https://camply.rocks",
+    )
+    assert multiple.title == "2 new campsites: Upper Pines Campground"
+    assert multiple.message == "2 campsites available · Dec 18\u201325"

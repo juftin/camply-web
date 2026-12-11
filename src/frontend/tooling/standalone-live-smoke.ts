@@ -17,8 +17,11 @@ try {
   await expect(page).not.toHaveURL(/\/auth/);
   await page.goto(`${origin}/admin/operations`);
   await expect(
+    page.getByRole("link", { name: "Metrics & Trends" }),
+  ).toHaveCount(0);
+  await expect(
     page.getByText(/historical trends are disabled in standalone/i),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByText(/history clears on restart/i)).toBeVisible();
   await expect(page.getByText("Disconnected", { exact: true })).toHaveCount(0);
   await page

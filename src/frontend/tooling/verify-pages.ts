@@ -4,8 +4,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
-import ts from "typescript";
 import { once } from "node:events";
+import { parseJsonc } from "./jsonc.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const output = path.join(root, "tmp/pages-functions");
@@ -55,11 +55,9 @@ async function main(): Promise<void> {
     cpSync(path.join(root, "src/frontend/dist"), path.join(frontend, "dist"), {
       recursive: true,
     });
-    const { config, error } = ts.parseConfigFileTextToJson(
-      "wrangler.jsonc",
+    const config = parseJsonc<{ pages_build_output_dir: string }>(
       readFileSync(path.join(frontend, "wrangler.jsonc"), "utf8"),
     );
-    assert.equal(error, undefined);
     assert.equal(
       path.resolve(frontend, config.pages_build_output_dir),
       path.join(frontend, "dist"),

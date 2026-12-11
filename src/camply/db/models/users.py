@@ -19,9 +19,10 @@ if TYPE_CHECKING:
     from camply.db.models.mobile_device import MobileDevice
     from camply.db.models.user_scans import UserScan
     from camply.db.models.user_session import UserSession
+    from camply.db.models.web_push import WebPushSubscription
 
 
-NotificationProvider = Literal["pushover", "ntfy", "mobile"]
+NotificationProvider = Literal["pushover", "ntfy", "web_push", "mobile"]
 # Supported per-user notification delivery providers.
 
 
@@ -105,6 +106,11 @@ class User(Base):
         passive_deletes=True,
     )
     mobile_devices: Mapped[list["MobileDevice"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    web_push_subscriptions: Mapped[list["WebPushSubscription"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,

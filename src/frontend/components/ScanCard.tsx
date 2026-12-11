@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Accessibility,
+  ArrowRight,
   Clock,
   Calendar,
   Activity,
@@ -39,15 +40,24 @@ import {
 import type { ScanResponse } from "@/lib/structs";
 import { formatAllowedWeekdays } from "@/lib/weekdays";
 
-interface ScanCardProps {
-  scan: ScanResponse;
-  onToggleActive: (scanId: string, isActive: boolean) => void;
-  onDelete: (scanId: string) => void | Promise<void>;
-  toggling?: boolean;
-}
+type ScanCardProps = { scan: ScanResponse } & (
+  | {
+      examplePath?: never;
+      onToggleActive: (scanId: string, isActive: boolean) => void;
+      onDelete: (scanId: string) => void | Promise<void>;
+      toggling?: boolean;
+    }
+  | {
+      examplePath: string;
+      onToggleActive?: never;
+      onDelete?: never;
+      toggling?: never;
+    }
+);
 
 export function ScanCard({
   scan,
+  examplePath,
   onToggleActive,
   onDelete,
   toggling = false,
@@ -57,7 +67,7 @@ export function ScanCard({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleDelete = async () => {
-    if (deleting) return;
+    if (deleting || !onDelete) return;
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -75,14 +85,16 @@ export function ScanCard({
     : "Never";
 
   const daysDiff = daysBetween(scan.start_date, scan.end_date);
-  const isPastEnd = new Date(scan.end_date) < new Date();
+  const isExample = examplePath !== undefined;
+  const isExpired = !isExample && scan.status === "expired";
+  const isActive = scan.status === "active";
 
   return (
     <Card
-      className={`min-w-0 transition-all hover:shadow-md ${!scan.is_active ? "opacity-60" : ""} ${isPastEnd ? "ring-1 ring-yellow-400/30" : ""}`}
+      className={`min-w-0 transition-all hover:shadow-md ${!isActive ? "opacity-60" : ""} ${isExpired ? "ring-1 ring-yellow-400/30" : ""}`}
     >
       <Link
-        to={`/dashboard/scans/${scan.id}`}
+        to={examplePath ?? `/dashboard/scans/${scan.id}`}
         className="block rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <CardHeader className="pb-3">
@@ -112,16 +124,17 @@ export function ScanCard({
               )}
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {isPastEnd && (
-                <Badge variant="warning" className="text-[10px] px-1.5 py-0">
-                  Ended
-                </Badge>
-              )}
               <Badge
-                variant={scan.is_active ? "success" : "secondary"}
+                variant={
+                  isExpired
+                    ? "warning"
+                    : !isExample && isActive
+                      ? "success"
+                      : "secondary"
+                }
                 className="text-[10px] px-1.5 py-0"
               >
-                {scan.is_active ? "Active" : "Paused"}
+                {isExample ? "Example" : toTitleCase(scan.status)}
               </Badge>
             </div>
           </div>
@@ -188,91 +201,108 @@ export function ScanCard({
             )}
           </div>
 
-          {/* Last checked */}
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock className="h-3 w-3 shrink-0" />
-            <span>Last checked: {lastChecked}</span>
-          </div>
+          {isExample ? (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-primary-ink">
+              Open example scan{" "}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </span>
+          ) : (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>Last checked: {lastChecked}</span>
+            </div>
+          )}
         </CardContent>
       </Link>
 
-      <CardFooter className="border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0">
-        <div className="flex items-center gap-2">
-          <Switch
-            id={`active-${scan.id}`}
-            checked={scan.is_active}
-            onCheckedChange={(checked) => onToggleActive(scan.id, checked)}
-            disabled={toggling}
-          />
-          <Label
-            htmlFor={`active-${scan.id}`}
-            className="text-xs text-muted-foreground cursor-pointer"
-          >
-            {scan.is_active ? "Active" : "Paused"}
-          </Label>
-        </div>
-        <div className="flex items-center gap-1">
-          <ScanForm
-            scan={scan}
-            trigger={
-              <Button variant="ghost" size="sm" aria-label="Edit scan">
-                <Pencil className="h-3.5 w-3.5" />
+      {onToggleActive && (
+        <>
+          <CardFooter className="border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0">
+            {!isExpired && (
+              <div className="flex items-center gap-2">
+                <Switch
+                  id={`active-${scan.id}`}
+                  checked={isActive}
+                  onCheckedChange={(checked) =>
+                    onToggleActive(scan.id, checked)
+                  }
+                  disabled={toggling}
+                />
+                <Label
+                  htmlFor={`active-${scan.id}`}
+                  className="text-xs text-muted-foreground cursor-pointer"
+                >
+                  {toTitleCase(scan.status)}
+                </Label>
+              </div>
+            )}
+            <div className="flex items-center gap-1">
+              <ScanForm
+                scan={scan}
+                trigger={
+                  <Button variant="ghost" size="sm" aria-label="Edit scan">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                }
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                aria-label="Delete scan"
+                disabled={deleting}
+                onClick={() => {
+                  setDeleteError(null);
+                  setShowDeleteDialog(true);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
-            }
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:text-destructive hover:bg-destructive/10"
-            aria-label="Delete scan"
-            disabled={deleting}
-            onClick={() => {
-              setDeleteError(null);
-              setShowDeleteDialog(true);
+            </div>
+          </CardFooter>
+
+          <Dialog
+            open={showDeleteDialog}
+            onOpenChange={(open) => {
+              if (!deleting) setShowDeleteDialog(open);
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </CardFooter>
-
-      <Dialog
-        open={showDeleteDialog}
-        onOpenChange={(open) => {
-          if (!deleting) setShowDeleteDialog(open);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Scan</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this scan? This action cannot be
-              undone.
-            </DialogDescription>
-          </DialogHeader>
-          {deleteError && (
-            <p role="alert" className="break-words text-sm text-destructive">
-              {deleteError}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={deleting}
-              onClick={() => setShowDeleteDialog(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={deleting}
-              onClick={handleDelete}
-            >
-              {deleting ? "Deleting..." : "Delete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete Scan</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to delete this scan? This action cannot
+                  be undone.
+                </DialogDescription>
+              </DialogHeader>
+              {deleteError && (
+                <p
+                  role="alert"
+                  className="break-words text-sm text-destructive"
+                >
+                  {deleteError}
+                </p>
+              )}
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => setShowDeleteDialog(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={deleting}
+                  onClick={handleDelete}
+                >
+                  {deleting ? "Deleting..." : "Delete"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
     </Card>
   );
 }

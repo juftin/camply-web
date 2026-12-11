@@ -30,11 +30,11 @@ async function main(): Promise<void> {
         body: `<!doctype html><div id="root"></div><script>
           fetch('/background');
           setTimeout(() => {
-            document.querySelector('#root').innerHTML = '<main aria-busy="true"><section aria-label="Search results"></section></main><div class="camply-map" data-map-idle="false"><canvas></canvas></div><p role="status">Loading map…</p><p role="status">Updating map locations…</p>';
+            document.querySelector('#root').innerHTML = '<main><section aria-label="Explore results" aria-busy="true"><section aria-label="Search results"></section></section></main><div class="camply-map" data-map-idle="false"><canvas></canvas></div><p role="status">Loading map…</p><p role="status">Updating map locations…</p>';
           }, 100);
           setTimeout(() => {
-            document.querySelector('main').setAttribute('aria-busy', 'false');
-            document.querySelector('section').textContent = 'Upper Pines Campground';
+            document.querySelector('[aria-label="Explore results"]').setAttribute('aria-busy', 'false');
+            document.querySelector('[aria-label="Search results"]').textContent = 'Upper Pines Campground';
           }, 200);
           setTimeout(() => {
             document.querySelector('.camply-map').innerHTML += '<button class="camply-map-marker">3 places</button>';
@@ -49,7 +49,12 @@ async function main(): Promise<void> {
     await navigateToSnapshot(page, "http://snapshot.test/search?q=yosemite");
     assert.equal(backgroundRequested, true);
     // Immediate assertions ensure navigation waited for the delayed UI.
-    assert.equal(await page.locator("main").getAttribute("aria-busy"), "false");
+    assert.equal(
+      await page
+        .getByRole("region", { name: "Explore results", exact: true })
+        .getAttribute("aria-busy"),
+      "false",
+    );
     assert.equal(await page.locator(".camply-map-marker").count(), 1);
     assert.equal(
       await page.locator(".camply-map").getAttribute("data-map-idle"),
@@ -72,7 +77,7 @@ async function main(): Promise<void> {
     await page.route("http://snapshot.test/search?q=unavailable", (route) =>
       route.fulfill({
         contentType: "text/html",
-        body: `<!doctype html><main aria-busy="false"><section aria-label="Search results">Upper Pines Campground</section></main><script>
+        body: `<!doctype html><main><section aria-label="Explore results" aria-busy="false"><section aria-label="Search results">Upper Pines Campground</section></section></main><script>
           setTimeout(() => {
             document.body.innerHTML += '<div role="alert">Map summary could not load. <button>Retry map summary</button></div>';
           }, 100);

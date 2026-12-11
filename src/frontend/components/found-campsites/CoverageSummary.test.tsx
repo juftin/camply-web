@@ -22,6 +22,7 @@ const areaScan: ScanDetailResponse = {
   coverage_status: "partial",
   start_date: "2027-07-01",
   end_date: "2027-07-10",
+  status: "active",
   is_active: true,
   min_stay_length: 2,
   preferred_types: [],
@@ -96,5 +97,49 @@ describe("CoverageSummary", () => {
     expect(
       within(section).queryByText(/2027-01-01T10:00:00Z/),
     ).not.toBeInTheDocument();
+  });
+
+  it("reports that checking has ended for expired scans and renders unfinished campgrounds as unchecked", async () => {
+    const user = userEvent.setup();
+    render(
+      <CoverageSummary
+        scan={{
+          ...areaScan,
+          status: "expired",
+          coverage_status: "expired",
+          pending_campground_count: 1,
+          failed_campground_count: 0,
+          campgrounds: [
+            {
+              provider_id: 1,
+              campground_id: "cg-a",
+              campground_name: "North Pine",
+              eligible: true,
+              outcome: "success",
+              last_checked_at: "2027-01-01T11:55:00Z",
+            },
+            {
+              provider_id: 1,
+              campground_id: "cg-b",
+              campground_name: "Never Reached",
+              eligible: true,
+              outcome: "unchecked",
+              last_checked_at: null,
+            },
+          ],
+        }}
+      />,
+    );
+
+    const section = screen.getByRole("region", { name: "Campground coverage" });
+    expect(within(section).getByText("Checking ended")).toBeInTheDocument();
+    expect(within(section).queryByText(/pending/i)).not.toBeInTheDocument();
+    expect(
+      within(section).queryByText(/Results may be incomplete/i),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(section).getByText(/Campground status details/i));
+    expect(within(section).getByText("Never Reached")).toBeInTheDocument();
+    expect(within(section).getByText("Unchecked")).toBeInTheDocument();
   });
 });

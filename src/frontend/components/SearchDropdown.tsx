@@ -19,7 +19,7 @@ interface SearchDropdownProps {
   onViewAll?: () => void;
   isFetching?: boolean;
   selectedIndex?: number;
-  anchorRef?: RefObject<HTMLDivElement>;
+  anchorRef?: RefObject<HTMLDivElement | null>;
 }
 
 export function SearchDropdown({
@@ -101,9 +101,10 @@ export function SearchDropdown({
     if (!visible || !panel || !selected) return;
     const bounds = panel.getBoundingClientRect();
     const item = selected.getBoundingClientRect();
+    const itemTop = item.top - bounds.top - panel.clientTop;
     const delta =
-      item.top < bounds.top
-        ? item.top - bounds.top - panel.clientTop
+      itemTop < 0 || item.height > panel.clientHeight
+        ? itemTop
         : Math.max(
             0,
             item.bottom - bounds.top - panel.clientTop - panel.clientHeight,
@@ -173,7 +174,9 @@ export function SearchDropdown({
               {results.map((result, index) => (
                 <div
                   key={result.id}
-                  ref={(el) => (itemRefs.current[index] = el)}
+                  ref={(el) => {
+                    itemRefs.current[index] = el;
+                  }}
                   className={`min-h-11 px-4 py-3 cursor-pointer transition-colors border-b last:border-b-0 ${
                     index === selectedIndex
                       ? "bg-primary/15 ring-1 ring-primary/20"
@@ -208,7 +211,7 @@ export function SearchDropdown({
                         )}
                     </div>
                     <div className="shrink-0">
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink">
                         {result.entity_type === "RecreationArea"
                           ? "Area"
                           : "Camp"}
@@ -219,7 +222,7 @@ export function SearchDropdown({
               ))}
               {results.length > 0 && onViewAll && (
                 <div
-                  className="min-h-11 content-center px-4 py-2 sm:min-h-0 bg-muted/40 hover:bg-muted cursor-pointer break-words text-center text-xs font-medium text-primary border-t transition-colors"
+                  className="min-h-11 content-center px-4 py-2 sm:min-h-0 bg-muted/40 hover:bg-muted cursor-pointer break-words text-center text-xs font-medium text-primary-ink border-t transition-colors"
                   onClick={onViewAll}
                 >
                   View all results for "{query}" →

@@ -1,6 +1,6 @@
 # API Contract and Security
 
-`camply.server.app:app` serves a FastAPI JSON API (`ORJSONResponse` + Pydantic v2 schemas) that drives OpenAPI TypeScript codegen for the React frontend (`task api:generate`).
+`camply.server.app:app` serves a FastAPI JSON API (`JSONResponse` + Pydantic v2 schemas) that drives OpenAPI TypeScript codegen for the React frontend (`task api:generate`).
 
 ## Authentication modes
 
@@ -21,6 +21,10 @@ Send the token in `Authorization: Bearer …`. The token has a native-only audie
 ## Invite-only access
 
 When `CAMPLY_INVITE_ONLY=true`, `/api/scans` routes require `is_invited=true`. Uninvited users can submit `POST /api/request-access` (which alerts eligible admins via Pushover or ntfy) and admins approve or reject requests via `/api/admin/access-requests`.
+
+## Scan lifecycle
+
+Scan responses include `status` (`active`, `paused`, or `expired`), where checkout dates are exclusive and expire at local midnight in the campground's IANA timezone (falling back to Anywhere-on-Earth UTC-12 when coordinates are unavailable, or the westernmost timezone for multi-timezone recreation areas) so workers skip expired targets during discovery and before queued checks. `is_active` remains the saved monitoring preference and applies again if the user edits the scan to a future checkout. Expired recreation-area scans report `coverage_status: "expired"` and show unfinished campground checks as `unchecked`.
 
 ## Core endpoint groups
 

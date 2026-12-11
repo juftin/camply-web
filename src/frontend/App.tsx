@@ -21,13 +21,16 @@ import { Contribute } from "@/pages/Contribute";
 import { FAQ } from "@/pages/FAQ";
 import { Ethos } from "@/pages/Ethos";
 import { HowItWorks } from "@/pages/HowItWorks";
+import { ExampleScan } from "@/pages/ExampleScan";
 import { Campground } from "@/pages/Campground";
 import { RecreationArea } from "@/pages/RecreationArea";
 import { ScanDetail } from "@/pages/ScanDetail";
 import { DevPreview } from "@/pages/DevPreview";
 import { InviteOnly } from "@/pages/InviteOnly";
 import { AdminRoute } from "@/components/AdminRoute";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminOverview } from "@/pages/admin/AdminOverview";
+import { AdminMetrics } from "@/pages/admin/AdminMetrics";
 import { AdminUsers } from "@/pages/admin/AdminUsers";
 import { AdminUserDetail } from "@/pages/admin/AdminUserDetail";
 import { AdminInvites } from "@/pages/admin/AdminInvites";
@@ -40,6 +43,7 @@ import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
+import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import { mobileAuthCallback } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
 import { MobilePushManager } from "@/components/MobilePushManager";
@@ -68,6 +72,27 @@ function AppRoutes() {
       <Routes>
         <Route path="/auth" element={<Auth />} />
 
+        {/* Dedicated Admin Workspace */}
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminShell />
+            </AdminRoute>
+          }
+        >
+          <Route index element={<AdminOverview />} />
+          <Route path="metrics" element={<AdminMetrics />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="users/:userId" element={<AdminUserDetail />} />
+          <Route path="invitations" element={<AdminInvites />} />
+          <Route path="scans" element={<AdminScans />} />
+          <Route path="scans/:scanId" element={<AdminScanDetail />} />
+          <Route path="targets/:targetId" element={<AdminTargetDetail />} />
+          <Route path="operations" element={<AdminOperations />} />
+          <Route path="audit" element={<AdminAudit />} />
+        </Route>
+
         <Route
           path="/*"
           element={
@@ -76,17 +101,9 @@ function AppRoutes() {
                 <Route path="/" element={<Home />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/providers" element={<Providers />} />
-                <Route
-                  path="/ethos"
-                  element={
-                    communityPagesEnabled ? (
-                      <Ethos />
-                    ) : (
-                      <Navigate to="/" replace />
-                    )
-                  }
-                />
+                <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
+                <Route path={EXAMPLE_SCAN_PATH} element={<ExampleScan />} />
                 <Route
                   path="/contribute"
                   element={
@@ -135,80 +152,6 @@ function AppRoutes() {
                 />
                 <Route path="/dev/preview" element={<DevPreview />} />
                 <Route path="/invite-only" element={<InviteOnly />} />
-
-                {/* Admin routes */}
-                <Route
-                  path="/admin"
-                  element={
-                    <AdminRoute>
-                      <AdminOverview />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/users"
-                  element={
-                    <AdminRoute>
-                      <AdminUsers />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/users/:userId"
-                  element={
-                    <AdminRoute>
-                      <AdminUserDetail />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/invitations"
-                  element={
-                    <AdminRoute>
-                      <AdminInvites />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/scans"
-                  element={
-                    <AdminRoute>
-                      <AdminScans />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/scans/:scanId"
-                  element={
-                    <AdminRoute>
-                      <AdminScanDetail />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/targets/:targetId"
-                  element={
-                    <AdminRoute>
-                      <AdminTargetDetail />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/operations"
-                  element={
-                    <AdminRoute>
-                      <AdminOperations />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/admin/audit"
-                  element={
-                    <AdminRoute>
-                      <AdminAudit />
-                    </AdminRoute>
-                  }
-                />
               </Routes>
             </Layout>
           }

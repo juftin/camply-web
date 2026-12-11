@@ -1,13 +1,5 @@
 import { useParams, Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  Loader2,
-  Calendar,
-  Clock,
-  Radio,
-  ExternalLink,
-  Target as TargetIcon,
-} from "lucide-react";
+import { Loader2, Calendar, Clock, Radio, ExternalLink } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -17,7 +9,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
 import { parseDateTime } from "@/lib/utils";
@@ -41,8 +33,14 @@ export function AdminTargetDetail() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <AdminNav />
+      <div>
+        <AdminPageHeader
+          title="Loading shared target…"
+          breadcrumbs={[
+            { label: "Scans", to: "/admin/scans" },
+            { label: "Shared Target" },
+          ]}
+        />
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
@@ -52,8 +50,14 @@ export function AdminTargetDetail() {
 
   if (error || !target) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <AdminNav />
+      <div>
+        <AdminPageHeader
+          title="Target not found"
+          breadcrumbs={[
+            { label: "Scans", to: "/admin/scans" },
+            { label: "Not found" },
+          ]}
+        />
         <div className="rounded-md bg-destructive/10 p-6 text-center">
           <p className="text-destructive font-medium">
             Target not found or error loading target
@@ -84,28 +88,18 @@ export function AdminTargetDetail() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="mb-4">
-        <Button asChild variant="ghost" size="sm" className="gap-1 mb-2">
-          <Link to="/admin/scans">
-            <ArrowLeft className="h-4 w-4" /> Back to Scans
-          </Link>
-        </Button>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="flex min-w-0 items-center gap-2 break-all text-2xl font-bold sm:text-3xl [&>svg]:shrink-0">
-              <TargetIcon className="h-7 w-7 text-primary" />{" "}
-              {target.campground_name}
-            </h1>
-            <p className="text-xs font-mono text-muted-foreground mt-1">
-              Target UUID: {target.id}
-            </p>
-          </div>
-          <div>{getStatusBadge(target.status)}</div>
-        </div>
-      </div>
-
-      <AdminNav />
+    <div>
+      <AdminPageHeader
+        title={target.campground_name}
+        description={
+          <span className="font-mono text-xs">Target UUID: {target.id}</span>
+        }
+        breadcrumbs={[
+          { label: "Scans", to: "/admin/scans" },
+          { label: `Shared Target (${target.campground_name})` },
+        ]}
+        badge={getStatusBadge(target.status)}
+      />
 
       {/* Target Properties */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -125,10 +119,8 @@ export function AdminTargetDetail() {
                 <span className="text-xs text-muted-foreground block">
                   Provider
                 </span>
-                <span>
-                  {target.provider_id === 1
-                    ? "Recreation.gov"
-                    : `Provider ${target.provider_id}`}
+                <span className="font-medium">
+                  {target.provider_name || `Provider #${target.provider_id}`}
                 </span>
               </div>
               <div>
@@ -227,7 +219,7 @@ export function AdminTargetDetail() {
                   Active scans whose owners have scanning access
                 </p>
               </div>
-              <span className="text-2xl font-bold text-primary">
+              <span className="text-2xl font-bold text-primary-ink">
                 {target.eligible_subscribers}
               </span>
             </div>

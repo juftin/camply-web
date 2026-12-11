@@ -138,7 +138,7 @@ tasks:
         -v camply-playwright-node-modules:/work/node_modules
         -w /work
         -e GITHUB_REPOSITORY=""
-        mcr.microsoft.com/playwright:v1.65.1-noble
+        mcr.microsoft.com/playwright:v1.65.2-noble
         bash -lc 'corepack enable pnpm 2>/dev/null || npm install -g pnpm@12; pnpm install --frozen-lockfile && pnpm run snapshot -- {{.CLI_ARGS}}'
 
   snapshot:
@@ -187,3 +187,9 @@ tasks:
     deps: [build:standalone]
     cmds:
       - pnpm exec wrangler --cwd src/frontend pages dev
+
+  pages:deploy:
+    summary: Publish the built frontend and Functions to Cloudflare Pages
+    dir: src/frontend
+    cmds:
+      - pnpm exec wrangler pages deploy {{.CLI_ARGS}}

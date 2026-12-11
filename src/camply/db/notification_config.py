@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 APNS_PRODUCTION_URL = "https://api.push.apple.com"
@@ -21,6 +22,15 @@ FCM_DEFAULT_API_URL = "https://fcm.googleapis.com"
 
 FCM_DEFAULT_TOKEN_URL = "https://oauth2.googleapis.com/token"
 # Default Google OAuth2 token exchange endpoint for FCM service accounts.
+
+# Supported per-user notification channels.
+NotificationProviderName = Literal["pushover", "ntfy", "web_push", "mobile"]
+
+# Fallback contact email used to build a default RFC 8292 VAPID subject.
+DEFAULT_VAPID_EMAIL = "admin@camply.local"
+
+# Maximum allowed length for a Web Push endpoint URL.
+_MAX_WEB_PUSH_ENDPOINT_LENGTH = 2048
 
 
 def validate_ntfy_url(value: str) -> str:
@@ -41,6 +51,65 @@ def validate_ntfy_url(value: str) -> str:
         )
     _ = parsed.port
     return value
+
+
+def validate_web_push_endpoint(value: str) -> str:
+    """Validate an HTTPS push-service endpoint URL without credentials."""
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > _MAX_WEB_PUSH_ENDPOINT_LENGTH:
+        raise ValueError(
+            f"Web Push endpoint must be between 1 and {_MAX_WEB_PUSH_ENDPOINT_LENGTH} characters"
+        )
+    if any(char.isspace() or not char.isprintable() for char in cleaned):
+        raise ValueError("Web Push endpoint must not contain whitespace")
+    parsed = urlsplit(cleaned)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        raise ValueError(
+            "Web Push endpoint must be a valid HTTPS URL without credentials"
+        )
+    _ = parsed.port
+    return cleaned
+
+
+def validate_vapid_subject(value: str) -> str:
+    """Validate an RFC 8292 VAPID ``sub`` claim (``mailto:`` or ``https:`` URI)."""
+    cleaned = value.strip()
+    if not cleaned or any(char.isspace() or not char.isprintable() for char in cleaned):
+        raise ValueError("VAPID subject must be a mailto: or https:// URI")
+    if cleaned.startswith("mailto:"):
+        address = cleaned[len("mailto:") :]
+        if address.count("@") != 1:
+            raise ValueError("VAPID mailto: subject must contain a valid email address")
+        local, domain = address.split("@", 1)
+        if not local or not domain or "." not in domain or not all(domain.split(".")):
+            raise ValueError("VAPID mailto: subject must contain a valid email address")
+        return cleaned
+    parsed = urlsplit(cleaned)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        raise ValueError("VAPID subject must be a mailto: or https:// URI")
+    _ = parsed.port
+    return cleaned
+
+
+def default_vapid_subject() -> str:
+    """Derive a valid RFC 8292 ``mailto:`` subject from environment or default."""
+    candidate = os.environ.get("CAMPLY_ADMIN_EMAIL", "").strip()
+    if candidate:
+        try:
+            return validate_vapid_subject(f"mailto:{candidate}")
+        except ValueError:
+            pass
+    return f"mailto:{DEFAULT_VAPID_EMAIL}"
 
 
 class NtfyConfig(BaseSettings):
@@ -71,6 +140,51 @@ class NtfyConfig(BaseSettings):
     def subscription_server(self, custom_server: str | None) -> str:
         """Expose only a public subscription server to users."""
         return custom_server or self.subscription_url
+
+
+class WebPushConfig(BaseSettings):
+    """Optional explicit VAPID overrides; unset values fall back to DB auto-generation."""
+
+    model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
+        env_prefix="CAMPLY_VAPID_",
+        case_sensitive=False,
+    )
+
+    public_key: str | None = None
+    """Optional base64url-encoded 65-byte uncompressed P-256 public key."""
+    private_key: str | None = Field(default=None, repr=False)
+    """Optional base64url 32-byte private scalar or PEM-encoded P-256 private key."""
+    subject: str | None = None
+    """Optional RFC 8292 subject URI (``mailto:`` or ``https:``)."""
+
+    @field_validator("public_key", "private_key", "subject", mode="before")
+    @classmethod
+    def empty_to_none(cls, value: str | None) -> str | None:
+        """Treat blank environment variables as unset."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
+    @field_validator("subject")
+    @classmethod
+    def validate_subject(cls, value: str | None) -> str | None:
+        """Validate an explicit VAPID subject URI when provided."""
+        return validate_vapid_subject(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_key_pair_presence(self) -> WebPushConfig:
+        """Require either both explicit VAPID keys or neither."""
+        if bool(self.public_key) != bool(self.private_key):
+            raise ValueError(
+                "Set both CAMPLY_VAPID_PUBLIC_KEY and CAMPLY_VAPID_PRIVATE_KEY, "
+                "or leave both unset for automatic generation."
+            )
+        return self
+
+    def resolved_subject(self) -> str:
+        """Return configured subject or derive a valid default ``mailto:`` subject."""
+        return self.subject or default_vapid_subject()
 
 
 class ApnsConfig(BaseSettings):
@@ -311,4 +425,5 @@ class MobilePushConfig:
 
 
 ntfy_config = NtfyConfig()
+web_push_config = WebPushConfig()
 mobile_push_config = MobilePushConfig()

@@ -224,9 +224,9 @@ export function AvailabilityCalendar({
                     : "border-transparent bg-background/60 text-muted-foreground hover:bg-muted/70"),
                 (isInRange || isPreviewEnd) &&
                   !isEndpoint &&
-                  "border-primary/30 bg-primary/15 text-primary font-medium",
+                  "border-primary/30 bg-primary/15 text-primary-ink font-medium",
                 isEndpoint &&
-                  "border-primary bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90",
+                  "border-primary bg-brand text-brand-foreground font-semibold shadow-sm hover:bg-brand/90",
               )}
             >
               <span className="leading-tight">{cell.dayNumber}</span>
@@ -236,7 +236,7 @@ export function AvailabilityCalendar({
                   className={cn(
                     "mt-0.5 text-[10px] font-semibold leading-none",
                     isEndpoint
-                      ? "text-primary-foreground/90"
+                      ? "text-brand-foreground/90"
                       : "text-emerald-700 dark:text-emerald-300",
                   )}
                 >

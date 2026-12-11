@@ -4,10 +4,13 @@ The web client lives in `src/frontend/` and uses React 18, TypeScript, Vite 8, T
 
 ## Key application journeys
 
-- **Explore (`/search`):** Stacks an interactive MapLibre map above a paginated list with amenity, ADA, and minimum RV-length filters. Panning or zooming debounces viewport bounds (`west`, `south`, `east`, `north`, `zoom`) to filter results in sync; an optional `Show map` / `Hide map` toggle preserves camera extent during the session. Initial unfiltered visits center roughly via `ipapi.co` (coordinates cached in memory, 2.5s timeout) without prompting for browser location.
+- **Homepage (`/`):** Centers campground search above shortcuts for national parks, state parks, and all campgrounds. The sections below explain scan preferences, booking, and open-source access, then link to campground search. The hero uses [Christopher Michel’s 5,948 × 3,965 Swiftcurrent Lake, Glacier National Park photograph](https://commons.wikimedia.org/wiki/File:Swiftcurrent_Lake_Glacier_National_Park.jpg) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), resized and converted to responsive WebP files up to 3,840 pixels wide (those derived WebP files remain licensed under CC BY-SA 4.0).
+- **How It Works (`/how-it-works`):** Explains how to find a destination, save a scan, set up alerts, and book through the provider. The public Many Glacier example reuses the My Scans card and scan detail, including the availability calendar, site cards, and grid. The sample results open a dialog that explains the booking handoff and links to the real campground listing. The example has no scan management actions.
+- **FAQ (`/faq`) and Ethos (`/ethos`):** The footer links to FAQ, where readers can expand individual answers or all answers at once. The desktop and mobile menus link to Ethos, which explains the reservation problem and the project’s commitments.
+- **Explore (`/search`):** Pairs an interactive MapLibre map with paginated results on wide screens and stacks the map above the list on narrower screens. Filters cover amenities, ADA accessibility, and minimum RV length. Panning or zooming debounces viewport bounds (`west`, `south`, `east`, `north`, `zoom`) to filter results. The `Show map` / `Hide map` toggle preserves the camera. Initial unfiltered visits center roughly via `ipapi.co` (coordinates cached in memory, 2.5s timeout) without prompting for browser location.
 - **Destination details:** Campground and recreation-area pages display cached photos in an Embla carousel, an overview map, and "Know before you go" practical details without triggering live upstream enrichment requests.
 - **Dashboard & scan management (`/dashboard`, `/dashboard/scans/:scanId`):** Groups scans by destination, supports creation/editing (`ScanForm`) with campground or recreation-area coverage (`all` vs. `selected`), site preferences (type, electric, ADA accessibility, minimum RV length `1–200` ft), `Weekends` / individual-night selectors, and presents matching openings in `FoundCampsites` via an interactive availability calendar paired with deduplicated campsite cards (10 sites per page, vehicle-length and equipment badges, inline stay-chip expansion) plus a Sites × Dates availability grid view with inline stay inspection and a consolidated scan detail header with structured recreation-area coverage (`CoverageSummary`).
-- **Admin (`/admin/*`):** Provides KPI overview, user/scan management, access-request review, worker operations, audit log inspection, and Recharts metric trends (`AdminTrendsPanel`).
+- **Admin (`/admin/*`):** Runs inside a dedicated full-width `<AdminShell>` with a collapsible grouped sidebar (Monitor / Manage / Governance) and live attention badges on desktop and a focus-trapped mobile drawer. Separates live **System Pulse** (`/admin`) and focused **Live Operations** (`/admin/operations`, redirecting legacy `?tab=` links) from the dedicated **Metrics & Trends** workspace (`/admin/metrics`) featuring headline `<AdminKpiStrip>` cards, tiered `<AdminChartCard>` plots with theme-aware tooltips, external high-cardinality legends, synchronized cross-chart hover, per-chart Focus modal and accessible Table toggle, collapsible `<AdminSecondaryDiagnostics>` with anomaly badges, and a multi-provider `<AdminProviderHealthTable>`. Standardizes Users, Invitations, Scans, and Audit Log filtering via `<AdminFilterBar>` with DB-resolved provider names everywhere.
 
 ## Key source layout
 
@@ -18,11 +21,11 @@ The web client lives in `src/frontend/` and uses React 18, TypeScript, Vite 8, T
 | `src/frontend/hooks/`                  | `useAuth`, `useScans`, `useSearch`, `useProviders`, and admin query hooks                       |
 | `src/frontend/components/ScanForm.tsx` | Scan creation/editing dialog with Zod validation and weekday/coverage/equipment pickers         |
 | `src/frontend/components/Map*.tsx`     | MapLibre GL JS integration and viewport-driven explore markers                                  |
-| `src/frontend/public/branding/`        | Light/dark outlined SVG brand marks (`CamplyLogo`)                                              |
+| `src/frontend/public/branding/`        | Light and dark SVGs of the Camply tent and evergreens (`CamplyLogo`)                            |
 
 ## Theme
 
-Campfire Tent is the default application theme. `src/frontend/index.css` defines the light and dark color tokens, the `0.5rem` radius, and the Explore map pins. Camply serves the bundled Bitter and Source Sans 3 WOFF2 fonts from its own origin and uses system fonts as fallbacks. The font licenses ship with the frontend assets in `public/fonts/`.
+Campfire Tent is the default theme for the app and docs. Both import the light and dark color tokens from `src/frontend/theme.css` and the bundled Bitter and Source Sans 3 fonts. The app defines Explore map pin styles in `src/frontend/index.css`. The font licenses ship with the frontend assets in `public/fonts/`.
 
 ## Build and docs bundling
 
@@ -36,4 +39,4 @@ The sticky header switches from a Radix `Sheet` navigation drawer below 768 px t
 
 Multi-field dialogs bound their height to the dynamic viewport. `DialogBody` scrolls between the header and actions. Date and campground pickers expand in the form flow on phones so their controls remain reachable inside that scroll area. The date picker limits its width to the available space, and form inputs and native selectors use at least 16 px type on phones to avoid Safari focus zoom.
 
-Admin Users, Invitations, and Scans render stacked cards below 768 px and tables at wider widths. Operational, trend, audit, and detail tables scroll inside their own containers. The Playwright snapshot runner checks document width for mobile capture states and sweeps all 26 production routes at 375, 390, and 768 px.
+Admin Users, Invitations, Scans, and Audit Log render stacked cards with 44 px touch targets below 768 px and full-width tables at wider widths. Operational, trend, and detail tables scroll inside their own containers. The Playwright snapshot runner checks document width for mobile capture states and sweeps production routes at 375, 390, and 768 px.

@@ -22,7 +22,7 @@ def test_mobile_device_migration_round_trips(tmp_path: Path) -> None:
             HOST=f"/{database_file}",
         )
     )
-    command.upgrade(config, revision="a1c3e5f7b9d2")
+    command.upgrade(config, revision="c7e4f9a2d813")
     command.upgrade(config, revision="c7e4a9b2f108")
 
     engine = sa.create_engine(f"sqlite:///{database_file}")
@@ -71,7 +71,7 @@ def test_mobile_device_migration_round_trips(tmp_path: Path) -> None:
     finally:
         engine.dispose()
 
-    command.downgrade(config, revision="a1c3e5f7b9d2")
+    command.downgrade(config, revision="c7e4f9a2d813")
     with sqlite3.connect(database_file) as connection:
         tables = {
             row[0]
@@ -82,7 +82,7 @@ def test_mobile_device_migration_round_trips(tmp_path: Path) -> None:
         assert "mobile_devices" not in tables
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("a1c3e5f7b9d2",)]
+        ).fetchall() == [("c7e4f9a2d813",)]
 
     command.upgrade(config, revision="head")
     with sqlite3.connect(database_file) as connection:
@@ -150,7 +150,7 @@ def test_mobile_device_migration_compiles_for_postgresql() -> None:
     config = get_alembic_config(DatabaseConfig(DRIVERNAME=DatabaseDrivers.POSTGRES))
     output = io.StringIO()
     config.output_buffer = output
-    command.upgrade(config, revision="a1c3e5f7b9d2:c7e4a9b2f108", sql=True)
+    command.upgrade(config, revision="c7e4f9a2d813:c7e4a9b2f108", sql=True)
     sql = output.getvalue()
     assert "CREATE TABLE mobile_devices" in sql
     assert "TIMESTAMP WITH TIME ZONE" in sql
@@ -161,7 +161,7 @@ def test_mobile_device_migration_compiles_for_postgresql() -> None:
 
     output.truncate(0)
     output.seek(0)
-    command.downgrade(config, revision="c7e4a9b2f108:a1c3e5f7b9d2", sql=True)
+    command.downgrade(config, revision="c7e4a9b2f108:c7e4f9a2d813", sql=True)
     downgrade_sql = output.getvalue()
     assert "DROP INDEX ix_mobile_devices_push_token" in downgrade_sql
     assert "DROP INDEX ix_mobile_devices_user_id" in downgrade_sql

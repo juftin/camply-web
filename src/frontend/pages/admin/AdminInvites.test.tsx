@@ -104,7 +104,7 @@ describe("AdminInvites", () => {
     const userLink = screen.getByRole("link", { name: /View User/i });
     expect(userLink).toHaveAttribute("href", "/admin/users/user-2");
     expect(
-      screen.getByRole("link", { name: "Invitations" }),
+      screen.getByRole("heading", { name: "Invitation Requests" }),
     ).toBeInTheDocument();
   });
 

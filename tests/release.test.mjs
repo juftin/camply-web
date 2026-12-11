@@ -15,6 +15,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
+import { renderCiStatusComment } from "../.github/actions/ci-status-comment/render.mjs";
+import {
+  formatPagesPreviewComment,
+  parseWranglerDeploymentUrl,
+  upsertPagesPreviewComment,
+} from "../.github/actions/cloudflare-pages/preview.mjs";
+import { waitForPagesArtifact } from "../.github/actions/github-pages/wait-artifact.mjs";
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 function fixture(t, { sources = false } = {}) {
@@ -70,7 +78,7 @@ function task(directory, args, env = {}) {
       DOCKER_CONTEXT: "",
       BUILDX_BUILDER: "",
       UV_OFFLINE: "0",
-      UV_PYTHON: "3.14",
+      UV_PYTHON: "3.15",
       ...env,
     },
   });
@@ -108,7 +116,7 @@ test("release preparation stamps both applications and keeps the lock usable", (
     env: {
       ...process.env,
       UV_CACHE_DIR: join(directory, "uv-cache"),
-      UV_PYTHON: "3.14",
+      UV_PYTHON: "3.15",
     },
   });
   assert.equal(check.status, 0, check.stderr);
@@ -210,7 +218,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     {
       cwd: rebuild,
       encoding: "utf8",
-      env: { ...process.env, UV_PYTHON: "3.14" },
+      env: { ...process.env, UV_PYTHON: "3.15" },
     },
   );
   assert.equal(rebuilt.status, 0, rebuilt.stderr);
@@ -242,20 +250,25 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
 test("runtime defaults and compatibility checks preserve the Python support policy", () => {
   assert.equal(
     readFileSync(join(root, ".python-version"), "utf8").trim(),
-    "3.14",
+    "3.15",
   );
   assert.match(
     readFileSync(join(root, "Dockerfile"), "utf8"),
-    /ARG PYTHON_VERSION=3\.14/,
+    /ARG PYTHON_VERSION=3\.15/,
+  );
+  const setupBackend = readFileSync(
+    join(root, ".github/actions/setup-backend/action.yaml"),
+    "utf8",
   );
   assert.match(
-    readFileSync(
-      join(root, ".github/actions/setup-backend/action.yaml"),
-      "utf8",
-    ),
-    /default: "3\.14"/,
+    setupBackend,
+    /python-version: \$\{\{ inputs\.python-version \}\}/,
   );
-  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.doesNotMatch(setupBackend, /python-version-file:/);
+  const ci = readFileSync(
+    join(root, ".github/workflows/ci-checks.yaml"),
+    "utf8",
+  );
   assert.match(ci, /python: "3\.11"/);
   assert.match(ci, /task: backend:test/);
 });
@@ -424,18 +437,19 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   }
 });
 
-test("publish workflow publishes the camply-web Python package on release", () => {
+test("publish workflow does not publish camply-web to PyPI", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
     "utf8",
   );
-  assert.match(workflow, /pypi:\n\s+name: publish - camply-web python package/);
-  assert.match(
-    workflow,
-    /environment:\s*\n\s+name: pypi\s*\n\s+url: https:\/\/pypi\.org\/p\/camply-web/,
-  );
-  assert.match(workflow, /id-token: write/);
-  assert.match(workflow, /task publish:python/);
+  assert.doesNotMatch(workflow, /^\s*pypi:/m);
+  assert.doesNotMatch(workflow, /pypi\.org/);
+  assert.doesNotMatch(workflow, /publish:python/);
+  for (const file of ["Taskfile.yaml", "tasks/release.yaml"]) {
+    const content = readFileSync(join(root, file), "utf8");
+    assert.doesNotMatch(content, /publish:python/);
+    assert.doesNotMatch(content, /uv publish/);
+  }
 });
 
 test("mobile release builds use the event revision and publish both assets only on release", () => {
@@ -456,6 +470,8 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.doesNotMatch(build, /contents: write|secrets\./);
   assert.match(publish, /if: github\.event_name == 'release'/);
   assert.match(publish, /needs: \[build\]/);
+  assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
+  assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
     "camply-android-debug.apk",
     "camply-ios-simulator.zip",
@@ -467,14 +483,25 @@ test("mobile release builds use the event revision and publish both assets only 
 
 test("the final PR CI status comment includes both mobile builds", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const build = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
+  const render = readFileSync(
+    join(root, ".github/actions/ci-status-comment/render.mjs"),
+    "utf8",
+  );
   assert.match(
     ci,
-    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request'\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
+    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request' && !contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\)\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
   );
   assert.match(
     ci,
     /^  status-final:\n    name: ci - status \(final\)\n    needs: \[[^\n]+\bmobile\b[^\n]*\]$/m,
   );
+  assert.match(build, /platform: android\n\s+description: .+/);
+  assert.match(build, /platform: ios\n\s+description: .+/);
+  assert.ok(render.includes("mobile-build.yaml"));
 });
 
 test("mobile release retries keep existing uploads and use the original release ID", async () => {
@@ -569,7 +596,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /ci:\s*\n\s+name: ci\s*\n\s+permissions:\s*\n\s+actions: read\s*\n\s+contents: read\s*\n\s+id-token: write\s*\n\s+pull-requests: write/,
+    /ci:\s*\n\s+name: ci\s*\n\s+permissions:\s*\n\s+actions: read\s*\n\s+checks: read\s*\n\s+contents: read\s*\n\s+id-token: write\s*\n\s+pull-requests: write/,
   );
   assert.match(
     release,
@@ -584,7 +611,7 @@ test("reusable workflow calls grant all required permissions", () => {
     /permissions:\s*\n\s+contents: read\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.doesNotMatch(ci, /^concurrency:/m);
+  assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
 });
 
 test("semantic release signals publication only after preparing source assets", (t) => {
@@ -629,9 +656,521 @@ test("one Python and Nginx image serves every application role", () => {
 });
 
 test("required Docker checks share one build and reject unsuccessful build results", () => {
-  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.match(ci, /name: backend - docker build\n\s+task: build/);
+  const ci = readFileSync(
+    join(root, ".github/workflows/ci-checks.yaml"),
+    "utf8",
+  );
+  assert.match(
+    ci,
+    /name: backend - docker build\n\s+description: [^\n]+\n\s+task: build/,
+  );
   assert.match(ci, /buildx: \$\{\{ matrix\.buildx/);
+  assert.match(
+    ci,
+    /- name: snapshots - upload reports and visual diffs\n\s+if: failure\(\)/,
+  );
+});
+
+test("matrix coverage comments use distinct sticky comment IDs", () => {
+  const ci = readFileSync(
+    join(root, ".github/workflows/ci-checks.yaml"),
+    "utf8",
+  );
+  const taskfileAction = readFileSync(
+    join(root, ".github/actions/taskfile/action.yaml"),
+    "utf8",
+  );
+  const titles = [...ci.matchAll(/coverage_title:\s*(\S+)/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(titles, ["Backend", "Frontend"]);
+  assert.match(
+    taskfileAction,
+    /unique-id-for-comment:\s*\$\{\{\s*inputs\.coverage-title\s*\|\|\s*github\.job\s*\}\}/,
+  );
+});
+
+test("Pages previews run after the Pages check and stay on same-repository PRs", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const pagesAction = readFileSync(
+    join(root, ".github/actions/cloudflare-pages/action.yaml"),
+    "utf8",
+  );
+  assert.match(ci, /pages:\n    name: frontend - cloudflare pages/);
+  assert.match(ci, /uses: \.\/\.github\/actions\/cloudflare-pages/);
+  const eligibility = ci.match(
+    /PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/,
+  )?.[1];
+  assert.ok(eligibility);
+  for (const condition of [
+    "github.event_name == 'pull_request'",
+    "github.repository == 'juftin/camply-web'",
+    "github.event.pull_request.head.repo.full_name == github.repository",
+    "github.actor != 'dependabot[bot]'",
+    "github.event.pull_request.user.login != 'dependabot[bot]'",
+    "vars.CLOUDFLARE_ACCOUNT_ID != ''",
+  ]) {
+    assert.ok(eligibility.includes(condition), condition);
+  }
+  assert.match(
+    pagesAction,
+    /task: \$\{\{ inputs\.skip-ci == 'true' && 'frontend:build:standalone' \|\| 'frontend:pages:check' \}\}/,
+  );
+  const preview = pagesAction.match(
+    /- name: pages - publish preview\n([\s\S]*?)\n\n/,
+  )?.[1];
+  assert.ok(preview);
+  assert.match(preview, /if: inputs\.publish-preview == 'true'/);
+  assert.match(
+    preview,
+    /PREVIEW_BRANCH: pr-\$\{\{ github\.event\.pull_request\.number \}\}/,
+  );
+  assert.match(
+    preview,
+    /task frontend:pages:deploy -- --branch "\$PREVIEW_BRANCH"/,
+  );
+});
+
+test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  assert.match(
+    ci,
+    /types: \[opened, synchronize, reopened, labeled, unlabeled\]/,
+  );
+  assert.match(
+    ci,
+    /^concurrency:\n  group: ci-workflow-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/m,
+  );
+  const fullCI =
+    "github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')";
+  assert.ok(
+    ci.includes(
+      `    name: full ci checks\n    if: ${fullCI}\n    uses: ./.github/workflows/ci-checks.yaml`,
+    ),
+  );
+  assert.doesNotMatch(ci, /name: \$\{\{ matrix\./);
+  const pages = ci.match(/^  pages:\n([\s\S]*?)^  status-start:/m)?.[1];
+  assert.ok(pages);
+  assert.match(pages, /uses: \.\/\.github\/actions\/cloudflare-pages/);
+  assert.match(pages, /skip-ci: \$\{\{ env\.SKIP_CI \}\}/);
+  const verification = ci.match(/^  verification:\n([\s\S]*)/m)?.[1];
+  assert.ok(verification);
+  assert.ok(verification.includes(`if: always() && (${fullCI})`));
+  assert.match(verification, /needs: \[checks, pages, mobile\]/);
+});
+
+test("Pages production deploys the verified static bundle after main CI", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const release = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
+  );
+  const upload = ci.match(
+    /- name: pages - upload verified build\n([\s\S]*?)\n\n/,
+  )?.[1];
+  const deploy = release.match(/^  cloudflare-pages:\n([\s\S]*?)\n\n/m)?.[1];
+  assert.ok(upload);
+  assert.ok(deploy);
+  assert.match(
+    upload,
+    /github\.event_name == 'push' &&\s+github\.ref == 'refs\/heads\/main'/,
+  );
+  const bundle = /name: cloudflare-pages\s+path: src\/frontend\/dist/;
+  assert.match(upload, bundle);
+  assert.match(release, /on:\s+push:\s+branches: \[main\]/);
+  assert.match(deploy, /needs: \[ci\]/);
+  assert.match(
+    deploy,
+    /if: github\.repository == 'juftin\/camply-web' && vars\.CLOUDFLARE_ACCOUNT_ID != ''/,
+  );
+  assert.match(deploy, bundle);
+  assert.match(deploy, /task frontend:pages:deploy -- --branch main/);
+});
+
+test("Pages posts and updates a dedicated sticky deployment comment", async () => {
+  const pagesAction = readFileSync(
+    join(root, ".github/actions/cloudflare-pages/action.yaml"),
+    "utf8",
+  );
+  const status = readFileSync(
+    join(root, ".github/actions/ci-status-comment/action.yaml"),
+    "utf8",
+  );
+  assert.match(pagesAction, /pages - start preview comment/);
+  assert.match(pagesAction, /pages - update preview comment/);
+  assert.match(
+    pagesAction,
+    /!cancelled\(\) && inputs\.publish-preview == 'true'/,
+  );
+  assert.doesNotMatch(status, /Cloudflare Pages/);
+
+  assert.equal(
+    parseWranglerDeploymentUrl(
+      '{"type":"other"}\n{"type":"pages-deploy","version":1,"url":"https://abc.camply-81r.pages.dev"}\n',
+    ),
+    "https://abc.camply-81r.pages.dev",
+  );
+  assert.throws(() => parseWranglerDeploymentUrl('{"type":"other"}\n'));
+
+  const logsUrl = "https://github.com/example/camply/actions/runs/42/job/7";
+  const pending = formatPagesPreviewComment({
+    shortSha: "0123456",
+    logsUrl,
+    outcome: "pending",
+  });
+  const succeeded = formatPagesPreviewComment({
+    shortSha: "0123456",
+    logsUrl,
+    outcome: "success",
+    deploymentUrl: "https://abc.camply-81r.pages.dev",
+    branchUrl: "https://pr-12.camply-81r.pages.dev/",
+  });
+  const failed = formatPagesPreviewComment({
+    shortSha: "0123456",
+    logsUrl,
+    outcome: "failure",
+  });
+  for (const comment of [pending, succeeded, failed]) {
+    assert.doesNotMatch(comment, /href="https:\/\/pages\.dev/);
+    assert.match(comment, /<table>/);
+    assert.ok(comment.includes("<code>0123456</code>"));
+    assert.ok(comment.includes(`[View logs](${logsUrl})`));
+  }
+  assert.match(pending, /Preview deployment in progress/);
+  assert.match(failed, /Preview deployment failed/);
+  assert.ok(
+    succeeded.includes(
+      '<a href="https://abc.camply-81r.pages.dev">https://abc.camply-81r.pages.dev</a>',
+    ),
+  );
+  assert.ok(
+    succeeded.includes(
+      '<a href="https://pr-12.camply-81r.pages.dev/">https://pr-12.camply-81r.pages.dev/</a>',
+    ),
+  );
+
+  const updated = [];
+  const github = {
+    rest: {
+      issues: {
+        listComments: Symbol("issues.listComments"),
+        async updateComment(params) {
+          updated.push(params);
+        },
+        async createComment() {
+          throw new Error("should update existing comment");
+        },
+      },
+    },
+    async paginate() {
+      return [
+        {
+          id: 99,
+          body: "<!-- add-pr-comment:camply-cloudflare-pages -->\nold",
+        },
+      ];
+    },
+  };
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    runId: 42,
+    serverUrl: "https://github.com",
+    sha: "0123456789abcdef",
+    payload: {
+      pull_request: { number: 12, head: { sha: "0123456789abcdef" } },
+    },
+  };
+  const result = await upsertPagesPreviewComment({
+    github,
+    context,
+    env: { CHECK_RUN_ID: "7", OUTCOME: "pending" },
+  });
+  assert.equal(result.action, "updated");
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].comment_id, 99);
+  assert.match(updated[0].body, /^<!-- camply-cloudflare-pages -->\n/);
+});
+
+test("GitHub Pages artifact wait polls Octokit and warns on timeout", async () => {
+  const warnings = [];
+  const core = { warning: (msg) => warnings.push(msg) };
+  const context = { repo: { owner: "example", repo: "camply" }, runId: 42 };
+  let calls = 0;
+  const found = await waitForPagesArtifact({
+    github: {
+      rest: {
+        actions: {
+          async listWorkflowRunArtifacts(params) {
+            assert.deepEqual(params, {
+              owner: "example",
+              repo: "camply",
+              run_id: 42,
+              name: "github-pages",
+            });
+            calls += 1;
+            return { data: { artifacts: calls === 2 ? [{ id: 77 }] : [] } };
+          },
+        },
+      },
+    },
+    context,
+    core,
+    env: { ARTIFACT_ID: "77" },
+    attempts: 3,
+    sleep: async () => {},
+  });
+  assert.equal(found, true);
+  assert.equal(calls, 2);
+  assert.deepEqual(warnings, []);
+
+  const timedOut = await waitForPagesArtifact({
+    github: {
+      rest: {
+        actions: {
+          async listWorkflowRunArtifacts() {
+            return { data: { artifacts: [] } };
+          },
+        },
+      },
+    },
+    context,
+    core,
+    env: { ARTIFACT_ID: "88" },
+    attempts: 2,
+    sleep: async () => {},
+  });
+  assert.equal(timedOut, false);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /88/);
+});
+
+async function renderCiStatus(directory, stage, checkRuns) {
+  const listForSuite = Symbol("checks.listForSuite");
+  const listComments = Symbol("issues.listComments");
+  const created = [];
+  const github = {
+    rest: {
+      actions: {
+        async getWorkflowRun(params) {
+          assert.deepEqual(params, {
+            owner: "example",
+            repo: "camply",
+            run_id: 42,
+          });
+          return { data: { check_suite_id: 101 } };
+        },
+      },
+      checks: { listForSuite },
+      issues: {
+        listComments,
+        async createComment(params) {
+          created.push(params);
+          return { data: { id: 500 } };
+        },
+        async updateComment() {
+          throw new Error("unexpected update");
+        },
+      },
+    },
+    async paginate(endpoint, params) {
+      if (endpoint === listForSuite) {
+        assert.deepEqual(params, {
+          owner: "example",
+          repo: "camply",
+          check_suite_id: 101,
+          per_page: 100,
+        });
+        return checkRuns;
+      }
+      if (endpoint === listComments) {
+        assert.deepEqual(params, {
+          owner: "example",
+          repo: "camply",
+          issue_number: 12,
+          per_page: 100,
+        });
+        return [];
+      }
+      throw new Error("unexpected paginate endpoint");
+    },
+  };
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    runId: 42,
+    runNumber: 12,
+    serverUrl: "https://github.com",
+    sha: "fedcba9876543210",
+    payload: {
+      pull_request: { number: 12, head: { sha: "0123456789abcdef" } },
+    },
+  };
+  await renderCiStatusComment({
+    github,
+    context,
+    env: { STAGE: stage },
+    cwd: directory,
+  });
+  assert.equal(created.length, 1);
+  assert.match(created[0].body, /^<!-- camply-ci-status -->\n/);
+  return created[0].body;
+}
+
+test("CI status renders the current workflow's check suite", async (t) => {
+  const action = readFileSync(
+    join(root, ".github/actions/ci-status-comment/action.yaml"),
+    "utf8",
+  );
+  assert.match(action, /uses: actions\/github-script@/);
+  assert.ok(action.includes('join(process.env.ACTION_PATH, "render.mjs")'));
+  const directory = mkdtempSync(join(tmpdir(), "camply-ci-comment-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const log = "https://github.com/example/camply/actions/runs/42/job/7";
+  const check = {
+    name: "full ci checks / frontend - test",
+    details_url: log,
+    status: "completed",
+    conclusion: "success",
+    started_at: "2026-01-01T00:00:00Z",
+    completed_at: "2026-01-01T00:01:02Z",
+  };
+  const comment = await renderCiStatus(directory, "complete", [
+    check,
+    { ...check, name: "ci - status (start) / update" },
+    { ...check, name: "full ci checks / ci - status (checks) / update" },
+    { ...check, name: "backend - test", conclusion: "failure" },
+  ]);
+  assert.match(comment, /1 failed, 1 passed/);
+  assert.ok(comment.includes("| Job | Description | Status | Duration |"));
+  assert.ok(
+    comment.includes(`[frontend - test](${log}) | — | ✅ success | 1m 2s`),
+  );
+  assert.ok(
+    comment.includes(`[backend - test](${log}) | — | ❌ failure | 1m 2s`),
+  );
+  assert.doesNotMatch(comment, /ci - status/);
+});
+
+test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", async (t) => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const ciStatus = readFileSync(
+    join(root, ".github/workflows/ci-status.yaml"),
+    "utf8",
+  );
+  const status = ci.match(/^  status-start:\n([\s\S]*?)^  status-final:/m)?.[1];
+  assert.ok(status);
+  assert.match(
+    status,
+    /if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.head\.repo\.fork\n/,
+  );
+  assert.match(status, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
+  assert.match(
+    status,
+    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'running' \}\}/,
+  );
+  const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
+  assert.ok(final);
+  assert.match(final, /needs: \[checks, pages, mobile, status-start\]/);
+  assert.match(final, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
+  assert.match(
+    final,
+    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'complete' \}\}/,
+  );
+  assert.match(
+    ciStatus,
+    /sparse-checkout: \|\n\s+\.github\/actions\/ci-status-comment\n\s+\.github\/actions\/lib\n\s+\.github\/workflows\n/,
+  );
+
+  if (spawnSync("yq", ["--version"]).error?.code === "ENOENT") {
+    t.skip("yq is required to render skipped jobs locally");
+    return;
+  }
+  const directory = mkdtempSync(join(tmpdir(), "camply-skipped-ci-comment-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const workflows = join(directory, ".github/workflows");
+  mkdirSync(workflows, { recursive: true });
+  writeFileSync(
+    join(workflows, "ci-checks.yaml"),
+    `jobs:
+  backend:
+    strategy:
+      matrix:
+        include:
+          - name: backend - test - 3.15
+            description: Run backend pytest suite on Python 3.15
+          - name: backend - lint
+            description: Lint Python code
+  smoke:
+    name: smoke check
+    env:
+      CI_DESCRIPTION: Run smoke verification
+  status-checks:
+    name: ci - status (checks)
+`,
+  );
+  writeFileSync(
+    join(workflows, "ci.yaml"),
+    `jobs:
+  pages:
+    name: frontend - cloudflare pages
+    env:
+      CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
+`,
+  );
+  const run = "https://github.com/example/camply/actions/runs/42";
+  const pagesLog = `${run}/job/7`;
+  const comment = await renderCiStatus(directory, "skipped", [
+    {
+      name: "frontend - cloudflare pages",
+      details_url: pagesLog,
+      status: "completed",
+      conclusion: "success",
+      started_at: "2026-01-01T00:00:00Z",
+      completed_at: "2026-01-01T00:01:02Z",
+    },
+    { name: "full ci checks", status: "completed", conclusion: "skipped" },
+  ]);
+  assert.match(comment, /### ⏭️ CI Status — 1 passed, 3 skipped/);
+  assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
+  assert.match(comment, /<summary>Show 4 jobs<\/summary>/);
+  assert.ok(comment.includes("| Job | Description | Status | Duration |"));
+  assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
+    "| backend - lint | Lint Python code | ⏭️ skipped | — |",
+    "| backend - test - 3.15 | Run backend pytest suite on Python 3.15 | ⏭️ skipped | — |",
+    "| smoke check | Run smoke verification | ⏭️ skipped | — |",
+  ]);
+  assert.ok(
+    comment.includes(
+      `| [frontend - cloudflare pages](${pagesLog}) | Verify Pages bundle and deploy PR preview | ✅ success | 1m 2s |`,
+    ),
+  );
+  assert.ok(comment.includes(`[Workflow run #12](${run})`));
+
+  const failedComment = await renderCiStatus(directory, "skipped", [
+    {
+      name: "frontend - cloudflare pages",
+      details_url: pagesLog,
+      status: "completed",
+      conclusion: "failure",
+      started_at: "2026-01-01T00:00:00Z",
+      completed_at: "2026-01-01T00:01:02Z",
+    },
+  ]);
+  assert.match(failedComment, /### ❌ CI Status — 1 failed, 3 skipped/);
+
+  const runningComment = await renderCiStatus(directory, "skipped", [
+    {
+      name: "frontend - cloudflare pages",
+      details_url: pagesLog,
+      status: "in_progress",
+      conclusion: null,
+      started_at: "2026-01-01T00:00:00Z",
+      completed_at: null,
+    },
+  ]);
+  assert.match(
+    runningComment,
+    /### ⏳ CI Status — 1 running\/queued, 3 skipped/,
+  );
 });
 
 test("distributed Compose retains services, persistent storage, and API relationships", () => {

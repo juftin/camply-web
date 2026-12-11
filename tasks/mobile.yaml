@@ -26,7 +26,7 @@ tasks:
 
   android:debug:
     desc: Build an Android debug APK without launching a device
-    dir: "{{.ROOT_DIR}}/src/mobile/android"
+    dir: "{{.ROOT_DIR}}/src/android"
     cmds:
       - task: sync
         vars:
@@ -40,6 +40,6 @@ tasks:
         vars:
           CLI_ARGS: ios
       - >-
-        xcodebuild -project src/mobile/ios/App/App.xcodeproj
+        xcodebuild -project src/ios/App/App.xcodeproj
         -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator'
         -derivedDataPath build/mobile-ios CODE_SIGNING_ALLOWED=NO build

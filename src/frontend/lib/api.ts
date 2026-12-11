@@ -13,6 +13,10 @@ import type {
   MobileDeviceListResponse,
   MobileDeviceRegisterRequest,
   NotificationTestResponse,
+  WebPushConfigResponse,
+  WebPushSubscriptionCreateRequest,
+  WebPushSubscriptionItem,
+  WebPushSubscriptionListResponse,
   UserSessionListResponse,
   ScanCreateRequest,
   ScanListResponse,
@@ -751,6 +755,34 @@ export async function unregisterMyDevice(pushToken: string): Promise<void> {
   await api.post("/me/devices/unregister", { push_token: pushToken });
 }
 
+export async function getWebPushConfig(): Promise<WebPushConfigResponse> {
+  const response = await api.get<WebPushConfigResponse>("/me/web-push/config");
+  return response.data;
+}
+
+export async function listWebPushSubscriptions(): Promise<WebPushSubscriptionListResponse> {
+  const response = await api.get<WebPushSubscriptionListResponse>(
+    "/me/web-push/subscriptions",
+  );
+  return response.data;
+}
+
+export async function registerWebPushSubscription(
+  payload: WebPushSubscriptionCreateRequest,
+): Promise<WebPushSubscriptionItem> {
+  const response = await api.post<WebPushSubscriptionItem>(
+    "/me/web-push/subscriptions",
+    payload,
+  );
+  return response.data;
+}
+
+export async function deleteWebPushSubscription(
+  subscriptionId: string,
+): Promise<void> {
+  await api.delete(`/me/web-push/subscriptions/${subscriptionId}`);
+}
+
 // ---------------------------------------------------------------------------
 // Scans
 // ---------------------------------------------------------------------------
@@ -866,6 +898,7 @@ export async function updateAdminUser(
 
 export async function listAdminScans(params?: {
   owner_id?: string;
+  search?: string;
   is_active?: boolean;
   is_eligible?: boolean;
   provider_id?: number;
@@ -911,6 +944,9 @@ export async function getAdminTarget(
 }
 
 export async function listAdminAudit(params?: {
+  action?: string;
+  actor?: string;
+  subject_type?: "user" | "scan" | "access_request";
   limit?: number;
   offset?: number;
 }): Promise<AdminAuditListResponse> {

@@ -1,53 +1,85 @@
 @import "./fonts/fonts.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./theme.css" layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@plugin "@tailwindcss/typography";
 
-@layer base {
-  :root {
-    --background: 38 42% 96%;
-    --foreground: 188 38% 12%;
-    --card: 40 60% 99%;
-    --card-foreground: 188 38% 12%;
-    --popover: 40 60% 99%;
-    --popover-foreground: 188 38% 12%;
-    --primary: 28 68% 38%;
-    --primary-foreground: 40 50% 98%;
-    --secondary: 37 26% 90%;
-    --secondary-foreground: 188 34% 16%;
-    --muted: 37 24% 91%;
-    --muted-foreground: 30 12% 42%;
-    --accent: 186 24% 90%;
-    --accent-foreground: 188 55% 18%;
-    --destructive: 4 72% 46%;
-    --destructive-foreground: 40 50% 98%;
-    --border: 35 22% 84%;
-    --input: 35 22% 84%;
-    --ring: 28 68% 38%;
-    --radius: 0.5rem;
+@source not "./tooling";
+@source not "./functions";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: var(--primary-ink);
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-chart-success: var(--chart-success);
+  --color-chart-warning: var(--chart-warning);
+  --color-chart-danger: var(--chart-danger);
+  --color-chart-grid: var(--chart-grid);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
   }
 
-  .dark {
-    --background: 28 16% 9%;
-    --foreground: 38 28% 93%;
-    --card: 28 14% 12%;
-    --card-foreground: 38 28% 93%;
-    --popover: 28 14% 12%;
-    --popover-foreground: 38 28% 93%;
-    --primary: 33 80% 54%;
-    --primary-foreground: 28 35% 10%;
-    --secondary: 28 13% 18%;
-    --secondary-foreground: 38 28% 92%;
-    --muted: 28 12% 17%;
-    --muted-foreground: 34 12% 64%;
-    --accent: 184 26% 20%;
-    --accent-foreground: 176 42% 76%;
-    --destructive: 4 62% 44%;
-    --destructive-foreground: 38 28% 95%;
-    --border: 28 12% 22%;
-    --input: 28 12% 22%;
-    --ring: 33 80% 54%;
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+@utility text-brand-heading {
+  color: var(--brand);
+}
+
+@utility container {
+  width: 100%;
+  max-width: none;
+  margin-inline: auto;
+  padding-inline: 2rem;
+  @media (width >= 1400px) {
+    max-width: 1400px;
   }
 }
 
@@ -59,6 +91,9 @@
     @apply bg-background text-foreground;
     font-family: "Source Sans 3", system-ui, sans-serif;
   }
+  a {
+    text-decoration-color: var(--brand);
+  }
   h1,
   h2,
   h3,
@@ -66,6 +101,10 @@
   h5,
   h6 {
     font-family: "Bitter", Georgia, serif;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 }
 
@@ -86,7 +125,8 @@
   font-weight: 700;
 }
 .camply-map-camp {
-  background: #a35b1f;
+  background: var(--brand);
+  color: var(--brand-foreground);
 }
 .camply-map-area {
   background: #003d47;
@@ -95,7 +135,7 @@
   background: #3d342b;
 }
 .camply-map .camply-map-marker:focus-visible {
-  outline: 3px solid #f97316;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 
@@ -135,4 +175,21 @@
 }
 .camply-map-tooltip.maplibregl-popup-anchor-right .maplibregl-popup-tip {
   border-left-color: hsl(var(--card));
+}
+
+.home-hero-shade {
+  background:
+    radial-gradient(ellipse at 50% 42%, #0a1c1973, transparent 82%),
+    linear-gradient(180deg, #0a1c19b3 38%, #0a1c1980 63%, #0a1c19a6);
+}
+
+.home-hero :focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--brand) 45%, white);
+  outline-offset: 2px;
+}
+
+@media (width < 48rem) {
+  .home-hero form input {
+    font-size: 1rem;
+  }
 }

@@ -86,7 +86,7 @@ class Installation:
 def artifacts(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     """Build a wheel/sdist pair and rebuild the sdist without repository siblings."""
     directory = tmp_path_factory.mktemp("artifacts")
-    interpreter = os.environ.get("PACKAGING_PYTHON", "3.14")
+    interpreter = os.environ.get("PACKAGING_PYTHON", "3.15")
     with tempfile.TemporaryDirectory(
         prefix="camply-ignored-inputs-", dir=PROJECT / "src/frontend"
     ) as ignored_directory:
@@ -185,7 +185,7 @@ def install(
                     "venv",
                     str(environment),
                     "--python",
-                    os.environ.get("PACKAGING_PYTHON", "3.14"),
+                    os.environ.get("PACKAGING_PYTHON", "3.15"),
                 ],
                 cwd=directory,
             )

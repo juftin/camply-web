@@ -14,13 +14,15 @@ dependencies = [
   "httpx2==2.16.2",
   "ijson==3.6.0",
   "jiter==0.19.0",
-  "platformdirs==4.14.7",
-  "pydantic==2.14.3",
+  "platformdirs==4.14.8",
+  "pydantic==2.14.4",
   "pydantic-settings==2.16.3",
-  "pyyaml==6.0.3",
+  "pyyaml==6.0.4",
   "rich==15.0.0",
   "sqlalchemy[asyncio]==2.1.9",
-  "structlog==26.1.0"
+  "structlog==26.1.0",
+  "tzdata==2026.6",
+  "tzfpy==2.1.2"
 ]
 
 [project.scripts]
@@ -29,10 +31,9 @@ camply = "camply.cli.main:cli"
 [project.optional-dependencies]
 server = [
   "cryptography==50.0.2",
-  "fastapi==0.163.2",
+  "fastapi==0.165.0",
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
   "h2==4.4.1",
-  "orjson==3.13.0",
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
   "uvicorn-worker==0.4.0 ; sys_platform != 'win32'",
@@ -45,13 +46,13 @@ distributed = [
   "msgpack==1.2.4",
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
-  "redis==8.1.0"
+  "redis==8.2.0"
 ]
 postgres = [
   "psycopg[binary]==3.3.9"
 ]
 sentry = [
-  "sentry-sdk==2.75.0"
+  "sentry-sdk==3.0.1"
 ]
 
 [build-system]
@@ -137,7 +138,6 @@ ignore_missing_imports = false
 
 [[tool.mypy.overrides]]
 module = [
-  "orjson",
   "uvicorn_worker",
   "celery.*",
   "aiosqlite",
@@ -161,7 +161,6 @@ no-build-package = [
   "markupsafe",
   "msgpack",
   "mypy",
-  "orjson",
   "psycopg",
   "psycopg-binary",
   "pydantic-core",
@@ -209,6 +208,18 @@ required-environments = [
 testpaths = ["tests"]
 addopts = "--import-mode=importlib"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+# Alembic migration scripts are historical DDL verified by dedicated migration test suites.
+omit = ["src/camply/db/migrations/*"]
+
+[tool.coverage.report]
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "if __name__ == .__main__.:",
+  "@overload",
+  "raise NotImplementedError"
+]
 
 [tool.importlinter]
 root_package = "camply"
@@ -260,7 +271,8 @@ forbidden_modules = [
 ]
 ignore_imports = [
   "camply.notifications.mobile -> jwt",
-  "camply.notifications.mobile -> cryptography"
+  "camply.notifications.mobile -> cryptography",
+  "camply.notifications.web_push -> cryptography"
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -325,7 +337,7 @@ dev = [
   "build==1.6.1",
   "hatchling==1.33.0",
   "httpx2==2.16.2",
-  "import-linter==2.16",
+  "import-linter==2.17",
   "jsonschema==4.26.0",
   "mypy==2.4.1",
   "pip==26.3",
@@ -334,7 +346,7 @@ dev = [
   "pytest-cov==7.1.0",
   "pytest-vcr==1.0.2",
   "pytest-xdist==3.8.0",
-  "ruff==0.17.5",
-  "types-pyyaml==6.0.12.20261113",
+  "ruff==0.17.6",
+  "types-pyyaml==6.0.12.20261122",
   "types-ujson==5.10.0.20250822"
 ]

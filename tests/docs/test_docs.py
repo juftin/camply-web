@@ -107,7 +107,7 @@ class DocumentationTests(unittest.TestCase):
         wait_idx = next(
             i
             for i, s in enumerate(action_steps)
-            if "artifacts?name=github-pages" in s.get("run", "")
+            if "wait-artifact.mjs" in s.get("with", {}).get("script", "")
         )
         deploy_idx = next(
             i for i, s in enumerate(action_steps) if s.get("id") == "deployment"
@@ -115,9 +115,10 @@ class DocumentationTests(unittest.TestCase):
         self.assertLess(upload_idx, wait_idx)
         self.assertLess(wait_idx, deploy_idx)
         ci = yaml.safe_load((ROOT / ".github/workflows/ci.yaml").read_text())
+        checks = yaml.safe_load((ROOT / ".github/workflows/ci-checks.yaml").read_text())
         tasks = [
             item.get("task")
-            for job in ci["jobs"].values()
+            for job in checks["jobs"].values()
             for item in job.get("strategy", {}).get("matrix", {}).get("include", [])
         ]
         self.assertIn("docs:check", tasks)

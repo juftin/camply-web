@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Navigate server-side pages without hiding records beyond the first response. */
@@ -12,8 +13,17 @@ export function AdminPagination({
   total: number;
   onPage: (page: number) => void;
 }) {
+  useEffect(() => {
+    if (page > 0 && page * pageSize >= total) {
+      const clamped = Math.max(0, Math.ceil(total / pageSize) - 1);
+      if (clamped !== page) {
+        onPage(clamped);
+      }
+    }
+  }, [page, pageSize, total, onPage]);
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums">
       <span>
         {total === 0
           ? "No records"

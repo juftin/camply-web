@@ -66,6 +66,8 @@ const sidebar = [
           { text: "Specifications Catalog", link: "/specs/" },
           { text: "Roadmap & Plan", link: "/PLAN" },
           { text: "Feature Checklist", link: "/CHECKLIST" },
+          { text: "Product Context", link: "/PRODUCT" },
+          { text: "Design System", link: "/DESIGN" },
           { text: "Agentic Tooling", link: "/development/DESIGN_AGENTIC" },
           {
             text: "Agent Troubleshooting",
@@ -81,6 +83,8 @@ const EXCLUDED_SEARCH_PATHS = [
   "specs/",
   "PLAN.md",
   "CHECKLIST.md",
+  "PRODUCT.md",
+  "DESIGN.md",
   "development/DESIGN_AGENTIC.md",
   "development/AGENT_TROUBLESHOOTING.md",
 ];

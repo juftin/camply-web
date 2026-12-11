@@ -104,7 +104,7 @@ export type InvitationStatus = NonNullable<
   components["schemas"]["MeResponse"]["invitation_status"]
 >;
 
-export type NotificationProvider = "pushover" | "ntfy" | "mobile";
+export type NotificationProvider = "pushover" | "ntfy" | "web_push" | "mobile";
 
 export interface MeResponse {
   id: string;
@@ -137,6 +137,14 @@ export type MobileDeviceRegisterRequest =
   components["schemas"]["MobileDeviceRegisterRequest"];
 export type MobileDeviceUnregisterRequest =
   components["schemas"]["MobileDeviceUnregisterRequest"];
+export type WebPushConfigResponse =
+  components["schemas"]["WebPushConfigResponse"];
+export type WebPushSubscriptionCreateRequest =
+  components["schemas"]["WebPushSubscriptionCreateRequest"];
+export type WebPushSubscriptionItem =
+  components["schemas"]["WebPushSubscriptionItem"];
+export type WebPushSubscriptionListResponse =
+  components["schemas"]["WebPushSubscriptionListResponse"];
 
 export type UserSessionItem = components["schemas"]["UserSessionItem"];
 export type UserSessionListResponse =
@@ -189,6 +197,7 @@ export interface ScanResultItem {
 }
 
 export interface ScanResponse {
+  readonly status: components["schemas"]["ScanResponse"]["status"];
   destination_type?: "campground" | "recreation_area";
   destination_name?: string;
   recreation_area_id?: string | null;
@@ -251,6 +260,12 @@ export interface ApiError {
 
 // ---- Admin UI ----
 
+export type AdminOverviewHealthSummary =
+  components["schemas"]["AdminOverviewHealthSummary"];
+export type AdminActivityHighlights =
+  components["schemas"]["AdminActivityHighlights"];
+export type AdminProviderOption = components["schemas"]["AdminProviderOption"];
+export type ProviderHealthItem = components["schemas"]["ProviderHealthItem"];
 export type AdminOverviewResponse =
   components["schemas"]["AdminOverviewResponse"];
 export type AdminUserItem = components["schemas"]["AdminUserItem"];
@@ -305,6 +320,9 @@ export type AdminOperationsTaskDetail =
 export type AdminSyncProvidersResponse =
   components["schemas"]["AdminSyncProvidersResponse"];
 export type TrendPoint = components["schemas"]["TrendPoint"];
+export type TrendSeriesSummary = components["schemas"]["TrendSeriesSummary"];
+export type TrendMetricSummary = components["schemas"]["TrendMetricSummary"];
+export type TrendDomainKpi = components["schemas"]["TrendDomainKpi"];
 export type TrendSeries = components["schemas"]["TrendSeries"];
 export type TrendMetric = components["schemas"]["TrendMetric"];
 export type AdminTrendsResponse = components["schemas"]["AdminTrendsResponse"];

@@ -1,7 +1,7 @@
 """Add mobile_devices table for native APNs and FCM push registrations.
 
 Revision ID: c7e4a9b2f108
-Revises: a1c3e5f7b9d2
+Revises: c7e4f9a2d813
 Create Date: 2026-12-01 23:14:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c7e4a9b2f108"
-down_revision: Union[str, Sequence[str], None] = "a1c3e5f7b9d2"
+down_revision: Union[str, Sequence[str], None] = "c7e4f9a2d813"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

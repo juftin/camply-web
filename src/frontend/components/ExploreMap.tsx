@@ -212,17 +212,6 @@ export const ExploreMap = ({
     return <p role="status">No places match your search.</p>;
   return (
     <section aria-label="Explore map" className="space-y-3 min-w-0">
-      {!!summary.data?.unmappable_total && (
-        <p className="text-sm text-muted-foreground">
-          {summary.data.unmappable_total} matching{" "}
-          {summary.data.unmappable_total === 1 ? "place" : "places"} cannot be
-          mapped;{" "}
-          {summary.data.unmappable_total === 1
-            ? "it is available"
-            : "they are available"}{" "}
-          when the map area filter is cleared.
-        </p>
-      )}
       {summary.data?.mappable_total === 0 ? (
         <p role="status">
           No mappable locations match. Use the list to browse these places.
@@ -239,7 +228,7 @@ export const ExploreMap = ({
           fitKey={groupFit?.key ?? context}
           fitMaxZoom={groupFit ? 19 : 12}
           camera={restored.current?.camera}
-          className="h-[55vh] lg:h-[65vh] rounded-lg border"
+          className="h-[clamp(16rem,48svh,31rem)] rounded-lg border lg:h-[clamp(25rem,63svh,38rem)]"
           onMove={(bounds, camera, initial) => {
             pendingMovement.current ||= !initial;
             latestViewport.current = { bounds, camera };

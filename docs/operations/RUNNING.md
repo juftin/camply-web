@@ -27,7 +27,7 @@ Photos stay on upstream hosts, and coverage varies by destination. Detail pages 
 
 ## Build and install the complete application
 
-Checkout builds require Python 3.14, uv, Node 24, and the pnpm version pinned in `package.json`. Python package consumers are supported on Python >=3.11.
+Checkout builds require Python 3.15, uv, Node 24, and the pnpm version pinned in `package.json`. Python package consumers are supported on Python >=3.11.
 
 ```bash
 task install
@@ -140,6 +140,6 @@ task frontend:pages:check
 task frontend:pages:dev
 ```
 
-These local commands need no Cloudflare authentication. The API proxy needs an externally supplied `CAMPLY_API_ORIGIN`; see [Pages configuration and operator migration](../operations/CONFIGURATION.md#cloudflare-pages-frontend) for production/preview bindings and hosted build-root settings. No deployment is performed by tests.
+These local commands need no Cloudflare authentication. GitHub Actions publishes eligible pull request previews and deploys the verified bundle after main-branch CI succeeds. For the API proxy binding and Git integration cutover, see the [Pages deployment configuration](../operations/CONFIGURATION.md#cloudflare-pages-frontend).
 
 See the [developer guide](../development/DEVELOPER_GUIDE.md), [architecture](../architecture/ARCHITECTURE_DEEP_DIVE.md), [release operations](../operations/RELEASES.md), and [the root project layout plan](../specs/20261030-231534-root-project-layout/plan.md).

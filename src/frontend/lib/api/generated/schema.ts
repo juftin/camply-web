@@ -589,6 +589,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/web-push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Web Push Config
+         * @description Return the public VAPID key, auto-generating and persisting on first use.
+         */
+        get: operations["get_web_push_config_api_me_web_push_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Web Push Subscriptions
+         * @description List registered browsers/devices for the current user without secrets.
+         */
+        get: operations["list_web_push_subscriptions_api_me_web_push_subscriptions_get"];
+        put?: never;
+        /**
+         * Register Web Push Subscription
+         * @description Register or re-register a browser push subscription, transferring ownership if needed.
+         */
+        post: operations["register_web_push_subscription_api_me_web_push_subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Web Push Subscription
+         * @description Delete one Web Push subscription owned by the authenticated user.
+         */
+        delete: operations["delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/overview": {
         parameters: {
             query?: never;
@@ -983,6 +1047,28 @@ export interface components {
             status: "approved" | "rejected";
         };
         /**
+         * AdminActivityHighlights
+         * @description Compact 24-hour operational activity pulse for the administration overview.
+         */
+        AdminActivityHighlights: {
+            /**
+             * Window
+             * @default 24h
+             * @constant
+             */
+            window: "24h";
+            /** Checks Performed 24H */
+            checks_performed_24h?: number | null;
+            /** Notifications Sent 24H */
+            notifications_sent_24h?: number | null;
+            /** Notifications Failed 24H */
+            notifications_failed_24h?: number | null;
+            /** Api Error Rate Pct */
+            api_error_rate_pct?: number | null;
+            /** Provider Error Rate Pct */
+            provider_error_rate_pct?: number | null;
+        };
+        /**
          * AdminAuditEventItem
          * @description Admin audit event log record.
          */
@@ -1152,6 +1238,55 @@ export interface components {
             available: boolean;
             /** Error Message */
             error_message?: string | null;
+            /** Available Providers */
+            available_providers?: components["schemas"]["AdminProviderOption"][];
+        };
+        /**
+         * AdminOverviewHealthSummary
+         * @description High-level runtime health rollup attached to the administration overview.
+         */
+        AdminOverviewHealthSummary: {
+            /**
+             * Runtime Mode
+             * @default distributed
+             * @enum {string}
+             */
+            runtime_mode: "standalone" | "distributed";
+            /**
+             * Queue Status
+             * @default unknown
+             * @enum {string}
+             */
+            queue_status: "connected" | "disconnected" | "standalone" | "unknown";
+            /** Scheduler Status */
+            scheduler_status?: ("running" | "stopping" | "failed") | null;
+            /** Responding Workers */
+            responding_workers?: number | null;
+            /**
+             * Operations Stale
+             * @default false
+             */
+            operations_stale: boolean;
+            /**
+             * Historical Trends Enabled
+             * @default true
+             */
+            historical_trends_enabled: boolean;
+            /** Monitoring Available */
+            monitoring_available?: boolean | null;
+            /**
+             * Degraded Providers
+             * @default 0
+             */
+            degraded_providers: number;
+            /**
+             * Overall Status
+             * @default healthy
+             * @enum {string}
+             */
+            overall_status: "healthy" | "degraded" | "offline";
+            /** Error Message */
+            error_message?: string | null;
         };
         /**
          * AdminOverviewResponse
@@ -1178,12 +1313,40 @@ export interface components {
             suspended_users: number;
             /** Dormant Targets */
             dormant_targets: number;
+            /**
+             * Pending Access Requests
+             * @default 0
+             */
+            pending_access_requests: number;
+            /** Deduplication Ratio */
+            deduplication_ratio?: number | null;
             /** Heartbeat Interval Seconds */
             heartbeat_interval_seconds: number;
             /** Target Cooldown Seconds */
             target_cooldown_seconds: number;
             /** Overdue Threshold Seconds */
             overdue_threshold_seconds: number;
+            /** Version */
+            version: string;
+            health?: components["schemas"]["AdminOverviewHealthSummary"];
+            activity_highlights?: components["schemas"]["AdminActivityHighlights"] | null;
+        };
+        /**
+         * AdminProviderOption
+         * @description Canonical booking provider filter option across admin views.
+         */
+        AdminProviderOption: {
+            /** Id */
+            id?: number | null;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
         };
         /**
          * AdminScanDetailResponse
@@ -1279,6 +1442,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -1321,6 +1489,11 @@ export interface components {
             user_email: string;
             /** Target Id */
             target_id: string | null;
+            /**
+             * Provider Name
+             * @default
+             */
+            provider_name: string;
             /** Is Eligible */
             is_eligible: boolean;
             /** User Scanning Enabled */
@@ -1423,6 +1596,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -1458,6 +1636,11 @@ export interface components {
             user_email: string;
             /** Target Id */
             target_id: string | null;
+            /**
+             * Provider Name
+             * @default
+             */
+            provider_name: string;
             /** Is Eligible */
             is_eligible: boolean;
             /** User Scanning Enabled */
@@ -1505,6 +1688,11 @@ export interface components {
             id: string;
             /** Provider Id */
             provider_id: number;
+            /**
+             * Provider Name
+             * @default
+             */
+            provider_name: string;
             /** Campground Id */
             campground_id: string;
             /** Campground Name */
@@ -1644,6 +1832,12 @@ export interface components {
             available: boolean;
             /** Error Message */
             error_message?: string | null;
+            /** Kpis */
+            kpis?: components["schemas"]["TrendDomainKpi"][];
+            /** Provider Health */
+            provider_health?: components["schemas"]["ProviderHealthItem"][];
+            /** Available Providers */
+            available_providers?: components["schemas"]["AdminProviderOption"][];
             /** Metrics */
             metrics?: components["schemas"]["TrendMetric"][];
         };
@@ -2065,7 +2259,7 @@ export interface components {
              * @default pushover
              * @enum {string}
              */
-            notification_provider: "pushover" | "ntfy" | "mobile";
+            notification_provider: "pushover" | "ntfy" | "web_push" | "mobile";
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2113,7 +2307,7 @@ export interface components {
              * @default pushover
              * @enum {string}
              */
-            notification_provider: "pushover" | "ntfy" | "mobile";
+            notification_provider: "pushover" | "ntfy" | "web_push" | "mobile";
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2234,7 +2428,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pushover" | "ntfy" | "mobile";
+            provider: "pushover" | "ntfy" | "web_push" | "mobile";
         };
         /**
          * ProviderFilterCapabilitiesResponse
@@ -2261,6 +2455,45 @@ export interface components {
              * @default true
              */
             min_rv_length: boolean;
+        };
+        /**
+         * ProviderHealthItem
+         * @description Per-provider operational health rollup combining DB targets and trend volume.
+         */
+        ProviderHealthItem: {
+            /** Provider Id */
+            provider_id?: number | null;
+            /** Provider Key */
+            provider_key: string;
+            /** Provider Name */
+            provider_name: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Active Targets
+             * @default 0
+             */
+            active_targets: number;
+            /**
+             * Overdue Targets
+             * @default 0
+             */
+            overdue_targets: number;
+            /** Checks Total */
+            checks_total?: number | null;
+            /** Errors Total */
+            errors_total?: number | null;
+            /** Error Rate Pct */
+            error_rate_pct?: number | null;
+            /**
+             * Status
+             * @default unavailable
+             * @enum {string}
+             */
+            status: "healthy" | "degraded" | "idle" | "unavailable";
         };
         /**
          * ProviderResponse
@@ -2544,6 +2777,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -2688,6 +2926,11 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
             /** Is Active */
             is_active: boolean;
             /** Min Stay Length */
@@ -2997,6 +3240,30 @@ export interface components {
             password: string;
         };
         /**
+         * TrendDomainKpi
+         * @description Scannable domain-level KPI card for the top of a metrics domain.
+         */
+        TrendDomainKpi: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value?: number | null;
+            /** Unit */
+            unit: string;
+            /** Context */
+            context?: string | null;
+            /**
+             * Status
+             * @default neutral
+             * @enum {string}
+             */
+            status: "neutral" | "good" | "warning" | "danger" | "unavailable";
+            /** Sparkline */
+            sparkline?: (number | null)[];
+        };
+        /**
          * TrendMetric
          * @description A single metric panel containing one or more series.
          */
@@ -3011,8 +3278,40 @@ export interface components {
             unit: string;
             /** Chart Type */
             chart_type: string;
+            /**
+             * Tier
+             * @default primary
+             * @enum {string}
+             */
+            tier: "primary" | "secondary";
+            /**
+             * Layout
+             * @default standard
+             * @enum {string}
+             */
+            layout: "wide" | "standard";
+            summary?: components["schemas"]["TrendMetricSummary"] | null;
+            /**
+             * Has Anomaly
+             * @default false
+             */
+            has_anomaly: boolean;
             /** Series */
             series?: components["schemas"]["TrendSeries"][];
+        };
+        /**
+         * TrendMetricSummary
+         * @description Inline headline summary displayed inside a chart card header.
+         */
+        TrendMetricSummary: {
+            /** Headline Label */
+            headline_label: string;
+            /** Headline Value */
+            headline_value?: number | null;
+            /** Secondary Label */
+            secondary_label?: string | null;
+            /** Secondary Value */
+            secondary_value?: number | null;
         };
         /**
          * TrendPoint
@@ -3040,6 +3339,32 @@ export interface components {
             };
             /** Points */
             points?: components["schemas"]["TrendPoint"][];
+            summary?: components["schemas"]["TrendSeriesSummary"] | null;
+        };
+        /**
+         * TrendSeriesSummary
+         * @description Server-computed summary statistics across non-null points in a series.
+         */
+        TrendSeriesSummary: {
+            /** Latest */
+            latest?: number | null;
+            /** Average */
+            average?: number | null;
+            /** Min */
+            min?: number | null;
+            /** Max */
+            max?: number | null;
+            /** Total */
+            total?: number | null;
+            /** Delta */
+            delta?: number | null;
+            /** Delta Pct */
+            delta_pct?: number | null;
+            /**
+             * Sample Count
+             * @default 0
+             */
+            sample_count: number;
         };
         /**
          * UserSessionItem
@@ -3088,6 +3413,75 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WebPushConfigResponse
+         * @description Public VAPID configuration required for browser ``PushManager.subscribe``.
+         */
+        WebPushConfigResponse: {
+            /**
+             * Vapid Public Key
+             * @description Unpadded base64url-encoded ECDSA P-256 VAPID application server key.
+             */
+            vapid_public_key: string;
+        };
+        /**
+         * WebPushSubscriptionCreateRequest
+         * @description Browser or installed PWA push subscription registration payload.
+         */
+        WebPushSubscriptionCreateRequest: {
+            /**
+             * Endpoint
+             * @description HTTPS push service endpoint URL.
+             */
+            endpoint: string;
+            /**
+             * P256Dh
+             * @description Base64url-encoded 65-byte uncompressed P-256 client public key.
+             */
+            p256dh: string;
+            /**
+             * Auth
+             * @description Base64url-encoded 16-byte Web Push authentication secret.
+             */
+            auth: string;
+            /**
+             * Device Label
+             * @description Optional human-readable browser or device label.
+             */
+            device_label?: string | null;
+        };
+        /**
+         * WebPushSubscriptionItem
+         * @description Registered browser/PWA push subscription exposed without secret key material.
+         */
+        WebPushSubscriptionItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Device Label */
+            device_label?: string | null;
+            /** User Agent */
+            user_agent?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
+        /**
+         * WebPushSubscriptionListResponse
+         * @description List of Web Push subscriptions registered by the current user.
+         */
+        WebPushSubscriptionListResponse: {
+            /** Items */
+            items: components["schemas"]["WebPushSubscriptionItem"][];
         };
     };
     responses: never;
@@ -4125,6 +4519,108 @@ export interface operations {
             };
         };
     };
+    get_web_push_config_api_me_web_push_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushConfigResponse"];
+                };
+            };
+        };
+    };
+    list_web_push_subscriptions_api_me_web_push_subscriptions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionListResponse"];
+                };
+            };
+        };
+    };
+    register_web_push_subscription_api_me_web_push_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebPushSubscriptionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_overview_api_admin_overview_get: {
         parameters: {
             query?: never;
@@ -4353,6 +4849,7 @@ export interface operations {
             query?: {
                 owner_id?: string | null;
                 provider_id?: number | null;
+                search?: string | null;
                 is_active?: boolean | null;
                 is_eligible?: boolean | null;
                 target_status?: ("active" | "overdue" | "dormant") | null;
@@ -4488,6 +4985,9 @@ export interface operations {
     list_admin_audit_api_admin_audit_get: {
         parameters: {
             query?: {
+                action?: string | null;
+                actor?: string | null;
+                subject_type?: ("user" | "scan" | "access_request") | null;
                 limit?: number;
                 offset?: number;
             };

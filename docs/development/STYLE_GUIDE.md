@@ -14,7 +14,7 @@ All code and documentation in `camply` must follow these engineering standards.
 ## React and TypeScript (frontend)
 
 - **Components:** Write functional arrow-function components with strict TypeScript types (never `any`).
-- **Styling:** Use Tailwind CSS utility classes and Shadcn/UI primitives in `src/frontend/components/ui/` (wrap primitives instead of editing them directly).
+- **Styling:** Use Tailwind CSS and the Shadcn/UI primitives in `src/frontend/components/ui/`. Apply app-wide theme changes through shared tokens and primitive variants. Wrap primitives for feature-specific styling.
 - **Server state:** Use TanStack Query hooks backed by `src/frontend/lib/api.ts` and the OpenAPI-generated schema.
 - **Formatting and linting:** Pass `oxlint` and `oxfmt` (`task frontend:lint`, `task frontend:check`).
 

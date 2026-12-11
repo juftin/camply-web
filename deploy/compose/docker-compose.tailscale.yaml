@@ -1,0 +1,52 @@
+# Standalone Camply behind Tailscale Serve (private to your tailnet).
+# Enable HTTPS certificates in your tailnet, then export TS_AUTHKEY,
+# CAMPLY_LOGIN_PASSWORD, CAMPLY_SESSION_SECRET, and CAMPLY_APP_URL (the
+# https://camply.<your-tailnet>.ts.net URL) before starting:
+#   docker compose -f deploy/compose/docker-compose.tailscale.yaml up -d
+#   docker compose -f deploy/compose/docker-compose.tailscale.yaml exec tailscale tailscale serve --bg 8000
+# Restrict access with your tailnet policy. Run Sync Providers in Admin Operations.
+# Tailscale state and Camply data persist in separate named volumes.
+
+name: camply-tailscale
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: camply
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY}
+      TS_STATE_DIR: /var/lib/tailscale
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    restart: unless-stopped
+
+  camply:
+    image: ghcr.io/juftin/camply-web:${CAMPLY_VERSION:-v2}
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    command: ["camply", "serve", "--host", "127.0.0.1", "--port", "8000"]
+    stop_signal: SIGTERM
+    stop_grace_period: 1m
+    restart: unless-stopped
+    volumes:
+      - camply_data:/home/camply/.local/share/camply
+    environment:
+      CAMPLY_ENVIRONMENT: production
+      CAMPLY_AUTH_MODE: session
+      CAMPLY_ADMIN_EMAIL: ${CAMPLY_ADMIN_EMAIL:-admin@camply.local}
+      CAMPLY_LOGIN_USERNAME: ${CAMPLY_LOGIN_USERNAME:-admin}
+      CAMPLY_LOGIN_PASSWORD: ${CAMPLY_LOGIN_PASSWORD:?Set CAMPLY_LOGIN_PASSWORD}
+      CAMPLY_SESSION_SECRET: ${CAMPLY_SESSION_SECRET:?Set CAMPLY_SESSION_SECRET}
+      CAMPLY_APP_URL: ${CAMPLY_APP_URL:?Set CAMPLY_APP_URL to the Tailscale HTTPS URL}
+      CAMPLY_CORS_ORIGINS: '["${CAMPLY_APP_URL}"]'
+    healthcheck:
+      test: ["CMD", "camply", "serve", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  camply_data:
+  tailscale_state:

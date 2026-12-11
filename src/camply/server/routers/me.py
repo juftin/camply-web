@@ -6,15 +6,16 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AccessRequest, MobileDevice
+from camply.db.models import AccessRequest, MobileDevice, WebPushSubscription
 from camply.db.models import User as UserDB
 from camply.db.models.access_request import AccessRequestStatus
 from camply.db.notification_config import mobile_push_config, ntfy_config
@@ -22,6 +23,14 @@ from camply.notifications.base import NotificationDTO
 from camply.notifications.mobile import MobileDeviceTarget, MobilePushProvider
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.web_push import (
+    VapidKeyPair,
+    WebPushProvider,
+    WebPushTarget,
+    get_or_create_vapid_keys,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
+)
 from camply.server.auth import (
     CurrentUser,
     CurrentUserDep,
@@ -37,6 +46,10 @@ from camply.server.schemas import (
     MobileDeviceRegisterRequest,
     MobileDeviceUnregisterRequest,
     NotificationTestResponse,
+    WebPushConfigResponse,
+    WebPushSubscriptionCreateRequest,
+    WebPushSubscriptionItem,
+    WebPushSubscriptionListResponse,
 )
 
 logger = structlog.getLogger(__name__)
@@ -200,8 +213,8 @@ async def update_me(
             detail="User not found",
         )
 
-    for field, value in _profile_updates(body, current_user).items():
-        setattr(user, field, (value or None) if field == "pushover_token" else value)
+    for attr, value in _profile_updates(body, current_user).items():
+        setattr(user, attr, (value or None) if attr == "pushover_token" else value)
 
     try:
         await session.commit()
@@ -223,14 +236,56 @@ async def update_me(
     return build_me_response(user=user, invitation_status=invitation_status)
 
 
-async def _validate_test_settings(
-    settings: MeUpdateRequest,
-    *,
-    topic: str,
+@dataclass(frozen=True, slots=True)
+class _PreparedTestNotification:
+    """Validated provider inputs loaded before delivering a test notification."""
+
+    topic: str
+    web_push_targets: list[WebPushTarget] = field(default_factory=list)
+    vapid_keys: VapidKeyPair | None = None
+    mobile_devices: list[MobileDeviceTarget] = field(default_factory=list)
+
+
+async def _load_mobile_test_devices(
     current_user: CurrentUser,
     session: AsyncSession,
 ) -> list[MobileDeviceTarget]:
-    """Validate draft test settings and return target mobile devices when testing mobile."""
+    """Validate server mobile push config and load the user's registered devices."""
+    configured_platforms = set(mobile_push_config.configured_platforms())
+    if not configured_platforms:
+        raise HTTPException(
+            status_code=503,
+            detail="Mobile push notifications are not configured on this server.",
+        )
+    device_rows = (
+        await session.scalars(
+            select(MobileDevice).where(MobileDevice.user_id == current_user.id)
+        )
+    ).all()
+    mobile_devices: list[MobileDeviceTarget] = [
+        {"platform": row.platform, "push_token": row.push_token} for row in device_rows
+    ]
+    await session.rollback()
+    if not mobile_devices:
+        raise HTTPException(
+            status_code=400,
+            detail="Register a mobile device in the Camply app before testing.",
+        )
+    if not any(device["platform"] in configured_platforms for device in mobile_devices):
+        raise HTTPException(
+            status_code=503,
+            detail="Mobile push is not configured for your registered device platform.",
+        )
+    return mobile_devices
+
+
+async def _prepare_test_notification(
+    settings: MeUpdateRequest,
+    current_user: CurrentUser,
+    session: AsyncSession,
+) -> _PreparedTestNotification:
+    """Validate draft settings and load provider credentials before sending a test."""
+    topic = settings.ntfy_topic or f"camply-{str(current_user.id)[:7]}"
     if settings.notification_provider == "ntfy":
         claimed = await session.scalar(
             select(UserDB.id).where(
@@ -243,37 +298,21 @@ async def _validate_test_settings(
                 status_code=409,
                 detail="That ntfy topic is already in use. Choose another topic.",
             )
-        return []
+        return _PreparedTestNotification(topic=topic)
     if settings.notification_provider == "mobile":
-        configured_platforms = set(mobile_push_config.configured_platforms())
-        if not configured_platforms:
-            raise HTTPException(
-                status_code=503,
-                detail="Mobile push notifications are not configured on this server.",
-            )
-        device_rows = (
-            await session.scalars(
-                select(MobileDevice).where(MobileDevice.user_id == current_user.id)
-            )
-        ).all()
-        mobile_devices: list[MobileDeviceTarget] = [
-            {"platform": row.platform, "push_token": row.push_token}
-            for row in device_rows
-        ]
-        await session.rollback()
-        if not mobile_devices:
+        mobile_devices = await _load_mobile_test_devices(current_user, session)
+        return _PreparedTestNotification(topic=topic, mobile_devices=mobile_devices)
+    if settings.notification_provider == "web_push":
+        web_push_targets = await load_user_web_push_targets(session, current_user.id)
+        if not web_push_targets:
             raise HTTPException(
                 status_code=400,
-                detail="Register a mobile device in the Camply app before testing.",
+                detail="Enable browser notifications on at least one device before testing.",
             )
-        if not any(
-            device["platform"] in configured_platforms for device in mobile_devices
-        ):
-            raise HTTPException(
-                status_code=503,
-                detail="Mobile push is not configured for your registered device platform.",
-            )
-        return mobile_devices
+        vapid_keys = await get_or_create_vapid_keys(session)
+        return _PreparedTestNotification(
+            topic=topic, web_push_targets=web_push_targets, vapid_keys=vapid_keys
+        )
     if not settings.pushover_token:
         raise HTTPException(
             status_code=400, detail="Enter a Pushover user key before testing."
@@ -282,30 +321,31 @@ async def _validate_test_settings(
         raise HTTPException(
             status_code=503, detail="Pushover is not configured on this server."
         )
-    return []
+    return _PreparedTestNotification(topic=topic)
 
 
-async def _dispatch_test_message(
-    settings: MeUpdateRequest,
+async def _deliver_test_notification(
     *,
-    topic: str,
-    mobile_devices: list[MobileDeviceTarget],
+    settings: MeUpdateRequest,
+    prepared: _PreparedTestNotification,
     payload: NotificationDTO,
     current_user: CurrentUser,
     session: AsyncSession,
 ) -> bool:
-    """Deliver one test notification through the chosen provider."""
+    """Dispatch one test message through the selected provider."""
     if settings.notification_provider == "ntfy":
         return await NtfyProvider().send_accepted(
             {
-                "topic": topic,
+                "topic": prepared.topic,
                 "server_url": ntfy_config.publish_server(settings.ntfy_server_url),
                 "access_token": settings.ntfy_access_token,
             },
             payload,
         )
     if settings.notification_provider == "mobile":
-        delivery = await MobilePushProvider().send_to_devices(mobile_devices, payload)
+        delivery = await MobilePushProvider().send_to_devices(
+            prepared.mobile_devices, payload
+        )
         if delivery.invalid_tokens:
             await session.execute(
                 delete(MobileDevice).where(
@@ -315,6 +355,15 @@ async def _dispatch_test_message(
             )
             await session.commit()
         return delivery.accepted
+    if settings.notification_provider == "web_push":
+        assert prepared.vapid_keys is not None
+        web_delivery = await WebPushProvider().send_to_subscriptions(
+            subscriptions=prepared.web_push_targets,
+            vapid_keys=prepared.vapid_keys,
+            payload=payload,
+        )
+        await prune_and_touch_subscriptions(session, web_delivery)
+        return web_delivery.accepted
     return await PushoverProvider().send_accepted(str(settings.pushover_token), payload)
 
 
@@ -346,10 +395,8 @@ async def test_notification(
             **_profile_updates(body, current_user),
         }
     )
-    topic = settings.ntfy_topic or f"camply-{str(current_user.id)[:7]}"
-    mobile_devices = await _validate_test_settings(
-        settings,
-        topic=topic,
+    prepared = await _prepare_test_notification(
+        settings=settings,
         current_user=current_user,
         session=session,
     )
@@ -364,12 +411,14 @@ async def test_notification(
         campsite_name="Test",
         start_date=today,
         end_date=today + dt.timedelta(days=1),
+        metadata={"route": "/profile"}
+        if settings.notification_provider == "web_push"
+        else {},
     )
     try:
-        accepted = await _dispatch_test_message(
-            settings,
-            topic=topic,
-            mobile_devices=mobile_devices,
+        accepted = await _deliver_test_notification(
+            settings=settings,
+            prepared=prepared,
             payload=payload,
             current_user=current_user,
             session=session,
@@ -504,5 +553,181 @@ async def delete_my_device(
             detail="Mobile device not found",
         )
     await session.delete(device)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Web Push configuration & subscriptions
+# ---------------------------------------------------------------------------
+
+# Ordered User-Agent token groups mapped to browser names.
+_BROWSER_MARKERS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("Edg/", "EdgiOS/"), "Edge"),
+    (("Firefox/", "FxiOS/"), "Firefox"),
+    (("Chrome/", "CriOS/"), "Chrome"),
+    (("Safari/",), "Safari"),
+)
+
+# Ordered User-Agent token groups mapped to platform names.
+_PLATFORM_MARKERS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("iPhone",), "iPhone"),
+    (("iPad",), "iPad"),
+    (("Android",), "Android"),
+    (("Macintosh", "Mac OS X"), "macOS"),
+    (("Windows",), "Windows"),
+    (("Linux",), "Linux"),
+)
+
+
+def _match_marker(
+    user_agent: str, markers: tuple[tuple[tuple[str, ...], str], ...]
+) -> str | None:
+    """Return the first label whose token group appears in ``user_agent``."""
+    for tokens, label in markers:
+        if any(token in user_agent for token in tokens):
+            return label
+    return None
+
+
+def _derive_device_label(user_agent: str | None) -> str:
+    """Build a concise browser/platform label from a User-Agent header."""
+    if not user_agent:
+        return "Browser"
+    browser = _match_marker(user_agent, _BROWSER_MARKERS) or "Browser"
+    platform = _match_marker(user_agent, _PLATFORM_MARKERS)
+    return f"{browser} on {platform}" if platform else browser
+
+
+def _serialize_subscription(row: WebPushSubscription) -> WebPushSubscriptionItem:
+    """Serialize a Web Push subscription without exposing ``p256dh`` or ``auth``."""
+    return WebPushSubscriptionItem(
+        id=row.id,
+        endpoint=row.endpoint,
+        device_label=row.device_label,
+        user_agent=row.user_agent,
+        created_at=row.created_at,
+        last_used_at=row.last_used_at,
+    )
+
+
+@me_router.get("/me/web-push/config")
+async def get_web_push_config(
+    _current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushConfigResponse:
+    """Return the public VAPID key, auto-generating and persisting on first use."""
+    keys = await get_or_create_vapid_keys(session)
+    return WebPushConfigResponse(vapid_public_key=keys.public_key)
+
+
+@me_router.get("/me/web-push/subscriptions")
+async def list_web_push_subscriptions(
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionListResponse:
+    """List registered browsers/devices for the current user without secrets."""
+    rows = (
+        await session.scalars(
+            select(WebPushSubscription)
+            .where(WebPushSubscription.user_id == current_user.id)
+            .order_by(WebPushSubscription.created_at.desc())
+        )
+    ).all()
+    return WebPushSubscriptionListResponse(
+        items=[_serialize_subscription(row) for row in rows]
+    )
+
+
+@me_router.post(
+    "/me/web-push/subscriptions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def register_web_push_subscription(
+    body: WebPushSubscriptionCreateRequest,
+    request: Request,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionItem:
+    """Register or re-register a browser push subscription, transferring ownership if needed."""
+    raw_ua = request.headers.get("user-agent")
+    truncated_ua = raw_ua[:512] if raw_ua else None
+    label = body.device_label or _derive_device_label(truncated_ua)
+    now = dt.datetime.now(dt.timezone.utc)
+
+    existing = await session.scalar(
+        select(WebPushSubscription).where(WebPushSubscription.endpoint == body.endpoint)
+    )
+    if existing is not None:
+        existing.user_id = current_user.id
+        existing.p256dh = body.p256dh
+        existing.auth = body.auth
+        existing.device_label = label
+        existing.user_agent = truncated_ua
+        existing.updated_at = now
+        await session.commit()
+        await session.refresh(existing)
+        return _serialize_subscription(existing)
+
+    subscription = WebPushSubscription(
+        user_id=current_user.id,
+        endpoint=body.endpoint,
+        p256dh=body.p256dh,
+        auth=body.auth,
+        device_label=label,
+        user_agent=truncated_ua,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(subscription)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        existing = await session.scalar(
+            select(WebPushSubscription).where(
+                WebPushSubscription.endpoint == body.endpoint
+            )
+        )
+        if existing is None:  # pragma: no cover - defensive guard
+            raise
+        existing.user_id = current_user.id
+        existing.p256dh = body.p256dh
+        existing.auth = body.auth
+        existing.device_label = label
+        existing.user_agent = truncated_ua
+        existing.updated_at = now
+        await session.commit()
+        await session.refresh(existing)
+        return _serialize_subscription(existing)
+
+    await session.refresh(subscription)
+    return _serialize_subscription(subscription)
+
+
+@me_router.delete(
+    "/me/web-push/subscriptions/{subscription_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def delete_web_push_subscription(
+    subscription_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> Response:
+    """Delete one Web Push subscription owned by the authenticated user."""
+    subscription = await session.scalar(
+        select(WebPushSubscription).where(
+            WebPushSubscription.id == subscription_id,
+            WebPushSubscription.user_id == current_user.id,
+        )
+    )
+    if subscription is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Web Push subscription not found",
+        )
+    await session.delete(subscription)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

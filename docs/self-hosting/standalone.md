@@ -7,20 +7,13 @@ Standalone mode serves the web app, API, and background polling from one Python 
 Start camply directly with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from "camply-web[server]" camply serve
+uvx --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve
 ```
 
 Or install it as a persistent CLI tool:
 
 ```bash
-uv tool install "camply-web[server]"
-camply serve
-```
-
-If you downloaded a release wheel, install it from the folder containing the file:
-
-```bash
-uv tool install './camply_web-0.1.0-py3-none-any.whl[server]'
+uv tool install "camply-web[server] @ git+https://github.com/juftin/camply-web"
 camply serve
 ```
 
@@ -35,6 +28,19 @@ docker compose -f deploy/compose/docker-compose.standalone.yaml up -d
 ```
 
 The container binds `127.0.0.1:8000` by default (override with `CAMPLY_BIND` and `CAMPLY_PORT`) and persists `/home/camply/.local/share/camply` in the `camply_data` volume. Configure authentication, `CAMPLY_APP_URL`, and notifications via a `.env` file alongside the Compose file; see [Docker & Kubernetes](containers.md) for reverse-proxy TLS setup and distributed Compose options.
+
+## Private access and PWA notifications with Tailscale
+
+[Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) gives a self-hosted Camply instance a private HTTPS address on your tailnet. HTTPS also lets supported browsers use Web Push, so you can receive campsite alerts without exposing Camply to the public internet.
+
+1. Enable HTTPS certificates for your tailnet and connect the devices you want to use. Restrict access to the Camply node using your tailnet access policy.
+2. Follow the setup comments in the [Tailscale Docker Compose example](https://github.com/juftin/camply-web/blob/main/deploy/compose/docker-compose.tailscale.yaml). Provide a Tailscale auth key, Camply session credentials, and the node's HTTPS URL as `CAMPLY_APP_URL`. Keep credentials out of source control. The example persists both Camply data and Tailscale state and does not publish a host port.
+3. Start the stack and run the `tailscale serve --bg 8000` command shown in the example. Open the resulting HTTPS URL from a device connected to your tailnet, sign in, and run **Sync Providers** in **Admin Operations**.
+4. In notification settings, select **Browser / PWA notifications**, enable notifications on the device, grant the browser permission, and save the settings. Repeat on each device where you want alerts. On iPhone or iPad, first use Safari's **Share → Add to Home Screen**, then open Camply from the Home Screen to enable notifications.
+
+Camply generates and stores its Web Push keys automatically. The server needs outbound access to the browser's push service to deliver notifications; your device needs tailnet access to open Camply and its alert links. See [Web Push configuration](../operations/CONFIGURATION.md#browser-pwa-web-push-zero-config) for details.
+
+For Kubernetes deployments, the [Camply Helm chart](https://github.com/juftin/camply-web/blob/main/deploy/helm/README.md#ingress-and-gateways) also supports the [Tailscale Kubernetes Operator ingress controller](https://tailscale.com/docs/kubernetes-operator/ingress). Install the operator separately, enable the chart's ingress, and set `ingress.className: tailscale` with the controller's required hostname and TLS settings. Configure Camply authentication and set `env.CAMPLY_APP_URL` to the resulting HTTPS URL for notification links.
 
 ## Expose on your network
 

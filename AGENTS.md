@@ -4,7 +4,7 @@
 
 **`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. This repository (`github.com/juftin/camply-web`) is where **camply v2** is being developed—evolving camply from its original CLI tool into a full-stack web application alongside a redesigned CLI.
 
-- **Moving back to `juftin/camply`**: Once v2 is ready for a stable release, this codebase will move back to `github.com/juftin/camply`, and renaming `camply-web` to `camply` everywhere will be the final step. Until then, keep `camply-web` in package names, install commands, and repository links.
+- **Moving back to `juftin/camply`**: Once v2 is ready for a stable release, this codebase will move back to `github.com/juftin/camply`, and renaming `camply-web` to `camply` everywhere will be the final step (including re-enabling PyPI publishing and cutting git install commands back to PyPI). Until then, keep `camply-web` in package names, git install commands, and repository links.
 - **Open PRs directly in `juftin/camply-web` when you are a collaborator**: If your GitHub account has collaborator access (including `jufty-bot`), create the branch and PR in the canonical `juftin/camply-web` repository instead of a fork. Direct PRs enable Cloudflare live previews and the repository's CI integrations to work fully.
 - **Design for v2, not v1**: Because v2 is a major release, favor a cleaner design over backwards compatibility. Do not preserve legacy v1 behavior, flags, or unmaintained features out of habit—simplify, reshape, or drop them when it makes camply better.
 
@@ -23,6 +23,8 @@ Before modifying the system, review the relevant architectural blueprints:
 - 👉 **[Notification Architecture](docs/architecture/DESIGN_NOTIFICATIONS.md)**: Standarized multi-channel alerts.
 - 👉 **[API Contract & Security](docs/architecture/DESIGN_API.md)**: FastAPI endpoints and Auth0/Whitelist logic.
 - 👉 **[Frontend Journey](docs/architecture/DESIGN_FRONTEND.md)**: UX flows and Shadcn/UI design system.
+- 👉 **[Product Context](docs/PRODUCT.md)**: Durable product truth, audiences, positioning, and brand commitments (Impeccable baseline).
+- 👉 **[Design System](docs/DESIGN.md)**: Normative Campfire Tent visual tokens, typography, layout, elevation, and component guardrails (paired with `.impeccable/design.json`).
 - 👉 **[Agentic Tooling](docs/development/DESIGN_AGENTIC.md)**: Configuration for MCP servers (Local Dev & Agent workflows).
 - 👉 **[Configuration](docs/operations/CONFIGURATION.md)**: Environment variables and settings.
 - 👉 **[Troubleshooting](docs/development/AGENT_TROUBLESHOOTING.md)**: Solutions for common local dev issues.
@@ -58,7 +60,7 @@ This project uses **Spec-Kit** for formal feature definition and task tracking.
 
 ## ⚙️ Technology Stack & Standards
 
-- **Backend**: Python >=3.11 managed by `uv`; Python 3.14 defaults for development, CI, Docker, and releases. Explicit compatibility checks use 3.11. FastAPI for web services.
+- **Backend**: Python >=3.11 managed by `uv`; Python 3.15 defaults for development, CI, Docker, and releases. Explicit compatibility checks use 3.11. FastAPI for web services.
 - **Frontend**: React 18+ with TypeScript, built via Vite. Tailwind CSS + Shadcn/UI.
 - **Database**: PostgreSQL (SQLAlchemy + Alembic).
 - **Worker**: Smart De-duplicated Poller (Celery + Valkey).

@@ -1,19 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Search,
-  Loader2,
-  Mail,
-  ExternalLink,
-  Check,
-  X,
-  Ban,
-} from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Loader2, ExternalLink, Check, X, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
+import {
+  AdminFilterBar,
+  type AdminFilterChip,
+} from "@/components/admin/AdminFilterBar";
 import { useCompactAdminList } from "@/hooks/useCompactAdminList";
 import { useAdminLocation } from "@/hooks/useAdminLocation";
 import { AdminPagination } from "@/components/admin/AdminPagination";
@@ -121,7 +116,7 @@ export function AdminInvites() {
     const user = item.user_id ? (
       <Link
         to={`/admin/users/${item.user_id}`}
-        className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+        className="inline-flex items-center gap-1 text-primary-ink hover:underline font-medium"
       >
         View User <ExternalLink className="h-3 w-3" />
       </Link>
@@ -218,34 +213,41 @@ export function AdminInvites() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-2">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Mail className="h-7 w-7 text-primary" /> Invitation Requests
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Review access requests, approve invitations, or revoke previously
-            approved access.
-          </p>
-        </div>
-      </div>
-
-      <AdminNav />
+    <div>
+      <AdminPageHeader
+        title="Invitation Requests"
+        description="Review access requests, approve invitations, or revoke previously approved access."
+      />
       <AdminFeedback message={message} error={actionError} />
 
       {/* Filters and Search */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by email or name..."
-            value={search}
-            onChange={(e) => update({ search: e.target.value })}
-            className="pl-9"
-          />
-        </div>
-        <div className="flex flex-wrap gap-2 [&>button]:min-h-11 sm:[&>button]:min-h-0">
+      <AdminFilterBar
+        search={search}
+        onSearchChange={(val) => update({ search: val || null })}
+        searchPlaceholder="Search by email or name..."
+        activeChips={[
+          ...(search.trim()
+            ? [
+                {
+                  id: "search",
+                  label: `Search: ${search.trim()}`,
+                  onRemove: () => update({ search: null }),
+                } satisfies AdminFilterChip,
+              ]
+            : []),
+          ...(filter !== "all"
+            ? [
+                {
+                  id: "status",
+                  label: `Status: ${STATUS_FILTERS.find((opt) => opt.value === filter)?.label ?? filter}`,
+                  onRemove: () => update({ status: null }),
+                } satisfies AdminFilterChip,
+              ]
+            : []),
+        ]}
+        onClearAll={() => update({ search: null, status: null })}
+      >
+        <div className="flex flex-wrap gap-1.5 [&>button]:min-h-11 sm:[&>button]:min-h-0">
           {STATUS_FILTERS.map((opt) => (
             <Button
               key={opt.value}
@@ -257,7 +259,7 @@ export function AdminInvites() {
             </Button>
           ))}
         </div>
-      </div>
+      </AdminFilterBar>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">

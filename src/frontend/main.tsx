@@ -7,6 +7,10 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { loadMobileServer } from "@/lib/mobile-server";
 import { configureMobileApi } from "@/lib/api";
+import {
+  initPwaInstallCapture,
+  registerWebPushServiceWorker,
+} from "@/lib/web-push";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +45,9 @@ async function start() {
       </QueryClientProvider>
     </StrictMode>,
   );
+
+  initPwaInstallCapture();
+  void registerWebPushServiceWorker();
 }
 
 void start();

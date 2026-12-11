@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Loader2, Calendar, Clock, Target, Zap } from "lucide-react";
+import { Loader2, Calendar, Clock, Target, Zap } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { AdminFeedback } from "@/components/admin/AdminFeedback";
 import { getApiErrorMessage } from "@/lib/api";
 import { parseDateTime } from "@/lib/utils";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminPageHeader } from "@/components/admin/AdminShell";
 import { useAdminScan, useUpdateAdminScan } from "@/hooks/useAdmin";
 
 export function AdminScanDetail() {
@@ -28,8 +28,14 @@ export function AdminScanDetail() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <AdminNav />
+      <div>
+        <AdminPageHeader
+          title="Loading scan…"
+          breadcrumbs={[
+            { label: "Scans", to: "/admin/scans" },
+            { label: "Scan Detail" },
+          ]}
+        />
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
@@ -39,8 +45,14 @@ export function AdminScanDetail() {
 
   if (error || !scan) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <AdminNav />
+      <div>
+        <AdminPageHeader
+          title="Scan not found"
+          breadcrumbs={[
+            { label: "Scans", to: "/admin/scans" },
+            { label: "Not found" },
+          ]}
+        />
         <div className="rounded-md bg-destructive/10 p-6 text-center">
           <p className="text-destructive font-medium">
             Scan not found or error loading scan
@@ -81,38 +93,35 @@ export function AdminScanDetail() {
     }
   };
 
+  const destinationLabel =
+    scan.destination_name ||
+    scan.campground_name ||
+    scan.recreation_area_name ||
+    "Scan Detail";
+
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="mb-4">
-        <Button asChild variant="ghost" size="sm" className="gap-1 mb-2">
-          <Link to="/admin/scans">
-            <ArrowLeft className="h-4 w-4" /> Back to Scans
-          </Link>
-        </Button>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="flex min-w-0 items-center gap-2 break-all text-2xl font-bold sm:text-3xl [&>svg]:shrink-0">
-              {scan.destination_name ||
-                scan.campground_name ||
-                scan.recreation_area_name}
-            </h1>
+    <div>
+      <AdminPageHeader
+        title={destinationLabel}
+        breadcrumbs={[
+          { label: "Scans", to: "/admin/scans" },
+          { label: destinationLabel },
+        ]}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {scan.destination_type === "recreation_area" && (
-              <p className="text-sm text-muted-foreground mt-1">
+              <span>
                 {scan.coverage_mode === "all"
                   ? "All campgrounds"
                   : "Selected campgrounds"}{" "}
                 · {scan.eligible_campground_count ?? 0} eligible ·{" "}
                 {scan.unavailable_selection_count ?? 0} unavailable
-              </p>
+              </span>
             )}
-            <p className="text-xs font-mono text-muted-foreground mt-1">
-              Scan UUID: {scan.id}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <AdminNav />
+            <span className="font-mono text-xs">Scan UUID: {scan.id}</span>
+          </span>
+        }
+      />
 
       {errorMessage && (
         <div
@@ -148,10 +157,18 @@ export function AdminScanDetail() {
                 </span>
                 <Link
                   to={`/admin/users/${scan.user_id}`}
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-primary-ink hover:underline"
                 >
                   {scan.user_email}
                 </Link>
+              </div>
+              <div>
+                <span className="text-xs text-muted-foreground block">
+                  Provider
+                </span>
+                <span className="font-medium">
+                  {scan.provider_name || `Provider #${scan.provider_id}`}
+                </span>
               </div>
               <div>
                 <span className="text-xs text-muted-foreground block">
@@ -160,7 +177,7 @@ export function AdminScanDetail() {
                 {scan.target_id ? (
                   <Link
                     to={`/admin/targets/${scan.target_id}`}
-                    className="min-w-0 break-all font-mono text-xs text-primary hover:underline flex items-center gap-1"
+                    className="min-w-0 break-all font-mono text-xs text-primary-ink hover:underline flex items-center gap-1"
                   >
                     <Target className="h-3 w-3" /> {scan.target_id.slice(0, 8)}
                     ...
@@ -172,7 +189,7 @@ export function AdminScanDetail() {
                         <Link
                           key={`${member.campground_id}-${index}`}
                           to={`/admin/targets/${member.target_id}`}
-                          className="block text-xs text-primary hover:underline"
+                          className="block text-xs text-primary-ink hover:underline"
                         >
                           {member.campground_name} ({member.outcome})
                         </Link>

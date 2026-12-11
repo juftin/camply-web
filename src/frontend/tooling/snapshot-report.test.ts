@@ -4,7 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { PNG } from "pngjs";
-import { generateHtmlReport, recordSnapshot } from "./snapshot-report";
+import {
+  generateHtmlReport,
+  pruneSnapshotFiles,
+  reconcileSnapshotChanges,
+  recordSnapshot,
+} from "./snapshot-report";
 
 const directories: string[] = [];
 const scenario = {
@@ -118,7 +123,7 @@ describe("local screenshot reports", () => {
       PNG.sync.read(fs.readFileSync(path.join(root, result.beforeImage!))),
     ).toMatchObject({ width: 20, height: 20 });
     expect(
-      PNG.sync.read(fs.readFileSync(path.join(root, result.afterImage))),
+      PNG.sync.read(fs.readFileSync(path.join(root, result.afterImage!))),
     ).toMatchObject({ width: 30, height: 40 });
   });
 
@@ -144,5 +149,85 @@ describe("local screenshot reports", () => {
       /<script id="snapshot-data" type="application\/json">([\s\S]*?)<\/script>/,
     )![1];
     expect(JSON.parse(embedded)[0].description).toBe(result.description);
+  });
+
+  it("detects deleted and renamed snapshots and prunes unchanged image files", () => {
+    const root = directory();
+    const baselinesDir = path.join(directory(), "baselines");
+    fs.mkdirSync(baselinesDir, { recursive: true });
+    const unchangedImg = image(10);
+    const modifiedBefore = image(20);
+    const modifiedAfter = image(220);
+    const renamedImg = image(100);
+    const deletedImg = image(180);
+    const newImg = image(240);
+
+    fs.writeFileSync(path.join(baselinesDir, "unchanged.png"), unchangedImg);
+    fs.writeFileSync(path.join(baselinesDir, "modified.png"), modifiedBefore);
+    fs.writeFileSync(path.join(baselinesDir, "old-name.png"), renamedImg);
+    fs.writeFileSync(path.join(baselinesDir, "removed-dark.png"), deletedImg);
+
+    const results = [
+      recordSnapshot(root, { ...scenario, name: "unchanged" }, unchangedImg, {
+        baselinesDir,
+        createBaseline: false,
+      }),
+      recordSnapshot(root, { ...scenario, name: "modified" }, modifiedAfter, {
+        baselinesDir,
+        createBaseline: false,
+      }),
+      recordSnapshot(root, { ...scenario, name: "new-name" }, renamedImg, {
+        baselinesDir,
+        createBaseline: false,
+      }),
+      recordSnapshot(root, { ...scenario, name: "brand-new" }, newImg, {
+        baselinesDir,
+        createBaseline: false,
+      }),
+    ];
+
+    const reconciled = reconcileSnapshotChanges(root, baselinesDir, results);
+    const byName = new Map(reconciled.map((r) => [r.name, r]));
+    expect(byName.get("unchanged")?.status).toBe("UNCHANGED");
+    expect(byName.get("modified")?.status).toBe("MODIFIED");
+    expect(byName.get("new-name")?.status).toBe("RENAMED");
+    expect(byName.get("new-name")?.previousName).toBe("old-name");
+    expect(byName.get("new-name")?.beforeImage).toBe("before/old-name.png");
+    expect(byName.get("brand-new")?.status).toBe("NEW");
+    expect(byName.get("removed-dark")?.status).toBe("DELETED");
+    expect(byName.get("removed-dark")?.theme).toBe("dark");
+    expect(byName.get("removed-dark")?.afterImage).toBeNull();
+    expect(byName.get("removed-dark")?.beforeImage).toBe(
+      "before/removed-dark.png",
+    );
+
+    const changed = reconciled.filter((r) => r.status !== "UNCHANGED");
+    pruneSnapshotFiles(root, changed);
+    expect(fs.existsSync(path.join(root, "before/unchanged.png"))).toBe(false);
+    expect(fs.existsSync(path.join(root, "current/unchanged.png"))).toBe(false);
+    expect(fs.existsSync(path.join(root, "before/modified.png"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "current/modified.png"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "diffs/modified-diff.png"))).toBe(
+      true,
+    );
+    expect(fs.existsSync(path.join(root, "before/old-name.png"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "current/new-name.png"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "current/brand-new.png"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "before/removed-dark.png"))).toBe(
+      true,
+    );
+
+    const html = generateHtmlReport(changed);
+    const embedded = JSON.parse(
+      html.match(
+        /<script id="snapshot-data" type="application\/json">([\s\S]*?)<\/script>/,
+      )![1],
+    );
+    expect(embedded.map((item: { status: string }) => item.status)).toEqual([
+      "MODIFIED",
+      "RENAMED",
+      "NEW",
+      "DELETED",
+    ]);
   });
 });

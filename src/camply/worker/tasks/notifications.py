@@ -12,8 +12,12 @@ from camply.db.config import db
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
 from camply.worker.engine.notifications import send_notification
-from camply.worker.metrics import NOTIFICATIONS_SENT_TOTAL
+from camply.worker.metrics import (
+    NOTIFICATIONS_OUTCOMES_TOTAL,
+    NOTIFICATIONS_SENT_TOTAL,
+)
 from camply.worker.notifications.pushover import PushoverProvider
+from camply.worker.notifications.web_push import WebPushTransientError
 
 logger = structlog.getLogger(__name__)
 
@@ -47,6 +51,20 @@ def send_pushover_notification(
     )
 
 
+def _record_notification_outcome(channel: str, status: str) -> None:
+    """Record normalized notification delivery outcomes alongside legacy sent totals."""
+    normalized = (
+        "success"
+        if status == "success"
+        else "skipped"
+        if status == "skipped"
+        else "error"
+    )
+    NOTIFICATIONS_OUTCOMES_TOTAL.labels(channel=channel, outcome=normalized).inc()
+    if normalized == "success":
+        NOTIFICATIONS_SENT_TOTAL.inc()
+
+
 async def _send_pushover_notification_async(
     self: Any, user_id: str, notification: dict, scan_id: Optional[str] = None
 ) -> dict:
@@ -59,10 +77,10 @@ async def _send_pushover_notification_async(
             sessions=db.get_session,
             provider_factory=PushoverProvider,
         )
-        if result["status"] == "success":
-            NOTIFICATIONS_SENT_TOTAL.inc()
+        _record_notification_outcome("pushover", str(result.get("status", "error")))
         return result
     except Exception as exc:
+        _record_notification_outcome("pushover", "error")
         try:
             raise self.retry(exc=exc)
         except Exception:
@@ -93,10 +111,10 @@ def send_ntfy_notification(
                 channel="ntfy",
             )
         )
-        if result["status"] == "success":
-            NOTIFICATIONS_SENT_TOTAL.inc()
+        _record_notification_outcome("ntfy", str(result.get("status", "error")))
         return result
     except Exception:
+        _record_notification_outcome("ntfy", "error")
         raise self.retry(exc=RuntimeError("ntfy delivery failed")) from None
 
 
@@ -124,11 +142,47 @@ def send_mobile_notification(
                 channel="mobile",
             )
         )
-        if result["status"] == "success":
-            NOTIFICATIONS_SENT_TOTAL.inc()
+        _record_notification_outcome("mobile", str(result.get("status", "error")))
         return result
     except Exception:
+        _record_notification_outcome("mobile", "error")
         raise self.retry(exc=RuntimeError("mobile push delivery failed")) from None
+
+
+@celery_app.task(
+    name="notifications.send_web_push",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=120,
+    ignore_result=True,
+)
+def send_web_push_notification(
+    self: Any,
+    user_id: str,
+    notification: dict,
+    scan_id: Optional[str] = None,
+) -> dict:
+    """Deliver Web Push notifications and retry only transient push-service failures."""
+    try:
+        result = asyncio.run(
+            send_notification(
+                user_id,
+                notification,
+                scan_id,
+                sessions=db.get_session,
+                channel="web_push",
+            )
+        )
+        _record_notification_outcome("web_push", str(result.get("status", "error")))
+        return result
+    except WebPushTransientError:
+        _record_notification_outcome("web_push", "error")
+        raise self.retry(
+            exc=RuntimeError("web_push transient delivery failed")
+        ) from None
+    except Exception:
+        _record_notification_outcome("web_push", "error")
+        raise
 
 
 @celery_app.task(name="notifications.send_area_alerts", ignore_result=True)
@@ -146,8 +200,9 @@ def deliver_area_outbox() -> dict:
             )
             if result is None:
                 break
-            if result["outcome"] == "success":
-                NOTIFICATIONS_SENT_TOTAL.inc()
+            _record_notification_outcome(
+                "area_outbox", str(result.get("outcome", "error"))
+            )
             count += 1
         return count, await next_area_due(db)
 

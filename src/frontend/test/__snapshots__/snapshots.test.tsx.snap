@@ -24,450 +24,660 @@ exports[`UI Component DOM Snapshots > AdminFeedback > matches snapshot for succe
 
 exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin operations 1`] = `
 <DocumentFragment>
-  <div
-    class="border-b mb-6"
+  <nav
+    aria-label="Admin navigation"
+    class="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-3"
   >
     <div
-      class="flex min-w-0 items-center space-x-1 sm:space-x-2 overflow-x-auto pb-2"
+      class="space-y-1"
     >
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin"
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-layout-dashboard h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="3"
-            y="3"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="14"
-            y="3"
-          />
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="14"
-            y="12"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="3"
-            y="16"
-          />
-        </svg>
-        Overview
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/users"
+        Monitor
+      </div>
+      <ul
+        class="space-y-0.5"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-users h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-          />
-          <path
-            d="M16 3.128a4 4 0 0 1 0 7.744"
-          />
-          <path
-            d="M22 21v-2a4 4 0 0 0-3-3.87"
-          />
-          <circle
-            cx="9"
-            cy="7"
-            r="4"
-          />
-        </svg>
-        Users
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/invitations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-mail h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
-          />
-          <rect
-            height="16"
-            rx="2"
-            width="20"
-            x="2"
-            y="4"
-          />
-        </svg>
-        Invitations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/scans"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-radio h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16.247 7.761a6 6 0 0 1 0 8.478"
-          />
-          <path
-            d="M19.075 4.933a10 10 0 0 1 0 14.134"
-          />
-          <path
-            d="M4.925 19.067a10 10 0 0 1 0-14.134"
-          />
-          <path
-            d="M7.753 16.239a6 6 0 0 1 0-8.478"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="2"
-          />
-        </svg>
-        Scans
-      </a>
-      <a
-        aria-current="page"
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-primary text-primary-foreground shadow-sm"
-        data-discover="true"
-        href="/admin/operations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-activity h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
-          />
-        </svg>
-        Operations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/audit"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-history h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-          />
-          <path
-            d="M3 3v5h5"
-          />
-          <path
-            d="M12 7v5l4 2"
-          />
-        </svg>
-        Audit Log
-      </a>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-layout-dashboard h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="3"
+                y="3"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="14"
+                y="3"
+              />
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="14"
+                y="12"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="3"
+                y="16"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Overview
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            aria-current="page"
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-brand text-brand-foreground"
+            data-discover="true"
+            href="/admin/operations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-activity h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Operations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/metrics"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-chart-line lucide-line-chart h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 3v16a2 2 0 0 0 2 2h16"
+              />
+              <path
+                d="m19 9-5 5-4-4-3 3"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Metrics & Trends
+            </span>
+          </a>
+        </li>
+      </ul>
     </div>
-  </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Manage
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/users"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-users h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+              />
+              <path
+                d="M16 3.128a4 4 0 0 1 0 7.744"
+              />
+              <path
+                d="M22 21v-2a4 4 0 0 0-3-3.87"
+              />
+              <circle
+                cx="9"
+                cy="7"
+                r="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Users
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/invitations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-mail h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
+              />
+              <rect
+                height="16"
+                rx="2"
+                width="20"
+                x="2"
+                y="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Invitations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/scans"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-radio h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16.247 7.761a6 6 0 0 1 0 8.478"
+              />
+              <path
+                d="M19.075 4.933a10 10 0 0 1 0 14.134"
+              />
+              <path
+                d="M4.925 19.067a10 10 0 0 1 0-14.134"
+              />
+              <path
+                d="M7.753 16.239a6 6 0 0 1 0-8.478"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Scans
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Governance
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/audit"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+              />
+              <path
+                d="M3 3v5h5"
+              />
+              <path
+                d="M12 7v5l4 2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Audit Log
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
 </DocumentFragment>
 `;
 
 exports[`UI Component DOM Snapshots > AdminNav > matches snapshot on admin overview 1`] = `
 <DocumentFragment>
-  <div
-    class="border-b mb-6"
+  <nav
+    aria-label="Admin navigation"
+    class="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-3"
   >
     <div
-      class="flex min-w-0 items-center space-x-1 sm:space-x-2 overflow-x-auto pb-2"
+      class="space-y-1"
     >
-      <a
-        aria-current="page"
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap bg-primary text-primary-foreground shadow-sm"
-        data-discover="true"
-        href="/admin"
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-layout-dashboard h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="3"
-            y="3"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="14"
-            y="3"
-          />
-          <rect
-            height="9"
-            rx="1"
-            width="7"
-            x="14"
-            y="12"
-          />
-          <rect
-            height="5"
-            rx="1"
-            width="7"
-            x="3"
-            y="16"
-          />
-        </svg>
-        Overview
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/users"
+        Monitor
+      </div>
+      <ul
+        class="space-y-0.5"
       >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-users h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-          />
-          <path
-            d="M16 3.128a4 4 0 0 1 0 7.744"
-          />
-          <path
-            d="M22 21v-2a4 4 0 0 0-3-3.87"
-          />
-          <circle
-            cx="9"
-            cy="7"
-            r="4"
-          />
-        </svg>
-        Users
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/invitations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-mail h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
-          />
-          <rect
-            height="16"
-            rx="2"
-            width="20"
-            x="2"
-            y="4"
-          />
-        </svg>
-        Invitations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/scans"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-radio h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M16.247 7.761a6 6 0 0 1 0 8.478"
-          />
-          <path
-            d="M19.075 4.933a10 10 0 0 1 0 14.134"
-          />
-          <path
-            d="M4.925 19.067a10 10 0 0 1 0-14.134"
-          />
-          <path
-            d="M7.753 16.239a6 6 0 0 1 0-8.478"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="2"
-          />
-        </svg>
-        Scans
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/operations"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-activity h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
-          />
-        </svg>
-        Operations
-      </a>
-      <a
-        class="inline-flex min-h-11 shrink-0 items-center sm:min-h-0 gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted"
-        data-discover="true"
-        href="/admin/audit"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-history h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-          />
-          <path
-            d="M3 3v5h5"
-          />
-          <path
-            d="M12 7v5l4 2"
-          />
-        </svg>
-        Audit Log
-      </a>
+        <li>
+          <a
+            aria-current="page"
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-brand text-brand-foreground"
+            data-discover="true"
+            href="/admin"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-layout-dashboard h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="3"
+                y="3"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="14"
+                y="3"
+              />
+              <rect
+                height="9"
+                rx="1"
+                width="7"
+                x="14"
+                y="12"
+              />
+              <rect
+                height="5"
+                rx="1"
+                width="7"
+                x="3"
+                y="16"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Overview
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/operations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-activity h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Operations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/metrics"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-chart-line lucide-line-chart h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 3v16a2 2 0 0 0 2 2h16"
+              />
+              <path
+                d="m19 9-5 5-4-4-3 3"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Metrics & Trends
+            </span>
+          </a>
+        </li>
+      </ul>
     </div>
-  </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Manage
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/users"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-users h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+              />
+              <path
+                d="M16 3.128a4 4 0 0 1 0 7.744"
+              />
+              <path
+                d="M22 21v-2a4 4 0 0 0-3-3.87"
+              />
+              <circle
+                cx="9"
+                cy="7"
+                r="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Users
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/invitations"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-mail h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"
+              />
+              <rect
+                height="16"
+                rx="2"
+                width="20"
+                x="2"
+                y="4"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Invitations
+            </span>
+          </a>
+        </li>
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/scans"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-radio h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M16.247 7.761a6 6 0 0 1 0 8.478"
+              />
+              <path
+                d="M19.075 4.933a10 10 0 0 1 0 14.134"
+              />
+              <path
+                d="M4.925 19.067a10 10 0 0 1 0-14.134"
+              />
+              <path
+                d="M7.753 16.239a6 6 0 0 1 0-8.478"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Scans
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div
+      class="space-y-1"
+    >
+      <div
+        class="px-2.5 pb-1 text-xs font-semibold text-muted-foreground"
+      >
+        Governance
+      </div>
+      <ul
+        class="space-y-0.5"
+      >
+        <li>
+          <a
+            class="relative flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-discover="true"
+            href="/admin/audit"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-rotate-ccw-clock lucide-history h-4 w-4 shrink-0"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+              />
+              <path
+                d="M3 3v5h5"
+              />
+              <path
+                d="M12 7v5l4 2"
+              />
+            </svg>
+            <span
+              class="min-w-0 flex-1 truncate"
+            >
+              Audit Log
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
 </DocumentFragment>
 `;
 
 exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for empty records 1`] = `
 <DocumentFragment>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t"
+    class="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums"
   >
     <span>
       No records
@@ -495,7 +705,7 @@ exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for emp
 exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for first page 1`] = `
 <DocumentFragment>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t"
+    class="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums"
   >
     <span>
       Showing 1–25 of 100
@@ -522,7 +732,7 @@ exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for fir
 exports[`UI Component DOM Snapshots > AdminPagination > matches snapshot for last page 1`] = `
 <DocumentFragment>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs text-muted-foreground border-t"
+    class="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-xs text-muted-foreground tabular-nums"
   >
     <span>
       Showing 76–100 of 100
@@ -603,7 +813,7 @@ exports[`UI Component DOM Snapshots > CollapsibleDescription > matches snapshot 
       </div>
     </div>
     <button
-      class="inline-flex items-center space-x-2 px-3 py-2 text-sm font-medium text-primary bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/30 rounded-md transition-all duration-200 hover:shadow-sm"
+      class="inline-flex items-center space-x-2 px-3 py-2 text-sm font-medium text-primary-ink bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/30 rounded-md transition-all duration-200 hover:shadow-sm"
     >
       <span>
         Show more
@@ -686,7 +896,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-sparkles h-6 w-6 text-primary"
+            class="lucide lucide-sparkles lucide-stars h-6 w-6 text-primary"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -951,7 +1161,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 xmlns="http://www.w3.org/2000/svg"
               >
                 <path
-                  d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+                  d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
                 />
               </svg>
               Polling every 30 seconds
@@ -970,7 +1180,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               Campsites Available
             </p>
             <h3
-              class="tracking-tight text-2xl font-bold text-primary"
+              class="tracking-tight text-2xl font-bold text-primary-ink"
             >
               5
             </h3>
@@ -1019,7 +1229,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
         class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
       >
         <div
-          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md ring-1 ring-yellow-400/30"
+          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md"
         >
           <a
             class="block rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1050,11 +1260,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="flex items-center gap-1.5 flex-wrap"
                 >
                   <div
-                    class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
-                  >
-                    Ended
-                  </div>
-                  <div
                     class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 text-[10px] px-1.5 py-0"
                   >
                     Active
@@ -1082,20 +1287,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M8 2v4"
+                    d="M8 2v3"
                   />
                   <path
-                    d="M16 2v4"
+                    d="M16 2v3"
                   />
                   <rect
                     height="18"
                     rx="2"
                     width="18"
                     x="3"
-                    y="4"
+                    y="3"
                   />
                   <path
-                    d="M3 10h18"
+                    d="M3 9h18"
                   />
                 </svg>
                 <span>
@@ -1199,7 +1404,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="true"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="checked"
                 id="active-scan-mock-1"
                 role="switch"
@@ -1207,12 +1412,12 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="checked"
                 />
               </button>
               <label
-                class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-1"
               >
                 Active
@@ -1256,7 +1461,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               >
                 <svg
                   aria-hidden="true"
-                  class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+                  class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
                   fill="none"
                   height="24"
                   stroke="currentColor"
@@ -1321,12 +1526,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   <div
                     class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
                   >
-                    Ended
-                  </div>
-                  <div
-                    class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-[10px] px-1.5 py-0"
-                  >
-                    Paused
+                    Expired
                   </div>
                 </div>
               </div>
@@ -1351,20 +1551,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M8 2v4"
+                    d="M8 2v3"
                   />
                   <path
-                    d="M16 2v4"
+                    d="M16 2v3"
                   />
                   <rect
                     height="18"
                     rx="2"
                     width="18"
                     x="3"
-                    y="4"
+                    y="3"
                   />
                   <path
-                    d="M3 10h18"
+                    d="M3 9h18"
                   />
                 </svg>
                 <span>
@@ -1459,30 +1659,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="items-center p-6 border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0"
           >
             <div
-              class="flex items-center gap-2"
-            >
-              <button
-                aria-checked="false"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
-                data-state="unchecked"
-                id="active-scan-mock-2"
-                role="switch"
-                type="button"
-                value="on"
-              >
-                <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
-                  data-state="unchecked"
-                />
-              </button>
-              <label
-                class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
-                for="active-scan-mock-2"
-              >
-                Paused
-              </label>
-            </div>
-            <div
               class="flex items-center gap-1"
             >
               <button
@@ -1520,7 +1696,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               >
                 <svg
                   aria-hidden="true"
-                  class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+                  class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
                   fill="none"
                   height="24"
                   stroke="currentColor"
@@ -1552,7 +1728,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
           </div>
         </div>
         <div
-          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md ring-1 ring-yellow-400/30"
+          class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md"
         >
           <a
             class="block rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1583,11 +1759,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   class="flex items-center gap-1.5 flex-wrap"
                 >
                   <div
-                    class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
-                  >
-                    Ended
-                  </div>
-                  <div
                     class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 text-[10px] px-1.5 py-0"
                   >
                     Active
@@ -1615,20 +1786,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M8 2v4"
+                    d="M8 2v3"
                   />
                   <path
-                    d="M16 2v4"
+                    d="M16 2v3"
                   />
                   <rect
                     height="18"
                     rx="2"
                     width="18"
                     x="3"
-                    y="4"
+                    y="3"
                   />
                   <path
-                    d="M3 10h18"
+                    d="M3 9h18"
                   />
                 </svg>
                 <span>
@@ -1699,7 +1870,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     <path
-                      d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+                      d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
                     />
                   </svg>
                    Electric
@@ -1754,7 +1925,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="true"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="checked"
                 id="active-scan-mock-3"
                 role="switch"
@@ -1762,12 +1933,12 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="checked"
                 />
               </button>
               <label
-                class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+                class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
                 for="active-scan-mock-3"
               >
                 Active
@@ -1811,7 +1982,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               >
                 <svg
                   aria-hidden="true"
-                  class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+                  class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
                   fill="none"
                   height="24"
                   stroke="currentColor"
@@ -1856,7 +2027,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
         class="flex flex-wrap items-center gap-3 p-4 border rounded-lg bg-card"
       >
         <div
-          class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80"
+          class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-brand text-brand-foreground hover:bg-brand/80"
         >
           Active
         </div>
@@ -1905,7 +2076,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
               for="preview-email"
             >
               Input Field
@@ -1921,7 +2092,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
               Switch Toggle
             </label>
@@ -1930,7 +2101,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             >
               <button
                 aria-checked="true"
-                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+                class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
                 data-state="checked"
                 id="preview-switch"
                 role="switch"
@@ -1938,12 +2109,12 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
                 value="on"
               >
                 <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
                   data-state="checked"
                 />
               </button>
               <label
-                class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
                 for="preview-switch"
               >
                 Notification Active
@@ -1954,7 +2125,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             class="space-y-2"
           >
             <label
-              class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              class="inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
               Button Variants
             </label>
@@ -1962,7 +2133,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
               class="flex flex-wrap gap-2 pt-1"
             >
               <button
-                class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+                class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3"
               >
                 Primary
               </button>
@@ -2009,20 +2180,20 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <h3
@@ -2036,7 +2207,7 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
             Start by searching for a national park or campground above to track openings.
           </p>
           <button
-            class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3 mt-2"
+            class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3 mt-2"
           >
             <svg
               aria-hidden="true"
@@ -2141,7 +2312,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         </a>
       </div>
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2163,6 +2334,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           href="/how-it-works"
         >
           How It Works
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
         </a>
       </nav>
       <button
@@ -2270,7 +2448,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           </span>
         </button>
         <button
-          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border bg-background hover:text-accent-foreground h-10 px-4 py-2 border-primary/50 text-primary hover:bg-primary/10"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border bg-background hover:text-accent-foreground h-10 px-4 py-2 border-primary/50 text-primary-ink hover:bg-primary/10"
         >
           <svg
             aria-hidden="true"
@@ -2336,7 +2514,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
               y="16"
             />
           </svg>
-          Dashboard
+          My Scans
         </button>
         <button
           aria-label="Profile"
@@ -2397,7 +2575,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
         </a>
       </div>
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2419,6 +2597,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           href="/how-it-works"
         >
           How It Works
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
         </a>
       </nav>
       <button
@@ -2570,7 +2755,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
               y="16"
             />
           </svg>
-          Dashboard
+          My Scans
         </button>
         <button
           aria-label="Profile"
@@ -2631,7 +2816,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
         </a>
       </div>
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2653,6 +2838,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
           href="/how-it-works"
         >
           How It Works
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
         </a>
       </nav>
       <button
@@ -2765,7 +2957,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
           Sign In
         </button>
         <button
-          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 px-4 py-2"
         >
           Sign Up
         </button>
@@ -2787,7 +2979,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
         class="flex shrink-0 items-center h-10"
       />
       <nav
-        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base"
+        class="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg"
       >
         <a
           class="text-muted-foreground hover:text-foreground "
@@ -2809,6 +3001,13 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           href="/how-it-works"
         >
           How It Works
+        </a>
+        <a
+          class="text-muted-foreground hover:text-foreground "
+          data-discover="true"
+          href="/ethos"
+        >
+          Ethos
         </a>
       </nav>
       <button
@@ -2921,7 +3120,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           Sign In
         </button>
         <button
-          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 px-4 py-2"
         >
           Sign Up
         </button>
@@ -2992,20 +3191,20 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <span>
@@ -3076,7 +3275,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
-                d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+                d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
               />
             </svg>
              Electric
@@ -3131,7 +3330,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
       >
         <button
           aria-checked="true"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
           data-state="checked"
           id="active-snap-scan-1"
           role="switch"
@@ -3139,12 +3338,12 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
           value="on"
         >
           <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
             data-state="checked"
           />
         </button>
         <label
-          class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-1"
         >
           Active
@@ -3188,7 +3387,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+            class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -3222,7 +3421,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for active sca
 </DocumentFragment>
 `;
 
-exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan 1`] = `
+exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for expired scan 1`] = `
 <DocumentFragment>
   <div
     class="rounded-lg border bg-card text-card-foreground shadow-sm min-w-0 transition-all hover:shadow-md opacity-60 ring-1 ring-yellow-400/30"
@@ -3258,12 +3457,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
             <div
               class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100 text-[10px] px-1.5 py-0"
             >
-              Ended
-            </div>
-            <div
-              class="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-[10px] px-1.5 py-0"
-            >
-              Paused
+              Expired
             </div>
           </div>
         </div>
@@ -3288,20 +3482,20 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <span>
@@ -3391,30 +3585,6 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
       class="items-center p-6 border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0"
     >
       <div
-        class="flex items-center gap-2"
-      >
-        <button
-          aria-checked="false"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
-          data-state="unchecked"
-          id="active-snap-scan-3"
-          role="switch"
-          type="button"
-          value="on"
-        >
-          <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
-            data-state="unchecked"
-          />
-        </button>
-        <label
-          class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
-          for="active-snap-scan-3"
-        >
-          Paused
-        </label>
-      </div>
-      <div
         class="flex items-center gap-1"
       >
         <button
@@ -3452,7 +3622,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for ended scan
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+            class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -3547,20 +3717,20 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              d="M8 2v4"
+              d="M8 2v3"
             />
             <path
-              d="M16 2v4"
+              d="M16 2v3"
             />
             <rect
               height="18"
               rx="2"
               width="18"
               x="3"
-              y="4"
+              y="3"
             />
             <path
-              d="M3 10h18"
+              d="M3 9h18"
             />
           </svg>
           <span>
@@ -3654,7 +3824,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
       >
         <button
           aria-checked="false"
-          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+          class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
           data-state="unchecked"
           id="active-snap-scan-2"
           role="switch"
@@ -3662,12 +3832,12 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
           value="on"
         >
           <span
-            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+            class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
             data-state="unchecked"
           />
         </button>
         <label
-          class="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
+          class="inline-block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-xs text-muted-foreground cursor-pointer"
           for="active-snap-scan-2"
         >
           Paused
@@ -3711,7 +3881,7 @@ exports[`UI Component DOM Snapshots > ScanCard > matches snapshot for paused sca
         >
           <svg
             aria-hidden="true"
-            class="lucide lucide-trash2 lucide-trash-2 h-3.5 w-3.5"
+            class="lucide lucide-trash lucide-trash-2 h-3.5 w-3.5"
             fill="none"
             height="24"
             stroke="currentColor"
@@ -3794,7 +3964,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot for load
     >
       <svg
         aria-hidden="true"
-        class="lucide lucide-loader-circle h-4 w-4 animate-spin mr-2"
+        class="lucide lucide-loader-circle lucide-loader-2 h-4 w-4 animate-spin mr-2"
         fill="none"
         height="24"
         stroke="currentColor"
@@ -3887,7 +4057,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sea
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Camp
             </span>
@@ -3917,7 +4087,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sea
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
-                d="m8 3 4 8 5-5 5 15H2L8 3z"
+                d="m8 3 4 8 5-5 5 15H2z"
               />
             </svg>
           </div>
@@ -3939,7 +4109,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sea
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Area
             </span>
@@ -4019,7 +4189,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sel
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Camp
             </span>
@@ -4049,7 +4219,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sel
               xmlns="http://www.w3.org/2000/svg"
             >
               <path
-                d="m8 3 4 8 5-5 5 15H2L8 3z"
+                d="m8 3 4 8 5-5 5 15H2z"
               />
             </svg>
           </div>
@@ -4071,7 +4241,7 @@ exports[`UI Component DOM Snapshots > SearchDropdown > matches snapshot with sel
             class="shrink-0"
           >
             <span
-              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
+              class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-ink"
             >
               Area
             </span>
@@ -4089,7 +4259,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for badge
     class="flex gap-2"
   >
     <div
-      class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80"
+      class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-brand text-brand-foreground hover:bg-brand/80"
     >
       Default
     </div>
@@ -4118,7 +4288,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for butto
     class="flex flex-col gap-2"
   >
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 px-4 py-2"
     >
       Default
     </button>
@@ -4143,22 +4313,22 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for butto
       Ghost
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-primary underline-offset-4 hover:underline h-10 px-4 py-2"
+      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-primary-ink underline-offset-4 hover:underline h-10 px-4 py-2"
     >
       Link
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3"
     >
       Small
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-11 rounded-md px-8"
+      class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-11 rounded-md px-8"
     >
       Large
     </button>
     <button
-      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10"
+      class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-10 w-10"
     >
       Icon
     </button>
@@ -4196,7 +4366,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for card 
       class="flex items-center p-6 pt-0"
     >
       <button
-        class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+        class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-3"
       >
         Footer Action
       </button>
@@ -4213,35 +4383,35 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for switc
     <button
       aria-checked="true"
       aria-label="Checked switch"
-      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
       data-state="checked"
       role="switch"
       type="button"
       value="on"
     >
       <span
-        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
         data-state="checked"
       />
     </button>
     <button
       aria-checked="false"
       aria-label="Unchecked switch"
-      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
       data-state="unchecked"
       role="switch"
       type="button"
       value="on"
     >
       <span
-        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
         data-state="unchecked"
       />
     </button>
     <button
       aria-checked="false"
       aria-label="Disabled switch"
-      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+      class="peer inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand data-[state=unchecked]:bg-input"
       data-disabled=""
       data-state="unchecked"
       disabled=""
@@ -4250,7 +4420,7 @@ exports[`UI Component DOM Snapshots > UI Primitives > matches snapshot for switc
       value="on"
     >
       <span
-        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-brand-foreground data-[state=unchecked]:translate-x-0"
         data-disabled=""
         data-state="unchecked"
       />

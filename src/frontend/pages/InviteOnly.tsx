@@ -233,7 +233,7 @@ export function InviteOnly() {
               In the meantime, feel free to{" "}
               <Link
                 to="/"
-                className="text-primary hover:text-primary/80 font-medium"
+                className="text-primary-ink hover:text-primary-ink/80 font-medium"
               >
                 explore what campgrounds are available
               </Link>

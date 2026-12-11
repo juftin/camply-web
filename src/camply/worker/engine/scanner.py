@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.availability import matches_scan_filters
 from camply.db.coverage import subscriber_condition
-from camply.db.eligibility import eligible_scan_condition
+from camply.db.eligibility import (
+    eligible_scan_condition,
+    local_today,
+    resolve_timezone,
+    scan_has_expired,
+)
 from camply.db.models import (
     Campground,
     NotificationOutbox,
@@ -21,12 +26,17 @@ from camply.db.models import (
     User,
     UserScan,
 )
+from camply.db.notification_config import NotificationProviderName
 from camply.providers.base import BaseProvider
 from camply.providers.dto import CampsiteDTO
 from camply.providers.utils import normalize_name
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import enqueue_area
-from camply.worker.engine.coverage import record_attempt, register_attempt
+from camply.worker.engine.coverage import (
+    EXPIRED_TARGET_ERROR,
+    record_attempt,
+    register_attempt,
+)
 from camply.worker.notifications.base import NotificationDTO
 
 logger = structlog.getLogger(__name__)
@@ -44,7 +54,23 @@ def _matches_scan_filters(campsite: CampsiteDTO, scan: UserScan) -> bool:
     )
 
 
-async def check_target(
+async def _find_current_availabilities(
+    provider: BaseProvider,
+    target: UniqueTarget,
+    *,
+    tz: datetime.tzinfo,
+) -> list[CampsiteDTO] | None:
+    """Check checkout when the timed provider coroutine begins executing."""
+    if scan_has_expired(target.end_date, tz=tz):
+        return None
+    return await provider.find_availabilities(
+        park_id=target.campground_id,
+        start_date=target.start_date,
+        end_date=target.end_date,
+    )
+
+
+async def check_target(  # noqa: PLR0911 - skip before or after attempt registration
     target_id: str,
     *,
     sessions: Callable[[], AsyncSession],
@@ -52,6 +78,7 @@ async def check_target(
     dispatch: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_ntfy: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_mobile: Callable[[UserScan, NotificationDTO], None] | None = None,
+    dispatch_web_push: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_area: Callable[[datetime.datetime], None] | None = None,
     persistent: bool = False,
     terminal_attempt: bool = False,
@@ -75,13 +102,7 @@ async def check_target(
             logger.warning("Target not found", target_id=target_id)
             return {"status": "error", "reason": "target_not_found"}
 
-        if (
-            persistent
-            and target.end_date <= datetime.datetime.now(datetime.timezone.utc).date()
-        ):
-            return {"status": "skipped", "reason": "expired_target"}
-
-        # Load campground for name/booking URL
+        # Load campground for name/booking URL and local timezone
         cg_stmt = select(Campground).where(
             Campground.id == target.campground_id,
             Campground.provider_id == target.provider_id,
@@ -95,6 +116,10 @@ async def check_target(
                 campground_id=target.campground_id,
             )
             return {"status": "error", "reason": "campground_not_found"}
+
+        target_tz = resolve_timezone(campground.latitude, campground.longitude)
+        if scan_has_expired(target.end_date, tz=target_tz):
+            return {"status": "skipped", "reason": EXPIRED_TARGET_ERROR}
 
         # Check for eligible subscribers before provider call
         sub_stmt = (
@@ -138,18 +163,15 @@ async def check_target(
             session, target, now=datetime.datetime.now(datetime.timezone.utc)
         )
         await session.commit()
-        provider = provider_cls()
+        provider = None
+        availabilities = None
         try:
-            availabilities: list[CampsiteDTO] = await asyncio.wait_for(
-                provider.find_availabilities(
-                    park_id=target.campground_id,
-                    start_date=target.start_date,
-                    end_date=target.end_date,
-                ),
-                timeout=90,
-            )
-            if on_provider_result is not None:
-                on_provider_result(target.provider_id, True)
+            if not scan_has_expired(target.end_date, tz=target_tz):
+                provider = provider_cls()
+                availabilities = await asyncio.wait_for(
+                    _find_current_availabilities(provider, target, tz=target_tz),
+                    timeout=90,
+                )
         except Exception:
             await record_attempt(
                 session,
@@ -163,15 +185,21 @@ async def check_target(
                 on_provider_result(target.provider_id, False)
             raise
         finally:
-            try:
-                await provider.async_client.aclose()
-            except Exception:
-                pass
+            if provider is not None:
+                try:
+                    await provider.async_client.aclose()
+                except Exception:
+                    pass
+
+        if availabilities is None:
+            await record_attempt(session, target, attempt, error=EXPIRED_TARGET_ERROR)
+            await session.commit()
+            return {"status": "skipped", "reason": EXPIRED_TARGET_ERROR}
+        if on_provider_result is not None:
+            on_provider_result(target.provider_id, True)
 
         # Keep snapshots and alerts aligned with the current results API.
-        first_night = max(
-            target.start_date, datetime.datetime.now(datetime.timezone.utc).date()
-        )
+        first_night = max(target.start_date, local_today(tz=target_tz))
         availabilities = [
             campsite.model_copy(update={"available_dates": dates})
             for campsite in availabilities
@@ -270,7 +298,7 @@ async def check_target(
         # Fan-out: find matching UserScans and enqueue notifications
         notifications_sent = 0
         dispatches: list[
-            tuple[UserScan, NotificationDTO, Literal["pushover", "ntfy", "mobile"]]
+            tuple[UserScan, NotificationDTO, NotificationProviderName]
         ] = []
         area_due_times: set[datetime.datetime] = set()
         if new_openings:
@@ -293,7 +321,7 @@ async def check_target(
                         opening,
                         scan,
                         target,
-                        datetime.datetime.now(datetime.timezone.utc).date(),
+                        local_today(tz=target_tz),
                     )
                     if current is not None and any(
                         (current.metadata["campsite_id"], night) not in previously_seen
@@ -303,7 +331,7 @@ async def check_target(
                 if not matching:
                     continue
                 recipient = await session.get(User, scan.user_id)
-                channel: Literal["pushover", "ntfy", "mobile"] = (
+                channel: NotificationProviderName = (
                     recipient.notification_provider if recipient else "pushover"
                 )
                 if scan.destination_type == "recreation_area":
@@ -369,6 +397,8 @@ async def check_target(
                 dispatch_ntfy(scan, notification)
             elif channel == "mobile" and dispatch_mobile is not None:
                 dispatch_mobile(scan, notification)
+            elif channel == "web_push" and dispatch_web_push is not None:
+                dispatch_web_push(scan, notification)
             elif channel == "pushover" and dispatch is not None:
                 dispatch(scan, notification)
         if dispatch_area is not None:

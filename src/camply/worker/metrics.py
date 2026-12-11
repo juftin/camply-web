@@ -75,6 +75,12 @@ NOTIFICATIONS_SENT_TOTAL = Counter(
     "Total notifications sent",
 )
 
+NOTIFICATIONS_OUTCOMES_TOTAL = Counter(
+    f"{METRICS_PREFIX}_notification_outcomes_total",
+    "Notification delivery outcomes by channel and outcome",
+    labelnames=["channel", "outcome"],
+)
+
 LOCK_CONTENTION_TOTAL = Counter(
     f"{METRICS_PREFIX}_lock_contention_total",
     "Lock acquisition attempts",

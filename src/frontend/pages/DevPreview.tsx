@@ -37,6 +37,7 @@ const mockScans: ScanResponse[] = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-07-15",
     end_date: "2026-07-19",
+    status: "active",
     is_active: true,
     min_stay_length: 2,
     preferred_types: ["STANDARD NONELECTRIC", "TENT ONLY"],
@@ -53,6 +54,7 @@ const mockScans: ScanResponse[] = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-08-01",
     end_date: "2026-08-03",
+    status: "expired",
     is_active: false,
     min_stay_length: 1,
     preferred_types: ["TENT ONLY"],
@@ -69,6 +71,7 @@ const mockScans: ScanResponse[] = [
     recreation_area_name: "Yosemite National Park",
     start_date: "2026-09-10",
     end_date: "2026-09-14",
+    status: "active",
     is_active: true,
     min_stay_length: 3,
     preferred_types: ["RV NONELECTRIC"],
@@ -94,7 +97,13 @@ export function DevPreview(): React.ReactElement {
   const handleToggleActive = (scanId: string, isActive: boolean): void => {
     setScans((prev) =>
       prev.map((scan) =>
-        scan.id === scanId ? { ...scan, is_active: isActive } : scan,
+        scan.id === scanId
+          ? {
+              ...scan,
+              status: isActive ? "active" : "paused",
+              is_active: isActive,
+            }
+          : scan,
       ),
     );
   };
@@ -177,7 +186,7 @@ export function DevPreview(): React.ReactElement {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Campsites Available</CardDescription>
-              <CardTitle className="text-2xl font-bold text-primary">
+              <CardTitle className="text-2xl font-bold text-primary-ink">
                 5
               </CardTitle>
             </CardHeader>

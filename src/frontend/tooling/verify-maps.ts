@@ -10,7 +10,7 @@ import type {
   SearchMapSummary,
 } from "../lib/structs";
 
-async function expectStackedResults(page: Page) {
+async function expectMapAndResults(page: Page) {
   const map = page.getByRole("region", { name: "Explore map", exact: true });
   const results = page.getByRole("region", {
     name: "Search results",
@@ -31,14 +31,20 @@ async function expectStackedResults(page: Page) {
         return {
           x: bounds.x,
           y: bounds.y,
+          right: bounds.right,
           bottom: bounds.bottom,
           width: bounds.width,
         };
       }),
     );
-  expect(listBox.y).toBeGreaterThanOrEqual(mapBox.bottom);
-  expect(Math.abs(listBox.x - mapBox.x)).toBeLessThan(1);
-  expect(Math.abs(listBox.width - mapBox.width)).toBeLessThan(1);
+  if (page.viewportSize()!.width >= 1280) {
+    expect(listBox.x).toBeGreaterThanOrEqual(mapBox.right);
+    expect(Math.abs(listBox.y - mapBox.y)).toBeLessThan(1);
+  } else {
+    expect(listBox.y).toBeGreaterThanOrEqual(mapBox.bottom);
+    expect(Math.abs(listBox.x - mapBox.x)).toBeLessThan(1);
+    expect(Math.abs(listBox.width - mapBox.width)).toBeLessThan(1);
+  }
 }
 
 const image = new PNG({ width: 256, height: 256 });
@@ -189,9 +195,9 @@ try {
         ),
       };
     });
-  await expect(
-    page.getByText(/2 matching places cannot be mapped/),
-  ).toBeVisible();
+  await expect(page.getByText(/matching places? cannot be mapped/)).toHaveCount(
+    0,
+  );
   await expect(page.locator(".maplibregl-ctrl-attrib")).toHaveCount(0);
   const attributionButton = page.getByRole("button", {
     name: "Map attribution",
@@ -254,7 +260,7 @@ try {
   );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await expectStackedResults(page);
+  await expectMapAndResults(page);
 
   const summary = (await (
     await page.request.get(`${origin}api/search/map/summary?q=Synthetic`)
@@ -322,17 +328,17 @@ try {
   const regionalData = await (await regionalResults).json();
   expect(regionalData.total).toBeGreaterThanOrEqual(130);
   expect(regionalData.total).toBeLessThan(5000);
-  await expectStackedResults(page);
+  await expectMapAndResults(page);
   report.ip_initial_total = regionalData.total;
 
   await page.goto(`${origin}search?q=Synthetic&page=2&sort=name_desc`);
-  await expectStackedResults(page);
+  await expectMapAndResults(page);
   await page.locator("select").selectOption("name_asc");
   expect(new URL(page.url()).searchParams.has("page")).toBe(false);
   await page.goBack();
   expect(new URL(page.url()).searchParams.get("page")).toBe("2");
   await expect(page.locator("select")).toHaveValue("name_desc");
-  await expectStackedResults(page);
+  await expectMapAndResults(page);
   await page.locator(".camply-map-marker").first().waitFor();
   const canvas = page.getByLabel("Interactive campground map");
   const box = (await canvas.boundingBox())!;
@@ -396,14 +402,9 @@ try {
       await page.waitForTimeout(100);
     }
     await expect.poll(() => liveTotals.length).toBeGreaterThanOrEqual(2);
-    await expect
-      .poll(async () => {
-        const statuses = await page.getByRole("status").allTextContents();
-        return statuses.some((status) =>
-          status.includes(`Found ${liveTotals.at(-1)} campgrounds`),
-        );
-      })
-      .toBe(true);
+    await expect(
+      page.getByRole("status").filter({ hasText: /^\d+ results?\b/ }),
+    ).toHaveCount(0);
     report.live_drag_totals = liveTotals;
   } finally {
     await page.mouse.up();
@@ -417,7 +418,7 @@ try {
         localStorage.setItem("vite-ui-theme", theme);
         document.documentElement.classList.toggle("dark", theme === "dark");
       }, colorScheme);
-      await expectStackedResults(page);
+      await expectMapAndResults(page);
       const beforeCollapse = page.url();
       const hideMap = page.getByRole("button", {
         name: "Hide map",
@@ -439,7 +440,7 @@ try {
       await expect(showMap).toHaveAttribute("aria-expanded", "false");
       expect(page.url()).toBe(beforeCollapse);
       await page.keyboard.press("Space");
-      await expectStackedResults(page);
+      await expectMapAndResults(page);
       expect(page.url()).toBe(beforeCollapse);
       expect(
         await page.evaluate(
@@ -608,7 +609,7 @@ try {
   await installOpenFreeMapRoutes(touchPage, { osmRequests });
   await touchPage.goto(`${origin}search?q=Synthetic&page=2`);
   await touchPage.locator(".camply-map-marker").first().waitFor();
-  await expectStackedResults(touchPage);
+  await expectMapAndResults(touchPage);
   await touchPage.getByRole("button", { name: "Hide map", exact: true }).tap();
   await expect(
     touchPage.getByRole("region", { name: "Search results", exact: true }),
@@ -617,7 +618,7 @@ try {
     touchPage.getByRole("region", { name: "Explore map", exact: true }),
   ).toHaveCount(0);
   await touchPage.getByRole("button", { name: "Show map", exact: true }).tap();
-  await expectStackedResults(touchPage);
+  await expectMapAndResults(touchPage);
   await touchPage.locator(".camply-map-marker").first().waitFor();
   expect(new URL(touchPage.url()).searchParams.get("page")).toBe("2");
   await touchPage

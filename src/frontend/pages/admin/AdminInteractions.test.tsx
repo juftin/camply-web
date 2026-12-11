@@ -34,6 +34,7 @@ const user: AdminUserItem = {
 const target: AdminTargetDetailResponse = {
   id: "target-1",
   provider_id: 1,
+  provider_name: "Recreation.gov",
   campground_id: "cg-1",
   campground_name: "Test Campground",
   start_date: "2027-01-01",

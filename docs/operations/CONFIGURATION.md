@@ -5,7 +5,7 @@ Complete environment variable and runtime configuration reference for `camply-we
 ## Python installation capabilities
 
 Python >=3.11 is supported; development, primary CI, Docker, and release
-runtimes default to 3.14. Base `camply-web` provides provider and SQLite APIs.
+runtimes default to 3.15. Base `camply-web` provides provider and SQLite APIs.
 The `server`, `distributed`, `postgres`, and `sentry` extras independently add
 HTTP, Celery/Redis, Psycopg, and Sentry dependencies. Selecting an extra does
 not start or provision services. Configuration keys remain unchanged.
@@ -178,18 +178,17 @@ Auth0 should be configured (via custom Actions or standard scopes) to emit `emai
 
 ### Cloudflare Pages frontend
 
-`src/frontend/wrangler.jsonc` defines Pages project `camply-81r`, compatibility date `2024-11-11`, and output `dist` relative to that configuration. Functions remain at `src/frontend/functions/api/[[path]].ts`. Root `task frontend:pages:check` validates an isolated local build/Function without credentials, and `task frontend:pages:dev` serves the built UI through Wrangler with `--cwd src/frontend`. The Vite development server retains its own `/api` proxy.
+`src/frontend/wrangler.jsonc` defines Pages project `camply`, which serves `camply-81r.pages.dev`, compatibility date `2024-11-11`, and output `dist` relative to that configuration. Functions remain at `src/frontend/functions/api/[[path]].ts`. Root `task frontend:pages:check` validates an isolated local build/Function without credentials, and `task frontend:pages:dev` serves the built UI through Wrangler with `--cwd src/frontend`. The Vite development server retains its own `/api` proxy.
 
 The production and branch-preview bundles include documentation at `/docs/`, linked from the app footer on the same Pages origin. The frontend build runs VitePress directly via Node. The deployed Pages runtime needs neither Python nor documentation generators. The local Pages check verifies the docs index, nested page, search index, asset routing, and documentation 404s alongside the API Function.
 
-When migrating Git-integrated Pages, change the hosted project root to `src/frontend`, set its build command to `cd ../.. && pnpm install --frozen-lockfile && CAMPLY_STANDALONE_BUILD=1 VITE_API_URL=/api pnpm run build`, and use output `dist`. Root `package.json` pins Node 24 and pnpm 12.15.0; explicitly set `NODE_VERSION=24` and matching `PNPM_VERSION=12.15.0` in both production and preview build environments because those files are above the Pages project root. Preserve existing production/preview `CAMPLY_API_ORIGIN` and protected bindings when adopting file-based configuration. The Wrangler file does not update dashboard build-root settings or deploy automatically.
+GitHub Actions builds the frontend and uploads it using Wrangler from `src/frontend` so the deploy includes the Pages Function. The build uses `/` for assets and `/api` for browser requests. The build copies `src/frontend/public/_routes.json` into output to invoke the Function only for `/api` and `/api/*`. The checked-in compatibility date supports standard Fetch `cache: "no-store"`. [Cloudflare compatibility change](https://developers.cloudflare.com/changelog/post/2024-11-11-cache-no-store/)
 
-Deploy through Pages Git integration or Wrangler so the Function is included; uploading only `build/frontend` through a static-files mechanism omits it. The build copies `src/frontend/public/_routes.json` into output to invoke the Function only for `/api` and `/api/*`. The checked-in compatibility date supports standard Fetch `cache: "no-store"`; [older runtimes require the corresponding flag](https://developers.cloudflare.com/changelog/post/2024-11-11-cache-no-store/).
+#### Switch the existing project to GitHub Actions
 
-| Variable            | Where to set it                                                                        | Value                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `CAMPLY_API_ORIGIN` | Pages Settings → Variables and Secrets, for each Production/Preview environment in use | HTTPS backend origin, e.g. `https://api.example.com`, without `/api`, credentials, or query strings |
-| `VITE_API_URL`      | Pages build environment                                                                | Unset (defaults to `/api`) or `/api`; an absolute backend URL bypasses the proxy                    |
+1. Confirm the `camply` project's production branch is `main`. Review `src/frontend/wrangler.jsonc` against the existing production and preview runtime settings. Wrangler uses the committed configuration for `CAMPLY_API_ORIGIN`, which must be the HTTPS backend origin without `/api`. Keep protected runtime bindings in Cloudflare. [Pages Functions configuration](https://developers.cloudflare.com/pages/functions/wrangler-configuration/)
+2. In the GitHub repository's **Settings → Secrets and variables → Actions**, add the secret `CLOUDFLARE_API_TOKEN` with **Account → Cloudflare Pages → Edit** access to the project's account. Add `CLOUDFLARE_ACCOUNT_ID` as a repository variable to enable publishing. [Cloudflare deployment credentials](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/#get-credentials-from-cloudflare)
+3. Verify the preview links in a same-repository PR's dedicated Cloudflare Pages comment and a production deploy from a successful `main` run. Then go to the Pages project's **Settings → Build → Branch control**, turn off automatic production deployments, and set automatic preview deployments to **None**. Update any branch protection rule that still requires the Cloudflare Git integration check to use GitHub Actions CI. [Cloudflare branch controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)
 
 Redeploy after changing these settings. The browser sends all API traffic to the Pages frontend host; the Function forwards it to the backend and relays both session cookies unchanged. The session cookie remains `HttpOnly`, `Secure`, and `SameSite=Strict`, and the readable CSRF cookie belongs to the frontend host. The backend must still trust the frontend origin through `CAMPLY_CORS_ORIGINS` or `CAMPLY_CORS_ORIGIN_REGEX`, since the proxy preserves `Origin` for password-login validation. API responses are not cached; missing/invalid proxy configuration returns 503, and an unreachable backend returns 502.
 
@@ -240,6 +239,18 @@ When `CAMPLY_GORUSH_URL` is set, Camply delivers notifications for the configure
 
 Only the configured platform names (`ios`, `android`) are reported to authenticated clients in `GET /api/me` (`mobile_push_platforms`); private keys, service account JSON, Gorush API keys, and raw device tokens are never exposed in API responses.
 
+### Browser / PWA Web Push (zero-config)
+
+Web Push notifications work out of the box with **zero configuration**: on first use, Camply automatically generates an ECDSA P-256 VAPID keypair and persists it in the database (`web_push_vapid_keys`). For multi-replica deployments with ephemeral databases or explicit secret management, you can optionally supply your own VAPID credentials on both the API and worker processes:
+
+| Variable                   | Description                                                                                | Default                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `CAMPLY_VAPID_PUBLIC_KEY`  | Unpadded base64url 65-byte uncompressed P-256 public key (must be paired with private key) | Auto-generated and persisted in DB                          |
+| `CAMPLY_VAPID_PRIVATE_KEY` | Base64url 32-byte P-256 private scalar or PEM-encoded P-256 private key                    | Auto-generated and persisted in DB                          |
+| `CAMPLY_VAPID_SUBJECT`     | RFC 8292 `sub` URI identifying the deployment (`mailto:...` or `https://...`)              | `mailto:{CAMPLY_ADMIN_EMAIL}` (`mailto:admin@camply.local`) |
+
+Web Push requires HTTPS in browsers (or `localhost` during local development). On iOS Safari, users must first install Camply to their Home Screen (**Share → Add to Home Screen**) and open the installed PWA before enabling notifications. Expired subscriptions (`404`/`410`) are automatically pruned on delivery.
+
 ### Apprise (legacy/future)
 
 | Variable       | Description                                      |
@@ -283,11 +294,11 @@ These variables configure the Docker Compose files (root `docker-compose.yaml` f
 | `CAMPLY_PORT`          | Host port (`docker-compose.standalone.yaml`)                      | `8000`                                                                           |
 | `PROMETHEUS_RETENTION` | Prometheus TSDB retention (`deploy/compose/` distributed stacks)  | `30d`                                                                            |
 
-## Optional Community Pages (Public Frontend Build Setting)
+## Optional Contribute Page (Public Frontend Build Setting)
 
-Ethos (`/ethos`) and Contribute (`/contribute`) are disabled by default. Set `VITE_ENABLE_COMMUNITY_PAGES=true` in the frontend build environment to enable both pages and their desktop/mobile navigation, Contact card, and FAQ link. Only the exact value `true` enables them; unset, `false`, and other values keep them disabled. Direct visits to disabled pages redirect to the home page.
+Ethos (`/ethos`) and FAQ (`/faq`) are available in every build. Set `VITE_ENABLE_COMMUNITY_PAGES=true` in the frontend build environment to enable Contribute (`/contribute`), its desktop and mobile navigation links, and the link in the FAQ answer about contributing. Only the exact value `true` enables Contribute. Direct visits to `/contribute` on builds where it is disabled redirect to the homepage.
 
-For local development, run `VITE_ENABLE_COMMUNITY_PAGES=true task frontend:dev`. For static hosting (including Cloudflare Pages), set the variable in the build environment and rebuild. Docker accepts the same build argument, and Compose forwards it with a default of `false`. A root backend `.env` is not automatically a Vite environment file. The visual snapshot runner enables the pages to retain their visual coverage; application tests cover both settings.
+For local development, run `VITE_ENABLE_COMMUNITY_PAGES=true task frontend:dev`. For static hosting (including Cloudflare Pages), set the variable in the build environment and rebuild. Docker accepts the same build argument, and Compose forwards it with a default of `false`. A root backend `.env` is not automatically a Vite environment file. The visual snapshot runner enables Contribute for coverage, and application tests cover both settings.
 
 ## Maps (Public Frontend Build Settings)
 

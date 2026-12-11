@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CopyButton } from "@/components/CopyButton";
+import { WebPushSettings } from "@/components/WebPushSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +10,10 @@ import {
   deleteMyDevice,
   getApiErrorMessage,
   listMyDevices,
+  listWebPushSubscriptions,
   registerMyDevice,
   sendTestNotification,
+  shouldRetryProtectedQuery,
   updateMe,
 } from "@/lib/api";
 import {
@@ -70,6 +73,7 @@ export const NotificationSettings = ({
     queryKey: ["me", "devices"],
     queryFn: listMyDevices,
     enabled: provider === "mobile",
+    retry: shouldRetryProtectedQuery,
   });
   const devices = devicesQuery.data?.items ?? [];
 
@@ -110,10 +114,18 @@ export const NotificationSettings = ({
     },
   });
 
-  const settings: MeUpdateRequest = {
-    notification_provider: provider,
-    ...(provider === "ntfy"
+  const webPushQuery = useQuery({
+    queryKey: ["me", "web-push", "subscriptions"],
+    queryFn: listWebPushSubscriptions,
+    enabled: provider === "web_push",
+    retry: shouldRetryProtectedQuery,
+  });
+  const webPushSubscriptions = webPushQuery.data?.items ?? [];
+
+  const settings: MeUpdateRequest =
+    provider === "ntfy"
       ? {
+          notification_provider: "ntfy",
           ntfy_topic: topic.trim(),
           ntfy_server_url:
             serverChoice === "default"
@@ -123,10 +135,14 @@ export const NotificationSettings = ({
                 : server.trim(),
           ntfy_access_token: token.trim() || null,
         }
-      : provider === "pushover"
-        ? { pushover_token: pushoverKey.trim() || null }
-        : {}),
-  };
+      : provider === "mobile"
+        ? { notification_provider: "mobile" }
+        : provider === "web_push"
+          ? { notification_provider: "web_push" }
+          : {
+              notification_provider: "pushover",
+              pushover_token: pushoverKey.trim() || null,
+            };
   const mutation = useMutation({
     mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
     onSuccess: refresh,
@@ -149,6 +165,8 @@ export const NotificationSettings = ({
     (devices.length === 0 ||
       configuredPlatforms.length === 0 ||
       !hasConfiguredMobileDevice);
+  const missingWebPushDevice =
+    provider === "web_push" && webPushSubscriptions.length === 0;
 
   return (
     <div className="min-w-0 space-y-2 break-words">
@@ -164,6 +182,7 @@ export const NotificationSettings = ({
         <option value="pushover">Pushover</option>
         <option value="ntfy">ntfy</option>
         <option value="mobile">Mobile app</option>
+        <option value="web_push">Browser / PWA notifications</option>
       </select>
       <p className="text-xs text-muted-foreground">
         Alerts are sent through your selected provider.
@@ -184,7 +203,7 @@ export const NotificationSettings = ({
               href="https://pushover.net"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline"
+              className="text-primary-ink hover:underline"
             >
               pushover.net
             </a>
@@ -373,6 +392,14 @@ export const NotificationSettings = ({
           </div>
         </div>
       )}
+      {provider === "web_push" && (
+        <WebPushSettings
+          subscriptions={webPushSubscriptions}
+          isLoading={webPushQuery.isLoading}
+          loadError={webPushQuery.error}
+          savedProvider={user.notification_provider ?? "pushover"}
+        />
+      )}
       <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">
         <Button
           size="sm"
@@ -389,8 +416,9 @@ export const NotificationSettings = ({
             mutation.isPending ||
             testMutation.isPending ||
             invalidNtfy ||
-            (provider === "pushover" && !pushoverKey.trim()) ||
-            mobileTestDisabled
+            missingWebPushDevice ||
+            mobileTestDisabled ||
+            (provider === "pushover" && !pushoverKey.trim())
           }
           onClick={() => testMutation.mutate(settings)}
         >

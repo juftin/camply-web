@@ -25,12 +25,14 @@ from .test_outbox import fake_provider
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("notification_mode", ["summary", "direct"])
-@pytest.mark.parametrize("notification_provider", ["pushover", "ntfy", "mobile"])
+@pytest.mark.parametrize(
+    "notification_provider", ["pushover", "ntfy", "web_push", "mobile"]
+)
 async def test_discovery_and_alerts_use_celery(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
     monkeypatch: pytest.MonkeyPatch,
     notification_mode: Literal["summary", "direct"],
-    notification_provider: str,
+    notification_provider: Literal["pushover", "ntfy", "web_push", "mobile"],
 ) -> None:
     """Persist results and publish existing scan/alert contracts without local intents."""
     database, target, scan = local_data

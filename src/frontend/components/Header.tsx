@@ -28,6 +28,8 @@ export function Header({ showLogo = true }: HeaderProps) {
   const mobileServer = getMobileServer();
 
   const isAuthenticated = user !== null;
+  const isEthos = location.pathname === "/ethos";
+  const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
     if (location.pathname === "/auth") {
@@ -89,7 +91,7 @@ export function Header({ showLogo = true }: HeaderProps) {
               </Link>
             )}
           </div>
-          <nav className="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-6 lg:text-base">
+          <nav className="hidden md:flex whitespace-nowrap gap-2 text-sm lg:gap-7 lg:text-lg">
             <Link
               to="/search"
               className={`text-muted-foreground hover:text-foreground ${
@@ -109,30 +111,27 @@ export function Header({ showLogo = true }: HeaderProps) {
             <Link
               to="/how-it-works"
               className={`text-muted-foreground hover:text-foreground ${
-                location.pathname === "/how-it-works" ? "text-foreground" : ""
+                isHowItWorks ? "text-foreground" : ""
               }`}
             >
               How It Works
             </Link>
+            <Link
+              to="/ethos"
+              className={`text-muted-foreground hover:text-foreground ${isEthos ? "text-foreground" : ""}`}
+              aria-current={isEthos ? "page" : undefined}
+            >
+              Ethos
+            </Link>
             {communityPagesEnabled && (
-              <>
-                <Link
-                  to="/ethos"
-                  className={`text-muted-foreground hover:text-foreground ${
-                    location.pathname === "/ethos" ? "text-foreground" : ""
-                  }`}
-                >
-                  Ethos
-                </Link>
-                <Link
-                  to="/contribute"
-                  className={`text-muted-foreground hover:text-foreground ${
-                    location.pathname === "/contribute" ? "text-foreground" : ""
-                  }`}
-                >
-                  Contribute
-                </Link>
-              </>
+              <Link
+                to="/contribute"
+                className={`text-muted-foreground hover:text-foreground ${
+                  location.pathname === "/contribute" ? "text-foreground" : ""
+                }`}
+              >
+                Contribute
+              </Link>
             )}
           </nav>
 
@@ -155,7 +154,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                   <Button
                     variant="outline"
                     onClick={() => navigate("/admin")}
-                    className="border-primary/50 text-primary hover:bg-primary/10"
+                    className="border-primary/50 text-primary-ink hover:bg-primary/10"
                   >
                     <Shield className="hidden h-4 w-4 mr-1 lg:block" />
                     Admin
@@ -166,7 +165,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                   onClick={() => navigate("/dashboard")}
                 >
                   <LayoutDashboard className="hidden h-4 w-4 mr-1 lg:block" />
-                  Dashboard
+                  My Scans
                 </Button>
                 <Button
                   variant="ghost"
@@ -225,33 +224,30 @@ export function Header({ showLogo = true }: HeaderProps) {
           <Link
             to="/how-it-works"
             className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-              location.pathname === "/how-it-works" ? "text-foreground" : ""
+              isHowItWorks ? "text-foreground" : ""
             }`}
             onClick={() => setIsMobileMenuOpen(false)}
           >
             How It Works
           </Link>
+          <Link
+            to="/ethos"
+            className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${isEthos ? "text-foreground" : ""}`}
+            aria-current={isEthos ? "page" : undefined}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            Ethos
+          </Link>
           {communityPagesEnabled && (
-            <>
-              <Link
-                to="/ethos"
-                className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-                  location.pathname === "/ethos" ? "text-foreground" : ""
-                }`}
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                Ethos
-              </Link>
-              <Link
-                to="/contribute"
-                className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
-                  location.pathname === "/contribute" ? "text-foreground" : ""
-                }`}
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                Contribute
-              </Link>
-            </>
+            <Link
+              to="/contribute"
+              className={`flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground ${
+                location.pathname === "/contribute" ? "text-foreground" : ""
+              }`}
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              Contribute
+            </Link>
           )}
           <div className="pt-4 border-t space-y-3">
             <div className="flex items-center justify-between">
@@ -264,7 +260,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                   {user?.is_admin && (
                     <Button
                       variant="outline"
-                      className="border-primary/50 text-primary hover:bg-primary/10"
+                      className="border-primary/50 text-primary-ink hover:bg-primary/10"
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         navigate("/admin");
@@ -281,7 +277,7 @@ export function Header({ showLogo = true }: HeaderProps) {
                     }}
                   >
                     <LayoutDashboard className="h-4 w-4 mr-1" />
-                    Dashboard
+                    My Scans
                   </Button>
                   <Button
                     variant="outline"

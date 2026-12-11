@@ -2,6 +2,28 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
 
+## Admin UI revamp
+
+- [x] Specify, plan, task out, and implement the full-stack Admin UI revamp: dedicated full-width `<AdminShell>` with collapsible grouped sidebar and live attention badges, **System Pulse** `/admin` overview (non-blocking health rollup, deduplication ratio, pending invites, 24h activity highlights), dedicated `/admin/metrics` workspace with tiered Recharts observability (`<AdminKpiStrip>`, `<AdminChartCard>`, theme-aware `<AdminChartTooltip>`, external `<AdminChartLegend>` with toggle/isolate/top-6 cap, `<AdminChartFocusDialog>`, per-chart accessible Table toggle, `<AdminSecondaryDiagnostics>` anomaly badges, and `<AdminProviderHealthTable>`), `camply_notification_outcomes_total` delivery failure tracking, focused Live Operations with dynamic multi-provider task filtering and legacy `?tab=` redirects, unified `<AdminFilterBar>` across Users/Invitations/Scans/Audit with scan free-text search, audit log filtering, DB-resolved provider display names everywhere, out-of-range pagination clamping, mobile Audit Log cards, updated visual baselines, and full quality gates. [Spec](specs/20261209-070152-admin-ui-revamp/spec.md) | [Plan](specs/20261209-070152-admin-ui-revamp/plan.md) | [Tasks](specs/20261209-070152-admin-ui-revamp/tasks.md).
+
+## Scan expiration
+
+- [x] Stop polling on the UTC checkout date and show expired scans in My Scans and scan detail. See the [specification](specs/20261208-153948-expire-scans/spec.md).
+
+## Camply UI polish
+
+- [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).
+- [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
+- [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Demonstrate the provider handoff from sample results. Use the logo’s tent gold for the hero controls and “Sold-Out” text. Label the footer’s GitHub link “Built in Public.”
+- [x] Show How It Works and Ethos in the desktop and mobile menus. Link to the collapsible FAQ from the compact footer. Bring the Ethos page from PR #412 in line with the other public pages and explain how reservation timing affects campers.
+- [x] Tighten the Contact page copy while keeping its form and contact options. Remove the extra link sections beneath the main content on public pages.
+- [x] Share the app's light and dark palette and fonts with the documentation site.
+- [x] Center the Providers introduction and restore Common Questions to How It Works.
+
+## PWA Web Push notifications
+
+- [x] Specify, plan, task out, and implement end-to-end PWA Web Push notifications with zero-config auto-generated VAPID keys: installable `manifest.webmanifest` with generated Camply PWA/Apple icons, non-intrusive `sw.js` Service Worker (no `fetch` interception, same-origin click navigation, Capacitor WebView skip), `web_push_vapid_keys` & `web_push_subscriptions` models + SQLite/PostgreSQL Alembic migration, optional `CAMPLY_VAPID_*` overrides, RFC 8291 (`aes128gcm`) + RFC 8292 (VAPID ES256) `WebPushProvider` with multi-device fan-out and `404`/`410` auto-pruning, full standalone/outbox/Celery/test/admin integration, `/api/me/web-push/*` endpoints, updated `NotificationSettings` UI with iOS Safari 2-step Add to Home Screen instructions, regenerated OpenAPI TypeScript schema, and full backend/frontend/packaging/docs verification. [Spec](specs/20261202-024400-pwa-web-push/spec.md) | [Plan](specs/20261202-024400-pwa-web-push/plan.md) | [Tasks](specs/20261202-024400-pwa-web-push/tasks.md).
+
 ## Found campsites UI rework
 
 - [x] Specify, plan, task out, and implement the Found Campsites & Scan Detail UI rework: interactive availability calendar with single-night and check-in/check-out range filtering, deduplicated campsite cards with capability badges and inline stay expansion, Cards ↔ Sites × Dates Availability Grid view switcher with inline stay inspection, cohesive Scan Detail header consolidation, structured recreation-area coverage summary with relative timestamps, updated snapshot scenarios, and full Vitest/typecheck/lint coverage. [Spec](specs/20261122-140251-found-campsites-ui/spec.md) | [Plan](specs/20261122-140251-found-campsites-ui/plan.md) | [Tasks](specs/20261122-140251-found-campsites-ui/tasks.md).
@@ -111,6 +133,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] T1.4.16 Add scan editing from dashboard cards and detail pages, safely relink de-duplicated targets, and fix delete navigation, pending state, and failure feedback. Cover form lifecycle, ownership, duplicate validation, and shared-target isolation; see [scan editing plan](specs/20261014-005019-scan-editing/plan.md).
 - [x] T1.4.17 Gate Ethos and Contribute behind `VITE_ENABLE_COMMUNITY_PAGES`, disabled by default; hide related navigation and links, redirect disabled routes home, and document frontend/Docker configuration with regression coverage.
 - [x] T1.4.18 Replace placeholder branding with the original camply artwork: horizontal and stacked logos with the title, tent-and-trees artwork without the title, light/dark variants, branded favicons, and the Recreation.gov provider logo. Add the supplied portrait to Meet Justin and preview all logo variations in the design system catalog; see the [branding plan](specs/20261016-052850-branding/plan.md).
+- [x] Roll out the new tent and evergreen artwork across the app, README, docs, browser favicons, install icons, and push notifications.
 - [x] T1.4.19 Show searchable matching campsite details, consecutive available stays and booking actions; align API/dashboard counts with notification filters, persist provider site attributes, preserve notification destinations through login, and cover desktop/mobile themes. See [campsite alerts plan](specs/20261025-142556-campsite-alerts/plan.md).
 - [x] T1.4.19a Group identical stay dates into collapsible sections with compact campsite rows, unique-site counts, search and date/stay-length sorting; surface scan context and a separate full-campground provider link. Verify grouping and navigation regressions plus desktop/mobile themes.
 - [x] T1.4.20 Collapse dashboard scans into campground groups, paginate each stay-date group at five campsites per page, and expire past/out-of-range nights before matching saved stays in the API and alerts. Cover successful availability removal and preservation on provider errors; see [compact results plan](specs/20261028-054322-compact-results/plan.md).
@@ -287,9 +310,12 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] T4.2.3 Implement and verify the standalone runtime, minimal dependency installation, notification recovery, Python-served frontend, and service-free browser smoke tests while preserving the distributed stack; rebase onto current search/maps/results/release behavior and preserve both migration paths. Explicit regressions protect default API startup, Prometheus instrumentation, and Celery scan/alert dispatch from standalone behavior.
 - [x] T4.1.4 Finalize Docker Compose deployment flavors: retain root `docker-compose.yaml` for local builds (adding backend Sentry forwarding and consistent restart policies), and add self-contained GHCR-pulling Compose files under `deploy/compose/`: `docker-compose.yaml` (distributed quick start), `docker-compose.standalone.yaml` (single-container SQLite), and `docker-compose.production.yaml` (hardened production with required secrets, network isolation, named volumes, inline Prometheus config, and JSON log rotation) with `deploy/compose/production.env.example`, documentation, and regression tests.
 - [x] T4.1.5 Add the [Camply Helm chart](https://github.com/juftin/camply-web/blob/main/deploy/helm/README.md) with scalable API/workers, singleton beat, migration Job startup gates, optional PostgreSQL/Valkey/Prometheus, Ingress/Gateway API routing, configurable/existing PVCs, secret references, stable-release OCI publication as `ghcr.io/juftin/charts/camply-web` with matching image versions, and Task/CI verification; add schema validation, configurable probes with database readiness, ServiceMonitor integration, install notes, Helm connection tests, and source-image lifecycle CI with initialized Task/Python tooling and documented local disk requirements, verified locally through successful/failed upgrades and rollback, with database-backed migration checkpoints and Prometheus configuration rollouts; see the [implementation plan](specs/20261101-023611-helm-chart/plan.md).
+- [x] Document private Tailscale access and PWA notifications, including a standalone Compose example and Helm ingress guidance.
 - [x] T4.1.5a Render explicit HTTPRoute backend reference defaults (`group`, `kind`, and `weight`) to prevent ArgoCD drift, with Gateway and home-ops rendering regressions.
 - [x] T4.1.5b Publish Helm OCI chart tags `vMAJOR`, `vMAJOR.MINOR.PATCH`, seven-character SHA, and `latest`, each selecting the matching upstream image tag; include SHA/latest images and charts on successful main builds, retain unprefixed release compatibility, and verify Helm 3/4 OCI installs by digest.
 - [x] T4.1.6 Complete a full mobile-responsive audit of the UI. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
+- [x] Build and verify Cloudflare Pages in GitHub Actions, update a dedicated PR comment with deployment status and preview links, and deploy the verified main bundle after CI. [Cutover instructions](operations/CONFIGURATION.md#switch-the-existing-project-to-github-actions).
+- [x] Support preview-only pull requests with the `skip-ci` label. [Release operations](operations/RELEASES.md#ci-test-reports).
 
 ### Documentation
 
@@ -379,3 +405,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 ### Dependency Maintenance
 
 - [x] Consolidate verified Renovate dependency upgrades into a single release PR, excluding risky or incompatible upgrades (Python 3.15, Postgres 18, React 19, Tailwind CSS v4, TypeScript 7, Lucide React 1.x, @types/node 26, and major Redis/Hookform bumps).
+
+### Pre-Migration to `juftin/camply`
+
+- [ ] Re-enable PyPI Trusted Publishing for the renamed `camply` package (restoring the `pypi` job in `.github/workflows/publish.yaml` and `publish:python` tasks) and cut installation instructions across `README.md`, `docs/cli.md`, `docs/self-hosting/standalone.md`, `docs/self-hosting/configuration.md`, `docs/operations/RELEASES.md`, and `src/hatchling/plugin.py` back from `git+https://github.com/juftin/camply-web` to PyPI (`camply` / `camply[server]`).

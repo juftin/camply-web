@@ -26,7 +26,7 @@ jobs:
       github.repository == 'juftin/camply-web' &&
       (github.event_name == 'push' ||
        (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: git - resolve publication source
@@ -56,6 +56,8 @@ jobs:
         uses: ./.github/actions/setup-backend
       - name: frontend - setup toolchain
         uses: ./.github/actions/setup-frontend
+        with:
+          install-task: "false"
       - name: release - stamp application version
         if: steps.source.outputs.version != ''
         run: task release:prepare
@@ -90,69 +92,17 @@ jobs:
         run: task publish:latest
         env:
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
-      - name: helm - install helm and oras
-        env:
-          HELM_VERSION: v4.3.0
-          ORAS_VERSION: 1.3.0
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          curl -fsSLo /tmp/helm.tar.gz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
-          tar -xzf /tmp/helm.tar.gz -C /tmp
-          install /tmp/linux-amd64/helm "$HOME/.local/bin/helm"
-          curl -fsSLo /tmp/oras.tar.gz "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
-          tar -xzf /tmp/oras.tar.gz -C /tmp oras
-          install /tmp/oras "$HOME/.local/bin/oras"
+      - name: helm - setup helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+      - name: helm - setup oras
+        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+        with:
+          version: 1.3.0
       # ORAS reuses the Docker registry credentials established above.
       - name: helm - publish matching chart tags
         run: task helm:publish
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
-
-  pypi:
-    name: publish - camply-web python package
-    if: >-
-      github.repository == 'juftin/camply-web' &&
-      github.event_name == 'release' &&
-      !github.event.release.prerelease &&
-      !github.event.release.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      id-token: write
-    environment:
-      name: pypi
-      url: https://pypi.org/p/camply-web
-    steps:
-      - name: git - resolve publication source
-        id: source
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            if (context.eventName === 'release') {
-              const tag = context.payload.release.tag_name;
-              if (!/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(tag)) {
-                throw new Error('Publishing requires a stable vMAJOR.MINOR.PATCH release tag');
-              }
-              core.setOutput('ref', `refs/tags/${tag}`);
-              core.setOutput('version', tag.slice(1));
-            } else {
-              throw new Error('PyPI publication requires a release event');
-            }
-      - name: checkout - exact publication source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.source.outputs.ref }}
-          persist-credentials: false
-      - name: backend - setup toolchain
-        uses: ./.github/actions/setup-backend
-      - name: frontend - setup toolchain
-        uses: ./.github/actions/setup-frontend
-      - name: release - stamp application version
-        run: task release:prepare
-        env:
-          RELEASE_VERSION: ${{ steps.source.outputs.version }}
-      - name: pypi - publish package to pypi
-        run: task publish:python

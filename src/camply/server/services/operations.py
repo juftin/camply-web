@@ -36,6 +36,7 @@ from camply.server.schemas import (
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
     AdminOperationsTasksResponse,
+    AdminProviderOption,
     AdminTaskTelemetryItem,
     AdminWorkerItem,
 )
@@ -410,6 +411,47 @@ def _matches_task_filters(
     return True
 
 
+def _merge_task_provider_options(
+    items: list[AdminTaskTelemetryItem],
+    db_providers: Optional[list[AdminProviderOption]] = None,
+) -> list[AdminProviderOption]:
+    """Combine catalog providers with providers observed in recent tasks."""
+    by_id: dict[int, AdminProviderOption] = {}
+    by_key: dict[str, AdminProviderOption] = {}
+
+    for opt in db_providers or []:
+        if opt.id is not None:
+            by_id[opt.id] = opt
+        by_key[opt.key.lower()] = opt
+
+    for item in items:
+        if item.provider_id is not None:
+            if item.provider_id in by_id:
+                continue
+            key = str(item.provider_id)
+            name = item.provider_name or f"Provider {item.provider_id}"
+            opt = AdminProviderOption(
+                id=item.provider_id, key=key, name=name, enabled=True
+            )
+            by_id[item.provider_id] = opt
+            by_key[key.lower()] = opt
+        elif item.provider_name:
+            norm_key = item.provider_name.strip().lower()
+            if norm_key not in by_key and not any(
+                existing.name.strip().lower() == norm_key
+                for existing in by_key.values()
+            ):
+                opt = AdminProviderOption(
+                    id=None,
+                    key=item.provider_name.strip(),
+                    name=item.provider_name.strip(),
+                    enabled=True,
+                )
+                by_key[norm_key] = opt
+
+    return sorted(by_key.values(), key=lambda p: p.name.lower())
+
+
 def _get_recent_tasks_sync(
     limit: int = 50,
     offset: int = 0,
@@ -417,6 +459,7 @@ def _get_recent_tasks_sync(
     outcome: Optional[str] = None,
     provider: Optional[str] = None,
     search: Optional[str] = None,
+    db_providers: Optional[list[AdminProviderOption]] = None,
 ) -> AdminOperationsTasksResponse:
     """
     Synchronously read recent task records from Valkey stream.
@@ -435,6 +478,8 @@ def _get_recent_tasks_sync(
         Optional filter for provider.
     search : Optional[str]
         Optional search keyword.
+    db_providers : Optional[list[AdminProviderOption]]
+        Catalog providers from the database to merge with observed task providers.
 
     Returns
     -------
@@ -448,6 +493,7 @@ def _get_recent_tasks_sync(
         raw_items: list[Any] = raw_items_res if isinstance(raw_items_res, list) else []
 
         oldest_timestamp = dt.datetime.now(tz=dt.timezone.utc) - dt.timedelta(hours=24)
+        recent_items: list[AdminTaskTelemetryItem] = []
         parsed: list[AdminTaskTelemetryItem] = []
         for _msg_id, fields in raw_items:
             item = _parse_telemetry_dict(fields)
@@ -457,6 +503,8 @@ def _get_recent_tasks_sync(
                 item.event_id = str(_msg_id)
             if item.finished_at.tzinfo is None:
                 item.finished_at = item.finished_at.replace(tzinfo=dt.timezone.utc)
+            if item.finished_at >= oldest_timestamp:
+                recent_items.append(item)
             if not _matches_task_filters(
                 item=item,
                 oldest_timestamp=oldest_timestamp,
@@ -470,13 +518,19 @@ def _get_recent_tasks_sync(
 
         total = len(parsed)
         sliced = parsed[offset : offset + limit]
-        return AdminOperationsTasksResponse(tasks=sliced, total=total)
+        available_providers = _merge_task_provider_options(recent_items, db_providers)
+        return AdminOperationsTasksResponse(
+            tasks=sliced,
+            total=total,
+            available_providers=available_providers,
+        )
     except Exception:
         logger.warning("Failed to read task telemetry from Valkey", exc_info=True)
         return AdminOperationsTasksResponse(
             tasks=[],
             total=0,
             available=False,
+            available_providers=list(db_providers or []),
             error_message="Task telemetry unavailable; retry when Valkey is reachable.",
         )
 
@@ -488,6 +542,7 @@ async def get_recent_tasks(
     outcome: Optional[str] = None,
     provider: Optional[str] = None,
     search: Optional[str] = None,
+    db_providers: Optional[list[AdminProviderOption]] = None,
 ) -> AdminOperationsTasksResponse:
     """
     Fetch bounded recent task executions with optional filters.
@@ -502,10 +557,15 @@ async def get_recent_tasks(
             outcome=outcome,
             provider=provider,
             search=search,
+            db_providers=db_providers,
         )
     if Celery is None or redis is None:
         return AdminOperationsTasksResponse(
-            tasks=[], total=0, available=False, error_message=DISTRIBUTED_INSTALL_HINT
+            tasks=[],
+            total=0,
+            available=False,
+            available_providers=list(db_providers or []),
+            error_message=DISTRIBUTED_INSTALL_HINT,
         )
     return await asyncio.to_thread(
         _get_recent_tasks_sync,
@@ -515,6 +575,7 @@ async def get_recent_tasks(
         outcome=outcome,
         provider=provider,
         search=search,
+        db_providers=db_providers,
     )
 
 

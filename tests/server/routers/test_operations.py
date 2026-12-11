@@ -165,14 +165,15 @@ class TestOperationsEndpoints:
             assert data["tasks"][0]["provider_name"] == "Recreation.gov"
             assert data["tasks"][0]["search_name"] == "Lower Pines"
             assert data["tasks"][0]["search_dates"] == "2026-07-01 → 2026-07-03"
-            mock_get_recent.assert_called_once_with(
-                limit=10,
-                offset=0,
-                outcome=None,
-                task_name=None,
-                provider="recreation_gov",
-                search="pines",
-            )
+            mock_get_recent.assert_called_once()
+            call_kwargs = mock_get_recent.call_args.kwargs
+            assert call_kwargs["limit"] == 10
+            assert call_kwargs["offset"] == 0
+            assert call_kwargs["outcome"] is None
+            assert call_kwargs["task_name"] is None
+            assert call_kwargs["provider"] == "recreation_gov"
+            assert call_kwargs["search"] == "pines"
+            assert isinstance(call_kwargs["db_providers"], list)
 
     def test_get_task_detail_found_and_not_found(
         self, test_client: TestClient, admin_user: CurrentUser
@@ -424,3 +425,322 @@ def test_dispatch_sync_all_providers() -> None:
         task_id = dispatch_sync_all_providers()
         assert task_id == "task-sync-999"
         mock_app.send_task.assert_called_once_with("catalog.sync_all", queue="celery")
+
+
+class TestOperationsServiceDetails:
+    """Behavioral tests for Valkey parsing, caching, task filtering, and local operations."""
+
+    def test_query_valkey_overview_parses_discovery_and_handles_corrupt_json(
+        self,
+    ) -> None:
+        """Valid discovery JSON is parsed; corrupt JSON falls back to None while keeping queue depth."""
+        from camply.server.services.operations import _query_valkey_overview_sync
+
+        ts = "2026-10-15T12:30:00+00:00"
+        valid_payload = (
+            f'{{"timestamp": "{ts}", "targets_discovered": 12, '
+            f'"targets_enqueued": 9, "status": "success"}}'
+        )
+        fake_pipe = MagicMock()
+        fake_pipe.execute.return_value = (4, valid_payload.encode("utf-8"))
+        fake_redis = MagicMock()
+        fake_redis.pipeline.return_value = fake_pipe
+
+        with patch(
+            "camply.server.services.operations._get_redis_client",
+            return_value=fake_redis,
+        ):
+            depth, meta = _query_valkey_overview_sync()
+
+        assert depth == 4
+        assert meta is not None
+        assert meta.targets_discovered == 12
+        assert meta.targets_enqueued == 9
+        assert meta.status == "success"
+
+        # Malformed JSON must not discard queue depth
+        fake_pipe.execute.return_value = (6, "{not-valid-json")
+        with patch(
+            "camply.server.services.operations._get_redis_client",
+            return_value=fake_redis,
+        ):
+            depth2, meta2 = _query_valkey_overview_sync()
+
+        assert depth2 == 6
+        assert meta2 is None
+
+    @pytest.mark.asyncio
+    async def test_overview_uses_in_memory_cache_and_handles_celery_exception(
+        self,
+    ) -> None:
+        """Within 10s cached snapshot is reused; Celery thread exceptions mark inspection unavailable."""
+        from camply.server.services import operations
+
+        with (
+            patch.object(operations, "_cached_overview", None),
+            patch.object(operations, "_cached_overview_time", 0.0),
+        ):
+            with (
+                patch.object(
+                    operations,
+                    "_inspect_celery_sync",
+                    side_effect=RuntimeError("celery thread crashed"),
+                ) as mock_inspect,
+                patch.object(
+                    operations,
+                    "_query_valkey_overview_sync",
+                    return_value=(3, None),
+                ) as mock_valkey,
+            ):
+                first = await operations.get_operations_overview()
+                second = await operations.get_operations_overview()
+
+            assert first is second
+            assert mock_inspect.call_count == 1
+            assert mock_valkey.call_count == 1
+            assert first.broker_connected is True
+            assert first.telemetry_available is True
+            assert first.inspection_available is False
+            assert first.stale is True
+            assert first.queue_depth == 3
+            assert first.workers == []
+            assert first.error_message == "Worker inspection unavailable or incomplete"
+
+    def test_recent_tasks_filters_and_normalizes_naive_timestamps(self) -> None:
+        """Task stream filters by task_name, outcome, provider id/name, search, and skips invalid entries."""
+        from camply.server.services.operations import _get_recent_tasks_sync
+
+        now_naive = dt.datetime.now(tz=dt.timezone.utc).replace(tzinfo=None)
+        records = [
+            (
+                "4-0",
+                {
+                    "task_id": "t-match",
+                    "task_name": "search.check_availability",
+                    "worker": "celery@w1",
+                    "finished_at": now_naive.isoformat(),
+                    "duration_ms": "123.5",
+                    "entity_type": "target",
+                    "entity_id": "ent-42",
+                    "outcome": "success",
+                    "provider_id": "1",
+                    "provider_name": "Recreation.gov",
+                    "search_name": "Upper Pines",
+                    "search_dates": "2026-08-01 -> 2026-08-03",
+                },
+            ),
+            (
+                "3-0",
+                {
+                    "task_id": "t-other-outcome",
+                    "task_name": "search.check_availability",
+                    "finished_at": now_naive.isoformat(),
+                    "outcome": "error",
+                    "provider_id": "2",
+                    "provider_name": "ReserveCalifornia",
+                    "search_name": "Big Basin",
+                },
+            ),
+            ("2-0", {"task_id": "t-missing-ts", "outcome": "success"}),
+            (
+                "1-0",
+                {
+                    "task_id": "t-bad-ts",
+                    "finished_at": "not-a-date",
+                    "outcome": "success",
+                },
+            ),
+        ]
+
+        with patch("camply.server.services.operations._get_redis_client") as mock_r:
+            mock_r.return_value.xrevrange.return_value = records
+
+            by_name = _get_recent_tasks_sync(
+                task_name="check_availability",
+                outcome="success",
+                provider="recreation_gov",
+                search="upper pines",
+            )
+            by_id = _get_recent_tasks_sync(provider="1")
+            no_match_provider = _get_recent_tasks_sync(provider="unknown_prov")
+            no_match_task = _get_recent_tasks_sync(task_name="nonexistent")
+            no_match_search = _get_recent_tasks_sync(search="yosemite-missing")
+
+        assert by_name.total == 1
+        assert by_name.tasks[0].task_id == "t-match"
+        assert by_name.tasks[0].finished_at.tzinfo == dt.timezone.utc
+        assert by_id.total == 1
+        assert no_match_provider.total == 0
+        assert no_match_task.total == 0
+        assert no_match_search.total == 0
+
+    @pytest.mark.asyncio
+    async def test_get_task_detail_reads_valkey_and_handles_missing_or_errors(
+        self,
+    ) -> None:
+        """Task detail resolves valid JSON payloads and returns None on missing or broken entries."""
+        from camply.server.services import operations
+
+        payload = (
+            '{"task_id": "abc-1", "task_name": "search.check_availability", '
+            '"worker": "celery@w1", "finished_at": "2026-10-15T00:00:00+00:00", '
+            '"duration_ms": 42.0, "outcome": "success", "provider_id": 1}'
+        )
+        fake_redis = MagicMock()
+        fake_redis.get.return_value = payload
+
+        with patch(
+            "camply.server.services.operations._get_redis_client",
+            return_value=fake_redis,
+        ):
+            detail = await operations.get_task_detail("abc-1")
+        assert detail is not None
+        assert detail.task_id == "abc-1"
+        assert detail.provider_id == 1
+
+        fake_redis.get.return_value = None
+        with patch(
+            "camply.server.services.operations._get_redis_client",
+            return_value=fake_redis,
+        ):
+            assert await operations.get_task_detail("missing") is None
+
+        fake_redis.get.side_effect = ConnectionError("valkey down")
+        with patch(
+            "camply.server.services.operations._get_redis_client",
+            return_value=fake_redis,
+        ):
+            assert await operations.get_task_detail("abc-1") is None
+
+    @pytest.mark.asyncio
+    async def test_local_operations_filtering_detail_and_uninitialized_errors(
+        self,
+    ) -> None:
+        """Local operations enforce runner presence/health and filter retained attempts accurately."""
+        from fastapi import HTTPException
+
+        from camply.server.config import RuntimeMode
+        from camply.server.services import local_operations, operations
+
+        with patch.object(local_operations, "runner", None):
+            with pytest.raises(HTTPException) as exc_info:
+                local_operations.get_runner()
+            assert exc_info.value.status_code == 503
+
+        now = dt.datetime.now(tz=dt.timezone.utc)
+        fake_runner = MagicMock()
+        fake_runner.healthy = False
+        fake_runner.recent.return_value = [
+            {
+                "task_id": "local-1",
+                "task_name": "search.check_availability",
+                "worker": "local",
+                "finished_at": now,
+                "duration_ms": 20.0,
+                "entity_type": "target",
+                "entity_id": "cg-9",
+                "outcome": "success",
+                "provider_id": 1,
+                "provider_name": "Recreation.gov",
+                "search_name": "North Pines",
+                "search_dates": "2026-07-01 -> 2026-07-02",
+            },
+            {
+                "task_id": "local-2",
+                "task_name": "catalog.sync_all",
+                "worker": "local",
+                "finished_at": now,
+                "duration_ms": 50.0,
+                "entity_type": None,
+                "entity_id": None,
+                "outcome": "error",
+                "provider_id": 2,
+                "provider_name": "ReserveCalifornia",
+                "search_name": None,
+                "search_dates": None,
+            },
+        ]
+
+        with (
+            patch.object(local_operations, "runner", fake_runner),
+            patch.object(
+                operations.backend_config, "runtime_mode", RuntimeMode.STANDALONE
+            ),
+        ):
+            filtered = await local_operations.get_recent_tasks(
+                task_name="check_availability",
+                outcome="success",
+                provider="recreation",
+                search="north pines",
+            )
+            assert filtered.total == 1
+            assert filtered.tasks[0].task_id == "local-1"
+            assert {p.name for p in filtered.available_providers} == {
+                "Recreation.gov",
+                "ReserveCalifornia",
+            }
+
+            detail = await operations.get_task_detail("local-2")
+            assert detail is not None
+            assert detail.task_name == "catalog.sync_all"
+            assert await operations.get_task_detail("unknown-local") is None
+
+            with pytest.raises(HTTPException) as unhealthy_exc:
+                await local_operations.trigger_provider_sync()
+            assert unhealthy_exc.value.status_code == 503
+
+
+def test_operations_tasks_merges_db_and_observed_providers(
+    test_client: TestClient, admin_user: CurrentUser
+) -> None:
+    """GET /api/admin/operations/tasks merges DB catalog providers with observed task providers."""
+    from camply.server.schemas import AdminProviderOption
+    from camply.server.services.operations import _get_recent_tasks_sync
+
+    now = dt.datetime.now(tz=dt.timezone.utc)
+    db_opts = [
+        AdminProviderOption(id=1, key="1", name="Recreation.gov", enabled=True),
+        AdminProviderOption(id=2, key="2", name="ReserveCalifornia", enabled=True),
+    ]
+    with patch("camply.server.services.operations._get_redis_client") as client:
+        client.return_value.xrevrange.return_value = [
+            (
+                "2-0",
+                {
+                    "task_id": "t-1",
+                    "task_name": "search.check_availability",
+                    "finished_at": now.isoformat(),
+                    "outcome": "success",
+                    "provider_id": "99",
+                    "provider_name": "GoingToCamp",
+                },
+            ),
+            (
+                "1-0",
+                {
+                    "task_id": "t-2",
+                    "task_name": "search.check_availability",
+                    "finished_at": now.isoformat(),
+                    "outcome": "success",
+                    "provider_id": "1",
+                    "provider_name": "Recreation.gov",
+                },
+            ),
+        ]
+        # Filtering by provider=1 still returns all available_providers
+        resp = _get_recent_tasks_sync(provider="1", db_providers=db_opts)
+
+    assert resp.total == 1
+    assert [p.name for p in resp.available_providers] == [
+        "GoingToCamp",
+        "Recreation.gov",
+        "ReserveCalifornia",
+    ]
+
+
+def test_operations_tasks_non_admin_forbidden(
+    test_client: TestClient, non_admin_user: CurrentUser
+) -> None:
+    """Non-admin users receive 403 on /api/admin/operations/tasks."""
+    resp = test_client.get("/api/admin/operations/tasks")
+    assert resp.status_code == 403

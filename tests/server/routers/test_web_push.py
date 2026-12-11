@@ -1,0 +1,391 @@
+"""API tests for Web Push VAPID config, subscription CRUD, test alerts, and admin alerts."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import uuid
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
+
+from camply.db.models import User, WebPushSubscription, WebPushVapidKey
+from camply.db.notification_config import web_push_config
+from camply.notifications.web_push import (
+    WebPushDeliveryResult,
+    WebPushProvider,
+    b64url_encode,
+)
+from camply.server.app import app
+from camply.server.auth import CurrentUser, resolve_current_user
+from tests.server.conftest import maker
+
+
+def _synthetic_keys() -> tuple[str, str]:
+    """Generate synthetic browser P-256 public key and 16-byte auth secret."""
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    pub = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.X962,
+        format=serialization.PublicFormat.UncompressedPoint,
+    )
+    return b64url_encode(pub), b64url_encode(os.urandom(16))
+
+
+def _clear_web_push_tables() -> None:
+    """Clear Web Push rows between isolated API tests."""
+
+    async def _clear() -> None:
+        async with maker() as session:
+            await session.execute(delete(WebPushSubscription))
+            await session.execute(delete(WebPushVapidKey))
+            await session.commit()
+
+    asyncio.run(_clear())
+
+
+def test_vapid_config_auto_generates_and_never_exposes_private_key(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GET /api/me/web-push/config auto-generates once and exposes only public_key."""
+    _clear_web_push_tables()
+    monkeypatch.setattr(web_push_config, "public_key", None)
+    monkeypatch.setattr(web_push_config, "private_key", None)
+
+    first = test_client.get("/api/me/web-push/config")
+    second = test_client.get("/api/me/web-push/config")
+    assert first.status_code == 200
+    assert second.status_code == 200
+    data = first.json()
+    assert list(data.keys()) == ["vapid_public_key"]
+    assert data["vapid_public_key"] == second.json()["vapid_public_key"]
+    assert "private" not in first.text.lower()
+
+    async def _fetch_private() -> str:
+        async with maker() as session:
+            row = await session.scalar(select(WebPushVapidKey))
+            assert row is not None
+            return row.private_key
+
+    private_key = asyncio.run(_fetch_private())
+    assert private_key not in first.text
+
+
+def test_subscription_crud_ownership_transfer_and_secret_redaction(
+    test_client: TestClient,
+) -> None:
+    """Register, list, transfer ownership on re-register, and delete subscriptions safely."""
+    _clear_web_push_tables()
+    p256dh_1, auth_1 = _synthetic_keys()
+    p256dh_2, auth_2 = _synthetic_keys()
+    endpoint = f"https://push.example.test/sub/{uuid.uuid4().hex}"
+
+    # Create subscription for default user (auto-derives label from User-Agent).
+    created = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={
+            "endpoint": endpoint,
+            "p256dh": p256dh_1,
+            "auth": auth_1,
+        },
+        headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1"
+        },
+    )
+    assert created.status_code == 201, created.text
+    item = created.json()
+    assert item["endpoint"] == endpoint
+    assert item["device_label"] == "Safari on iPhone"
+    assert "p256dh" not in item
+    assert "auth" not in item
+    assert p256dh_1 not in created.text
+    assert auth_1 not in created.text
+
+    listed = test_client.get("/api/me/web-push/subscriptions")
+    assert listed.status_code == 200
+    assert len(listed.json()["items"]) == 1
+    assert p256dh_1 not in listed.text
+    assert auth_1 not in listed.text
+
+    # Seed a second user and verify ownership isolation & transfer on re-register.
+    other_id = uuid.uuid4()
+
+    async def _seed_other() -> None:
+        async with maker() as session:
+            session.add(
+                User(
+                    id=other_id,
+                    email=f"other-{other_id.hex[:6]}@example.test",
+                    is_invited=True,
+                )
+            )
+            await session.commit()
+
+    asyncio.run(_seed_other())
+    other_user = CurrentUser(
+        id=other_id,
+        email=f"other-{other_id.hex[:6]}@example.test",
+        is_invited=True,
+    )
+    app.dependency_overrides[resolve_current_user] = lambda: other_user
+    try:
+        # Other user cannot see or delete first user's subscription.
+        assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+        assert (
+            test_client.delete(
+                f"/api/me/web-push/subscriptions/{item['id']}"
+            ).status_code
+            == 404
+        )
+
+        # Re-registering the same endpoint transfers ownership to other user.
+        transferred = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": endpoint,
+                "p256dh": p256dh_2,
+                "auth": auth_2,
+                "device_label": "Work Laptop",
+            },
+        )
+        assert transferred.status_code == 201
+        assert transferred.json()["id"] == item["id"]
+        assert transferred.json()["device_label"] == "Work Laptop"
+        assert (
+            len(test_client.get("/api/me/web-push/subscriptions").json()["items"]) == 1
+        )
+    finally:
+        app.dependency_overrides.pop(resolve_current_user, None)
+
+    # Original user no longer has the transferred subscription.
+    assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+
+    # Other user can delete it cleanly.
+    app.dependency_overrides[resolve_current_user] = lambda: other_user
+    try:
+        deleted = test_client.delete(f"/api/me/web-push/subscriptions/{item['id']}")
+        assert deleted.status_code == 204
+        assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+    finally:
+        app.dependency_overrides.pop(resolve_current_user, None)
+
+
+@pytest.mark.parametrize(
+    "bad_payload",
+    [
+        {"endpoint": "http://insecure.example.test/push", "p256dh": "x", "auth": "y"},
+        {
+            "endpoint": "https://user:pass@push.example.test/p",
+            "p256dh": "x",
+            "auth": "y",
+        },
+        {
+            "endpoint": "https://push.example.test/p",
+            "p256dh": "not-a-p256-key",
+            "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+        },
+    ],
+)
+def test_subscription_rejects_invalid_payloads(
+    test_client: TestClient, bad_payload: dict[str, str]
+) -> None:
+    """Reject insecure endpoints and invalid cryptographic subscription keys."""
+    response = test_client.post("/api/me/web-push/subscriptions", json=bad_payload)
+    assert response.status_code == 422
+
+
+def test_me_update_and_web_push_test_notification(test_client: TestClient) -> None:
+    """Support web_push in PATCH /api/me and POST /api/me/notifications/test."""
+    _clear_web_push_tables()
+    before = test_client.get("/api/me").json()
+    try:
+        # Testing without any registered device returns 400.
+        empty_test = test_client.post(
+            "/api/me/notifications/test",
+            json={"notification_provider": "web_push"},
+        )
+        assert empty_test.status_code == 400
+
+        p256dh, auth = _synthetic_keys()
+        sub_ok = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"https://push.example.test/ok/{uuid.uuid4().hex}",
+                "p256dh": p256dh,
+                "auth": auth,
+                "device_label": "Primary Browser",
+            },
+        ).json()
+        sub_gone = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"https://push.example.test/gone/{uuid.uuid4().hex}",
+                "p256dh": p256dh,
+                "auth": auth,
+                "device_label": "Stale Browser",
+            },
+        ).json()
+
+        delivery = WebPushDeliveryResult(
+            sent_ids=[uuid.UUID(sub_ok["id"])],
+            expired_ids=[uuid.UUID(sub_gone["id"])],
+        )
+        with patch.object(
+            WebPushProvider,
+            "send_to_subscriptions",
+            new_callable=AsyncMock,
+            return_value=delivery,
+        ) as send:
+            res = test_client.post(
+                "/api/me/notifications/test",
+                json={"notification_provider": "web_push"},
+            )
+        assert res.status_code == 200
+        assert res.json() == {"status": "sent", "provider": "web_push"}
+        send.assert_awaited_once()
+        assert send.call_args.kwargs["payload"].metadata["route"] == "/profile"
+
+        # Unsaved provider did not change on /api/me; stale subscription was pruned.
+        assert (
+            test_client.get("/api/me").json()["notification_provider"]
+            == before["notification_provider"]
+        )
+        remaining = test_client.get("/api/me/web-push/subscriptions").json()["items"]
+        assert [item["id"] for item in remaining] == [sub_ok["id"]]
+        assert remaining[0]["last_used_at"] is not None
+
+        # Persisting web_push provider succeeds.
+        saved = test_client.patch("/api/me", json={"notification_provider": "web_push"})
+        assert saved.status_code == 200
+        assert saved.json()["notification_provider"] == "web_push"
+    finally:
+        test_client.patch(
+            "/api/me",
+            json={"notification_provider": before["notification_provider"]},
+        )
+
+
+def test_access_request_notifies_web_push_admins(test_client: TestClient) -> None:
+    """New access requests notify admins configured for web_push with /admin/invitations."""
+    _clear_web_push_tables()
+    p256dh, auth = _synthetic_keys()
+    admin_id = uuid.uuid4()
+    sub_id = uuid.uuid4()
+
+    async def _seed_admin() -> None:
+        async with maker() as session:
+            admin = User(
+                id=admin_id,
+                email=f"wp-admin-{admin_id.hex[:6]}@example.test",
+                is_admin=True,
+                is_invited=True,
+                scanning_enabled=True,
+                notification_provider="web_push",
+            )
+            session.add(admin)
+            session.add(
+                WebPushSubscription(
+                    id=sub_id,
+                    user_id=admin_id,
+                    endpoint=f"https://push.example.test/admin/{admin_id.hex}",
+                    p256dh=p256dh,
+                    auth=auth,
+                )
+            )
+            await session.commit()
+
+    asyncio.run(_seed_admin())
+
+    delivery = WebPushDeliveryResult(sent_ids=[sub_id])
+    with patch.object(
+        WebPushProvider,
+        "send_to_subscriptions",
+        new_callable=AsyncMock,
+        return_value=delivery,
+    ) as send:
+        res = test_client.post(
+            "/api/request-access",
+            json={
+                "email": f"camper-{uuid.uuid4().hex[:8]}@example.test",
+                "name": "Ada",
+            },
+        )
+    assert res.status_code == 201
+    send.assert_awaited()
+    matching_calls = [
+        call
+        for call in send.await_args_list
+        if any(t.id == sub_id for t in call.kwargs["subscriptions"])
+    ]
+    assert len(matching_calls) == 1
+    assert matching_calls[0].kwargs["payload"].metadata["route"] == "/admin/invitations"
+
+
+def test_web_push_device_label_fallbacks_and_concurrent_integrity_recovery(
+    test_client: TestClient,
+) -> None:
+    """Fallback device labels handle empty/unknown UAs and concurrent endpoint inserts recover cleanly."""
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from camply.server.routers.me import _derive_device_label
+
+    assert _derive_device_label(None) == "Browser"
+    assert _derive_device_label("") == "Browser"
+    assert _derive_device_label("CustomAgent/1.0") == "Browser"
+
+    _clear_web_push_tables()
+    p256dh_1, auth_1 = _synthetic_keys()
+    p256dh_2, auth_2 = _synthetic_keys()
+    endpoint = f"https://push.example.test/race/{uuid.uuid4().hex}"
+
+    # Seed the subscription first so the row already exists when the race fallback queries it
+    created = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={"endpoint": endpoint, "p256dh": p256dh_1, "auth": auth_1},
+    )
+    assert created.status_code == 201
+    existing_id = created.json()["id"]
+
+    # Simulate a concurrent insert race: first scalar lookup returns None, first commit raises IntegrityError
+    original_scalar = AsyncSession.scalar
+    original_commit = AsyncSession.commit
+    scalar_calls = 0
+    commit_calls = 0
+
+    async def _racing_scalar(
+        self: AsyncSession, *args: object, **kwargs: object
+    ) -> object:
+        nonlocal scalar_calls
+        scalar_calls += 1
+        if scalar_calls == 1:
+            return None
+        return await original_scalar(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    async def _racing_commit(self: AsyncSession) -> None:
+        nonlocal commit_calls
+        commit_calls += 1
+        if commit_calls == 1:
+            raise IntegrityError("INSERT", {}, Exception("unique endpoint"))
+        await original_commit(self)
+
+    with (
+        patch.object(AsyncSession, "scalar", _racing_scalar),
+        patch.object(AsyncSession, "commit", _racing_commit),
+    ):
+        raced = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": endpoint,
+                "p256dh": p256dh_2,
+                "auth": auth_2,
+                "device_label": "Recovered Device",
+            },
+        )
+    assert raced.status_code == 201
+    assert raced.json()["id"] == existing_id
+    assert raced.json()["device_label"] == "Recovered Device"

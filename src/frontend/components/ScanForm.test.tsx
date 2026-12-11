@@ -43,6 +43,7 @@ const savedScan: ScanResponse = {
   min_stay_length: 2,
   preferred_types: ["RV", "CUSTOM TYPE"],
   require_electric: true,
+  status: "paused",
   is_active: false,
   last_checked_at: null,
   found_count: 0,
@@ -967,5 +968,82 @@ describe("ScanForm nights of the week", () => {
         }),
       ),
     );
+  });
+
+  it("handles search errors, type removal, min-stay auto-advance, weekday re-adding, and missing campground validation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCampgrounds).mockRejectedValueOnce(
+      new Error("Search index unavailable"),
+    );
+
+    const editView = renderForm();
+    await user.click(screen.getByRole("button", { name: "Edit Scan" }));
+
+    // Toggle off already-selected RV type
+    await user.click(screen.getByText("RV", { selector: "div" }));
+
+    // Remove Monday then re-add Monday to exercise sorted weekday insertion
+    await user.click(screen.getByRole("button", { name: "Monday" }));
+    await user.click(screen.getByRole("button", { name: "Monday" }));
+
+    // Increase min stay length beyond current 7-night window to auto-advance checkout
+    fireEvent.change(screen.getByLabelText("Minimum Stay (nights)"), {
+      target: { value: "10" },
+    });
+    expect(screen.getByLabelText("Check-out")).toHaveTextContent(
+      formatDisplayDate("2027-07-11"),
+    );
+
+    // Populate min RV length
+    fireEvent.change(
+      screen.getByLabelText("Minimum RV / Trailer Length (ft)"),
+      { target: { value: "28" } },
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() =>
+      expect(updateScan).toHaveBeenCalledWith(
+        savedScan.id,
+        expect.objectContaining({
+          end_date: "2027-07-11",
+          min_stay_length: 10,
+          preferred_types: ["CUSTOM TYPE"],
+          min_rv_length: 28,
+        }),
+      ),
+    );
+    editView.unmount();
+
+    // Search error & missing campground validation on create form
+    const createClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={createClient}>
+        <ScanForm />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: /New Scan/i }));
+    await user.type(
+      screen.getByPlaceholderText("Search for a campground..."),
+      "yo",
+    );
+    expect(
+      await screen.findByText("Search index unavailable"),
+    ).toBeInTheDocument();
+
+    // Fill dates without selecting a campground: submit button is disabled and direct submit is guarded
+    await selectDate(user, "Check-in", "2027-08-01");
+    const submitBtn = screen.getByRole("button", { name: "Create Scan" });
+    expect(submitBtn).toBeDisabled();
+    const formEl = submitBtn.closest("form");
+    expect(formEl).not.toBeNull();
+    fireEvent.submit(formEl!);
+    expect(
+      await screen.findByText("Please select a campground first"),
+    ).toBeInTheDocument();
   });
 });
