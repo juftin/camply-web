@@ -11,7 +11,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   return (
-    <div className="flex min-h-screen min-h-dvh flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       <Header />
 
       {/* Main Content */}
