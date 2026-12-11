@@ -30,7 +30,7 @@ camply = "camply.cli.main:cli"
 
 [project.optional-dependencies]
 server = [
-  "cryptography==50.0.2",
+  "cryptography==51.0.1",
   "fastapi==0.165.0",
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
   "prometheus-client==0.26.0",
@@ -40,7 +40,7 @@ server = [
 ]
 distributed = [
   "celery[redis]==5.7.0",
-  "cryptography==50.0.2",
+  "cryptography==51.0.1",
   "msgpack==1.2.4",
   "prometheus-client==0.26.0",
   "redis==8.2.0"
