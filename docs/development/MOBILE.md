@@ -36,22 +36,22 @@ Build the debug APK from the repository root.
 task mobile:android:debug
 ```
 
-The APK is written to `src/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. To run it, start an emulator in Android Studio’s **Device Manager**, or connect an Android device with USB debugging enabled. Android 7.0 (API 24) is the project’s minimum device version.
+The APK is written to `src/android/app/build/outputs/apk/debug/app-debug.apk`. To run it, start an emulator in Android Studio’s **Device Manager**, or connect an Android device with USB debugging enabled. Android 7.0 (API 24) is the project’s minimum device version.
 
 ```sh
 adb devices
 task mobile:run -- android
 ```
 
-You can install an existing debug APK with `adb install -r src/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. For the IDE workflow, run `task mobile:sync -- android` followed by `task mobile:open -- android`. On Windows, run the wrapper from PowerShell after sync.
+You can install an existing debug APK with `adb install -r src/android/app/build/outputs/apk/debug/app-debug.apk`. For the IDE workflow, run `task mobile:sync -- android` followed by `task mobile:open -- android`. On Windows, run the wrapper from PowerShell after sync.
 
 ```powershell
-.\src\mobile\android\gradlew.bat -p src/mobile/android :app:assembleDebug
+.\src\android\gradlew.bat -p src/android :app:assembleDebug
 ```
 
 ### Sign an Android release
 
-Set `versionCode` and `versionName` in `src/mobile/android/app/build.gradle` for the release. Run `task mobile:sync -- android` and `task mobile:open -- android`. In Android Studio, select **Build → Generate Signed Bundle / APK**, choose **Android App Bundle** for Google Play or **APK** for direct distribution, select your signing key and the `release` variant, then build to the output directory shown by the wizard. Store the keystore and its credentials outside the repository. [Android signing guide](https://developer.android.com/studio/publish/app-signing)
+Set `versionCode` and `versionName` in `src/android/app/build.gradle` for the release. Run `task mobile:sync -- android` and `task mobile:open -- android`. In Android Studio, select **Build → Generate Signed Bundle / APK**, choose **Android App Bundle** for Google Play or **APK** for direct distribution, select your signing key and the `release` variant, then build to the output directory shown by the wizard. Store the keystore and its credentials outside the repository. [Android signing guide](https://developer.android.com/studio/publish/app-signing)
 
 ## Build iOS
 
