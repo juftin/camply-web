@@ -286,6 +286,13 @@ export function WebPushSettings({
         </div>
       )}
 
+      {supportState === "native_app" && (
+        <p className="text-xs text-muted-foreground">
+          Browser &amp; PWA notifications are intended for desktop and mobile
+          web browsers and are not active inside the native app WebView.
+        </p>
+      )}
+
       {supportState === "unsupported" && (
         <p className="text-xs text-muted-foreground">
           This browser does not support Web Push notifications, or this page is

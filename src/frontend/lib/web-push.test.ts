@@ -3,6 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { PNG } from "pngjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Capacitor } from "@capacitor/core";
 import {
   arrayBufferToBase64Url,
   detectDeviceLabel,
@@ -128,7 +129,15 @@ describe("web-push helpers", () => {
     }
   });
 
+  it("skips service worker registration and push inside Capacitor native WebViews", async () => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
+    expect(getWebPushSupportState()).toBe("native_app");
+    expect(await registerWebPushServiceWorker()).toBeNull();
+    await expect(subscribeCurrentBrowser("AAAA")).rejects.toThrow(/native/i);
+  });
+
   it("reports ios_needs_install on non-standalone iOS Safari", () => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1",
     );
@@ -192,6 +201,7 @@ describe("web-push helpers", () => {
 
   it("captures beforeinstallprompt and invokes the native install prompt", async () => {
     resetPwaInstallPromptForTests();
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     const onUpdate = vi.fn();
     const unsub = subscribePwaInstallPrompt(onUpdate);
     initPwaInstallCapture();

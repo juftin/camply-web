@@ -3,6 +3,7 @@ import * as React from "react";
 import { Link, NavLink } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
+import { getMobileServer } from "@/lib/mobile-server";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -30,7 +31,9 @@ export function Layout({ children }: LayoutProps) {
                 <CircleHelp aria-hidden="true" className="size-3.5" />
                 FAQ
               </NavLink>
-              <a href={`${import.meta.env.BASE_URL}docs/`}>
+              <a
+                href={`${getMobileServer()?.url ?? import.meta.env.BASE_URL}docs/`}
+              >
                 <BookOpen aria-hidden="true" className="size-3.5" />
                 Docs
               </a>

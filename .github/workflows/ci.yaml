@@ -81,6 +81,14 @@ jobs:
           include-hidden-files: true
           overwrite: true
 
+  mobile:
+    name: mobile
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-ci')
+    concurrency:
+      group: ci-mobile-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/mobile-build.yaml
+
   status-start:
     name: ci - status (start)
     if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
@@ -90,7 +98,7 @@ jobs:
 
   status-final:
     name: ci - status (final)
-    needs: [checks, pages, status-start]
+    needs: [checks, pages, mobile, status-start]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     uses: ./.github/workflows/ci-status.yaml
     with:
@@ -98,7 +106,7 @@ jobs:
 
   verification:
     name: verification
-    needs: [checks, pages]
+    needs: [checks, pages, mobile]
     if: always() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci'))
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -107,7 +115,7 @@ jobs:
         env:
           NEEDS_RESULTS: ${{ toJSON(needs) }}
         run: |
-          failed=$(printf '%s' "$NEEDS_RESULTS" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"')
+          failed=$(printf '%s' "$NEEDS_RESULTS" | jq -r 'to_entries[] | select(.value.result != "success" and (.key != "mobile" or .value.result != "skipped")) | "\(.key): \(.value.result)"')
           if [ -n "$failed" ]; then
             echo "The following CI jobs did not succeed:"
             echo "$failed"
