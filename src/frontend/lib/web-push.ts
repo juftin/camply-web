@@ -1,9 +1,11 @@
+import { Capacitor } from "@capacitor/core";
 import type { WebPushSubscriptionCreateRequest } from "@/lib/structs";
 
 export type WebPushSupportState =
   | "supported"
   | "denied"
   | "ios_needs_install"
+  | "native_app"
   | "unsupported";
 
 export type DetectedBrowser =
@@ -40,6 +42,14 @@ const installListeners = new Set<() => void>();
 function notifyInstallListeners(): void {
   for (const listener of installListeners) {
     listener();
+  }
+}
+
+export function isCapacitorNative(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
   }
 }
 
@@ -113,6 +123,9 @@ export function detectWebPushEnvironment(
 }
 
 export function getWebPushSupportState(): WebPushSupportState {
+  if (isCapacitorNative()) {
+    return "native_app";
+  }
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return "unsupported";
   }
@@ -176,7 +189,11 @@ export function watchNotificationPermission(onChange: () => void): () => void {
 }
 
 export function initPwaInstallCapture(): void {
-  if (installCaptureInitialized || typeof window === "undefined") {
+  if (
+    installCaptureInitialized ||
+    isCapacitorNative() ||
+    typeof window === "undefined"
+  ) {
     return;
   }
   installCaptureInitialized = true;
@@ -292,6 +309,7 @@ function serviceWorkerUrl(): string {
 
 export async function registerWebPushServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (
+    isCapacitorNative() ||
     typeof window === "undefined" ||
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
@@ -309,7 +327,11 @@ export async function registerWebPushServiceWorker(): Promise<ServiceWorkerRegis
 }
 
 export async function getCurrentPushSubscription(): Promise<PushSubscription | null> {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+  if (
+    isCapacitorNative() ||
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator)
+  ) {
     return null;
   }
   try {
@@ -348,6 +370,11 @@ function sameApplicationServerKey(
 export async function subscribeCurrentBrowser(
   vapidPublicKey: string,
 ): Promise<WebPushSubscriptionCreateRequest> {
+  if (getWebPushSupportState() === "native_app") {
+    throw new Error(
+      "Browser notifications are unavailable inside the native mobile app.",
+    );
+  }
   if (
     typeof Notification === "undefined" ||
     !("serviceWorker" in navigator) ||
