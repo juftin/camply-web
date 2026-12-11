@@ -11,7 +11,7 @@ dependencies = [
   "alembic==1.20.1",
   "click==8.5.1",
   "fake-useragent==2.2.0",
-  "httpx2==2.17.1",
+  "httpx2==2.17.2",
   "ijson==3.6.0",
   "jiter==0.19.0",
   "platformdirs==4.14.9",
@@ -30,7 +30,7 @@ camply = "camply.cli.main:cli"
 
 [project.optional-dependencies]
 server = [
-  "cryptography==51.0.0",
+  "cryptography==51.0.1",
   "fastapi==0.165.1",
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
   "prometheus-client==0.26.0",
@@ -40,7 +40,7 @@ server = [
 ]
 distributed = [
   "celery[redis]==5.7.0",
-  "cryptography==51.0.0",
+  "cryptography==51.0.1",
   "msgpack==1.2.4",
   "prometheus-client==0.26.0",
   "redis==8.2.0"
@@ -332,7 +332,7 @@ forbidden_modules = [
 dev = [
   "build==1.6.1",
   "hatchling==1.33.0",
-  "httpx2==2.17.1",
+  "httpx2==2.17.2",
   "import-linter==2.17",
   "jsonschema==4.26.0",
   "mypy==2.4.1",
