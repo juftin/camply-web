@@ -18,7 +18,7 @@ function readWorkflow(cwd, filename) {
 function readJobCatalog(cwd) {
   const descriptions = new Map();
   const skippedJobs = [];
-  for (const filename of ["ci-checks.yaml", "ci.yaml"]) {
+  for (const filename of ["ci-checks.yaml", "mobile-build.yaml", "ci.yaml"]) {
     const workflow = readWorkflow(cwd, filename);
     if (!workflow?.jobs) continue;
     for (const [id, job] of Object.entries(workflow.jobs)) {
@@ -27,10 +27,14 @@ function readJobCatalog(cwd) {
         { name: job.name ?? id, description: job.env?.CI_DESCRIPTION },
       ];
       for (const entry of entries) {
-        if (entry.description) descriptions.set(entry.name, entry.description);
-        if (filename === "ci-checks.yaml") {
+        const name =
+          filename === "mobile-build.yaml"
+            ? `mobile / ${entry.name ?? entry.platform}`
+            : entry.name;
+        if (entry.description) descriptions.set(name, entry.description);
+        if (filename === "ci-checks.yaml" || filename === "mobile-build.yaml") {
           skippedJobs.push({
-            name: entry.name,
+            name,
             status: "completed",
             conclusion: "skipped",
           });

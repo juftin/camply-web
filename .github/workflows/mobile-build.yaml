@@ -21,9 +21,11 @@ jobs:
       matrix:
         include:
           - platform: android
+            description: Build debug Android APK with Capacitor
             runner: ubuntu-26.04
             asset: camply-android-debug.apk
           - platform: ios
+            description: Build unsigned iOS Simulator app with Capacitor
             runner: macos-26
             asset: camply-ios-simulator.zip
     steps:

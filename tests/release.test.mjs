@@ -483,6 +483,14 @@ test("mobile release builds use the event revision and publish both assets only 
 
 test("the final PR CI status comment includes both mobile builds", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
+  const build = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
+  const render = readFileSync(
+    join(root, ".github/actions/ci-status-comment/render.mjs"),
+    "utf8",
+  );
   assert.match(
     ci,
     /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request' && !contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\)\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
@@ -491,6 +499,9 @@ test("the final PR CI status comment includes both mobile builds", () => {
     ci,
     /^  status-final:\n    name: ci - status \(final\)\n    needs: \[[^\n]+\bmobile\b[^\n]*\]$/m,
   );
+  assert.match(build, /platform: android\n\s+description: .+/);
+  assert.match(build, /platform: ios\n\s+description: .+/);
+  assert.ok(render.includes("mobile-build.yaml"));
 });
 
 test("mobile release retries keep existing uploads and use the original release ID", async () => {
