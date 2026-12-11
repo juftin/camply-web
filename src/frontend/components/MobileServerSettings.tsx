@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { Settings } from "lucide-react";
+import { Server } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -72,13 +72,24 @@ export function MobileServerSettings({
     >
       <DialogTrigger asChild>
         <Button
-          variant="outline"
-          size={compact ? "icon" : "default"}
+          variant="ghost"
+          size={compact ? "icon" : "sm"}
           aria-label={compact ? "Server settings" : undefined}
           title={compact ? "Server settings" : undefined}
-          className="min-h-11"
+          className={
+            compact
+              ? "h-8 w-8 text-muted-foreground"
+              : "min-h-11 gap-1.5 text-xs text-muted-foreground"
+          }
         >
-          {compact ? <Settings className="h-4 w-4" /> : "Server settings"}
+          {compact ? (
+            <Server className="h-4 w-4" />
+          ) : (
+            <>
+              <Server className="h-3.5 w-3.5" aria-hidden="true" />
+              Server settings
+            </>
+          )}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -88,6 +99,13 @@ export function MobileServerSettings({
             Switching servers starts a new app session.
           </DialogDescription>
         </DialogHeader>
+        <p
+          role="note"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          Connecting to a self-hosted deployment of camply? Enter your server
+          address here, otherwise you can leave this setting alone.
+        </p>
         <form className="space-y-4" onSubmit={connect}>
           <div className="space-y-2">
             <Label htmlFor={`${id}-url`}>Server URL</Label>
