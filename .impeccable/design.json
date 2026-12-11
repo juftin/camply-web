@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T03:58:00Z",
+  "title": "Design System: camply",
+  "extensions": {
+    "colorMeta": {
+      "campfire-amber": {
+        "role": "primary",
+        "displayName": "Campfire Amber",
+        "canonical": "#e98f23",
+        "tonalRamp": [
+          "oklch(22% 0.05 62)",
+          "oklch(34% 0.09 62)",
+          "oklch(46% 0.13 62)",
+          "oklch(58% 0.15 62)",
+          "oklch(72% 0.16 62)",
+          "oklch(82% 0.12 64)",
+          "oklch(90% 0.07 68)",
+          "oklch(96% 0.03 72)"
+        ]
+      },
+      "charred-wood": {
+        "role": "primary",
+        "displayName": "Charred Wood",
+        "canonical": "#221a13",
+        "tonalRamp": [
+          "oklch(16% 0.02 52)",
+          "oklch(24% 0.025 52)",
+          "oklch(35% 0.03 52)",
+          "oklch(48% 0.03 52)",
+          "oklch(62% 0.025 52)",
+          "oklch(76% 0.02 52)",
+          "oklch(88% 0.015 55)",
+          "oklch(95% 0.01 58)"
+        ]
+      },
+      "parchment-canvas": {
+        "role": "neutral",
+        "displayName": "Parchment Canvas",
+        "canonical": "hsl(38 42% 96%)",
+        "tonalRamp": [
+          "oklch(20% 0.015 78)",
+          "oklch(32% 0.02 78)",
+          "oklch(45% 0.025 78)",
+          "oklch(60% 0.025 78)",
+          "oklch(74% 0.025 78)",
+          "oklch(85% 0.022 78)",
+          "oklch(93% 0.018 78)",
+          "oklch(97% 0.014 80)"
+        ]
+      },
+      "ivory-paper": {
+        "role": "neutral",
+        "displayName": "Ivory Paper",
+        "canonical": "hsl(40 60% 99%)",
+        "tonalRamp": [
+          "oklch(22% 0.01 80)",
+          "oklch(35% 0.012 80)",
+          "oklch(48% 0.014 80)",
+          "oklch(62% 0.014 80)",
+          "oklch(76% 0.014 80)",
+          "oklch(88% 0.012 80)",
+          "oklch(95% 0.01 80)",
+          "oklch(99% 0.008 82)"
+        ]
+      },
+      "pine-ink": {
+        "role": "neutral",
+        "displayName": "Pine Ink",
+        "canonical": "hsl(188 38% 12%)",
+        "tonalRamp": [
+          "oklch(18% 0.03 205)",
+          "oklch(26% 0.04 205)",
+          "oklch(38% 0.045 205)",
+          "oklch(50% 0.045 205)",
+          "oklch(64% 0.038 205)",
+          "oklch(78% 0.028 205)",
+          "oklch(90% 0.018 205)",
+          "oklch(96% 0.008 205)"
+        ]
+      },
+      "bark-muted": {
+        "role": "neutral",
+        "displayName": "Bark Muted",
+        "canonical": "hsl(30 12% 42%)",
+        "tonalRamp": [
+          "oklch(20% 0.015 62)",
+          "oklch(30% 0.02 62)",
+          "oklch(42% 0.022 62)",
+          "oklch(52% 0.022 62)",
+          "oklch(64% 0.02 62)",
+          "oklch(76% 0.016 62)",
+          "oklch(88% 0.012 62)",
+          "oklch(95% 0.008 62)"
+        ]
+      },
+      "warm-sand": {
+        "role": "neutral",
+        "displayName": "Warm Sand",
+        "canonical": "hsl(37 26% 90%)",
+        "tonalRamp": [
+          "oklch(20% 0.015 76)",
+          "oklch(32% 0.02 76)",
+          "oklch(46% 0.022 76)",
+          "oklch(60% 0.024 76)",
+          "oklch(74% 0.024 76)",
+          "oklch(84% 0.022 76)",
+          "oklch(91% 0.018 76)",
+          "oklch(96% 0.01 76)"
+        ]
+      },
+      "glacier-mist": {
+        "role": "secondary",
+        "displayName": "Glacier Mist",
+        "canonical": "hsl(186 24% 90%)",
+        "tonalRamp": [
+          "oklch(20% 0.025 202)",
+          "oklch(32% 0.032 202)",
+          "oklch(46% 0.035 202)",
+          "oklch(60% 0.035 202)",
+          "oklch(74% 0.03 202)",
+          "oklch(84% 0.024 202)",
+          "oklch(92% 0.018 202)",
+          "oklch(96% 0.01 202)"
+        ]
+      },
+      "lake-teal": {
+        "role": "secondary",
+        "displayName": "Lake Teal",
+        "canonical": "hsl(188 55% 18%)",
+        "tonalRamp": [
+          "oklch(20% 0.04 206)",
+          "oklch(30% 0.055 206)",
+          "oklch(42% 0.065 206)",
+          "oklch(54% 0.065 206)",
+          "oklch(68% 0.055 206)",
+          "oklch(80% 0.04 206)",
+          "oklch(90% 0.022 206)",
+          "oklch(96% 0.01 206)"
+        ]
+      },
+      "stone-border": {
+        "role": "neutral",
+        "displayName": "Stone Border",
+        "canonical": "hsl(35 22% 84%)",
+        "tonalRamp": [
+          "oklch(20% 0.014 72)",
+          "oklch(32% 0.018 72)",
+          "oklch(46% 0.02 72)",
+          "oklch(60% 0.022 72)",
+          "oklch(74% 0.022 72)",
+          "oklch(85% 0.02 72)",
+          "oklch(92% 0.015 72)",
+          "oklch(96% 0.008 72)"
+        ]
+      },
+      "ember-red": {
+        "role": "tertiary",
+        "displayName": "Ember Red",
+        "canonical": "hsl(4 72% 46%)",
+        "tonalRamp": [
+          "oklch(22% 0.08 26)",
+          "oklch(34% 0.13 26)",
+          "oklch(46% 0.17 26)",
+          "oklch(55% 0.19 26)",
+          "oklch(66% 0.16 26)",
+          "oklch(78% 0.11 26)",
+          "oklch(89% 0.06 26)",
+          "oklch(96% 0.02 26)"
+        ]
+      },
+      "hearth-charcoal": {
+        "role": "neutral",
+        "displayName": "Hearth Charcoal",
+        "canonical": "hsl(28 16% 9%)",
+        "tonalRamp": [
+          "oklch(15% 0.012 58)",
+          "oklch(22% 0.014 58)",
+          "oklch(34% 0.016 58)",
+          "oklch(48% 0.016 58)",
+          "oklch(62% 0.015 58)",
+          "oklch(76% 0.012 58)",
+          "oklch(88% 0.01 58)",
+          "oklch(95% 0.006 58)"
+        ]
+      },
+      "map-area-teal": {
+        "role": "secondary",
+        "displayName": "Map Area Teal",
+        "canonical": "#003d47",
+        "tonalRamp": [
+          "oklch(20% 0.04 208)",
+          "oklch(32% 0.055 208)",
+          "oklch(44% 0.065 208)",
+          "oklch(56% 0.065 208)",
+          "oklch(68% 0.055 208)",
+          "oklch(80% 0.04 208)",
+          "oklch(90% 0.022 208)",
+          "oklch(96% 0.01 208)"
+        ]
+      },
+      "chart-success": {
+        "role": "tertiary",
+        "displayName": "Pine Success",
+        "canonical": "#1f7a49",
+        "tonalRamp": [
+          "oklch(22% 0.05 152)",
+          "oklch(34% 0.08 152)",
+          "oklch(46% 0.11 152)",
+          "oklch(54% 0.12 152)",
+          "oklch(66% 0.11 152)",
+          "oklch(78% 0.08 152)",
+          "oklch(90% 0.045 152)",
+          "oklch(96% 0.02 152)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Homepage hero headline over full-bleed photography."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Top-level page headings with optional Campfire Amber accent phrase."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles, campground names, section headings, and dialog titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary UI copy, reading prose (62ch-68ch), and table cells."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Filter group headers, status badges, weekday headers, and compact metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-rest",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Whisper-light ambient grounding on resting cards over parchment."
+      },
+      {
+        "name": "card-hover",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "Gentle hover lift on clickable scan cards."
+      },
+      {
+        "name": "map-pin",
+        "value": "0 1px 5px rgba(0, 0, 0, 0.4)",
+        "purpose": "Crisp separation for circular white-ringed map markers over terrain tiles."
+      },
+      {
+        "name": "modal-overlay",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Elevated modal dialogs over an 80% dark scrim and tactile switch thumbs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "color-transition",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Default hover and focus color transitions for buttons, links, and badges."
+      },
+      {
+        "name": "dialog-transition",
+        "value": "200ms ease-out",
+        "purpose": "Modal fade/zoom entrance and Radix accordion expand/collapse (motion-safe)."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "container-max", "value": "1400px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast Campfire Amber CTA with dark charred-wood ink for primary actions like New Scan, Monitor, and Search.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">New Scan</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 0; border-radius: 6px; background: var(--brand, #e98f23); color: var(--brand-foreground, #221a13); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 150ms ease, background-color 150ms ease; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: 2px solid var(--primary-ink, #13292b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary bordered action (Settings, Details, View on provider) that shifts to cool Glacier Mist on hover.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\"><span>View on provider</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/></svg></button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 1px solid hsl(var(--input, 35 22% 84%)); border-radius: 6px; background: hsl(var(--background, 38 42% 96%)); color: hsl(var(--foreground, 188 38% 12%)); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-btn-outline:hover { background: hsl(var(--accent, 186 24% 90%)); color: hsl(var(--accent-foreground, 188 55% 18%)); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary-ink, #13292b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Rounded 6px text field with leading search icon and 16px mobile-safe typography.",
+      "html": "<div class=\"ds-search-wrap\"><svg class=\"ds-search-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input class=\"ds-input\" type=\"search\" placeholder=\"Search campgrounds...\" value=\"yosemite\" /></div>",
+      "css": ".ds-search-wrap { position: relative; max-width: 360px; } .ds-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: hsl(var(--muted-foreground, 30 12% 42%)); pointer-events: none; } .ds-input { width: 100%; height: 40px; padding: 8px 12px 8px 38px; border: 1px solid hsl(var(--input, 35 22% 84%)); border-radius: 6px; background: hsl(var(--background, 38 42% 96%)); color: hsl(var(--foreground, 188 38% 12%)); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 14px; } .ds-input::placeholder { color: hsl(var(--muted-foreground, 30 12% 42%)); } .ds-input:focus-visible { outline: 2px solid var(--primary-ink, #13292b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status & Metadata Badges",
+      "kind": "chip",
+      "refersTo": "badge-secondary",
+      "description": "Full-pill badges distinguishing live opening status (mint), equipment metadata (warm sand), and brand highlights (amber).",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-badge ds-badge-success\">1 scan with openings</span><span class=\"ds-badge ds-badge-secondary\">Electric hookup</span><span class=\"ds-badge ds-badge-brand\">RV 35 ft</span></div>",
+      "css": ".ds-badge-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-badge { display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 10px; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.33; } .ds-badge-success { background: #dcfce7; color: #166534; } .ds-badge-secondary { background: hsl(var(--secondary, 37 26% 90%)); color: hsl(var(--secondary-foreground, 188 34% 16%)); } .ds-badge-brand { background: var(--brand, #e98f23); color: var(--brand-foreground, #221a13); }"
+    },
+    {
+      "name": "Destination Scan Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Ivory paper card with 1px warm stone border, Bitter title, metadata row, and subtle hover lift.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-top\"><div><h3 class=\"ds-card-title\">Upper Pines Campground</h3><p class=\"ds-card-sub\">Yosemite National Park</p></div><span class=\"ds-card-pill\">Monitoring</span></div><p class=\"ds-card-meta\">Nov 15, 2026 – Nov 21, 2026 · Min 2 nights · Any night</p></article>",
+      "css": ".ds-card { max-width: 440px; padding: 20px 24px; border: 1px solid hsl(var(--border, 35 22% 84%)); border-radius: 8px; background: hsl(var(--card, 40 60% 99%)); color: hsl(var(--card-foreground, 188 38% 12%)); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); transition: box-shadow 150ms ease; } .ds-card:hover { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); } .ds-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; } .ds-card-title { margin: 0; font-family: 'Bitter', Georgia, serif; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; } .ds-card-sub { margin: 4px 0 0; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 14px; color: hsl(var(--muted-foreground, 30 12% 42%)); } .ds-card-pill { border-radius: 9999px; padding: 2px 10px; background: #dcfce7; color: #166534; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 12px; font-weight: 600; } .ds-card-meta { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid hsl(var(--border, 35 22% 84%)); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 13px; color: hsl(var(--muted-foreground, 30 12% 42%)); }"
+    },
+    {
+      "name": "Top Navigation Bar",
+      "kind": "nav",
+      "description": "Sticky frosted-parchment header with muted links that brighten to Pine Ink on hover or active route.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Primary\"><span class=\"ds-nav-brand\">camply</span><div class=\"ds-nav-links\"><a class=\"ds-nav-link ds-nav-link-active\" href=\"#\">Explore</a><a class=\"ds-nav-link\" href=\"#\">Providers</a><a class=\"ds-nav-link\" href=\"#\">How It Works</a><a class=\"ds-nav-link\" href=\"#\">Ethos</a></div></nav>",
+      "css": ".ds-nav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 20px; border-bottom: 1px solid hsl(var(--border, 35 22% 84%)); background: hsl(var(--background, 38 42% 96%) / 0.95); font-family: 'Source Sans 3', system-ui, sans-serif; } .ds-nav-brand { font-family: 'Bitter', Georgia, serif; font-size: 18px; font-weight: 700; color: hsl(var(--foreground, 188 38% 12%)); } .ds-nav-links { display: flex; gap: 20px; } .ds-nav-link { font-size: 15px; color: hsl(var(--muted-foreground, 30 12% 42%)); text-decoration: none; transition: color 150ms ease; } .ds-nav-link:hover, .ds-nav-link-active { color: hsl(var(--foreground, 188 38% 12%)); } .ds-nav-link:focus-visible { outline: 2px solid var(--primary-ink, #13292b); outline-offset: 3px; border-radius: 4px; }"
+    },
+    {
+      "name": "Explore Map Pins",
+      "kind": "custom",
+      "description": "34px circular white-ringed map markers distinguishing campgrounds (amber), recreation areas (teal), and grouped clusters (umber).",
+      "html": "<div class=\"ds-pin-row\"><button class=\"ds-pin ds-pin-camp\" type=\"button\" aria-label=\"Campground\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 21 14 3\"/><path d=\"M20.5 21 10 3\"/><path d=\"M15.5 21 12 15l-3.5 6\"/><path d=\"M2 21h20\"/></svg></button><button class=\"ds-pin ds-pin-area\" type=\"button\" aria-label=\"Recreation area\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m8 3 4 8 5-5 5 15H2L8 3z\"/></svg></button><button class=\"ds-pin ds-pin-group\" type=\"button\" aria-label=\"3 campgrounds\">3</button></div>",
+      "css": ".ds-pin-row { display: flex; align-items: center; gap: 14px; } .ds-pin { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 2px solid #ffffff; border-radius: 50%; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; } .ds-pin-camp { background: var(--brand, #e98f23); color: var(--brand-foreground, #221a13); } .ds-pin-area { background: #003d47; color: #ffffff; } .ds-pin-group { background: #3d342b; color: #ffffff; } .ds-pin:focus-visible { outline: 3px solid var(--brand, #e98f23); outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Trailhead Field Guide",
+    "overview": "camply is built on the Campfire Tent theme: a grounded, utilitarian, warm, and unhurried interface modeled after printed public-lands trail guides and wooden park signage. Warm parchment canvases hold crisp ivory cards bordered by 1px stone rules, slab-serif headings anchor every destination and page with sturdy authority, and lantern-bright Campfire Amber calls out the single primary action or active waypoint on screen without shouting.\n\nThe system serves both everyday campers checking cancellation alerts on a phone and self-hosters administering their own instance at a desk. Light mode feels like sunlit topo paper; dark mode shifts to deep Hearth Charcoal where amber glows like a tent lantern at dusk. Across both themes, camply rejects glossy SaaS gradients, neon startup hype, cluttered travel-aggregator chrome, and dark-pattern urgency badges.",
+    "keyCharacteristics": [
+      "Warm parchment-and-ivory paper hierarchy anchored by deep pine-teal ink instead of cold white and generic gray.",
+      "Bundled Bitter slab-serif headings paired with Source Sans 3 body copy, accented by two-tone page titles that highlight one key phrase in Campfire Amber.",
+      "High-contrast dark wood ink on Campfire Amber primary actions so buttons remain legible outdoors and across both themes.",
+      "Layered bordered paper surfaces with minimal resting shadow, reserving deeper elevation strictly for hover feedback, map markers, and modal overlays.",
+      "Consistent 44px mobile touch targets and 16px phone inputs so search, scan creation, and booking handoffs stay effortless on small screens."
+    ],
+    "rules": [
+      {
+        "name": "The Dark-Ink-On-Amber Rule",
+        "body": "Never place white text on Campfire Amber (#e98f23). Every amber fill pairs with Charred Wood (#221a13).",
+        "section": "colors"
+      },
+      {
+        "name": "The Adaptive Link Ink Rule",
+        "body": "Body links and focus rings use --primary-ink (Pine Ink in light mode, Campfire Amber in dark mode) with an amber underline decoration, so light-mode text never drops contrast by turning raw amber on parchment.",
+        "section": "colors"
+      },
+      {
+        "name": "The Restrained Amber Rule",
+        "body": "Reserve Campfire Amber for the primary CTA, active state, or one accented phrase per page heading—let parchment, ivory, and pine ink carry 90% of the screen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Tone Title Rule",
+        "body": "Primary page headings may highlight a single high-signal word or phrase in Campfire Amber (Sold-Out, Scans, Discover) while keeping the rest of the headline in Pine Ink (or Twilight Cream in dark mode). Never color an entire paragraph or multi-line heading amber.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Zoom Input Rule",
+        "body": "Form inputs and native selects stay at least 16px (1rem) on phone viewports below 768px to prevent mobile Safari focus zoom.",
+        "section": "typography"
+      },
+      {
+        "name": "The Border-Before-Shadow Rule",
+        "body": "Define surface boundaries with a 1px warm border and tonal contrast first; never stack heavy drop shadows on resting cards or nested panels.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Frosted Header Rule",
+        "body": "The sticky header separates from scrolling content via a 1px bottom border and translucent backdrop blur, never a heavy header drop shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do pair Campfire Amber (#e98f23) fills with Charred Wood (#221a13) text and icons to maintain crisp contrast in both light and dark modes.",
+      "Do use Bitter (500–700) for headings and destination titles and Source Sans 3 (400–700) for body copy, form controls, and tabular metrics.",
+      "Do separate surfaces with parchment-canvas vs. ivory-paper tonal layering and 1px stone-border rules before reaching for shadows.",
+      "Do keep mobile interactive targets at 44px minimum height and phone inputs at 16px minimum font size.",
+      "Do use --primary-ink for text links and focus rings so light mode stays deep pine and dark mode shifts cleanly to Campfire Amber."
+    ],
+    "donts": [
+      "Don't put white text on Campfire Amber buttons, badges, or map pins.",
+      "Don't introduce cold pure-white (#ffffff) page backgrounds, generic SaaS blue accents, or glossy multi-stop gradients.",
+      "Don't add fake urgency badges, fabricated review scores, or auto-booking CTAs—always frame openings honestly and link out to the booking provider.",
+      "Don't stack heavy drop shadows on resting cards, tables, or the sticky header.",
+      "Don't color entire paragraphs or full multi-line headings in Campfire Amber; keep amber accents scoped to primary actions, active indicators, and single headline phrases."
+    ]
+  }
+}
