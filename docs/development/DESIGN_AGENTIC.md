@@ -116,6 +116,19 @@ Camply includes an automated snapshot and visual regression mechanism designed f
 
 ---
 
+## Design and product baselines (Impeccable)
+
+Frontend design workflows use [Impeccable](https://impeccable.style/) baselines checked into the repository:
+
+- **`docs/PRODUCT.md`**: Durable product truth, audiences, positioning, and non-negotiable brand commitments.
+- **`docs/DESIGN.md`**: Normative Campfire Tent visual tokens (YAML frontmatter) and design system guardrails.
+- **`.impeccable/design.json`**: Machine-readable sidecar with OKLCH tonal ramps, shadow/motion/breakpoint metadata, and self-contained component previews for the live panel.
+- **`.impeccable/config.json` & `.impeccable/live/config.json`**: Shared workflow defaults (`buildPath: "code"`) and live-mode HTML injection config for `src/frontend/index.html`.
+
+When updating `docs/DESIGN.md`, refresh `.impeccable/design.json` alongside it so tokens and previews stay in sync.
+
+---
+
 ## Security and local config
 
 - **Secrets**: Never store API keys in this documentation.

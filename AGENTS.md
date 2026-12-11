@@ -23,6 +23,8 @@ Before modifying the system, review the relevant architectural blueprints:
 - 👉 **[Notification Architecture](docs/architecture/DESIGN_NOTIFICATIONS.md)**: Standarized multi-channel alerts.
 - 👉 **[API Contract & Security](docs/architecture/DESIGN_API.md)**: FastAPI endpoints and Auth0/Whitelist logic.
 - 👉 **[Frontend Journey](docs/architecture/DESIGN_FRONTEND.md)**: UX flows and Shadcn/UI design system.
+- 👉 **[Product Context](docs/PRODUCT.md)**: Durable product truth, audiences, positioning, and brand commitments (Impeccable baseline).
+- 👉 **[Design System](docs/DESIGN.md)**: Normative Campfire Tent visual tokens, typography, layout, elevation, and component guardrails (paired with `.impeccable/design.json`).
 - 👉 **[Agentic Tooling](docs/development/DESIGN_AGENTIC.md)**: Configuration for MCP servers (Local Dev & Agent workflows).
 - 👉 **[Configuration](docs/operations/CONFIGURATION.md)**: Environment variables and settings.
 - 👉 **[Troubleshooting](docs/development/AGENT_TROUBLESHOOTING.md)**: Solutions for common local dev issues.
