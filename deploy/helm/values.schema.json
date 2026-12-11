@@ -459,6 +459,89 @@
         "persistence"
       ]
     },
+    "gorush": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "externalUrl": {
+          "type": "string"
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "apiKeyKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "enum": ["android", "ios"]
+          },
+          "uniqueItems": true
+        },
+        "iosTopic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "probes": {
+          "$ref": "#/definitions/probes"
+        },
+        "image": {
+          "$ref": "#/definitions/image"
+        },
+        "env": {
+          "$ref": "#/definitions/env"
+        },
+        "envFrom": {
+          "$ref": "#/definitions/envFrom"
+        },
+        "annotations": {
+          "$ref": "#/definitions/annotations"
+        },
+        "podAnnotations": {
+          "$ref": "#/definitions/annotations"
+        },
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "securityContext": {
+          "type": "object"
+        },
+        "service": {
+          "$ref": "#/definitions/service"
+        },
+        "resources": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "enabled",
+        "externalUrl",
+        "existingSecret",
+        "apiKeyKey",
+        "platforms",
+        "iosTopic",
+        "replicas",
+        "probes",
+        "image",
+        "env",
+        "envFrom",
+        "annotations",
+        "podAnnotations",
+        "podSecurityContext",
+        "securityContext",
+        "service",
+        "resources"
+      ]
+    },
     "ingress": {
       "type": "object",
       "additionalProperties": false,
@@ -1005,6 +1088,7 @@
     "postgresql",
     "valkey",
     "prometheus",
+    "gorush",
     "ingress",
     "route",
     "gateway",

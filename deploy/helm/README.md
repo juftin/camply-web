@@ -215,6 +215,25 @@ objects such as ExternalSecrets and Envoy SecurityPolicies and emits them
 literally, preserving external-secrets template syntax. Secret managers and
 reloader must already be installed; the chart never reads secret contents.
 
+### Optional Gorush push gateway
+
+Native mobile push notifications (iOS APNs and Android FCM) can be routed through
+[Gorush](https://github.com/appleboy/gorush). Gorush is disabled by default
+(`gorush.enabled: false`).
+
+- **In-cluster Gorush:** Set `gorush.enabled: true` and supply `GORUSH_IOS_*` /
+  `GORUSH_ANDROID_*` credentials via `gorush.env` (`valueFrom`) or
+  `gorush.envFrom`. The chart deploys a stateless `FULLNAME-gorush` Deployment
+  and ClusterIP Service (port `8088`, `/healthz` probes, `GORUSH_CORE_SYNC=true`)
+  and automatically configures `CAMPLY_GORUSH_URL`, `CAMPLY_GORUSH_PLATFORMS`,
+  and `CAMPLY_GORUSH_IOS_TOPIC` on both `backend` and `worker`.
+- **Shared external Gorush relay (downstream deployments):** Leave
+  `gorush.enabled: false` and set `gorush.externalUrl` (for example
+  `https://push.camply.rocks`). Downstream Camply instances need no Apple or
+  Google credentials of their own; optionally set `gorush.existingSecret` (key
+  `gorush.apiKeyKey`, default `CAMPLY_GORUSH_API_KEY`) to send a bearer token
+  when your relay requires authentication.
+
 Each role has startup, readiness, and liveness probes using the application's
 health endpoints/CLI. Frontend shutdown sends Nginx `SIGQUIT`; all roles receive
 a 60-second termination grace period. API/worker Prometheus multiprocess data

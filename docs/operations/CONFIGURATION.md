@@ -231,8 +231,14 @@ Configure Apple Push Notification service (iOS) and/or Firebase Cloud Messaging 
 | `CAMPLY_FCM_PROJECT_ID`           | Optional Firebase project ID override (inferred from service account JSON)       | `None`                                |
 | `CAMPLY_FCM_TOKEN_URL`            | Optional Google OAuth2 token endpoint override                                   | `https://oauth2.googleapis.com/token` |
 | `CAMPLY_FCM_API_URL`              | Optional FCM HTTP v1 API base URL override                                       | `https://fcm.googleapis.com`          |
+| `CAMPLY_GORUSH_URL`               | Optional [Gorush](https://github.com/appleboy/gorush) push gateway base URL      | `None`                                |
+| `CAMPLY_GORUSH_API_KEY`           | Optional bearer token sent to the Gorush push gateway                            | `None`                                |
+| `CAMPLY_GORUSH_PLATFORMS`         | JSON list or comma-separated platforms handled by Gorush (`android`, `ios`)      | `["android", "ios"]`                  |
+| `CAMPLY_GORUSH_IOS_TOPIC`         | APNs bundle identifier (`topic`) sent in Gorush iOS push payloads                | `com.camply.mobile`                   |
 
-Only the configured platform names (`ios`, `android`) are reported to authenticated clients in `GET /api/me` (`mobile_push_platforms`); private keys, service account JSON, and raw device tokens are never exposed in API responses.
+When `CAMPLY_GORUSH_URL` is set, Camply delivers notifications for the configured `CAMPLY_GORUSH_PLATFORMS` through Gorush (`POST /api/push`) instead of requiring local APNs/FCM signing keys. This allows a single self-hosted Gorush instance (optionally deployed via `gorush.enabled=true` in the Helm chart) to serve both the primary deployment and downstream self-hosted Camply servers. Enable `GORUSH_CORE_SYNC=true` on Gorush so per-token errors are returned and stale tokens are pruned automatically.
+
+Only the configured platform names (`ios`, `android`) are reported to authenticated clients in `GET /api/me` (`mobile_push_platforms`); private keys, service account JSON, Gorush API keys, and raw device tokens are never exposed in API responses.
 
 ### Apprise (legacy/future)
 

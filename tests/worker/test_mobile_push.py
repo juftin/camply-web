@@ -22,7 +22,12 @@ from camply.db.models import (
     User,
     UserScan,
 )
-from camply.db.notification_config import ApnsConfig, FcmConfig, MobilePushConfig
+from camply.db.notification_config import (
+    ApnsConfig,
+    FcmConfig,
+    GorushConfig,
+    MobilePushConfig,
+)
 from camply.notifications.base import NotificationDTO
 from camply.notifications.mobile import (
     ANDROID_ALERT_CHANNEL_ID,
@@ -456,3 +461,109 @@ async def test_standalone_outbox_delivers_mobile_and_prunes_stale_tokens(
             )
         ).all()
     assert remaining == ["outbox-good-ios"]
+
+
+@pytest.mark.anyio
+async def test_gorush_delivery_batches_platforms_and_classifies_sync_logs() -> None:
+    """Gorush routes iOS/Android in one POST /api/push and classifies failed-push logs."""
+    config = MobilePushConfig(
+        apns=ApnsConfig(),
+        fcm=FcmConfig(),
+        gorush=GorushConfig(
+            url="https://push.camply.rocks",
+            api_key="synthetic-gorush-key",
+            platforms=["android", "ios"],
+            ios_topic="com.camply.mobile",
+        ),
+    )
+    requests_seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests_seen.append(request)
+        return httpx2.Response(
+            200,
+            json={
+                "counts": 4,
+                "success": "ok",
+                "logs": [
+                    {
+                        "type": "failed-push",
+                        "platform": "ios",
+                        "token": "stale-ios-token",
+                        "error": "BadDeviceToken",
+                    },
+                    {
+                        "type": "failed-push",
+                        "platform": "android",
+                        "token": "stale-android-token",
+                        "error": "NotRegistered",
+                    },
+                    {
+                        "type": "failed-push",
+                        "platform": "android",
+                        "token": "retry-android-token",
+                        "error": "503 Service Unavailable",
+                    },
+                ],
+            },
+        )
+
+    scan_id = str(uuid.uuid4())
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
+    ) as gorush_client:
+        provider = MobilePushProvider(config=config, gorush_client=gorush_client)
+        result = await provider.send_to_devices(
+            [
+                {"platform": "ios", "push_token": "good-ios-token"},
+                {"platform": "ios", "push_token": "stale-ios-token"},
+                {"platform": "android", "push_token": "stale-android-token"},
+                {"platform": "android", "push_token": "retry-android-token"},
+            ],
+            _sample_dto(scan_id=scan_id),
+        )
+
+    assert len(requests_seen) == 1
+    req = requests_seen[0]
+    assert str(req.url) == "https://push.camply.rocks/api/push"
+    assert req.headers["authorization"] == "Bearer synthetic-gorush-key"
+    body = json.loads(req.content)
+    assert len(body["notifications"]) == 2
+    ios_entry = next(n for n in body["notifications"] if n["platform"] == 1)
+    android_entry = next(n for n in body["notifications"] if n["platform"] == 2)
+    assert ios_entry["topic"] == "com.camply.mobile"
+    assert ios_entry["data"]["scan_id"] == scan_id
+    assert ios_entry["data"]["route"] == f"/dashboard/scans/{scan_id}#results"
+    assert (
+        android_entry["notification"]["android_channel_id"] == ANDROID_ALERT_CHANNEL_ID
+    )
+    assert android_entry["data"]["scan_id"] == scan_id
+
+    assert result.accepted is True
+    assert result.delivered == 1
+    assert set(result.invalid_tokens) == {"stale-ios-token", "stale-android-token"}
+    assert result.transient_errors == 1
+    assert result.permanent_errors == 0
+
+
+@pytest.mark.anyio
+async def test_gorush_http_503_triggers_transient_retry() -> None:
+    """Gorush 503 responses are classified as transient errors for retry."""
+    config = MobilePushConfig(
+        apns=ApnsConfig(),
+        fcm=FcmConfig(),
+        gorush=GorushConfig(url="https://push.camply.rocks"),
+    )
+
+    def handler(_request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(503, text="upstream unavailable")
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
+    ) as gorush_client:
+        provider = MobilePushProvider(config=config, gorush_client=gorush_client)
+        with pytest.raises(MobilePushTransientError):
+            await provider.send_accepted(
+                {"devices": [{"platform": "ios", "push_token": "ios-token-1"}]},
+                _sample_dto(),
+            )

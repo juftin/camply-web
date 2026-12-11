@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 APNS_PRODUCTION_URL = "https://api.push.apple.com"
 # Production Apple Push Notification service HTTP/2 endpoint.
@@ -218,26 +218,91 @@ class FcmConfig(BaseSettings):
         return self.load_service_account() is not None
 
 
+def _default_gorush_platforms() -> list[Literal["ios", "android"]]:
+    """Default platforms routed through a configured Gorush push gateway."""
+    return ["android", "ios"]
+
+
+class GorushConfig(BaseSettings):
+    """Optional Gorush push relay configuration shared by API and worker runtimes."""
+
+    model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
+        env_prefix="CAMPLY_GORUSH_",
+        case_sensitive=False,
+    )
+
+    url: str | None = None
+    api_key: str | None = Field(default=None, repr=False)
+    platforms: Annotated[list[Literal["ios", "android"]], NoDecode] = Field(
+        default_factory=_default_gorush_platforms
+    )
+    ios_topic: str = "com.camply.mobile"
+
+    @field_validator("url", "api_key", mode="before")
+    @classmethod
+    def _empty_to_none(cls, value: str | None) -> str | None:
+        """Treat blank environment strings as unset."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def _validate_url(cls, value: str | None) -> str | None:
+        """Validate the Gorush base URL without credentials, query, or fragment."""
+        return validate_ntfy_url(value) if value is not None else None
+
+    @field_validator("platforms", mode="before")
+    @classmethod
+    def _parse_platforms(cls, value: object) -> object:
+        """Accept either a JSON list or comma-separated platform names."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                return json.loads(stripped)
+            return [
+                item.strip().lower() for item in stripped.split(",") if item.strip()
+            ]
+        return value
+
+    @property
+    def is_configured(self) -> bool:
+        """Return whether a Gorush relay URL is configured."""
+        return bool(self.url and self.platforms)
+
+
 class MobilePushConfig:
-    """Combined APNs (iOS) and FCM (Android) deployment configuration."""
+    """Combined APNs (iOS), FCM (Android), and optional Gorush relay configuration."""
 
     def __init__(
         self,
         apns: ApnsConfig | None = None,
         fcm: FcmConfig | None = None,
+        gorush: GorushConfig | None = None,
     ) -> None:
         """Initialize mobile push settings from environment defaults or overrides."""
         self.apns = apns or ApnsConfig()
         self.fcm = fcm or FcmConfig()
+        self.gorush = gorush or GorushConfig()
 
     def configured_platforms(self) -> list[Literal["ios", "android"]]:
         """Return the sorted list of native mobile push platforms enabled on this server."""
-        platforms: list[Literal["ios", "android"]] = []
+        enabled: set[Literal["ios", "android"]] = set()
         if self.fcm.is_configured:
-            platforms.append("android")
+            enabled.add("android")
         if self.apns.is_configured:
-            platforms.append("ios")
-        return platforms
+            enabled.add("ios")
+        if self.gorush.is_configured:
+            enabled.update(self.gorush.platforms)
+        ordered: list[Literal["ios", "android"]] = []
+        if "android" in enabled:
+            ordered.append("android")
+        if "ios" in enabled:
+            ordered.append("ios")
+        return ordered
 
     @property
     def is_configured(self) -> bool:

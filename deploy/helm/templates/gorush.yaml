@@ -1,0 +1,71 @@
+{{- if .Values.gorush.enabled }}
+{{- $root := . -}}
+{{- $config := .Values.gorush -}}
+{{- $checksum := toJson $config | sha256sum -}}
+{{- $gorushEnv := mergeOverwrite (dict "GORUSH_CORE_PORT" "8088" "GORUSH_CORE_SYNC" "true") (deepCopy $config.env) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "camply.fullname" $root }}-gorush
+  labels:
+    {{- include "camply.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: gorush
+  annotations: {{ mergeOverwrite (deepCopy $root.Values.annotations) (deepCopy $config.annotations) | toYaml | nindent 4 }}
+spec:
+  replicas: {{ $config.replicas }}
+  selector:
+    matchLabels: {{ include "camply.selector" (dict "root" $root "role" "gorush") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "camply.selector" (dict "root" $root "role" "gorush") | nindent 8 }}
+      annotations: {{ mergeOverwrite (deepCopy $root.Values.podAnnotations) (deepCopy $config.podAnnotations) (dict "checksum/config" $checksum) | toYaml | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{ toYaml $config.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ $root.Values.terminationGracePeriodSeconds }}
+      {{- include "camply.scheduling" $root | nindent 6 }}
+      containers:
+        - name: gorush
+          {{- if $config.image.digest }}
+          image: {{ $config.image.repository }}@{{ $config.image.digest }}
+          {{- else }}
+          image: {{ $config.image.repository }}:{{ $config.image.tag }}
+          {{- end }}
+          imagePullPolicy: {{ $config.image.pullPolicy }}
+          securityContext: {{ default $root.Values.securityContext $config.securityContext | toYaml | nindent 12 }}
+          resources: {{ toYaml $config.resources | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8088
+          env:
+            {{- range $name, $value := $gorushEnv }}
+            - name: {{ $name }}
+              {{- if kindIs "map" $value }}
+              {{- toYaml $value | nindent 14 }}
+              {{- else }}
+              value: {{ $value | toString | quote }}
+              {{- end }}
+            {{- end }}
+          {{- with $config.envFrom }}
+          envFrom: {{ toYaml . | nindent 12 }}
+          {{- end }}
+          {{- include "camply.probe" (dict "name" "startupProbe" "default" (dict "httpGet" (dict "path" "/healthz" "port" "http") "periodSeconds" 5 "timeoutSeconds" 3 "failureThreshold" 30) "override" $config.probes.startup) | nindent 10 }}
+          {{- include "camply.probe" (dict "name" "livenessProbe" "default" (dict "httpGet" (dict "path" "/healthz" "port" "http") "periodSeconds" 10 "timeoutSeconds" 3 "failureThreshold" 3) "override" $config.probes.liveness) | nindent 10 }}
+          {{- include "camply.probe" (dict "name" "readinessProbe" "default" (dict "httpGet" (dict "path" "/healthz" "port" "http") "periodSeconds" 10 "timeoutSeconds" 3 "failureThreshold" 3) "override" $config.probes.readiness) | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "camply.fullname" $root }}-gorush
+  labels:
+    {{- include "camply.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: gorush
+  annotations: {{ toYaml $config.service.annotations | nindent 4 }}
+spec:
+  type: {{ $config.service.type }}
+  selector: {{ include "camply.selector" (dict "root" $root "role" "gorush") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $config.service.port }}
+      targetPort: http
+{{- end }}

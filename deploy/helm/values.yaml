@@ -216,6 +216,45 @@ prometheus:
     retain: true
     annotations: {}
 
+# Optional Gorush push gateway for native APNs (iOS) and FCM (Android) delivery.
+# Disabled by default; set gorush.enabled=true to deploy in-cluster or set
+# gorush.externalUrl to relay pushes through a shared Gorush service.
+gorush:
+  enabled: false
+  externalUrl: ""
+  existingSecret: ""
+  apiKeyKey: CAMPLY_GORUSH_API_KEY
+  platforms: [android, ios]
+  iosTopic: com.camply.mobile
+  replicas: 1
+  probes: {}
+  image:
+    {
+      repository: docker.io/appleboy/gorush,
+      tag: "1.18.9",
+      digest: "",
+      pullPolicy: IfNotPresent,
+    }
+  env:
+    GORUSH_CORE_PORT: "8088"
+    GORUSH_CORE_SYNC: "true"
+  envFrom: []
+  annotations: {}
+  podAnnotations: {}
+  podSecurityContext:
+    { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532 }
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  service:
+    type: ClusterIP
+    port: 8088
+    annotations: {}
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
 # Any networking.k8s.io/v1 controller: nginx, Traefik, HAProxy, Tailscale, etc.
 # API traffic is proxied by the frontend, including when only / is supported.
 ingress:

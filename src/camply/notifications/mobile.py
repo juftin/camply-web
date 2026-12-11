@@ -40,6 +40,27 @@ _FCM_INVALID_ERROR_CODES = frozenset(
         "SENDER_ID_MISMATCH",
     }
 )
+_GORUSH_INVALID_TOKEN_MARKERS = (
+    "unregistered",
+    "notregistered",
+    "baddevicetoken",
+    "devicetokennotfortopic",
+    "invalidregistration",
+    "mismatchsenderid",
+    "sender_id_mismatch",
+    "not a valid fcm registration token",
+)
+_GORUSH_TRANSIENT_ERROR_MARKERS = (
+    "unavailable",
+    "timeout",
+    "toomanyrequests",
+    "too many requests",
+    "internal",
+    "502",
+    "503",
+    "504",
+    "429",
+)
 
 _apns_jwt_cache: dict[tuple[str, str, str], tuple[str, float]] = {}
 _fcm_token_cache: dict[tuple[str, str, str], tuple[str, float]] = {}
@@ -180,8 +201,20 @@ def _is_fcm_invalid_token_error(
     return False
 
 
+def _classify_gorush_error(
+    error_message: str,
+) -> Literal["invalid_token", "transient", "permanent"]:
+    """Classify a Gorush per-token error string into stale, transient, or permanent."""
+    lower = error_message.lower()
+    if any(marker in lower for marker in _GORUSH_INVALID_TOKEN_MARKERS):
+        return "invalid_token"
+    if any(marker in lower for marker in _GORUSH_TRANSIENT_ERROR_MARKERS):
+        return "transient"
+    return "permanent"
+
+
 class MobilePushProvider(BaseNotificationProvider):
-    """Send native push alerts directly to APNs HTTP/2 (iOS) and FCM HTTP v1 (Android)."""
+    """Send native push alerts via Gorush relay or direct APNs HTTP/2 and FCM HTTP v1."""
 
     def __init__(
         self,
@@ -189,11 +222,13 @@ class MobilePushProvider(BaseNotificationProvider):
         config: MobilePushConfig | None = None,
         apns_client: httpx2.AsyncClient | None = None,
         fcm_client: httpx2.AsyncClient | None = None,
+        gorush_client: httpx2.AsyncClient | None = None,
     ) -> None:
         """Create a provider with optional deployment config and HTTP client overrides."""
         self._config = config or mobile_push_config
         self._apns_client = apns_client
         self._fcm_client = fcm_client
+        self._gorush_client = gorush_client
 
     @property
     def provider_id(self) -> str:
@@ -440,6 +475,237 @@ class MobilePushProvider(BaseNotificationProvider):
             return "transient"
         return self._classify_fcm_response(response)
 
+    def _build_gorush_notifications(
+        self,
+        ios_tokens: Sequence[str],
+        android_tokens: Sequence[str],
+        payload: NotificationDTO,
+        data_fields: dict[str, str],
+    ) -> list[dict[str, Any]]:
+        """Build Gorush ``/api/push`` notification entries for iOS and Android batches."""
+        notifications: list[dict[str, Any]] = []
+        if ios_tokens:
+            ios_entry: dict[str, Any] = {
+                "tokens": list(ios_tokens),
+                "platform": 1,
+                "title": payload.title,
+                "message": payload.message,
+                "topic": self._config.gorush.ios_topic,
+                "sound": "default",
+                "priority": "high",
+            }
+            if data_fields:
+                ios_entry["data"] = data_fields
+            notifications.append(ios_entry)
+        if android_tokens:
+            android_entry: dict[str, Any] = {
+                "tokens": list(android_tokens),
+                "platform": 2,
+                "title": payload.title,
+                "message": payload.message,
+                "sound": "default",
+                "priority": "high",
+                "notification": {
+                    "title": payload.title,
+                    "body": payload.message,
+                    "android_channel_id": ANDROID_ALERT_CHANNEL_ID,
+                },
+            }
+            if data_fields:
+                android_entry["data"] = data_fields
+            notifications.append(android_entry)
+        return notifications
+
+    @staticmethod
+    def _split_valid_tokens(
+        tokens: Sequence[str], result: MobilePushDeliveryResult
+    ) -> list[str]:
+        """Return well-formed tokens and record malformed ones as invalid."""
+        valid: list[str] = []
+        for token in tokens:
+            if _is_valid_token_string(token):
+                valid.append(token)
+            else:
+                result.invalid_tokens.append(token)
+        return valid
+
+    async def _deliver_gorush_batch(
+        self,
+        client: httpx2.AsyncClient,
+        ios_tokens: Sequence[str],
+        android_tokens: Sequence[str],
+        payload: NotificationDTO,
+        data_fields: dict[str, str],
+        result: MobilePushDeliveryResult,
+    ) -> None:
+        """Send batched iOS/Android alerts through Gorush and classify per-token outcomes."""
+        valid_ios = self._split_valid_tokens(ios_tokens, result)
+        valid_android = self._split_valid_tokens(android_tokens, result)
+        all_valid = [*valid_ios, *valid_android]
+        if not all_valid:
+            return
+
+        gorush = self._config.gorush
+        if not gorush.url:
+            raise MobilePushNotConfiguredError("Gorush URL is not configured.")
+        headers = {"Content-Type": "application/json"}
+        if gorush.api_key:
+            headers["Authorization"] = f"Bearer {gorush.api_key}"
+        notifications = self._build_gorush_notifications(
+            valid_ios, valid_android, payload, data_fields
+        )
+        try:
+            response = await client.post(
+                url=f"{gorush.url.rstrip('/')}/api/push",
+                json={"notifications": notifications},
+                headers=headers,
+                timeout=10.0,
+                follow_redirects=False,
+            )
+        except (httpx2.TransportError, TimeoutError):
+            result.transient_errors += len(all_valid)
+            return
+
+        if response.status_code != HTTPStatus.OK:
+            self._record_gorush_http_failure(
+                response.status_code, len(all_valid), result
+            )
+            return
+
+        self._apply_gorush_response(response.content, all_valid, result)
+
+    @staticmethod
+    def _record_gorush_http_failure(
+        status_code: int, count: int, result: MobilePushDeliveryResult
+    ) -> None:
+        """Classify a non-200 HTTP response from Gorush."""
+        if (
+            status_code == HTTPStatus.TOO_MANY_REQUESTS
+            or status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+        ):
+            result.transient_errors += count
+            return
+        result.permanent_errors += count
+        logger.warning("Gorush rejected mobile push batch", status_code=status_code)
+
+    def _apply_gorush_response(
+        self,
+        content: bytes,
+        sent_tokens: Sequence[str],
+        result: MobilePushDeliveryResult,
+    ) -> None:
+        """Parse Gorush ``/api/push`` JSON response and update ``result``."""
+        try:
+            body = jiter.from_json(content)
+        except ValueError:
+            result.permanent_errors += len(sent_tokens)
+            return
+        if not isinstance(body, dict) or body.get("success") != "ok":
+            result.permanent_errors += len(sent_tokens)
+            return
+
+        failed_by_token: dict[
+            str, Literal["invalid_token", "transient", "permanent"]
+        ] = {}
+        logs = body.get("logs")
+        if isinstance(logs, list):
+            for entry in logs:
+                if not isinstance(entry, dict):
+                    continue
+                token = entry.get("token")
+                error_msg = entry.get("error")
+                log_type = entry.get("type")
+                if isinstance(token, str) and (
+                    (isinstance(error_msg, str) and error_msg.strip())
+                    or log_type == "failed-push"
+                ):
+                    failed_by_token[token] = _classify_gorush_error(
+                        error_msg if isinstance(error_msg, str) else ""
+                    )
+
+        counts = body.get("counts")
+        if not failed_by_token and counts == 0:
+            result.permanent_errors += len(sent_tokens)
+            return
+
+        for token in sent_tokens:
+            failure = failed_by_token.get(token)
+            if failure is not None:
+                self._record_outcome(failure, token, result)
+            else:
+                result.delivered += 1
+
+    async def _send_gorush_tokens(
+        self,
+        ios_tokens: Sequence[str],
+        android_tokens: Sequence[str],
+        payload: NotificationDTO,
+        data_fields: dict[str, str],
+        result: MobilePushDeliveryResult,
+    ) -> None:
+        """Deliver Gorush-routed tokens using the injected or default async client."""
+        if self._gorush_client is not None:
+            await self._deliver_gorush_batch(
+                self._gorush_client,
+                ios_tokens,
+                android_tokens,
+                payload,
+                data_fields,
+                result,
+            )
+            return
+        async with httpx2.AsyncClient() as gorush_client:
+            await self._deliver_gorush_batch(
+                gorush_client,
+                ios_tokens,
+                android_tokens,
+                payload,
+                data_fields,
+                result,
+            )
+
+    async def _send_direct_ios(
+        self,
+        ios_tokens: Sequence[str],
+        payload: NotificationDTO,
+        data_fields: dict[str, str],
+        result: MobilePushDeliveryResult,
+    ) -> None:
+        """Deliver iOS tokens directly over APNs HTTP/2."""
+        if not self._config.apns.is_configured:
+            result.unconfigured_platforms.add("ios")
+            return
+        if self._apns_client is not None:
+            await self._deliver_apns_batch(
+                self._apns_client, ios_tokens, payload, data_fields, result
+            )
+            return
+        async with httpx2.AsyncClient(http2=True) as apns_client:
+            await self._deliver_apns_batch(
+                apns_client, ios_tokens, payload, data_fields, result
+            )
+
+    async def _send_direct_android(
+        self,
+        android_tokens: Sequence[str],
+        payload: NotificationDTO,
+        data_fields: dict[str, str],
+        result: MobilePushDeliveryResult,
+    ) -> None:
+        """Deliver Android tokens directly over FCM HTTP v1."""
+        if not self._config.fcm.is_configured:
+            result.unconfigured_platforms.add("android")
+            return
+        if self._fcm_client is not None:
+            await self._deliver_fcm_batch(
+                self._fcm_client, android_tokens, payload, data_fields, result
+            )
+            return
+        async with httpx2.AsyncClient() as fcm_client:
+            await self._deliver_fcm_batch(
+                fcm_client, android_tokens, payload, data_fields, result
+            )
+
     async def send_to_devices(
         self,
         devices: Sequence[MobileDeviceTarget],
@@ -456,31 +722,30 @@ class MobilePushProvider(BaseNotificationProvider):
             d["push_token"] for d in devices if d["platform"] == "android"
         ]
 
-        if ios_tokens:
-            if not self._config.apns.is_configured:
-                result.unconfigured_platforms.add("ios")
-            elif self._apns_client is not None:
-                await self._deliver_apns_batch(
-                    self._apns_client, ios_tokens, payload, data_fields, result
-                )
-            else:
-                async with httpx2.AsyncClient(http2=True) as apns_client:
-                    await self._deliver_apns_batch(
-                        apns_client, ios_tokens, payload, data_fields, result
-                    )
+        gorush = self._config.gorush
+        gorush_ios = (
+            ios_tokens if gorush.is_configured and "ios" in gorush.platforms else []
+        )
+        gorush_android = (
+            android_tokens
+            if gorush.is_configured and "android" in gorush.platforms
+            else []
+        )
+        if gorush_ios or gorush_android:
+            await self._send_gorush_tokens(
+                gorush_ios, gorush_android, payload, data_fields, result
+            )
+            if gorush_ios:
+                ios_tokens = []
+            if gorush_android:
+                android_tokens = []
 
+        if ios_tokens:
+            await self._send_direct_ios(ios_tokens, payload, data_fields, result)
         if android_tokens:
-            if not self._config.fcm.is_configured:
-                result.unconfigured_platforms.add("android")
-            elif self._fcm_client is not None:
-                await self._deliver_fcm_batch(
-                    self._fcm_client, android_tokens, payload, data_fields, result
-                )
-            else:
-                async with httpx2.AsyncClient() as fcm_client:
-                    await self._deliver_fcm_batch(
-                        fcm_client, android_tokens, payload, data_fields, result
-                    )
+            await self._send_direct_android(
+                android_tokens, payload, data_fields, result
+            )
 
         return result
 

@@ -8,3 +8,4 @@
 - [x] Add Capacitor push registration, sign-out unregistration, safe notification-tap scan routing, and Profile `Mobile app` UI.
 - [x] Update Android/iOS native files, sync Capacitor projects, regenerate OpenAPI client types, and update documentation and checklists.
 - [x] Add comprehensive backend and frontend tests and pass `task check`, `task api:check`, and `task test`.
+- [x] Add Gorush push relay support (`CAMPLY_GORUSH_*`), optional Gorush Helm chart deployment (disabled by default), and Gorush client/chart tests.
