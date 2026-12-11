@@ -1,6 +1,9 @@
 """Synthetic catalog builders shared by area-monitoring regression suites."""
 
 import datetime
+import ipaddress
+import socket
+from collections.abc import Iterator
 
 import pytest
 
@@ -53,3 +56,48 @@ def synthetic_equipment_samples() -> dict[str, object]:
             "max_rv_length": 40,
         },
     }
+
+
+def _is_local(address: object) -> bool:
+    """Return whether a socket address stays on this machine."""
+    if not isinstance(address, tuple):
+        return True  # Unix domain sockets
+    try:
+        ip = ipaddress.ip_address(str(address[0]))
+    except ValueError:
+        return address[0] == "localhost"
+    return ip.is_loopback or ip.is_unspecified
+
+
+@pytest.fixture(autouse=True)
+def block_live_network(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Fail any test that tries to connect to a non-local host.
+
+    Connections are refused and then re-reported at teardown, so a test fails even
+    when the code under test swallows the connection error. Recording a provider
+    cassette (``--record-provider-*``) is the one case that needs the network.
+    """
+    config = request.config
+    if any(
+        config.getoption(f"record_provider_{family}", default=None)
+        for family in ("availability", "metadata")
+    ):
+        yield
+        return
+    attempts: list[str] = []
+
+    def guard(original):
+        def connect(self, address, *args, **kwargs):
+            if not _is_local(address):
+                attempts.append(str(address[0]))
+                raise OSError(f"Live network access is blocked in tests: {address!r}")
+            return original(self, address, *args, **kwargs)
+
+        return connect
+
+    monkeypatch.setattr(socket.socket, "connect", guard(socket.socket.connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", guard(socket.socket.connect_ex))
+    yield
+    assert not attempts, f"Test attempted live network connections to {attempts}"
