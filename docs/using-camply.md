@@ -25,10 +25,12 @@ Save the scan to monitor openings from **My Scans**. Select **With openings** to
 
 ## Receive alerts
 
-Configure alerts in your account settings using either **Pushover** or **ntfy**:
+From **My Scans**, select **Set up campsite alerts** or **Settings** to open your alert preferences.
 
-- **Pushover:** Enter your Pushover user key. Self-hosted instances also need a server-side application token from the instance maintainer.
-- **ntfy:** Pick the instance's default server, `ntfy.sh`, or a custom ntfy server, subscribe to your topic in the ntfy app, and add an access token if your server requires one.
+- Choose **Browser notifications**, select **Enable notifications on this device**, and allow notifications when prompted.
+- Choose **Get alerts on your phone** for iPhone and Android Home Screen instructions. Open Camply from your Home Screen, sign in, and enable notifications on that device.
+
+Open **Other notification options** to use Pushover or ntfy. Pushover uses your user key and, on self-hosted servers, an application token from your instance maintainer. With ntfy, choose a server and subscribe to your topic in the ntfy app. Enter an access token when your ntfy server requires one.
 
 Use **Send test notification** in account settings to confirm delivery before relying on a scan.
 

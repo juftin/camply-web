@@ -51,7 +51,7 @@ You can install an existing debug APK with `adb install -r src/android/app/build
 
 ### Sign an Android release
 
-The Android application ID is `com.juftin.camply`. Mobile versions are published as `0.<minor>.<patch>`, derived from the repository release tag while the app is pre-2.0.0. For example, repository release `2.43.2` produces mobile version `0.43.2` with version code `2043002` (`major * 1_000_000 + minor * 1_000 + patch`), so codes stay unique and increase across releases. Prerelease suffixes such as `2.44.0-rc.1` use the numeric core. Gradle reads `MOBILE_VERSION` and `MOBILE_VERSION_CODE` from the environment and defaults to `0.0.0` / `1` for local builds.
+The Android application ID is `com.juftin.camply`. Until the move to `camply`, repository v2 release tags map to mobile versions `0.<minor>.<patch>` (preserving `-rc.N` suffixes). Android version codes are `1_000_000 + minor * 10_000 + patch * 100 + stage`, where release candidates use stages 1–98 and the final release uses 99. For example, `v2.43.2` maps to `0.43.2` / `1430299`. Minor versions are limited to 999 and patches to 99; other prerelease formats are rejected. At the move to mobile 2.0.0, replace this temporary mapping and assign codes above 10,999,999 so upgrades remain possible. Gradle defaults to `0.0.0` / `1` for local builds.
 
 Release builds read the keystore from `ANDROID_KEYSTORE_PATH` and expect `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. When the keystore path is unset, Gradle builds an unsigned release. Store the keystore and its credentials outside the repository. [Android signing guide](https://developer.android.com/studio/publish/app-signing)
 
@@ -63,7 +63,7 @@ export ANDROID_KEYSTORE_PASSWORD=...
 export ANDROID_KEY_ALIAS=...
 export ANDROID_KEY_PASSWORD=...
 export MOBILE_VERSION=0.43.2
-export MOBILE_VERSION_CODE=2043002
+export MOBILE_VERSION_CODE=1430299
 task mobile:android:release
 ```
 
@@ -179,4 +179,13 @@ Password sessions use an in-memory bearer in the app. Sign in again after restar
 
 For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.juftin.camply://auth/callback`. Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. In **Server settings**, open **Auth0 options** and enter that public client ID. A build can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
 
-Before store distribution, verify sign-in, sign-out, scan browsing, booking links, and safe areas in signed builds on physical Android and iOS devices. Server-sent APNs/FCM alerts and opening the matching scan from an alert are tracked in the [mobile specification](../specs/20261127-061825-capacitor-mobile/tasks.md). Existing server notification channels can deliver alerts while the app is closed.
+## Native push builds
+
+Camply-operated signed builds use the [central push bridge](https://github.com/juftin/camply-web/tree/main/deploy/push-bridge). Before running the mobile bundle task, set `VITE_CAMPLY_PUSH_BRIDGE_URL` to its HTTPS origin. The Firebase client configuration belongs in `src/android/app/google-services.json` and `src/ios/App/App/GoogleService-Info.plist`. The iOS build copies its file into the app when present.
+
+- Android requires a Play Integrity eligible build and an installation recognized by the configured Firebase app. Configure Play signing and App Check before testing. Debug CI artifacts build without Firebase configuration.
+- iOS requires a physical device and signed profiles for both `com.camply.mobile` and `com.camply.mobile.NotificationService`. Set the same team on both targets and enable the shared `com.camply.mobile.web-push` Keychain group. The Info.plists use the team ID as the Keychain prefix. For a legacy provisioning profile with another App ID prefix, set the matching group in both targets before distribution. Enable Push Notifications and App Attest for the app ID. The extension reads the shared Keychain directly.
+
+On the desired server, open **Notification settings**, select **Phone notifications**, and enable the device. Camply saves the preference after enrollment. The app reconciles token rotation after sign-in. **Refresh device registration** is also available in settings. Sign-out and server changes clear the current device keys, revoke the relay registration, and attempt to remove the server subscription. Failed relay revocations are retried on the next sign-in. This version keeps one active native account/server registration per installation.
+
+Use a test alert to verify delivery in the foreground, background, and after the OS terminates the app. Tap the alert and sign in if prompted to open the matching scan. Also verify denied permissions and endpoint removal from another device. The operating system controls delivery after force-stop or before the first device unlock.

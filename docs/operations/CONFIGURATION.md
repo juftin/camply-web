@@ -212,7 +212,7 @@ The Python model and API use `is_invited`; its existing database column remains 
 | -------------------- | ---------------------------------------------- |
 | `PUSHOVER_APP_TOKEN` | The API Token for your Pushover "Application". |
 
-### Browser / PWA Web Push (zero-config)
+### Web Push notifications (zero-config)
 
 Web Push notifications work out of the box with **zero configuration**: on first use, Camply automatically generates an ECDSA P-256 VAPID keypair and persists it in the database (`web_push_vapid_keys`). For multi-replica deployments with ephemeral databases or explicit secret management, you can optionally supply your own VAPID credentials on both the API and worker processes:
 
@@ -222,7 +222,13 @@ Web Push notifications work out of the box with **zero configuration**: on first
 | `CAMPLY_VAPID_PRIVATE_KEY` | Base64url 32-byte P-256 private scalar or PEM-encoded P-256 private key                    | Auto-generated and persisted in DB                          |
 | `CAMPLY_VAPID_SUBJECT`     | RFC 8292 `sub` URI identifying the deployment (`mailto:...` or `https://...`)              | `mailto:{CAMPLY_ADMIN_EMAIL}` (`mailto:admin@camply.local`) |
 
-Web Push requires HTTPS in browsers (or `localhost` during local development). On iOS Safari, users must first install Camply to their Home Screen (**Share → Add to Home Screen**) and open the installed PWA before enabling notifications. Expired subscriptions (`404`/`410`) are automatically pruned on delivery.
+Web Push requires HTTPS in browsers (or `localhost` during local development). On iOS Safari, users must first install Camply to their Home Screen (**Share → Add to Home Screen**) and open the installed PWA before enabling notifications. Camply removes expired browser subscriptions (`404`/`410`) on delivery. Expired native registrations stop receiving alerts and remain listed so users can remove them or let the signed-in app renew them.
+
+Daily maintenance removes native registrations 30 days after recorded expiry or 210 days after enrollment if expiry was never recorded. If the app returns after cleanup, enable notifications on the device again.
+
+The native app uses the same Web Push subscription and sender. Firebase and Apple credentials are provisioned for the hosted Camply API. Self-hosted Camply servers use the existing Web Push settings.
+
+Web Push only connects to public endpoint addresses by default. To permit a private push distributor, set `CAMPLY_VAPID_ALLOWED_PRIVATE_NETWORKS` to a JSON list of approved CIDRs in the worker (or the API in standalone mode). Include the same setting on the API for test notifications.
 
 ### Apprise (legacy/future)
 

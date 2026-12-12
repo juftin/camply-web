@@ -3,7 +3,8 @@ camply-backend FastAPI Application
 """
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
+from functools import partial
 
 import structlog
 
@@ -22,6 +23,11 @@ from fastapi.responses import Response
 from camply.server.__about__ import __application__, __version__
 from camply.server.auth import NATIVE_SESSION_TOKEN_HEADER
 from camply.server.config import NATIVE_WEBVIEW_ORIGINS, RuntimeMode, backend_config
+from camply.server.push_telemetry import (
+    filter_push_error,
+    protect_push_access_logs,
+    sample_push_safe_trace,
+)
 from camply.server.routers.access import access_router
 from camply.server.routers.admin import admin_router
 from camply.server.routers.auth_config import auth_config_router
@@ -54,6 +60,11 @@ if backend_config.sentry_dsn:
     sentry_sdk.init(
         dsn=backend_config.sentry_dsn,
         traces_sample_rate=backend_config.sentry_traces_sample_rate,
+        traces_sampler=partial(
+            sample_push_safe_trace,
+            default_sample_rate=backend_config.sentry_traces_sample_rate,
+        ),
+        before_send=filter_push_error,
         integrations=[
             StarletteIntegration(),
             FastApiIntegration(),
@@ -68,7 +79,7 @@ if backend_config.sentry_dsn:
 
 
 @asynccontextmanager
-async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+async def runtime_lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Own standalone resources and supervised tasks only while the app is serving."""
     if backend_config.runtime_mode != RuntimeMode.STANDALONE:
         yield
@@ -94,6 +105,20 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         await local.close()
         local_operations.runner = None
         await db.close()
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Run hosted push resources alongside the regular Camply runtime."""
+    async with AsyncExitStack() as stack:
+        if backend_config.push_bridge_origin:
+            from camply.server.routers.push_bridge import push_bridge_lifespan
+
+            await stack.enter_async_context(
+                push_bridge_lifespan(application, backend_config)
+            )
+        await stack.enter_async_context(runtime_lifespan(application))
+        yield
 
 
 app = FastAPI(
@@ -148,6 +173,19 @@ API_ROUTERS: list[APIRouter] = [
 
 for router in API_ROUTERS:
     app.include_router(router, prefix="/api")
+
+
+if backend_config.push_bridge_origin:
+    protect_push_access_logs()
+    try:
+        from camply.server.routers.push_bridge import push_bridge_router
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"firebase_admin", "redis"}:
+            raise
+        raise RuntimeError(
+            "The hosted push bridge requires 'camply-web[server,distributed,push-bridge]'."
+        ) from exc
+    app.include_router(push_bridge_router)
 
 
 if backend_config.runtime_mode == RuntimeMode.STANDALONE:

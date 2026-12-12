@@ -342,19 +342,18 @@ describe("Dashboard campground groups", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("No scans yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Set up campsite alerts" }),
+    ).toHaveAttribute("href", "/profile#notifications");
   });
 
-  it("handles scan toggle, error dismissal, deletion, suspension guard, Pushover settings, and sign out", async () => {
+  it("handles scan actions, suspension, notification settings navigation, and sign out", async () => {
     const user = userEvent.setup();
     mockAuth.autoLogin = false;
     mockUpdateMutateAsync
       .mockResolvedValueOnce({})
       .mockRejectedValueOnce(new Error("Cannot pause right now"));
     mockDeleteMutateAsync.mockResolvedValueOnce(undefined);
-    mockAuth.updatePushoverToken
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error("Invalid token"));
-
     const { rerender } = render(
       <MemoryRouter>
         <Dashboard />
@@ -365,18 +364,10 @@ describe("Dashboard campground groups", () => {
     await user.click(screen.getByRole("button", { name: /Sign Out/i }));
     expect(mockAuth.signOut).toHaveBeenCalledOnce();
 
-    // Open Settings panel and save Pushover token (success then error)
-    await user.click(screen.getByRole("button", { name: /Settings/i }));
-    const tokenInput = screen.getByLabelText("Pushover User Key");
-    await user.type(tokenInput, "u-pushover-key");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(mockAuth.updatePushoverToken).toHaveBeenCalledWith("u-pushover-key");
-    expect(
-      await screen.findByText("Pushover token saved!"),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Invalid token")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Settings$/ })).toHaveAttribute(
+      "href",
+      "/profile#notifications",
+    );
 
     // Expand group and exercise toggle success, toggle error + dismiss, and delete
     await user.click(screen.getByText("Synthetic Pines"));

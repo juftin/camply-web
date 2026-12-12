@@ -172,6 +172,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
   assert.deepEqual(extras.sort(), [
     "distributed",
     "postgres",
+    "push-bridge",
     "sentry",
     "server",
   ]);
@@ -179,6 +180,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     ["fastapi", "server"],
     ["celery", "distributed"],
     ["psycopg", "postgres"],
+    ["firebase-admin", "push-bridge"],
     ["sentry-sdk", "sentry"],
   ]) {
     const requirement = metadata.stdout
@@ -504,13 +506,18 @@ test("mobile version mapping derives the temporary 0.x version", () => {
   const stable = run("v2.43.2");
   assert.equal(stable.status, 0, stable.stderr);
   assert.match(stable.stdout, /^MOBILE_VERSION=0\.43\.2$/m);
-  assert.match(stable.stdout, /^MOBILE_VERSION_CODE=2043002$/m);
+  assert.match(stable.stdout, /^MOBILE_VERSION_CODE=1430299$/m);
 
   const prerelease = run("v2.44.0-rc.1");
   assert.equal(prerelease.status, 0, prerelease.stderr);
-  assert.match(prerelease.stdout, /^MOBILE_VERSION=0\.44\.0$/m);
-  assert.match(prerelease.stdout, /^MOBILE_VERSION_CODE=2044000$/m);
+  assert.match(prerelease.stdout, /^MOBILE_VERSION=0\.44\.0-rc\.1$/m);
+  assert.match(prerelease.stdout, /^MOBILE_VERSION_CODE=1440001$/m);
 
+  assert.match(run("v2.44.0-rc.2").stdout, /^MOBILE_VERSION_CODE=1440002$/m);
+  assert.match(run("v2.44.0").stdout, /^MOBILE_VERSION_CODE=1440099$/m);
+  assert.notEqual(run("v3.0.0").status, 0);
+  assert.notEqual(run("v2.44.0-beta.1").status, 0);
+  assert.notEqual(run("v2.1000.0").status, 0);
   assert.notEqual(run("main").status, 0);
   assert.notEqual(run("").status, 0);
 });
@@ -676,6 +683,12 @@ test("one Python and Nginx image serves every application role", () => {
   assert.match(dockerfile, /AS application-build/i);
   assert.equal((dockerfile.match(/RUN uv build/g) ?? []).length, 1);
   assert.match(dockerfile, /FROM python-base AS camply[\s\S]*USER camply/);
+  assert.match(dockerfile, /^ARG CAMPLY_INSTALL_PUSH_BRIDGE=0$/m);
+  assert.equal((dockerfile.match(/--extra push-bridge/g) ?? []).length, 1);
+  assert.match(
+    dockerfile,
+    /if \[ "\$CAMPLY_INSTALL_PUSH_BRIDGE" = "1" \]; then set -- "\$@" --extra push-bridge/,
+  );
   assert.match(dockerfile, /apt-get install[^\n]*nginx/);
   assert.match(dockerfile, /CMD \["camply", "serve", "backend"\]/);
   assert.doesNotMatch(dockerfile, /envsubst|gettext-base|COPY deploy\/nginx/);

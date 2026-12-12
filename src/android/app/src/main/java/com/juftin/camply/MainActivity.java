@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        registerPlugin(WebPushCryptoPlugin.class);
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         preventDuplicateImeInsets();

@@ -9,6 +9,7 @@ from typing import Any, Optional
 import structlog
 
 from camply.db.config import db
+from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
 from camply.worker.engine.notifications import send_notification
@@ -23,6 +24,19 @@ logger = structlog.getLogger(__name__)
 
 AREA_OUTBOX_BATCH_SIZE = 100
 ("""Maximum area outbox intents consumed per Celery task invocation.""")
+
+
+@celery_app.task(name="notifications.prune_native_push", ignore_result=True)
+def prune_native_push() -> None:
+    """Apply native device retention on distributed Camply servers."""
+
+    async def prune() -> None:
+        """Commit subscription cleanup in a single database session."""
+        async with db.get_session() as session:
+            await prune_stale_native_subscriptions(session)
+            await session.commit()
+
+    asyncio.run(prune())
 
 
 @celery_app.task(

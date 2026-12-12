@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { Link } from "react-router-dom";
 import {
   Plus,
   Loader2,
@@ -9,15 +10,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScanCard } from "@/components/ScanCard";
 import { ScanForm } from "@/components/ScanForm";
@@ -38,7 +31,6 @@ export function Dashboard() {
     user,
     isReady,
     isLoading: authLoading,
-    updatePushoverToken,
     signOut,
     autoLogin,
   } = useAuth();
@@ -55,13 +47,6 @@ export function Dashboard() {
   const updateScan = useUpdateScan();
   const deleteScan = useDeleteScan();
 
-  const [showSettings, setShowSettings] = useState(false);
-  const [pushoverToken, setPushoverToken] = useState(
-    user?.pushover_token ?? "",
-  );
-  const [pushoverSaving, setPushoverSaving] = useState(false);
-  const [pushoverError, setPushoverError] = useState<string | null>(null);
-  const [pushoverSuccess, setPushoverSuccess] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [onlyOpenings, setOnlyOpenings] = useState(false);
 
@@ -102,21 +87,6 @@ export function Dashboard() {
       </div>
     );
   }
-
-  const handleSavePushover = async () => {
-    setPushoverSaving(true);
-    setPushoverError(null);
-    setPushoverSuccess(false);
-    try {
-      await updatePushoverToken(pushoverToken || null);
-      setPushoverSuccess(true);
-      setTimeout(() => setPushoverSuccess(false), 3000);
-    } catch (err) {
-      setPushoverError(getApiErrorMessage(err));
-    } finally {
-      setPushoverSaving(false);
-    }
-  };
 
   const scans = scanList?.scans ?? [];
   const totalScans = scanList?.total ?? 0;
@@ -166,13 +136,11 @@ export function Dashboard() {
               <Plus className="h-4 w-4 mr-1" /> Create Scan (Suspended)
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowSettings(!showSettings)}
-          >
-            <Settings className="h-4 w-4 mr-1" />
-            Settings
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/profile#notifications">
+              <Settings className="h-4 w-4 mr-1" />
+              Settings
+            </Link>
           </Button>
           {!autoLogin && (
             <Button variant="ghost" size="sm" onClick={signOut}>
@@ -213,51 +181,6 @@ export function Dashboard() {
             Dismiss
           </Button>
         </div>
-      )}
-
-      {/* ---- Settings panel ---- */}
-      {showSettings && (
-        <Card className="mb-8">
-          <CardHeader>
-            <CardTitle className="text-lg">Notification Settings</CardTitle>
-            <CardDescription>
-              Set your Pushover user key to receive alerts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1">
-              <Label htmlFor="pushover_token">Pushover User Key</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="pushover_token"
-                  placeholder="Enter your Pushover user key"
-                  value={pushoverToken}
-                  onChange={(e) => setPushoverToken(e.target.value)}
-                />
-                <Button onClick={handleSavePushover} disabled={pushoverSaving}>
-                  {pushoverSaving ? "Saving..." : "Save"}
-                </Button>
-              </div>
-            </div>
-            {pushoverError && (
-              <p className="text-sm text-destructive">{pushoverError}</p>
-            )}
-            {pushoverSuccess && (
-              <p className="text-sm text-green-600">Pushover token saved!</p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Don't have a Pushover key?{" "}
-              <a
-                href="https://pushover.net/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline hover:text-foreground"
-              >
-                Sign up at pushover.net
-              </a>
-            </p>
-          </CardContent>
-        </Card>
       )}
 
       {!scansLoading && !scansError && scans.length > 0 && (
@@ -331,6 +254,15 @@ export function Dashboard() {
                 <Plus className="h-4 w-4 mr-1" /> Create Scan (Suspended)
               </Button>
             )}
+            {user?.scanning_enabled !== false &&
+              (user?.notification_provider ?? "pushover") === "pushover" &&
+              !user?.pushover_token && (
+                <Button variant="link" className="mt-2 min-h-11" asChild>
+                  <Link to="/profile#notifications">
+                    Set up campsite alerts
+                  </Link>
+                </Button>
+              )}
           </CardContent>
         </Card>
       ) : campgroundGroups.size === 0 ? (

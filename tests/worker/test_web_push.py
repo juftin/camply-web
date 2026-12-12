@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import hashlib
 import hmac
@@ -13,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx2
 import pytest
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -32,6 +34,7 @@ from camply.db.models import (
 from camply.db.notification_config import WebPushConfig, web_push_config
 from camply.notifications.base import NotificationDTO
 from camply.notifications.web_push import (
+    WebPushDestinationError,
     WebPushProvider,
     WebPushTarget,
     WebPushTransientError,
@@ -44,10 +47,11 @@ from camply.notifications.web_push import (
     get_or_create_vapid_keys,
     resolve_env_vapid_keys,
     resolve_notification_route,
+    resolve_web_push_addresses,
 )
 from camply.worker.engine.notifications import send_notification
 from camply.worker.engine.scanner import check_target
-from camply.worker.outbox import deliver_next
+from camply.worker.outbox import deliver_next, prune_finished
 from camply.worker.tasks import notifications as notification_tasks
 
 from .test_outbox import fake_provider
@@ -108,29 +112,24 @@ def _decrypt_aes128gcm(
 
 
 def test_rfc8291_appendix_a_test_vector() -> None:
-    """Match the official RFC 8291 Appendix A ciphertext byte-for-byte."""
-    # RFC 8291 Appendix A known test vector inputs.
-    ua_public_b64 = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
-    as_private_raw = b64url_decode("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")
-    as_private = ec.derive_private_key(
-        int.from_bytes(as_private_raw, "big"), ec.SECP256R1()
+    """Check the independent decryptor against RFC 8291 Appendix A."""
+    receiver = ec.derive_private_key(
+        int.from_bytes(
+            b64url_decode("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"), "big"
+        ),
+        ec.SECP256R1(),
     )
-    auth_b64 = "BTBZMqHH6r4Tts7J_aSIgg"
-    salt = b64url_decode("DGv6ra1nlYgDCS1FRnbzlw")
-    plaintext = b"When I grow up, I want to be a watermelon"
-
-    encrypted = encrypt_web_push_payload(
-        plaintext,
-        p256dh=ua_public_b64,
-        auth=auth_b64,
-        salt=salt,
-        ephemeral_private_key=as_private,
-    )
-
     expected = b64url_decode(
         "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN"
     )
-    assert encrypted == expected
+    assert (
+        _decrypt_aes128gcm(
+            expected,
+            ua_private_key=receiver,
+            auth_secret=b64url_decode("BTBZMqHH6r4Tts7J_aSIgg"),
+        )
+        == b"When I grow up, I want to be a watermelon"
+    )
 
 
 def test_encrypt_decrypt_round_trip_and_vapid_jwt_signature() -> None:
@@ -149,7 +148,9 @@ def test_encrypt_decrypt_round_trip_and_vapid_jwt_signature() -> None:
         metadata={"scan_id": "scan-123"},
     )
     raw_payload = build_web_push_payload(dto)
-    encrypted = encrypt_web_push_payload(raw_payload, p256dh=p256dh, auth=auth_b64)
+    encrypted = encrypt_web_push_payload(
+        raw_payload, endpoint="https://example.test/push", p256dh=p256dh, auth=auth_b64
+    )
     decrypted = _decrypt_aes128gcm(
         encrypted,
         ua_private_key=ua_private,
@@ -164,6 +165,22 @@ def test_encrypt_decrypt_round_trip_and_vapid_jwt_signature() -> None:
     assert parsed["renotify"] is True
     assert parsed["data"]["url"] == "/dashboard/scans/scan-123#results"
     assert parsed["data"]["scan_id"] == "scan-123"
+
+    large = dto.model_copy(update={"message": "\x00" * 1200, "park_name": "🏕" * 1500})
+    compact = build_web_push_payload(large)
+    record = encrypt_web_push_payload(
+        compact, endpoint="https://example.test/push", p256dh=p256dh, auth=auth_b64
+    )
+    assert len(record) <= 2900
+    assert json.loads(compact)["url"] == parsed["data"]["url"]
+    assert json.loads(compact)["tag"] == parsed["tag"]
+    mutated_record = record[:-1] + bytes([record[-1] ^ 1])
+    with pytest.raises(InvalidTag):
+        _decrypt_aes128gcm(
+            mutated_record,
+            ua_private_key=ua_private,
+            auth_secret=b64url_decode(auth_b64),
+        )
 
     # Verify RFC 8292 VAPID ES256 JWT header, claims, and ECDSA signature.
     headers = build_vapid_headers(
@@ -345,8 +362,8 @@ async def test_fanout_classification_and_expired_pruning() -> None:
         auth=auth,
     )
 
-    client = AsyncMock()
-    client.post.side_effect = [
+    transport = AsyncMock()
+    transport.handle_async_request.side_effect = [
         httpx2.Response(
             201, request=httpx2.Request("POST", "https://push.example.test/ok")
         ),
@@ -357,7 +374,7 @@ async def test_fanout_classification_and_expired_pruning() -> None:
             503, request=httpx2.Request("POST", "https://push.example.test/retry")
         ),
     ]
-    result = await WebPushProvider(client).send_to_subscriptions(
+    result = await WebPushProvider(transport).send_to_subscriptions(
         [sub_ok, sub_gone, sub_retry], vapid, payload
     )
     assert result.accepted is True
@@ -366,23 +383,22 @@ async def test_fanout_classification_and_expired_pruning() -> None:
     assert result.expired_ids == [sub_gone.id]
     assert result.transient_failures == 1
 
-    # Verify required Web Push headers and no redirects.
-    call_kwargs = client.post.call_args_list[0].kwargs
-    assert call_kwargs["follow_redirects"] is False
-    assert call_kwargs["headers"]["Content-Encoding"] == "aes128gcm"
-    assert call_kwargs["headers"]["TTL"] == "86400"
-    assert call_kwargs["headers"]["Urgency"] == "high"
-    assert call_kwargs["headers"]["Authorization"].startswith("vapid t=")
+    # Verify required headers on the request passed directly to the transport.
+    request = transport.handle_async_request.call_args_list[0].args[0]
+    assert request.headers["Content-Encoding"] == "aes128gcm"
+    assert request.headers["TTL"] == "86400"
+    assert request.headers["Urgency"] == "high"
+    assert request.headers["Authorization"].startswith("vapid t=")
 
     # When only 404 + transport error occur, retry is signaled and 404 is marked expired.
-    client.post.reset_mock()
-    client.post.side_effect = [
+    transport.handle_async_request.reset_mock()
+    transport.handle_async_request.side_effect = [
         httpx2.Response(
             404, request=httpx2.Request("POST", "https://push.example.test/gone")
         ),
         httpx2.ConnectError("network down"),
     ]
-    retry_result = await WebPushProvider(client).send_to_subscriptions(
+    retry_result = await WebPushProvider(transport).send_to_subscriptions(
         [sub_gone, sub_retry], vapid, payload
     )
     assert retry_result.accepted is False
@@ -392,10 +408,63 @@ async def test_fanout_classification_and_expired_pruning() -> None:
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("distributed", [False, True])
+async def test_native_retention_preserves_recent_enrollments_and_browsers(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+    distributed: bool,
+) -> None:
+    """Prune known expiry and aged registrations while preserving the renewal window."""
+    database, _, scan = local_data
+    now = dt.datetime.now(dt.timezone.utc)
+    _, p256dh, auth = _make_client_subscription_keys()
+    native = "https://relay.example.test/api/push/v1/push/"
+    async with database.get_session() as session:
+        for label, endpoint, age, expiry_age in (
+            ("expired", native + "a" * 32, 60, 31),
+            ("abandoned", native + "b" * 32, 211, None),
+            ("grace", native + "c" * 32, 220, 29),
+            ("active", native + "d" * 32, 209, None),
+            ("browser", "https://push.example.test/subscription", 365, None),
+        ):
+            session.add(
+                WebPushSubscription(
+                    user_id=scan.user_id,
+                    endpoint=endpoint,
+                    p256dh=p256dh,
+                    auth=auth,
+                    device_label=label,
+                    created_at=now - dt.timedelta(days=age),
+                    expired_at=(
+                        now - dt.timedelta(days=expiry_age)
+                        if expiry_age is not None
+                        else None
+                    ),
+                )
+            )
+        await session.commit()
+
+    if distributed:
+        monkeypatch.setattr(notification_tasks, "db", database)
+        await asyncio.to_thread(notification_tasks.prune_native_push.run)
+    else:
+        await prune_finished(database)
+
+    async with database.get_session() as session:
+        labels = await session.scalars(select(WebPushSubscription.device_label))
+        assert set(labels) == {"grace", "active", "browser"}
+
+
+@pytest.mark.anyio
 async def test_standalone_outbox_web_push_delivery_and_pruning(
+    monkeypatch: pytest.MonkeyPatch,
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
 ) -> None:
     """Standalone outbox delivers Web Push, touches last_used_at, and prunes 410s."""
+    monkeypatch.setattr(
+        "camply.notifications.web_push.resolve_web_push_addresses",
+        AsyncMock(return_value=("1.1.1.1", "8.8.8.8")),
+    )
     database, target, scan = local_data
     _, p256dh, auth = _make_client_subscription_keys()
 
@@ -434,11 +503,24 @@ async def test_standalone_outbox_web_push_delivery_and_pruning(
         assert p256dh not in str(rows[0].payload)
         assert auth not in str(rows[0].payload)
 
-    async def fake_post(url: str, **_kwargs: object) -> httpx2.Response:
-        status = 201 if url.endswith("/good") else 410
-        return httpx2.Response(status, request=httpx2.Request("POST", url))
+    async def fake_post(request: httpx2.Request) -> httpx2.Response:
+        assert request.headers["Host"] == "push.example.test"
+        assert request.extensions["sni_hostname"] == "push.example.test"
+        if request.url.host == "1.1.1.1":
+            raise httpx2.ConnectError("First address is unreachable")
+        assert request.url.host == "8.8.8.8"
+        status = 201 if request.url.path.endswith("/good") else 410
+        return httpx2.Response(status, request=request)
 
-    with patch("httpx2.AsyncClient.post", side_effect=fake_post):
+    with (
+        patch("httpx2.AsyncHTTPTransport.handle_async_request", side_effect=fake_post),
+        patch(
+            "httpx2.AsyncClient.send",
+            side_effect=AssertionError(
+                "Web Push URLs must bypass client instrumentation"
+            ),
+        ),
+    ):
         outcome = await deliver_next(database)
 
     assert outcome is not None
@@ -452,9 +534,14 @@ async def test_standalone_outbox_web_push_delivery_and_pruning(
 
 @pytest.mark.anyio
 async def test_distributed_web_push_delivery_skip_and_retry(
+    monkeypatch: pytest.MonkeyPatch,
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
 ) -> None:
     """Worker engine skips empty subscriptions, prunes 410s, and retries transients."""
+    monkeypatch.setattr(
+        "camply.notifications.web_push.resolve_web_push_addresses",
+        AsyncMock(return_value=("8.8.8.8",)),
+    )
     database, _, scan = local_data
     _, p256dh, auth = _make_client_subscription_keys()
     today = dt.datetime.now(dt.timezone.utc).date()
@@ -505,7 +592,7 @@ async def test_distributed_web_push_delivery_skip_and_retry(
         await session.commit()
 
     with patch(
-        "httpx2.AsyncClient.post",
+        "httpx2.AsyncHTTPTransport.handle_async_request",
         return_value=httpx2.Response(
             503,
             request=httpx2.Request("POST", "https://push.example.test/device-1"),
@@ -521,7 +608,7 @@ async def test_distributed_web_push_delivery_skip_and_retry(
             )
 
     with patch(
-        "httpx2.AsyncClient.post",
+        "httpx2.AsyncHTTPTransport.handle_async_request",
         return_value=httpx2.Response(
             410,
             request=httpx2.Request("POST", "https://push.example.test/device-1"),
@@ -693,10 +780,7 @@ async def test_web_push_crypto_validation_and_delivery_edge_cases(
         )
     assert env_resolved.public_key == vapid.public_key
 
-    # Salt length guard, IPv6/port audience, truncation, and route resolution
-    _, p256dh, auth = _make_client_subscription_keys()
-    with pytest.raises(ValueError, match="Salt must be exactly 16 bytes"):
-        wp.encrypt_web_push_payload(b"hello", p256dh=p256dh, auth=auth, salt=b"bad")
+    # IPv6/port audience, truncation, and route resolution
     assert wp._vapid_audience("https://[2001:db8::1]:8443/send") == (
         "https://[2001:db8::1]:8443"
     )
@@ -723,6 +807,7 @@ async def test_web_push_crypto_validation_and_delivery_edge_cases(
     )
 
     # Invalid subscription key material and 400 upstream rejection count as permanent failures
+    _, p256dh, auth = _make_client_subscription_keys()
     bad_sub = WebPushTarget(
         id=uuid.uuid4(),
         endpoint="https://push.example.test/bad-key",
@@ -735,13 +820,55 @@ async def test_web_push_crypto_validation_and_delivery_edge_cases(
         p256dh=p256dh,
         auth=auth,
     )
-    client = AsyncMock()
-    client.post.return_value = httpx2.Response(
+    transport = AsyncMock()
+    transport.handle_async_request.return_value = httpx2.Response(
         400, request=httpx2.Request("POST", "https://push.example.test/bad-req")
     )
-    delivery = await WebPushProvider(client).send_to_subscriptions(
+    delivery = await WebPushProvider(transport).send_to_subscriptions(
         [bad_sub, rejected_sub], vapid, base
     )
     assert delivery.permanent_failures == 2
     assert not delivery.accepted
     assert not delivery.should_retry
+
+
+@pytest.mark.anyio
+async def test_web_push_destination_policy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Block non-public DNS results unless the operator approved the network."""
+    import socket
+    from ipaddress import ip_network
+
+    loop = asyncio.get_running_loop()
+    lookup = AsyncMock(
+        return_value=[
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("127.0.0.1", 443),
+            ),
+            (
+                socket.AF_INET6,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("::ffff:10.0.0.1", 443, 0, 0),
+            ),
+            (
+                socket.AF_INET6,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("fec0::1", 443, 0, 0),
+            ),
+        ]
+    )
+    monkeypatch.setattr(loop, "getaddrinfo", lookup)
+    url = httpx2.URL("https://push.example.test/secret")
+    with pytest.raises(WebPushDestinationError):
+        await resolve_web_push_addresses(url)
+    monkeypatch.setattr(
+        web_push_config, "allowed_private_networks", [ip_network("10.0.0.0/24")]
+    )
+    assert await resolve_web_push_addresses(url) == ("10.0.0.1",)
