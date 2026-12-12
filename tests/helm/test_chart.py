@@ -34,6 +34,38 @@ def resource(items: list[dict[str, Any]], kind: str, suffix: str) -> dict[str, A
     )
 
 
+def test_push_bridge_credentials_are_mounted_only_in_backend() -> None:
+    """Mount the optional Firebase credential only for the running backend."""
+    items = render("--set", "backend.firebaseCredentialsSecret=camply-firebase")
+    for role in ("frontend", "backend", "worker", "beat"):
+        pod = resource(items, "Deployment", f"-{role}")["spec"]["template"]["spec"]
+        volumes = {volume["name"]: volume for volume in pod["volumes"]}
+        mounts = {
+            mount["name"]: mount for mount in pod["containers"][0]["volumeMounts"]
+        }
+        env = {
+            entry["name"]: entry.get("value") for entry in pod["containers"][0]["env"]
+        }
+        if role == "backend":
+            assert (
+                volumes["firebase-credentials"]["secret"]["secretName"]
+                == "camply-firebase"
+            )
+            assert mounts["firebase-credentials"]["readOnly"] is True
+            assert (
+                env["GOOGLE_APPLICATION_CREDENTIALS"]
+                == "/var/run/camply-firebase/credentials.json"
+            )
+            assert all(
+                m["name"] != "firebase-credentials"
+                for m in pod["initContainers"][0]["volumeMounts"]
+            )
+        else:
+            assert "firebase-credentials" not in volumes
+            assert "firebase-credentials" not in mounts
+            assert "GOOGLE_APPLICATION_CREDENTIALS" not in env
+
+
 def test_default_stack_and_migration_barrier() -> None:
     """All database consumers wait on the exact migration Job, with limited RBAC."""
     items = render()

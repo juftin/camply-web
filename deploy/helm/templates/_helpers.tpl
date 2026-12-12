@@ -66,6 +66,9 @@ app.kubernetes.io/component: {{ .role | quote }}
 {{- $_ := set $env "CAMPLY_PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- if eq .role "backend" -}}
 {{- $_ := set $env "GUNICORN_PORT" "8000" -}}
+{{- if .config.firebaseCredentialsSecret -}}
+{{- $_ := set $env "GOOGLE_APPLICATION_CREDENTIALS" "/var/run/camply-firebase/credentials.json" -}}
+{{- end -}}
 {{- else -}}
 {{- $_ := set $env "CAMPLY_METRICS_PORT" "8001" -}}
 {{- end -}}

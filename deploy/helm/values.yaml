@@ -66,6 +66,8 @@ frontend:
     limits: { memory: 256Mi }
 
 backend:
+  # Existing Secret with the Firebase application-default credentials in credentials.json.
+  firebaseCredentialsSecret: ""
   # Native Kubernetes Probe overrides; false disables a probe.
   probes: {}
   replicas: 1

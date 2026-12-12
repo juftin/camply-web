@@ -80,3 +80,7 @@ From My Scans, users can reach a single alert setup with a browser choice and ph
 ## Android release configuration follow-up
 
 Official signed Android releases must include the registered Firebase Android client and hosted relay origin so phone notification enrollment is available. Releases must fail clearly when configuration is missing or belongs to a different Android package; pull request debug builds remain usable without production configuration. Operators configure the Firebase app and hosted relay separately.
+
+## Android-only hosted relay
+
+The relay can be enabled with a Firebase App ID for either platform independently. It rejects registration for an unconfigured platform, including attestations without an app ID. The hosted deployment requires an image containing the opt-in Firebase dependency and a securely mounted application-default-credentials file.

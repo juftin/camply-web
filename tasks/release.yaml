@@ -61,6 +61,37 @@ tasks:
     env:
       GITHUB_SHA: "{{.GITHUB_SHA}}"
 
+  push-bridge-build:
+    summary: Build the hosted push bridge image and verify its Firebase dependency
+    cmds:
+      - docker buildx bake --file docker-compose.yaml --file deploy/docker-bake.release.hcl --load backend-push-bridge
+      - docker run --rm --entrypoint python ghcr.io/juftin/camply-web:latest-push-bridge -c 'import firebase_admin'
+    env:
+      GITHUB_SHA:
+        sh: git rev-parse HEAD
+
+  push-bridge:
+    summary: Publish the Firebase-enabled hosted push bridge image
+    cmd: >-
+      RELEASE_VERSION='{{.RELEASE_VERSION}}'
+      docker buildx bake --file docker-compose.yaml --file deploy/docker-bake.release.hcl --push
+      --set 'backend-push-bridge.labels.org.opencontainers.image.version={{.RELEASE_VERSION}}'
+      --set 'backend-push-bridge.labels.org.opencontainers.image.revision={{.GITHUB_SHA}}'
+      --set 'backend-push-bridge.labels.org.opencontainers.image.source=https://github.com/juftin/camply-web'
+      --set 'backend-push-bridge.cache-from=type=gha,scope=camply'
+      --set 'backend-push-bridge.cache-to=type=gha,mode=max,scope=camply-push-bridge'
+      {{.CLI_ARGS}}
+      backend-push-bridge
+    requires:
+      vars: [RELEASE_VERSION, GITHUB_SHA]
+    preconditions:
+      - sh: test "$CI" = true
+        msg: Publishing requires CI=true and an authenticated GHCR session.
+      - sh: echo "$RELEASE_VERSION" | LC_ALL=C grep -Eq '^(latest|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'
+        msg: RELEASE_VERSION must be latest or a stable semantic version.
+      - sh: echo "$GITHUB_SHA" | LC_ALL=C grep -Eq '^[0-9a-f]{7,40}$'
+        msg: GITHUB_SHA must contain a Git revision of 7 to 40 lowercase hexadecimal characters.
+
   images:
     internal: true
     cmd: >-

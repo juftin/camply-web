@@ -27,3 +27,7 @@ Route dashboard notification setup to Profile and reuse the existing enrollment.
 ## Android release configuration follow-up
 
 Pass the Firebase client configuration and HTTPS relay origin through repository secrets to the release workflow. Validate both before writing the ignored Android configuration file or building the release; inject the origin into the mobile bundle. Exercise missing, malformed and mismatched configuration with synthetic inputs, and retain configuration-free PR debug builds. This preserves the existing runtime boundaries and makes release failure explicit (Constitution I, IV and V).
+
+## Android-only hosted relay
+
+Allow at least one configured Firebase App ID and reject absent platform IDs before comparing App Check claims. Publish a distinct Firebase-enabled image without changing the default image. Allow the backend Helm deployment to mount an existing secret as application-default credentials, with access limited to that container. Test disabled-platform registration and render both enabled and default deployments.

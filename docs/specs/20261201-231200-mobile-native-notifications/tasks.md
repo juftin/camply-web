@@ -28,3 +28,9 @@
 
 - [x] Forward and validate Android Firebase configuration and the relay origin in signed release builds.
 - [x] Verify valid and invalid release configurations and document operator setup.
+
+## Android-only hosted relay
+
+- [x] Allow one configured platform and reject registrations for an unconfigured platform.
+- [x] Provide a release image with the Firebase extra and backend-only credential mounts.
+- [x] Verify release and chart behavior and prepare hosted deployment configuration.

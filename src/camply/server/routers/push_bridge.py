@@ -202,8 +202,10 @@ async def register(request: Request) -> dict[str, str]:
         raise HTTPException(403, "Invalid attestation") from exc
     except exceptions.FirebaseError as exc:
         raise HTTPException(503, "Attestation unavailable") from exc
+    expected_app_id = state.app_ids[registration.platform]
     if (
-        claims.get("app_id") != state.app_ids[registration.platform]
+        not expected_app_id
+        or claims.get("app_id") != expected_app_id
         or claims.get("already_consumed") is not False
     ):
         raise HTTPException(403, "Invalid attestation")

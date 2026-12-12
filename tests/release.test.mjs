@@ -275,6 +275,21 @@ test("runtime defaults and compatibility checks preserve the Python support poli
   assert.match(ci, /task: backend:test/);
 });
 
+test("push bridge release image includes Firebase without changing the default image", (t) => {
+  const result = task(fixture(t), ["release:push-bridge", "--", "--print"], {
+    CI: "true",
+    RELEASE_VERSION: "2.3.4",
+    GITHUB_SHA: "0123456789abcdef",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const target = JSON.parse(result.stdout).target["backend-push-bridge"];
+  assert.equal(target.args.CAMPLY_INSTALL_PUSH_BRIDGE, "1");
+  assert.deepEqual(target.tags, [
+    "ghcr.io/juftin/camply-web:v2.3.4-push-bridge",
+    "ghcr.io/juftin/camply-web:latest-push-bridge",
+  ]);
+});
+
 for (const [version, major] of [
   ["1.2.3", "v1"],
   ["2.3.4", "v2"],

@@ -17,3 +17,15 @@ target "backend" {
     "ghcr.io/juftin/camply-web:latest",
   ]
 }
+
+target "backend-push-bridge" {
+  inherits = ["backend"]
+  args = { CAMPLY_INSTALL_PUSH_BRIDGE = "1" }
+  tags = RELEASE_VERSION == "latest" ? [
+    "ghcr.io/juftin/camply-web:${substr(GITHUB_SHA, 0, 7)}-push-bridge",
+    "ghcr.io/juftin/camply-web:latest-push-bridge",
+  ] : [
+    "ghcr.io/juftin/camply-web:v${RELEASE_VERSION}-push-bridge",
+    "ghcr.io/juftin/camply-web:latest-push-bridge",
+  ]
+}

@@ -138,6 +138,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "firebaseCredentialsSecret": {
+          "type": "string"
+        },
         "probes": {
           "$ref": "#/definitions/probes"
         },
