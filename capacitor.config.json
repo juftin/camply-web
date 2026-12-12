@@ -1,5 +1,5 @@
 {
-  "appId": "com.camply.mobile",
+  "appId": "com.juftin.camply",
   "appName": "camply",
   "webDir": "build/mobile",
   "android": { "path": "src/android" },

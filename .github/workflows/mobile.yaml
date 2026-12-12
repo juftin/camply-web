@@ -16,6 +16,9 @@ jobs:
   build:
     name: mobile
     uses: ./.github/workflows/mobile-build.yaml
+    with:
+      version: ${{ github.event.release.tag_name }}
+    secrets: inherit
 
   publish:
     name: mobile - attach release assets
@@ -49,7 +52,8 @@ jobs:
 
             const existing = await github.paginate(github.rest.repos.listReleaseAssets, target);
             const missing = [
-              ['camply-android-debug.apk', 'application/vnd.android.package-archive'],
+              ['camply-android-release.apk', 'application/vnd.android.package-archive'],
+              ['camply-android-release.aab', 'application/octet-stream'],
               ['camply-ios-simulator.zip', 'application/zip'],
             ].flatMap(([name, contentType]) => {
               const data = readFileSync(`mobile-assets/${name}`);

@@ -33,6 +33,15 @@ tasks:
           CLI_ARGS: android
       - ./gradlew :app:assembleDebug
 
+  android:release:
+    desc: Build a signed Android release APK and AAB (requires keystore environment)
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmds:
+      - task: sync
+        vars:
+          CLI_ARGS: android
+      - ./gradlew :app:assembleRelease :app:bundleRelease
+
   ios:simulator:
     desc: Build an unsigned iOS Simulator app without launching it
     cmds:

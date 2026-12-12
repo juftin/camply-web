@@ -51,7 +51,23 @@ You can install an existing debug APK with `adb install -r src/android/app/build
 
 ### Sign an Android release
 
-Set `versionCode` and `versionName` in `src/android/app/build.gradle` for the release. Run `task mobile:sync -- android` and `task mobile:open -- android`. In Android Studio, select **Build → Generate Signed Bundle / APK**, choose **Android App Bundle** for Google Play or **APK** for direct distribution, select your signing key and the `release` variant, then build to the output directory shown by the wizard. Store the keystore and its credentials outside the repository. [Android signing guide](https://developer.android.com/studio/publish/app-signing)
+The Android application ID is `com.juftin.camply`. Mobile versions are published as `0.<minor>.<patch>`, derived from the repository release tag while the app is pre-2.0.0. For example, repository release `2.5.1` produces mobile version `0.5.1` with version code `5001` (`minor * 1000 + patch`), which stays below the eventual `2.0.0` version code. Gradle reads `MOBILE_VERSION` and `MOBILE_VERSION_CODE` from the environment and defaults to `0.0.0` / `1` for local builds.
+
+Release builds read the keystore from `ANDROID_KEYSTORE_PATH` and expect `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. When the keystore path is unset, Gradle builds an unsigned release. Store the keystore and its credentials outside the repository. [Android signing guide](https://developer.android.com/studio/publish/app-signing)
+
+Build a signed APK and AAB from the repository root after exporting those variables:
+
+```sh
+export ANDROID_KEYSTORE_PATH=/path/to/camply-release.keystore
+export ANDROID_KEYSTORE_PASSWORD=...
+export ANDROID_KEY_ALIAS=...
+export ANDROID_KEY_PASSWORD=...
+export MOBILE_VERSION=0.5.1
+export MOBILE_VERSION_CODE=5001
+task mobile:android:release
+```
+
+The signed artifacts are written to `src/android/app/build/outputs/apk/release/app-release.apk` and `src/android/app/build/outputs/bundle/release/app-release.aab`. To build interactively instead, run `task mobile:sync -- android` and `task mobile:open -- android`, then choose **Build → Generate Signed Bundle / APK** in Android Studio and select the `release` variant.
 
 ## Build iOS
 
@@ -84,11 +100,21 @@ Set the app’s Version and Build in the `App` target’s **General** tab and ch
 
 ## CI and GitHub Release assets
 
-Pull request CI builds both platforms and lists them in the CI status comment. When a GitHub Release is published, the **mobile** release workflow uses the same builds for the release revision and attaches both files. Both platforms build without distribution signing credentials.
+Pull request CI builds both platforms and lists them in the CI status comment. When a GitHub Release is published, the **mobile** release workflow builds signed Android artifacts and an unsigned iOS Simulator app for the release revision, then attaches them to the release.
+
+Android release signing uses these repository secrets:
+
+- `ANDROID_KEYSTORE_BASE64` — base64-encoded signing keystore (`.jks` or `.keystore`)
+- `ANDROID_KEYSTORE_PASSWORD` — keystore password
+- `ANDROID_KEY_ALIAS` — key alias inside the keystore
+- `ANDROID_KEY_PASSWORD` — password for that key
+
+Create them under **Settings → Secrets and variables → Actions → Repository secrets**. Generate the encoded value locally with `base64 -w0 camply-release.keystore` on Linux or `base64 -i camply-release.keystore` on macOS. Pull request builds do not use signing secrets and continue to produce a debug APK.
 
 Publication retries preserve completed assets and upload missing files to the original release while its tag still points to the built commit. If GitHub leaves an incomplete asset after an upload failure, remove that incomplete entry before rerunning the upload job.
 
-- `camply-android-debug.apk` uses Gradle's debug signing and runs on an Android device or emulator. Install it with `adb install -r camply-android-debug.apk`. Debug keys can differ between CI runs. If an earlier APK has a different signature, uninstall it before installing the new build.
+- `camply-android-release.apk` is the signed release APK for direct distribution and device testing. Install it with `adb install -r camply-android-release.apk`.
+- `camply-android-release.aab` is the signed Android App Bundle for Google Play upload.
 - `camply-ios-simulator.zip` contains an unsigned `App.app` for iOS Simulator on Apple silicon. Unzip it, start a simulator, then run `xcrun simctl install booted App.app`. Installing on an iPhone requires a separate signed device build.
 
 ## Choose a server
@@ -101,6 +127,6 @@ Deploy the updated Camply backend to enable native password sign-in. The API per
 
 Password sessions use an in-memory bearer in the app. Sign in again after restarting the app or switching servers. Password changes rotate the app credential, and logout or session revocation invalidates it on the server. See the [API contract](../architecture/DESIGN_API.md#authentication-modes).
 
-For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.camply.mobile://auth/callback`. Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. In **Server settings**, open **Auth0 options** and enter that public client ID. A build can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
+For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.juftin.camply://auth/callback`. Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. In **Server settings**, open **Auth0 options** and enter that public client ID. A build can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
 
 Before store distribution, verify sign-in, sign-out, scan browsing, booking links, and safe areas in signed builds on physical Android and iOS devices. Server-sent APNs/FCM alerts and opening the matching scan from an alert are tracked in the [mobile specification](../specs/20261127-061825-capacitor-mobile/tasks.md). Existing server notification channels can deliver alerts while the app is closed.

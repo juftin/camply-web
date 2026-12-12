@@ -4,6 +4,23 @@ name: mobile build
 
 on:
   workflow_call:
+    inputs:
+      version:
+        description: >-
+          Source release version (for example 2.5.1). Android builds publish as
+          0.<minor>.<patch> until the app reaches its 2.0.0 release.
+        required: false
+        type: string
+        default: ""
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
 
 permissions:
   contents: read
@@ -51,6 +68,23 @@ jobs:
             src/android/**/*.gradle*
             src/android/**/gradle-wrapper.properties
             src/android/gradle.properties
+      - name: android - resolve mobile version
+        if: matrix.platform == 'android'
+        shell: bash
+        env:
+          SOURCE_VERSION: ${{ inputs.version }}
+        run: |
+          version="${SOURCE_VERSION#v}"
+          if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            echo "MOBILE_VERSION=0.${minor}.${patch}" >> "$GITHUB_ENV"
+            echo "MOBILE_VERSION_CODE=$((minor * 1000 + patch))" >> "$GITHUB_ENV"
+          else
+            echo "MOBILE_VERSION=0.0.0" >> "$GITHUB_ENV"
+            echo "MOBILE_VERSION_CODE=1" >> "$GITHUB_ENV"
+          fi
       - name: ${{ matrix.name }}
         uses: ./.github/actions/taskfile
         with:
@@ -67,5 +101,79 @@ jobs:
         with:
           name: camply-${{ matrix.platform }}
           path: ${{ runner.temp }}/${{ matrix.asset }}
+          if-no-files-found: error
+          overwrite: true
+
+  android-release:
+    name: mobile - android release
+    if: inputs.version != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CI_DESCRIPTION: Build signed Android release APK and AAB with Capacitor
+    steps:
+      - name: checkout - event revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: java - setup Java 21 with gradle cache
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            src/android/**/*.gradle*
+            src/android/**/gradle-wrapper.properties
+            src/android/gradle.properties
+      - name: android - resolve mobile version
+        shell: bash
+        env:
+          SOURCE_VERSION: ${{ inputs.version }}
+        run: |
+          version="${SOURCE_VERSION#v}"
+          if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            echo "MOBILE_VERSION=0.${minor}.${patch}" >> "$GITHUB_ENV"
+            echo "MOBILE_VERSION_CODE=$((minor * 1000 + patch))" >> "$GITHUB_ENV"
+          else
+            echo "::error::inputs.version must be a semantic version such as 2.5.1"
+            exit 1
+          fi
+      - name: android - restore signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not configured"
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/camply-release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/camply-release.keystore" >> "$GITHUB_ENV"
+      - name: mobile - android release
+        uses: ./.github/actions/taskfile
+        with:
+          task: mobile:android:release
+          install: frontend
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: android - stage release artifacts
+        shell: bash
+        run: |
+          cp src/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/camply-android-release.apk"
+          cp src/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/camply-android-release.aab"
+      - name: artifacts - upload signed Android release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: camply-android-release
+          path: |
+            ${{ runner.temp }}/camply-android-release.apk
+            ${{ runner.temp }}/camply-android-release.aab
           if-no-files-found: error
           overwrite: true

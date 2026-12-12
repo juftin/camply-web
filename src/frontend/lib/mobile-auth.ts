@@ -1,7 +1,7 @@
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 
-export const mobileAuthCallback = "com.camply.mobile://auth/callback";
+export const mobileAuthCallback = "com.juftin.camply://auth/callback";
 const pendingBrowserKey = "camply.mobile.auth-browser";
 
 export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
