@@ -69,6 +69,18 @@ task mobile:android:release
 
 The signed artifacts are written to `src/android/app/build/outputs/apk/release/app-release.apk` and `src/android/app/build/outputs/bundle/release/app-release.aab`. To build interactively instead, run `task mobile:sync -- android` and `task mobile:open -- android`, then choose **Build → Generate Signed Bundle / APK** in Android Studio and select the `release` variant.
 
+### Publish to Google Play
+
+Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. After that, the release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. Without that secret the step logs a warning and skips, so GitHub Releases keep working.
+
+One-time setup:
+
+1. In **Google Cloud**, create a service account, enable the **Google Play Android Developer API**, and download a JSON key.
+2. In **Play Console → Settings → Users and permissions**, invite the service account email and grant app-level **Release to testing tracks** (and **Release to production** if you later move beyond internal).
+3. In GitHub, add the JSON key as the `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` repository secret.
+
+Google Play requires a higher `versionCode` for every upload; the release-tag mapping above provides that. The first release of a new app or track still needs a manual console upload. To promote beyond internal testing, change `track` and optionally set `status` or `userFraction` in `.github/workflows/mobile-build.yaml`. [Google Play Developer API](https://developers.google.com/android-publisher)
+
 ## Build iOS
 
 Use macOS with Xcode 26 or newer. Install Xcode’s command-line tools and an iOS Simulator runtime. Open Xcode once to complete its setup, then check that `xcode-select -p` points to the full Xcode installation and `xcodebuild -version` reports Xcode 26 or newer. The project uses Xcode’s Swift Package Manager and targets iOS 15 or newer. [Xcode component and simulator setup](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)
@@ -108,6 +120,7 @@ Android release signing uses these repository secrets:
 - `ANDROID_KEYSTORE_PASSWORD` — keystore password
 - `ANDROID_KEY_ALIAS` — key alias inside the keystore
 - `ANDROID_KEY_PASSWORD` — password for that key
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` — optional Play Developer API service account JSON; when set, release builds upload the AAB to the internal track
 
 Create them under **Settings → Secrets and variables → Actions → Repository secrets**. Generate the encoded value locally with `base64 -w0 camply-release.keystore` on Linux or `base64 -i camply-release.keystore` on macOS. Pull request builds do not use signing secrets and continue to produce a debug APK.
 

@@ -21,6 +21,8 @@ on:
         required: false
       ANDROID_KEY_PASSWORD:
         required: false
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:
+        required: false
 
 permissions:
   contents: read
@@ -168,6 +170,27 @@ jobs:
         run: |
           cp src/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/camply-android-release.apk"
           cp src/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/camply-android-release.aab"
+      - name: android - check Google Play credentials
+        id: play
+        shell: bash
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [[ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; skipping Google Play upload"
+          fi
+      - name: android - publish to Google Play internal track
+        if: steps.play.outputs.enabled == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.juftin.camply
+          releaseFiles: ${{ runner.temp }}/camply-android-release.aab
+          track: internal
+          status: completed
       - name: artifacts - upload signed Android release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
