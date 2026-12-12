@@ -36,6 +36,7 @@ ENV VITE_ENABLE_COMMUNITY_PAGES=$VITE_ENABLE_COMMUNITY_PAGES \
 RUN uv build --out-dir dist
 
 FROM python-base AS camply
+ARG CAMPLY_INSTALL_PUSH_BRIDGE=0
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl nginx && \
     rm -rf /var/lib/apt/lists/* && \
@@ -43,7 +44,9 @@ RUN apt-get update && \
     adduser --system --uid 1000 --gid 1000 camply
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --extra server --extra distributed --extra postgres --extra sentry --no-install-project
+    set -- --extra server --extra distributed --extra postgres --extra sentry; \
+    if [ "$CAMPLY_INSTALL_PUSH_BRIDGE" = "1" ]; then set -- "$@" --extra push-bridge; fi; \
+    uv sync --locked --no-dev "$@" --no-install-project
 COPY --from=application-build /app/dist/ /app/dist/
 RUN uv pip install --no-deps /app/dist/*.whl && rm -rf /app/dist
 COPY deploy/entrypoint.sh /app/entrypoint.sh

@@ -1,3 +1,4 @@
+import { NativePushNavigation } from "@/components/NativePushNavigation";
 import { useState, useEffect } from "react";
 import {
   BrowserRouter as Router,
@@ -67,6 +68,7 @@ function restoreAuthDestination(appState?: AppState) {
 function AppRoutes() {
   return (
     <Router basename={basename}>
+      <NativePushNavigation />
       <Routes>
         <Route path="/auth" element={<Auth />} />
 

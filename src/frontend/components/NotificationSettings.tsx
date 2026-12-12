@@ -1,3 +1,4 @@
+import { nativePushAvailable } from "@/lib/native-web-push";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CopyButton } from "@/components/CopyButton";
@@ -99,7 +100,8 @@ export const NotificationSettings = ({
     provider === "ntfy" &&
     (!topic.trim() || (serverChoice === "custom" && !server.trim()));
   const missingWebPushDevice =
-    provider === "web_push" && webPushSubscriptions.length === 0;
+    provider === "web_push" &&
+    !webPushSubscriptions.some((item) => !item.expired_at);
 
   return (
     <div className="min-w-0 space-y-2 break-words">
@@ -114,7 +116,11 @@ export const NotificationSettings = ({
       >
         <option value="pushover">Pushover</option>
         <option value="ntfy">ntfy</option>
-        <option value="web_push">Browser / PWA notifications</option>
+        <option value="web_push">
+          {nativePushAvailable()
+            ? "Push notifications"
+            : "Browser / PWA notifications"}
+        </option>
       </select>
       <p className="text-xs text-muted-foreground">
         Alerts are sent through your selected provider.
@@ -231,6 +237,7 @@ export const NotificationSettings = ({
       {provider === "web_push" && (
         <WebPushSettings
           subscriptions={webPushSubscriptions}
+          nativeAccount={user.id}
           isLoading={webPushQuery.isLoading}
           loadError={webPushQuery.error}
           savedProvider={user.notification_provider ?? "pushover"}

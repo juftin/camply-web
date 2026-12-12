@@ -43,3 +43,29 @@ tasks:
         xcodebuild -project src/ios/App/App.xcodeproj
         -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator'
         -derivedDataPath build/mobile-ios CODE_SIGNING_ALLOWED=NO build
+
+  push-bridge:test:
+    desc: Verify the hosted mobile push relay
+    cmds:
+      - task: ":backend:test"
+        vars:
+          CLI_ARGS: "-q tests/server/routers/test_push_bridge.py"
+
+  android:test:
+    desc: Run native Android unit tests
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmds:
+      - task: sync
+        vars:
+          CLI_ARGS: android
+      - ./gradlew :app:testDebugUnitTest
+
+  ios:push:test:
+    desc: Run the RFC 8291 vector against the iOS decryptor on macOS
+    cmds:
+      - mkdir -p build/mobile-ios
+      - >-
+        xcrun --sdk macosx swiftc
+        src/ios/App/App/WebPushKeys.swift src/ios/App/Tests/main.swift
+        -o build/mobile-ios/test-web-push
+      - build/mobile-ios/test-web-push

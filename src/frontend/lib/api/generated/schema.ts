@@ -560,7 +560,7 @@ export interface paths {
         put?: never;
         /**
          * Register Web Push Subscription
-         * @description Register or re-register a browser push subscription, transferring ownership if needed.
+         * @description Register or update a Web Push subscription for the authenticated account.
          */
         post: operations["register_web_push_subscription_api_me_web_push_subscriptions_post"];
         delete?: never;
@@ -3322,6 +3322,11 @@ export interface components {
              * @description Optional human-readable browser or device label.
              */
             device_label?: string | null;
+            /**
+             * Replace Subscription Id
+             * @description Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.
+             */
+            replace_subscription_id?: string | null;
         };
         /**
          * WebPushSubscriptionItem
@@ -3346,6 +3351,8 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at?: string | null;
+            /** Expired At */
+            expired_at?: string | null;
         };
         /**
          * WebPushSubscriptionListResponse

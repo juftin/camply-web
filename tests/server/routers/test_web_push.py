@@ -19,6 +19,8 @@ from camply.notifications.web_push import (
     WebPushDeliveryResult,
     WebPushProvider,
     b64url_encode,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
 )
 from camply.server.app import app
 from camply.server.auth import CurrentUser, resolve_current_user
@@ -75,10 +77,10 @@ def test_vapid_config_auto_generates_and_never_exposes_private_key(
     assert private_key not in first.text
 
 
-def test_subscription_crud_ownership_transfer_and_secret_redaction(
+def test_subscription_crud_ownership_and_secret_redaction(
     test_client: TestClient,
 ) -> None:
-    """Register, list, transfer ownership on re-register, and delete subscriptions safely."""
+    """Register, list and delete subscriptions without leaking or transferring ownership."""
     _clear_web_push_tables()
     p256dh_1, auth_1 = _synthetic_keys()
     p256dh_2, auth_2 = _synthetic_keys()
@@ -111,7 +113,7 @@ def test_subscription_crud_ownership_transfer_and_secret_redaction(
     assert p256dh_1 not in listed.text
     assert auth_1 not in listed.text
 
-    # Seed a second user and verify ownership isolation & transfer on re-register.
+    # Seed a second user and verify ownership isolation.
     other_id = uuid.uuid4()
 
     async def _seed_other() -> None:
@@ -142,8 +144,8 @@ def test_subscription_crud_ownership_transfer_and_secret_redaction(
             == 404
         )
 
-        # Re-registering the same endpoint transfers ownership to other user.
-        transferred = test_client.post(
+        # Re-registering the same endpoint cannot transfer ownership.
+        rejected = test_client.post(
             "/api/me/web-push/subscriptions",
             json={
                 "endpoint": endpoint,
@@ -152,26 +154,68 @@ def test_subscription_crud_ownership_transfer_and_secret_redaction(
                 "device_label": "Work Laptop",
             },
         )
-        assert transferred.status_code == 201
-        assert transferred.json()["id"] == item["id"]
-        assert transferred.json()["device_label"] == "Work Laptop"
-        assert (
-            len(test_client.get("/api/me/web-push/subscriptions").json()["items"]) == 1
-        )
-    finally:
-        app.dependency_overrides.pop(resolve_current_user, None)
-
-    # Original user no longer has the transferred subscription.
-    assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
-
-    # Other user can delete it cleanly.
-    app.dependency_overrides[resolve_current_user] = lambda: other_user
-    try:
-        deleted = test_client.delete(f"/api/me/web-push/subscriptions/{item['id']}")
-        assert deleted.status_code == 204
+        assert rejected.status_code == 409
         assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
     finally:
         app.dependency_overrides.pop(resolve_current_user, None)
+
+    assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == [item]
+    deleted = test_client.delete(f"/api/me/web-push/subscriptions/{item['id']}")
+    assert deleted.status_code == 204
+    assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+
+
+def test_expired_native_subscription_renews_only_while_enrolled(
+    test_client: TestClient,
+) -> None:
+    """Keep expired enrollment for renewal and honor user removal on the server."""
+    _clear_web_push_tables()
+    p256dh, auth = _synthetic_keys()
+    path = "/api/me/web-push/subscriptions"
+    relay = "https://relay.example.test/api/push/v1/push"
+    keys = {"p256dh": p256dh, "auth": auth}
+    first = test_client.post(
+        path, json={**keys, "endpoint": f"{relay}/{uuid.uuid4().hex}"}
+    )
+    assert first.status_code == 201, first.text
+    first_id = uuid.UUID(first.json()["id"])
+
+    async def expire() -> None:
+        async with maker() as session:
+            row = await session.get(WebPushSubscription, first_id)
+            assert row is not None
+            await prune_and_touch_subscriptions(
+                session, WebPushDeliveryResult(expired_ids=[first_id])
+            )
+            assert await load_user_web_push_targets(session, user_id=row.user_id) == []
+
+    asyncio.run(expire())
+    assert test_client.get(path).json()["items"][0]["expired_at"] is not None
+    second = test_client.post(
+        path,
+        json={
+            **keys,
+            "endpoint": f"{relay}/{uuid.uuid4().hex}",
+            "replace_subscription_id": str(first_id),
+        },
+    )
+    assert second.status_code == 201, second.text
+    item = second.json()
+    assert item["id"] != str(first_id)
+    assert item["expired_at"] is None
+    assert test_client.delete(f"{path}/{first_id}").status_code == 404
+    assert test_client.get(path).json()["items"] == [item]
+    assert test_client.delete(f"{path}/{item['id']}").status_code == 204
+    refused = test_client.post(
+        path,
+        json={
+            **keys,
+            "endpoint": f"{relay}/{uuid.uuid4().hex}",
+            "replace_subscription_id": item["id"],
+        },
+    )
+    assert refused.status_code == 404
+    assert test_client.get(path).json()["items"] == []
 
 
 @pytest.mark.parametrize(

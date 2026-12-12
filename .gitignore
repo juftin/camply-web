@@ -87,3 +87,6 @@ temp/
 
 # Bundled assets exist only inside release archives.
 src/camply/server/static/
+
+# Firebase mobile build configuration
+src/ios/App/App/GoogleService-Info.plist

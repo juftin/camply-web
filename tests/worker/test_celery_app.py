@@ -98,6 +98,14 @@ class TestCeleryTaskRegistration:
         assert "catalog.enrich_all" in celery_app.tasks
         assert "catalog.enrich_provider" in celery_app.tasks
 
+    def test_native_push_retention_runs_daily(self) -> None:
+        """Beat schedules the registered push retention task once a day."""
+        schedule = celery_app.conf.beat_schedule["prune-native-push-daily"]
+        assert schedule["task"] == "notifications.prune_native_push"
+        assert schedule["schedule"].hour == {0}
+        assert schedule["schedule"].minute == {0}
+        assert schedule["task"] in celery_app.tasks
+
 
 class TestCeleryLifecycleSignals:
     """Verify Celery logging configuration and worker_init metrics startup."""

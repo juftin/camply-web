@@ -3,6 +3,6 @@
   "appName": "camply",
   "webDir": "build/mobile",
   "android": { "path": "src/android" },
-  "ios": { "path": "src/ios" },
+  "ios": { "path": "src/ios", "handleApplicationNotifications": false },
   "plugins": { "SystemBars": { "insetsHandling": "native" } }
 }

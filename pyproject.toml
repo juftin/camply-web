@@ -35,6 +35,7 @@ server = [
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
+  "pywebpush>=2.5.0",
   "uvicorn-worker==0.4.0 ; sys_platform != 'win32'",
   "uvicorn==0.55.0"
 ]
@@ -43,6 +44,7 @@ distributed = [
   "cryptography==51.0.1",
   "msgpack==1.2.4",
   "prometheus-client==0.26.0",
+  "pywebpush>=2.5.0",
   "redis==8.2.0"
 ]
 postgres = [
@@ -50,6 +52,9 @@ postgres = [
 ]
 sentry = [
   "sentry-sdk==3.0.2"
+]
+push-bridge = [
+  "firebase-admin>=7.5"
 ]
 
 [build-system]
@@ -73,7 +78,7 @@ include = [
   "/pnpm-workspace.yaml",
   "/.python-version"
 ]
-exclude = ["/src/frontend/node_modules", "/src/camply/server/static", "**/__pycache__", "**/*.tsbuildinfo", "**/.env*", "**/.dev.vars*", "/src/frontend/.wrangler"]
+exclude = ["/src/frontend/node_modules", "/src/camply/server/static", "**/__pycache__", "**/*.tsbuildinfo", "**/*.log", "**/.DS_Store", "**/.env*", "**/.dev.vars*", "/src/frontend/.wrangler"]
 
 [tool.hatch.build.hooks.custom]
 path = "src/hatchling/plugin.py"
@@ -140,7 +145,9 @@ module = [
   "aiosqlite",
   "fake_useragent",
   "hatchling.*",
-  "ijson"
+  "firebase_admin.*",
+  "ijson",
+  "pywebpush"
 ]
 ignore_missing_imports = true
 
@@ -260,6 +267,7 @@ forbidden_modules = [
   "orjson",
   "jwt",
   "cryptography",
+  "pywebpush",
   "prometheus_client",
   "celery",
   "redis",
@@ -267,7 +275,8 @@ forbidden_modules = [
   "sentry_sdk"
 ]
 ignore_imports = [
-  "camply.notifications.web_push -> cryptography"
+  "camply.notifications.web_push -> cryptography",
+  "camply.notifications.web_push -> pywebpush"
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -291,7 +300,8 @@ source_modules = ["camply.server"]
 forbidden_modules = ["celery", "redis"]
 ignore_imports = [
   "camply.server.services.operations -> celery",
-  "camply.server.services.operations -> redis"
+  "camply.server.services.operations -> redis",
+  "camply.server.routers.push_bridge -> redis"
 ]
 unmatched_ignore_imports_alerting = "error"
 

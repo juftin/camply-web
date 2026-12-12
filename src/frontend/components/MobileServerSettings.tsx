@@ -1,3 +1,4 @@
+import { clearNativePush } from "@/lib/native-web-push";
 import { useId, useState, type FormEvent } from "react";
 import { Server } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   defaultMobileServerUrl,
+  normalizeServerUrl,
   saveMobileServer,
   type MobileServer,
 } from "@/lib/mobile-server";
@@ -37,14 +39,17 @@ export function MobileServerSettings({
     setError("");
     setSaving(true);
     try {
-      const selected = await saveMobileServer(url, auth0ClientId);
+      const selectedUrl = normalizeServerUrl(url);
+      const selectedClient = auth0ClientId.trim();
       if (
-        server.url === selected.url &&
-        server.auth0ClientId === selected.auth0ClientId
+        server.url === selectedUrl &&
+        server.auth0ClientId === selectedClient
       ) {
         setOpen(false);
         return;
       }
+      await clearNativePush();
+      await saveMobileServer(selectedUrl, selectedClient);
       // OAuth transactions, API credentials, and query caches belong to the previous server.
       sessionStorage.clear();
       location.replace(import.meta.env.BASE_URL);

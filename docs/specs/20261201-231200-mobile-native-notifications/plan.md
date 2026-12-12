@@ -1,0 +1,21 @@
+# Implementation plan
+
+1. Integrate the bridge router and its lifespan with the hosted Camply API. Keep Firebase an optional dependency and use hosted Valkey for subscriptions and throttling.
+2. Issue opaque endpoint IDs and independent revocation secrets. Verify the sender’s VAPID key, audience, expiry and signature before accepting delivery.
+3. Preserve account ownership and enforce public Web Push egress by validating resolved addresses and preserving TLS hostname checks. Allow operator-approved private networks.
+4. Renew the active registration after authentication. Revoke old endpoints when the user signs out or changes servers and retry revocation after connectivity failures.
+5. Run relay contract, sender, routing and app lifecycle tests. Verify release builds with a hosted bridge and both hosted and self-hosted instances.
+
+The bridge imports Firebase and Valkey only when hosted mode is enabled. Existing Web Push clients retain the standard subscription and delivery contract. Signed-device checks require release builds and provider credentials.
+
+## Release review follow-up
+
+1. Redact relay paths in server and proxy access logs and record a fixed metrics label.
+2. Reject site-local destinations by default and retry a connection on another vetted address before any request is written.
+3. Retain expired native subscriptions as inactive state so removal survives relay expiry. Replace only subscriptions the authenticated account still owns and has not removed.
+4. Resolve the current device registration when removing it. Retain revocation credentials until queued durably or accepted by the relay.
+5. Make the Firebase Admin image dependency opt-in and verify docs, API contracts, CI and signed-device acceptance.
+
+## Retention follow-up
+
+Reuse the subscription timestamps and the existing native endpoint format to prune stale registrations. Run the same cleanup from standalone notification maintenance and a daily Celery Beat task. Share the sender's 24-hour TTL with the relay. Verify the cleanup cutoffs and browser isolation against SQLite, verify the distributed schedule, and test Android and iOS delivery TTL through the relay contract.

@@ -184,6 +184,11 @@ class WebPushSubscriptionCreateRequest(BaseModel):
         description="Optional human-readable browser or device label.",
     )
 
+    replace_subscription_id: uuid.UUID | None = Field(
+        default=None,
+        description="Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.",
+    )
+
     @field_validator("endpoint")
     @classmethod
     def validate_endpoint(cls, value: str) -> str:
@@ -223,6 +228,7 @@ class WebPushSubscriptionItem(BaseModel):
     user_agent: str | None = None
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None = None
+    expired_at: UtcDateTime | None = None
 
 
 class WebPushSubscriptionListResponse(BaseModel):
