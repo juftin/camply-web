@@ -525,70 +525,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/me/devices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List My Devices
-         * @description List registered native mobile devices for the authenticated user.
-         */
-        get: operations["list_my_devices_api_me_devices_get"];
-        put?: never;
-        /**
-         * Register My Device
-         * @description Register or refresh an APNs/FCM push token for the authenticated user.
-         */
-        post: operations["register_my_device_api_me_devices_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/devices/unregister": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unregister My Device
-         * @description Remove a push token owned by the authenticated user (e.g. on sign-out).
-         */
-        post: operations["unregister_my_device_api_me_devices_unregister_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/devices/{device_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete My Device
-         * @description Delete one registered mobile device owned by the authenticated user.
-         */
-        delete: operations["delete_my_device_api_me_devices__device_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/me/web-push/config": {
         parameters: {
             query?: never;
@@ -624,7 +560,7 @@ export interface paths {
         put?: never;
         /**
          * Register Web Push Subscription
-         * @description Register or re-register a browser push subscription, transferring ownership if needed.
+         * @description Register or update a Web Push subscription for the authenticated account.
          */
         post: operations["register_web_push_subscription_api_me_web_push_subscriptions_post"];
         delete?: never;
@@ -2259,7 +2195,7 @@ export interface components {
              * @default pushover
              * @enum {string}
              */
-            notification_provider: "pushover" | "ntfy" | "web_push" | "mobile";
+            notification_provider: "pushover" | "ntfy" | "web_push";
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2280,11 +2216,6 @@ export interface components {
             ntfy_subscription_url: string;
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
-            /**
-             * Mobile Push Platforms
-             * @description Native mobile push platforms configured on this server.
-             */
-            mobile_push_platforms?: ("ios" | "android")[];
             /**
              * Must Change Password
              * @default false
@@ -2307,7 +2238,7 @@ export interface components {
              * @default pushover
              * @enum {string}
              */
-            notification_provider: "pushover" | "ntfy" | "web_push" | "mobile";
+            notification_provider: "pushover" | "ntfy" | "web_push";
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2315,65 +2246,6 @@ export interface components {
             ntfy_server_url?: string | null;
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
-        };
-        /**
-         * MobileDeviceItem
-         * @description Registered native mobile device belonging to the current user (token redacted).
-         */
-        MobileDeviceItem: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Platform
-             * @enum {string}
-             */
-            platform: "ios" | "android";
-            /** Device Name */
-            device_name?: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Last Seen At
-             * Format: date-time
-             */
-            last_seen_at: string;
-        };
-        /**
-         * MobileDeviceListResponse
-         * @description List of registered native mobile devices for the current user.
-         */
-        MobileDeviceListResponse: {
-            /** Items */
-            items: components["schemas"]["MobileDeviceItem"][];
-        };
-        /**
-         * MobileDeviceRegisterRequest
-         * @description Payload for registering or refreshing a native mobile push token.
-         */
-        MobileDeviceRegisterRequest: {
-            /**
-             * Platform
-             * @enum {string}
-             */
-            platform: "ios" | "android";
-            /** Push Token */
-            push_token: string;
-            /** Device Name */
-            device_name?: string | null;
-        };
-        /**
-         * MobileDeviceUnregisterRequest
-         * @description Payload for unregistering the current device's push token on sign-out.
-         */
-        MobileDeviceUnregisterRequest: {
-            /** Push Token */
-            push_token: string;
         };
         /**
          * MonitoringCampground
@@ -2428,7 +2300,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pushover" | "ntfy" | "web_push" | "mobile";
+            provider: "pushover" | "ntfy" | "web_push";
         };
         /**
          * ProviderFilterCapabilitiesResponse
@@ -4394,119 +4266,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NotificationTestResponse"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_my_devices_api_me_devices_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MobileDeviceListResponse"];
-                };
-            };
-        };
-    };
-    register_my_device_api_me_devices_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MobileDeviceRegisterRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MobileDeviceItem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unregister_my_device_api_me_devices_unregister_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MobileDeviceUnregisterRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_my_device_api_me_devices__device_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                device_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

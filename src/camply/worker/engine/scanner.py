@@ -77,7 +77,6 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
     registry: dict[int, type[BaseProvider]],
     dispatch: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_ntfy: Callable[[UserScan, NotificationDTO], None] | None = None,
-    dispatch_mobile: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_web_push: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_area: Callable[[datetime.datetime], None] | None = None,
     persistent: bool = False,
@@ -351,17 +350,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                 notifications = (
                     [summarize_openings(matching, scan, target, app_url=app_url)]
                     if notification_mode == "summary"
-                    else [
-                        opening.model_copy(
-                            update={
-                                "metadata": {
-                                    **opening.metadata,
-                                    "scan_id": str(scan.id),
-                                }
-                            }
-                        )
-                        for opening in matching
-                    ]
+                    else matching
                 )
                 for notification in notifications:
                     if persistent:
@@ -395,8 +384,6 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
         for scan, notification, channel in dispatches:
             if channel == "ntfy" and dispatch_ntfy is not None:
                 dispatch_ntfy(scan, notification)
-            elif channel == "mobile" and dispatch_mobile is not None:
-                dispatch_mobile(scan, notification)
             elif channel == "web_push" and dispatch_web_push is not None:
                 dispatch_web_push(scan, notification)
             elif channel == "pushover" and dispatch is not None:

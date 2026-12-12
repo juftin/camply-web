@@ -270,12 +270,15 @@ class TestAdminEndpoints:
                 email=f"scan_admin_{user_id.hex[:6]}@example.com",
                 scanning_enabled=True,
             )
+            # Stay dates are relative to today: scan results in the past are
+            # filtered out, and a fixed date eventually expires.
+            stay_start = dt.date.today() + dt.timedelta(days=7)
             t = UniqueTarget(
                 id=target_id,
                 provider_id=1,
                 campground_id="cg_1",
-                start_date=dt.date(2026, 12, 10),
-                end_date=dt.date(2026, 12, 12),
+                start_date=stay_start,
+                end_date=stay_start + dt.timedelta(days=2),
             )
             s = UserScan(
                 id=scan_id,
@@ -286,7 +289,7 @@ class TestAdminEndpoints:
             res = ScanResult(
                 target_id=t.id,
                 campsite_id="site_admin_1",
-                available_dates=["2026-12-10"],
+                available_dates=[stay_start.isoformat()],
             )
             session.add_all([admin_u, u, t, s, res])
             await session.commit()

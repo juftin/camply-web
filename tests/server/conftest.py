@@ -16,6 +16,7 @@ import os
 import tempfile
 from collections.abc import AsyncGenerator
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from camply.db.config import db
 from camply.db.models import Base
+from camply.notifications.ntfy import NtfyProvider
+from camply.notifications.pushover import PushoverProvider
 from camply.server.app import app as real_app
 from camply.server.config import AuthMode, backend_config
 
@@ -191,3 +194,24 @@ def local_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     """Use the automatic local admin unless a test opts into deployed authentication."""
     monkeypatch.setattr(backend_config, "auth_mode", AuthMode.NONE)
     monkeypatch.setattr(backend_config, "invite_only", False)
+
+
+@pytest.fixture(autouse=True)
+def stub_admin_alert_delivery():
+    """Keep admin alerts off the network.
+
+    The database is shared across tests, so administrators seeded by earlier tests
+    are alerted when any test submits an access request.
+    """
+    with (
+        patch.object(
+            NtfyProvider, "send_accepted", new_callable=AsyncMock, return_value=True
+        ),
+        patch.object(
+            PushoverProvider,
+            "send_accepted",
+            new_callable=AsyncMock,
+            return_value=True,
+        ),
+    ):
+        yield

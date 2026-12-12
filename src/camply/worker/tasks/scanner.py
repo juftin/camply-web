@@ -66,19 +66,6 @@ def _dispatch_ntfy(scan: UserScan, opening: NotificationDTO) -> None:
     )
 
 
-def _dispatch_mobile(scan: UserScan, opening: NotificationDTO) -> None:
-    """Enqueue native mobile push delivery with an independent retry budget."""
-    celery_app.send_task(
-        name="notifications.send_mobile",
-        kwargs={
-            "user_id": str(scan.user_id),
-            "notification": opening.model_dump(mode="json"),
-            "scan_id": str(scan.id),
-        },
-        queue="celery",
-    )
-
-
 def _dispatch_web_push(scan: UserScan, opening: NotificationDTO) -> None:
     """Enqueue Web Push with an independent retry budget."""
     celery_app.send_task(
@@ -164,7 +151,6 @@ async def _check_target_availability_async(self: Any, target_id: str) -> Optiona
             registry=PROVIDERS,
             dispatch=_dispatch_notification,
             dispatch_ntfy=_dispatch_ntfy,
-            dispatch_mobile=_dispatch_mobile,
             dispatch_web_push=_dispatch_web_push,
             dispatch_area=_dispatch_area_outbox,
             notification_mode=worker_config.notification_mode,

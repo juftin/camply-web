@@ -1,3 +1,4 @@
+import { NativePushNavigation } from "@/components/NativePushNavigation";
 import { useState, useEffect } from "react";
 import {
   BrowserRouter as Router,
@@ -46,7 +47,6 @@ import { authReturnTo } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import { mobileAuthCallback } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
-import { MobilePushManager } from "@/components/MobilePushManager";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
 import { Button } from "@/components/ui/button";
 import { defaultMobileServerUrl, getMobileServer } from "@/lib/mobile-server";
@@ -68,7 +68,7 @@ function restoreAuthDestination(appState?: AppState) {
 function AppRoutes() {
   return (
     <Router basename={basename}>
-      <MobilePushManager />
+      <NativePushNavigation />
       <Routes>
         <Route path="/auth" element={<Auth />} />
 
@@ -242,7 +242,7 @@ function App() {
 
   if (!config) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-dvh bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );

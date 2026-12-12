@@ -1,3 +1,4 @@
+import { clearNativePush } from "@/lib/native-web-push";
 import {
   createContext,
   useContext,
@@ -12,7 +13,6 @@ import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
 import { auth0BrowserOptions, mobileAuthCallback } from "@/lib/mobile-auth";
-import { unregisterCurrentMobileDevice } from "@/lib/mobile-push";
 import {
   getMe,
   logoutSession,
@@ -152,8 +152,8 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (config.auto_login) return;
-    await unregisterCurrentMobileDevice();
     try {
+      await clearNativePush();
       await logoutSession();
     } catch (error) {
       if (!(error instanceof AxiosError && error.response?.status === 401)) {
@@ -380,8 +380,8 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await unregisterCurrentMobileDevice();
     const native = Boolean(auth0BrowserOptions().openUrl);
+    await clearNativePush();
     await logout({
       ...(native && { openUrl: openLogoutBrowser }),
       logoutParams: {

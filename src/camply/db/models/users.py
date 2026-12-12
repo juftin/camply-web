@@ -16,14 +16,9 @@ from camply.db.models.base import Base
 
 if TYPE_CHECKING:
     from camply.db.models.admin_audit import AdminAuditEvent
-    from camply.db.models.mobile_device import MobileDevice
     from camply.db.models.user_scans import UserScan
     from camply.db.models.user_session import UserSession
     from camply.db.models.web_push import WebPushSubscription
-
-
-NotificationProvider = Literal["pushover", "ntfy", "web_push", "mobile"]
-# Supported per-user notification delivery providers.
 
 
 def default_ntfy_topic(context: DefaultExecutionContext) -> str:
@@ -67,8 +62,8 @@ class User(Base):
         default=default_ntfy_topic,
         server_default="",
     )
-    notification_provider: Mapped[NotificationProvider] = mapped_column(
-        String(16), default="pushover", server_default="pushover"
+    notification_provider: Mapped[Literal["pushover", "ntfy", "web_push"]] = (
+        mapped_column(String(16), default="pushover", server_default="pushover")
     )
     ntfy_server_url: Mapped[str | None] = mapped_column(String(2048))
     """Optional user-selected custom server; absent means deployment defaults."""
@@ -101,11 +96,6 @@ class User(Base):
         foreign_keys="AdminAuditEvent.actor_id",
     )
     sessions: Mapped[list["UserSession"]] = relationship(
-        back_populates="user",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-    )
-    mobile_devices: Mapped[list["MobileDevice"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,

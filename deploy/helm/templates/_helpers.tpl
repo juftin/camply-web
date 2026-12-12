@@ -62,22 +62,6 @@ app.kubernetes.io/component: {{ .role | quote }}
 {{- $prometheus = printf "http://%s-prometheus:9090" (include "camply.fullname" $root) -}}
 {{- end -}}
 {{- $_ := set $env "CAMPLY_PROMETHEUS_URL" $prometheus -}}
-{{- if has .role (list "backend" "worker") -}}
-{{- $gorushUrl := $root.Values.gorush.externalUrl -}}
-{{- if $root.Values.gorush.enabled -}}
-{{- $gorushUrl = printf "http://%s-gorush:%v" (include "camply.fullname" $root) $root.Values.gorush.service.port -}}
-{{- end -}}
-{{- if $gorushUrl -}}
-{{- $_ := set $env "CAMPLY_GORUSH_URL" $gorushUrl -}}
-{{- $_ := set $env "CAMPLY_GORUSH_PLATFORMS" ($root.Values.gorush.platforms | toJson) -}}
-{{- if $root.Values.gorush.iosTopic -}}
-{{- $_ := set $env "CAMPLY_GORUSH_IOS_TOPIC" $root.Values.gorush.iosTopic -}}
-{{- end -}}
-{{- if $root.Values.gorush.existingSecret -}}
-{{- $_ := set $env "CAMPLY_GORUSH_API_KEY" (dict "valueFrom" (dict "secretKeyRef" (dict "name" $root.Values.gorush.existingSecret "key" $root.Values.gorush.apiKeyKey))) -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
 {{- $_ := set $env "PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- $_ := set $env "CAMPLY_PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- if eq .role "backend" -}}

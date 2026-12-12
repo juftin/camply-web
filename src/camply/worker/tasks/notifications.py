@@ -119,37 +119,6 @@ def send_ntfy_notification(
 
 
 @celery_app.task(
-    name="notifications.send_mobile",
-    bind=True,
-    max_retries=3,
-    default_retry_delay=120,
-    ignore_result=True,
-)
-def send_mobile_notification(
-    self: Any,
-    user_id: str,
-    notification: dict,
-    scan_id: Optional[str] = None,
-) -> dict:
-    """Deliver native APNs/FCM mobile push alerts independently of other channels."""
-    try:
-        result = asyncio.run(
-            send_notification(
-                user_id,
-                notification,
-                scan_id,
-                sessions=db.get_session,
-                channel="mobile",
-            )
-        )
-        _record_notification_outcome("mobile", str(result.get("status", "error")))
-        return result
-    except Exception:
-        _record_notification_outcome("mobile", "error")
-        raise self.retry(exc=RuntimeError("mobile push delivery failed")) from None
-
-
-@celery_app.task(
     name="notifications.send_web_push",
     bind=True,
     max_retries=3,

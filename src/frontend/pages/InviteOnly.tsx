@@ -111,7 +111,7 @@ export function InviteOnly() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4">
+    <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4">
       <div className="w-full max-w-md text-center">
         <div className="mb-6">
           <div className="inline-flex items-center space-x-2">

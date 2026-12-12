@@ -172,6 +172,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
   assert.deepEqual(extras.sort(), [
     "distributed",
     "postgres",
+    "push-bridge",
     "sentry",
     "server",
   ]);
@@ -179,6 +180,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     ["fastapi", "server"],
     ["celery", "distributed"],
     ["psycopg", "postgres"],
+    ["firebase-admin", "push-bridge"],
     ["sentry-sdk", "sentry"],
   ]) {
     const requirement = metadata.stdout
@@ -1399,5 +1401,9 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
     },
   );
   assert.notEqual(missingSecrets.status, 0);
-  assert.match(missingSecrets.stderr, /POSTGRES_PASSWORD/);
+  // Compose reports whichever missing required variable it visits first.
+  assert.match(
+    missingSecrets.stderr,
+    /required variable (?:POSTGRES_PASSWORD|CAMPLY_APP_URL) is missing a value/,
+  );
 });

@@ -11,12 +11,12 @@ dependencies = [
   "alembic==1.20.1",
   "click==8.5.1",
   "fake-useragent==2.2.0",
-  "httpx2==2.16.2",
+  "httpx2==2.17.2",
   "ijson==3.6.0",
   "jiter==0.19.0",
-  "platformdirs==4.14.8",
+  "platformdirs==4.14.9",
   "pydantic==2.14.4",
-  "pydantic-settings==2.16.3",
+  "pydantic-settings==2.16.4",
   "pyyaml==6.0.4",
   "rich==15.0.0",
   "sqlalchemy[asyncio]==2.1.9",
@@ -30,29 +30,31 @@ camply = "camply.cli.main:cli"
 
 [project.optional-dependencies]
 server = [
-  "cryptography==50.0.2",
-  "fastapi==0.165.0",
+  "cryptography==51.0.1",
+  "fastapi==0.165.1",
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
-  "h2==4.4.1",
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
+  "pywebpush>=2.5.0",
   "uvicorn-worker==0.4.0 ; sys_platform != 'win32'",
-  "uvicorn==0.54.0"
+  "uvicorn==0.55.0"
 ]
 distributed = [
   "celery[redis]==5.7.0",
-  "cryptography==50.0.2",
-  "h2==4.4.1",
+  "cryptography==51.0.1",
   "msgpack==1.2.4",
   "prometheus-client==0.26.0",
-  "pyjwt==2.15.1",
+  "pywebpush>=2.5.0",
   "redis==8.2.0"
 ]
 postgres = [
   "psycopg[binary]==3.3.9"
 ]
 sentry = [
-  "sentry-sdk==3.0.1"
+  "sentry-sdk==3.0.2"
+]
+push-bridge = [
+  "firebase-admin>=7.5"
 ]
 
 [build-system]
@@ -76,7 +78,7 @@ include = [
   "/pnpm-workspace.yaml",
   "/.python-version"
 ]
-exclude = ["/src/frontend/node_modules", "/src/camply/server/static", "**/__pycache__", "**/*.tsbuildinfo", "**/.env*", "**/.dev.vars*", "/src/frontend/.wrangler"]
+exclude = ["/src/frontend/node_modules", "/src/camply/server/static", "**/__pycache__", "**/*.tsbuildinfo", "**/*.log", "**/.DS_Store", "**/.env*", "**/.dev.vars*", "/src/frontend/.wrangler"]
 
 [tool.hatch.build.hooks.custom]
 path = "src/hatchling/plugin.py"
@@ -143,7 +145,9 @@ module = [
   "aiosqlite",
   "fake_useragent",
   "hatchling.*",
-  "ijson"
+  "firebase_admin.*",
+  "ijson",
+  "pywebpush"
 ]
 ignore_missing_imports = true
 
@@ -263,6 +267,7 @@ forbidden_modules = [
   "orjson",
   "jwt",
   "cryptography",
+  "pywebpush",
   "prometheus_client",
   "celery",
   "redis",
@@ -270,9 +275,8 @@ forbidden_modules = [
   "sentry_sdk"
 ]
 ignore_imports = [
-  "camply.notifications.mobile -> jwt",
-  "camply.notifications.mobile -> cryptography",
-  "camply.notifications.web_push -> cryptography"
+  "camply.notifications.web_push -> cryptography",
+  "camply.notifications.web_push -> pywebpush"
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -285,7 +289,8 @@ forbidden_modules = [
   "uvicorn",
   "gunicorn",
   "uvicorn_worker",
-  "orjson"
+  "orjson",
+  "jwt"
 ]
 
 [[tool.importlinter.contracts]]
@@ -295,7 +300,8 @@ source_modules = ["camply.server"]
 forbidden_modules = ["celery", "redis"]
 ignore_imports = [
   "camply.server.services.operations -> celery",
-  "camply.server.services.operations -> redis"
+  "camply.server.services.operations -> redis",
+  "camply.server.routers.push_bridge -> redis"
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -336,7 +342,7 @@ forbidden_modules = [
 dev = [
   "build==1.6.1",
   "hatchling==1.33.0",
-  "httpx2==2.16.2",
+  "httpx2==2.17.2",
   "import-linter==2.17",
   "jsonschema==4.26.0",
   "mypy==2.4.1",

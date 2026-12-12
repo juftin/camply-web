@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-name: mobile builds
+name: mobile build
 
 on:
   workflow_call:
@@ -13,19 +13,25 @@ env:
 
 jobs:
   build:
-    name: ${{ matrix.platform }}
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    env:
+      CI_DESCRIPTION: ${{ matrix.description }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: android
+          - name: mobile - android debug apk
+            platform: android
             description: Build debug Android APK with Capacitor
+            task: mobile:android:debug
             runner: ubuntu-26.04
             asset: camply-android-debug.apk
-          - platform: ios
+          - name: mobile - ios simulator app
+            platform: ios
             description: Build unsigned iOS Simulator app with Capacitor
+            task: mobile:ios:simulator
             runner: macos-26
             asset: camply-ios-simulator.zip
     steps:
@@ -34,24 +40,42 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: frontend - setup toolchain
-        uses: ./.github/actions/setup-frontend
-      - name: android - setup Java 21
+      - name: java - setup Java 21 with gradle cache
         if: matrix.platform == 'android'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-      - name: android - build debug APK
+          cache: gradle
+          cache-dependency-path: |
+            src/android/**/*.gradle*
+            src/android/**/gradle-wrapper.properties
+            src/android/gradle.properties
+      - name: ${{ matrix.name }}
+        uses: ./.github/actions/taskfile
+        with:
+          task: ${{ matrix.task }}
+          install: frontend
+      - name: relay - setup Python toolchain
+        if: matrix.platform == 'android'
+        uses: ./.github/actions/setup-backend
+        with:
+          install-task: "false"
+          install-deps: "false"
+      - name: android - test native push and hosted relay
         if: matrix.platform == 'android'
         run: |
-          task mobile:android:debug
-          cp src/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/camply-android-debug.apk"
-      - name: ios - build and archive simulator app
+          task mobile:android:test
+          task mobile:push-bridge:test
+      - name: ios - verify native Web Push decryption
         if: matrix.platform == 'ios'
-        run: |
-          task mobile:ios:simulator
-          ditto -c -k --keepParent build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/camply-ios-simulator.zip"
+        run: task mobile:ios:push:test
+      - name: android - stage debug APK
+        if: matrix.platform == 'android'
+        run: cp src/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/${{ matrix.asset }}"
+      - name: ios - archive simulator app
+        if: matrix.platform == 'ios'
+        run: ditto -c -k --keepParent build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/${{ matrix.asset }}"
       - name: artifacts - upload mobile build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

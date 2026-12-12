@@ -104,7 +104,7 @@ export type InvitationStatus = NonNullable<
   components["schemas"]["MeResponse"]["invitation_status"]
 >;
 
-export type NotificationProvider = "pushover" | "ntfy" | "web_push" | "mobile";
+export type NotificationProvider = "pushover" | "ntfy" | "web_push";
 
 export interface MeResponse {
   id: string;
@@ -119,7 +119,6 @@ export interface MeResponse {
   ntfy_subscription_url?: string;
   ntfy_default_subscription_url?: string | null;
   ntfy_access_token?: string | null;
-  mobile_push_platforms?: ("ios" | "android")[];
   must_change_password?: boolean;
   invitation_status?: InvitationStatus | null;
 }
@@ -130,13 +129,6 @@ export type ChangePasswordRequest =
 export type NotificationTestResponse =
   components["schemas"]["NotificationTestResponse"];
 
-export type MobileDeviceItem = components["schemas"]["MobileDeviceItem"];
-export type MobileDeviceListResponse =
-  components["schemas"]["MobileDeviceListResponse"];
-export type MobileDeviceRegisterRequest =
-  components["schemas"]["MobileDeviceRegisterRequest"];
-export type MobileDeviceUnregisterRequest =
-  components["schemas"]["MobileDeviceUnregisterRequest"];
 export type WebPushConfigResponse =
   components["schemas"]["WebPushConfigResponse"];
 export type WebPushSubscriptionCreateRequest =

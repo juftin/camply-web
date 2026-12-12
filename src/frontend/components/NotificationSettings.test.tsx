@@ -10,20 +10,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { NotificationSettings } from "./NotificationSettings";
 import {
-  deleteMyDevice,
   deleteWebPushSubscription,
   getWebPushConfig,
-  listMyDevices,
   listWebPushSubscriptions,
-  registerMyDevice,
   registerWebPushSubscription,
   sendTestNotification,
   updateMe,
 } from "@/lib/api";
-import {
-  getMobilePushPlatform,
-  requestAndRegisterMobilePush,
-} from "@/lib/mobile-push";
 import type { MeResponse } from "@/lib/structs";
 import * as webPush from "@/lib/web-push";
 
@@ -32,15 +25,6 @@ vi.mock("@/lib/api", () => ({
   sendTestNotification: vi
     .fn()
     .mockResolvedValue({ status: "sent", provider: "ntfy" }),
-  listMyDevices: vi.fn().mockResolvedValue({ items: [] }),
-  registerMyDevice: vi.fn().mockResolvedValue({
-    id: "dev-1",
-    platform: "ios",
-    device_name: "iOS device",
-    created_at: "2026-12-01T00:00:00Z",
-    last_seen_at: "2026-12-01T00:00:00Z",
-  }),
-  deleteMyDevice: vi.fn().mockResolvedValue(undefined),
   getWebPushConfig: vi
     .fn()
     .mockResolvedValue({ vapid_public_key: "BTestVapidPublicKey" }),
@@ -54,15 +38,9 @@ vi.mock("@/lib/api", () => ({
     last_used_at: null,
   }),
   deleteWebPushSubscription: vi.fn().mockResolvedValue(undefined),
-  getApiErrorMessage: vi.fn((error: unknown) =>
-    error instanceof Error ? error.message : "Error",
-  ),
+  getApiErrorMessage: (err: unknown) =>
+    err instanceof Error ? err.message : "Error",
   shouldRetryProtectedQuery: () => false,
-}));
-
-vi.mock("@/lib/mobile-push", () => ({
-  getMobilePushPlatform: vi.fn(() => null),
-  requestAndRegisterMobilePush: vi.fn(),
 }));
 
 const renderReviewSettings = (overrides: Partial<MeResponse> = {}) => {
@@ -582,93 +560,6 @@ it("requires a Pushover key for testing and shows a failed test without saving",
   expect(
     screen.getByRole("button", { name: "Send test notification" }),
   ).toBeEnabled();
-});
-
-it("manages mobile push devices, saves mobile provider, and sends a mobile test", async () => {
-  const user = userEvent.setup();
-  vi.mocked(getMobilePushPlatform).mockReturnValue("ios");
-  vi.mocked(requestAndRegisterMobilePush).mockResolvedValue({
-    platform: "ios",
-    pushToken: "apns-token-99",
-    deviceName: "iOS device",
-  });
-  vi.mocked(listMyDevices)
-    .mockResolvedValueOnce({ items: [] })
-    .mockResolvedValueOnce({
-      items: [
-        {
-          id: "dev-1",
-          platform: "ios",
-          device_name: "iOS device",
-          created_at: "2026-12-01T00:00:00Z",
-          last_seen_at: "2026-12-01T00:00:00Z",
-        },
-      ],
-    })
-    .mockResolvedValueOnce({ items: [] });
-  vi.mocked(sendTestNotification).mockResolvedValueOnce({
-    status: "sent",
-    provider: "mobile",
-  });
-  vi.mocked(updateMe).mockClear();
-
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <NotificationSettings
-        refresh={vi.fn().mockResolvedValue(undefined)}
-        user={{
-          id: "user",
-          email: "camper@example.test",
-          is_invited: true,
-          is_admin: false,
-          scanning_enabled: true,
-          pushover_token: null,
-          notification_provider: "mobile",
-          mobile_push_platforms: ["ios", "android"],
-        }}
-      />
-    </QueryClientProvider>,
-  );
-
-  expect(
-    await screen.findByText("No mobile devices registered yet."),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Send test notification" }),
-  ).toBeDisabled();
-
-  await user.click(
-    screen.getByRole("button", { name: "Enable notifications on this device" }),
-  );
-  await waitFor(() =>
-    expect(registerMyDevice).toHaveBeenCalledWith({
-      platform: "ios",
-      push_token: "apns-token-99",
-      device_name: "iOS device",
-    }),
-  );
-  expect(await screen.findByText("iOS device")).toBeInTheDocument();
-
-  await user.click(
-    screen.getByRole("button", { name: "Send test notification" }),
-  );
-  await waitFor(() =>
-    expect(sendTestNotification).toHaveBeenCalledWith({
-      notification_provider: "mobile",
-    }),
-  );
-
-  await user.click(
-    screen.getByRole("button", { name: "Save notification settings" }),
-  );
-  await waitFor(() =>
-    expect(updateMe).toHaveBeenCalledWith({
-      notification_provider: "mobile",
-    }),
-  );
-
-  await user.click(screen.getByRole("button", { name: "Remove" }));
-  await waitFor(() => expect(deleteMyDevice).toHaveBeenCalledWith("dev-1"));
 });
 
 describe("Browser / PWA Web Push settings", () => {

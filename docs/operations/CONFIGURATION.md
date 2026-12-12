@@ -212,34 +212,7 @@ The Python model and API use `is_invited`; its existing database column remains 
 | -------------------- | ---------------------------------------------- |
 | `PUSHOVER_APP_TOKEN` | The API Token for your Pushover "Application". |
 
-### Mobile native push (APNs and FCM)
-
-Configure Apple Push Notification service (iOS) and/or Firebase Cloud Messaging HTTP v1 (Android) on both the API and notification workers (or the standalone process) to enable the **Mobile app** (`mobile`) notification provider:
-
-| Variable                          | Description                                                                      | Default                               |
-| --------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------- |
-| `CAMPLY_APNS_KEY_ID`              | 10-character Apple APNs signing key ID                                           | `None`                                |
-| `CAMPLY_APNS_TEAM_ID`             | 10-character Apple Developer Team ID                                             | `None`                                |
-| `CAMPLY_APNS_BUNDLE_ID`           | iOS application bundle identifier (`apns-topic`)                                 | `com.camply.mobile`                   |
-| `CAMPLY_APNS_PRIVATE_KEY`         | PEM contents of the APNs `.p8` key (supports `\n` escapes)                       | `None`                                |
-| `CAMPLY_APNS_PRIVATE_KEY_PATH`    | Filesystem path to the APNs `.p8` key (alternative to inline key)                | `None`                                |
-| `CAMPLY_APNS_USE_SANDBOX`         | Route APNs traffic to `https://api.sandbox.push.apple.com` instead of production | `false`                               |
-| `CAMPLY_APNS_API_URL`             | Optional custom APNs base URL override                                           | `None`                                |
-| `CAMPLY_FCM_SERVICE_ACCOUNT_JSON` | Raw JSON contents of a Google Cloud service account with FCM send permission     | `None`                                |
-| `CAMPLY_FCM_SERVICE_ACCOUNT_PATH` | Filesystem path to the Google service account JSON file                          | `None`                                |
-| `CAMPLY_FCM_PROJECT_ID`           | Optional Firebase project ID override (inferred from service account JSON)       | `None`                                |
-| `CAMPLY_FCM_TOKEN_URL`            | Optional Google OAuth2 token endpoint override                                   | `https://oauth2.googleapis.com/token` |
-| `CAMPLY_FCM_API_URL`              | Optional FCM HTTP v1 API base URL override                                       | `https://fcm.googleapis.com`          |
-| `CAMPLY_GORUSH_URL`               | Optional [Gorush](https://github.com/appleboy/gorush) push gateway base URL      | `None`                                |
-| `CAMPLY_GORUSH_API_KEY`           | Optional bearer token sent to the Gorush push gateway                            | `None`                                |
-| `CAMPLY_GORUSH_PLATFORMS`         | JSON list or comma-separated platforms handled by Gorush (`android`, `ios`)      | `["android", "ios"]`                  |
-| `CAMPLY_GORUSH_IOS_TOPIC`         | APNs bundle identifier (`topic`) sent in Gorush iOS push payloads                | `com.camply.mobile`                   |
-
-When `CAMPLY_GORUSH_URL` is set, Camply delivers notifications for the configured `CAMPLY_GORUSH_PLATFORMS` through Gorush (`POST /api/push`) instead of requiring local APNs/FCM signing keys. This allows a single self-hosted Gorush instance (optionally deployed via `gorush.enabled=true` in the Helm chart) to serve both the primary deployment and downstream self-hosted Camply servers. Enable `GORUSH_CORE_SYNC=true` on Gorush so per-token errors are returned and stale tokens are pruned automatically.
-
-Only the configured platform names (`ios`, `android`) are reported to authenticated clients in `GET /api/me` (`mobile_push_platforms`); private keys, service account JSON, Gorush API keys, and raw device tokens are never exposed in API responses.
-
-### Browser / PWA Web Push (zero-config)
+### Web Push notifications (zero-config)
 
 Web Push notifications work out of the box with **zero configuration**: on first use, Camply automatically generates an ECDSA P-256 VAPID keypair and persists it in the database (`web_push_vapid_keys`). For multi-replica deployments with ephemeral databases or explicit secret management, you can optionally supply your own VAPID credentials on both the API and worker processes:
 
@@ -250,6 +223,10 @@ Web Push notifications work out of the box with **zero configuration**: on first
 | `CAMPLY_VAPID_SUBJECT`     | RFC 8292 `sub` URI identifying the deployment (`mailto:...` or `https://...`)              | `mailto:{CAMPLY_ADMIN_EMAIL}` (`mailto:admin@camply.local`) |
 
 Web Push requires HTTPS in browsers (or `localhost` during local development). On iOS Safari, users must first install Camply to their Home Screen (**Share → Add to Home Screen**) and open the installed PWA before enabling notifications. Expired subscriptions (`404`/`410`) are automatically pruned on delivery.
+
+The native app uses the same Web Push subscription and sender. Firebase and Apple credentials are provisioned for the hosted Camply API. Self-hosted Camply servers use the existing Web Push settings.
+
+Web Push only connects to public endpoint addresses by default. To permit a private push distributor, set `CAMPLY_VAPID_ALLOWED_PRIVATE_NETWORKS` to a JSON list of approved CIDRs in the worker (or the API in standalone mode). Include the same setting on the API for test notifications.
 
 ### Apprise (legacy/future)
 

@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,6 +21,12 @@ import type {
   NotificationProvider,
   WebPushSubscriptionItem,
 } from "@/lib/structs";
+import {
+  clearNativePush,
+  currentNativeSubscription,
+  enableNativePush,
+  nativePushAvailable,
+} from "@/lib/native-web-push";
 import { parseDateTime } from "@/lib/utils";
 import {
   detectWebPushEnvironment,
@@ -114,11 +121,13 @@ function backgroundDeliveryNote(env: WebPushEnvironment): string {
 
 export function WebPushSettings({
   subscriptions,
+  nativeAccount,
   isLoading,
   loadError,
   savedProvider,
 }: {
   subscriptions: WebPushSubscriptionItem[];
+  nativeAccount?: string;
   isLoading: boolean;
   loadError: unknown;
   savedProvider?: NotificationProvider;
@@ -135,6 +144,13 @@ export function WebPushSettings({
     hasPwaInstallPrompt(),
   );
   const [installingApp, setInstallingApp] = useState(false);
+  const [nativeSubscriptionId, setNativeSubscriptionId] = useState<
+    string | null
+  >(null);
+  const nativeEnabled =
+    supportState === "native_app" &&
+    Boolean(nativeAccount) &&
+    nativePushAvailable();
   const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -157,6 +173,14 @@ export function WebPushSettings({
       }
     });
 
+    if (nativeEnabled) {
+      void currentNativeSubscription()
+        .then((id) => {
+          if (active) setNativeSubscriptionId(id);
+        })
+        .catch(() => {});
+    }
+
     void getCurrentPushSubscription().then((sub) => {
       if (active) {
         setCurrentEndpoint(sub?.endpoint ?? null);
@@ -168,7 +192,7 @@ export function WebPushSettings({
       unsubInstall();
       unsubPermission();
     };
-  }, []);
+  }, [nativeEnabled]);
 
   const currentRegistered = Boolean(
     currentEndpoint &&
@@ -177,17 +201,29 @@ export function WebPushSettings({
 
   const subscribeMutation = useMutation({
     mutationFn: async () => {
+      if (nativeEnabled && nativeAccount)
+        return enableNativePush(nativeAccount);
       const config = await getWebPushConfig();
-      const subscription = await subscribeCurrentBrowser(
-        config.vapid_public_key,
-      );
-      return registerWebPushSubscription(subscription);
+      const enroll = async () =>
+        registerWebPushSubscription(
+          await subscribeCurrentBrowser(config.vapid_public_key),
+        );
+      try {
+        return await enroll();
+      } catch (error) {
+        if (!isAxiosError(error) || error.response?.status !== 409) throw error;
+        // A browser shared by two accounts needs a fresh subscription for the new owner.
+        await unsubscribeCurrentBrowser();
+        return enroll();
+      }
     },
     onMutate: () => {
       setFeedback(null);
       setActionError(null);
     },
     onSuccess: async (saved) => {
+      if (!saved) return;
+      if (nativeEnabled) setNativeSubscriptionId(saved.id);
       setCurrentEndpoint(saved.endpoint);
       setSupportState(getWebPushSupportState());
       setPermissionState(getNotificationPermissionState());
@@ -196,8 +232,8 @@ export function WebPushSettings({
       });
       setFeedback(
         savedProvider === "web_push"
-          ? "Browser notifications enabled on this device."
-          : "Browser notifications enabled on this device. Click Save notification settings below to switch your scan alerts to Browser / PWA.",
+          ? "Notifications enabled on this device."
+          : "Notifications enabled on this device. Click Save notification settings below to switch your scan alerts.",
       );
     },
     onError: (err) => {
@@ -209,6 +245,10 @@ export function WebPushSettings({
 
   const deleteMutation = useMutation({
     mutationFn: async (item: WebPushSubscriptionItem) => {
+      if (item.id === nativeSubscriptionId) {
+        await clearNativePush({ strict: true });
+        return;
+      }
       await deleteWebPushSubscription(item.id);
       if (currentEndpoint && item.endpoint === currentEndpoint) {
         await unsubscribeCurrentBrowser();
@@ -220,6 +260,7 @@ export function WebPushSettings({
       setPendingDeleteId(item.id);
     },
     onSuccess: async (_data, item) => {
+      if (item.id === nativeSubscriptionId) setNativeSubscriptionId(null);
       if (currentEndpoint && item.endpoint === currentEndpoint) {
         setCurrentEndpoint(null);
       }
@@ -257,11 +298,10 @@ export function WebPushSettings({
       <div className="space-y-1">
         <p className="text-sm font-medium flex items-center gap-2">
           <Bell className="h-4 w-4 text-muted-foreground" />
-          Browser &amp; PWA notifications
+          {nativeEnabled ? "Push notifications" : "Browser & PWA notifications"}
         </p>
         <p className="text-xs text-muted-foreground">
-          Receive campsite alerts directly in your browser or installed Camply
-          app with no third-party account required.
+          Receive campsite alerts on your registered browsers and devices.
         </p>
       </div>
 
@@ -286,11 +326,26 @@ export function WebPushSettings({
         </div>
       )}
 
-      {supportState === "native_app" && (
+      {supportState === "native_app" && !nativeEnabled && (
         <p className="text-xs text-muted-foreground">
-          Browser &amp; PWA notifications are intended for desktop and mobile
-          web browsers and are not active inside the native app WebView.
+          Native notifications are unavailable in this build.
         </p>
+      )}
+
+      {nativeEnabled && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={subscribeMutation.isPending}
+          onClick={() => subscribeMutation.mutate()}
+        >
+          {subscribeMutation.isPending
+            ? "Registering…"
+            : subscriptions.some((item) => item.id === nativeSubscriptionId)
+              ? "Refresh device registration"
+              : "Enable notifications on this device"}
+        </Button>
       )}
 
       {supportState === "unsupported" && (
@@ -415,9 +470,9 @@ export function WebPushSettings({
         {!isLoading && !loadError && subscriptions.length > 0 && (
           <ul className="space-y-2">
             {subscriptions.map((item) => {
-              const isCurrent = Boolean(
-                currentEndpoint && item.endpoint === currentEndpoint,
-              );
+              const isCurrent =
+                Boolean(currentEndpoint && item.endpoint === currentEndpoint) ||
+                item.id === nativeSubscriptionId;
               const isRemoving = pendingDeleteId === item.id;
               return (
                 <li

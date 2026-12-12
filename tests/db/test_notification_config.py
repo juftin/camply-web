@@ -3,13 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from camply.db.notification_config import (
-    ApnsConfig,
-    FcmConfig,
-    GorushConfig,
-    MobilePushConfig,
-    NtfyConfig,
-)
+from camply.db.notification_config import NtfyConfig
 
 
 def test_ntfy_environment_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -39,30 +33,6 @@ def test_ntfy_environment_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_ntfy_deployment_url_validation(field: str) -> None:
     with pytest.raises(ValidationError):
         NtfyConfig(**{field: "https://user:secret@example.test"})
-
-
-def test_gorush_config_environment_and_redaction(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Gorush config parses URL/platforms, redacts API keys, and reports platforms."""
-    monkeypatch.setenv("CAMPLY_GORUSH_URL", "https://push.camply.rocks/")
-    monkeypatch.setenv("CAMPLY_GORUSH_API_KEY", "synthetic-relay-secret")
-    monkeypatch.setenv("CAMPLY_GORUSH_PLATFORMS", "ios,android")
-    config = GorushConfig()
-    assert config.url == "https://push.camply.rocks"
-    assert config.is_configured is True
-    assert set(config.platforms) == {"ios", "android"}
-    assert "synthetic-relay-secret" not in repr(config)
-
-    mobile_cfg = MobilePushConfig(
-        apns=ApnsConfig(),
-        fcm=FcmConfig(),
-        gorush=config,
-    )
-    assert mobile_cfg.configured_platforms() == ["android", "ios"]
-
-    with pytest.raises(ValidationError):
-        GorushConfig(url="https://user:secret@push.camply.rocks")
 
 
 class TestWebPushValidationAndConfig:

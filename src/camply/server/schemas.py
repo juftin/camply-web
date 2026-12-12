@@ -99,10 +99,6 @@ class MeResponse(BaseModel):
         description="Effective public subscription server. The deployment publish URL is never exposed.",
     )
     ntfy_access_token: str | None = Field(default=None, repr=False)
-    mobile_push_platforms: list[Literal["ios", "android"]] = Field(
-        default_factory=list,
-        description="Native mobile push platforms configured on this server.",
-    )
     must_change_password: bool = False
     invitation_status: Optional[Literal["pending", "approved", "rejected"]] = None
 
@@ -233,76 +229,6 @@ class WebPushSubscriptionListResponse(BaseModel):
     """List of Web Push subscriptions registered by the current user."""
 
     items: list[WebPushSubscriptionItem]
-
-
-_MAX_PUSH_TOKEN_LENGTH = 512
-"""Maximum length of an APNs or FCM device push token."""
-
-
-def _validate_push_token(value: str) -> str:
-    """Trim and reject empty, malformed, or path-unsafe push device tokens."""
-    cleaned = value.strip()
-    if (
-        not cleaned
-        or len(cleaned) > _MAX_PUSH_TOKEN_LENGTH
-        or "/" in cleaned
-        or "?" in cleaned
-        or "#" in cleaned
-        or any(char.isspace() or not char.isprintable() for char in cleaned)
-    ):
-        raise ValueError("Push token must be a non-empty printable token string")
-    return cleaned
-
-
-class MobileDeviceRegisterRequest(BaseModel):
-    """Payload for registering or refreshing a native mobile push token."""
-
-    platform: Literal["ios", "android"]
-    push_token: str = Field(min_length=1, max_length=512, repr=False)
-    device_name: str | None = Field(default=None, max_length=128)
-
-    @field_validator("push_token")
-    @classmethod
-    def validate_push_token(cls, value: str) -> str:
-        """Validate the raw APNs or FCM device token."""
-        return _validate_push_token(value)
-
-    @field_validator("device_name")
-    @classmethod
-    def validate_device_name(cls, value: str | None) -> str | None:
-        """Trim optional device label and collapse empty values to null."""
-        if value is None:
-            return None
-        cleaned = value.strip()
-        return cleaned or None
-
-
-class MobileDeviceUnregisterRequest(BaseModel):
-    """Payload for unregistering the current device's push token on sign-out."""
-
-    push_token: str = Field(min_length=1, max_length=512, repr=False)
-
-    @field_validator("push_token")
-    @classmethod
-    def validate_push_token(cls, value: str) -> str:
-        """Validate the push token being unregistered."""
-        return _validate_push_token(value)
-
-
-class MobileDeviceItem(BaseModel):
-    """Registered native mobile device belonging to the current user (token redacted)."""
-
-    id: uuid.UUID
-    platform: Literal["ios", "android"]
-    device_name: str | None = None
-    created_at: UtcDateTime
-    last_seen_at: UtcDateTime
-
-
-class MobileDeviceListResponse(BaseModel):
-    """List of registered native mobile devices for the current user."""
-
-    items: list[MobileDeviceItem]
 
 
 class ChangePasswordRequest(BaseModel):

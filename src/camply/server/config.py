@@ -5,6 +5,7 @@ Backend Application Configuration via pydantic-settings.
 from enum import Enum
 from pathlib import Path
 from typing import ClassVar, Optional
+from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -75,6 +76,37 @@ class BackendConfig(BaseSettings):
     # Operations & Prometheus monitoring dependencies
     valkey_url: str = "redis://localhost:6379/0"
     prometheus_url: str = "http://localhost:9090"
+
+    # Hosted mobile push relay
+    push_bridge_origin: str | None = None
+    push_bridge_ios_app_id: str | None = None
+    push_bridge_android_app_id: str | None = None
+    push_bridge_valkey_url: str | None = Field(default=None, repr=False)
+
+    @model_validator(mode="after")
+    def validate_push_bridge(self) -> "BackendConfig":
+        """Enable the hosted relay only with an HTTPS origin and both app IDs."""
+        if not self.push_bridge_origin:
+            return self
+        origin = urlsplit(self.push_bridge_origin)
+        if (
+            origin.scheme != "https"
+            or not origin.hostname
+            or origin.username
+            or origin.password
+            or origin.path not in ("", "/")
+            or origin.query
+            or origin.fragment
+        ):
+            raise ValueError("CAMPLY_PUSH_BRIDGE_ORIGIN must be an HTTPS origin")
+        if not self.push_bridge_ios_app_id or not self.push_bridge_android_app_id:
+            raise ValueError("Both hosted push bridge Firebase app IDs are required")
+        host = origin.hostname
+        if ":" in host:
+            host = f"[{host}]"
+        port = f":{origin.port}" if origin.port not in (None, 443) else ""
+        self.push_bridge_origin = f"https://{host}{port}"
+        return self
 
     # Worker timing mirrors (heartbeat & cooldown)
     heartbeat_interval: int = Field(

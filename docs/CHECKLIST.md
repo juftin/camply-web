@@ -20,6 +20,11 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Share the app's light and dark palette and fonts with the documentation site.
 - [x] Center the Providers introduction and restore Common Questions to How It Works.
 
+## Encrypted native mobile push
+
+- [x] Reuse Web Push subscriptions and the shared sender for native delivery through an attested Firebase relay in the hosted API. [Spec](specs/20261201-231200-mobile-native-notifications/spec.md) | [Plan](specs/20261201-231200-mobile-native-notifications/plan.md) | [Tasks](specs/20261201-231200-mobile-native-notifications/tasks.md).
+- [ ] Verify signed iOS and Android builds against a provisioned relay on physical devices.
+
 ## PWA Web Push notifications
 
 - [x] Specify, plan, task out, and implement end-to-end PWA Web Push notifications with zero-config auto-generated VAPID keys: installable `manifest.webmanifest` with generated Camply PWA/Apple icons, non-intrusive `sw.js` Service Worker (no `fetch` interception, same-origin click navigation, Capacitor WebView skip), `web_push_vapid_keys` & `web_push_subscriptions` models + SQLite/PostgreSQL Alembic migration, optional `CAMPLY_VAPID_*` overrides, RFC 8291 (`aes128gcm`) + RFC 8292 (VAPID ES256) `WebPushProvider` with multi-device fan-out and `404`/`410` auto-pruning, full standalone/outbox/Celery/test/admin integration, `/api/me/web-push/*` endpoints, updated `NotificationSettings` UI with iOS Safari 2-step Add to Home Screen instructions, regenerated OpenAPI TypeScript schema, and full backend/frontend/packaging/docs verification. [Spec](specs/20261202-024400-pwa-web-push/spec.md) | [Plan](specs/20261202-024400-pwa-web-push/plan.md) | [Tasks](specs/20261202-024400-pwa-web-push/tasks.md).
@@ -399,8 +404,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] Include the Android and iOS build results in the final PR CI status comment.
 - [x] Preserve completed release assets on retry, verify the release tag against the build, and match native Auth0 callbacks to the pending browser flow.
 - [ ] Deploy the mobile-compatible API for `camply.rocks` and validate native sign-in on both platforms.
-- [x] Integrate direct APNs HTTP/2 and FCM HTTP v1 mobile push delivery (`mobile` provider, `mobile_devices` registration API, standalone outbox and Celery `notifications.send_mobile`, `@capacitor/push-notifications`, and scan tap routing). See [mobile native notifications spec](specs/20261201-231200-mobile-native-notifications/spec.md).
-- [ ] Verify signed builds and push delivery with the app closed on physical Android and iOS devices before store distribution.
+- [ ] Add server-sent push and verify signed builds and notification taps on physical Android and iOS devices.
 
 ### Dependency Maintenance
 

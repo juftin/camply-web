@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import datetime as dt
 import hashlib
 import hmac
+import ipaddress
 import json
-import os
-import struct
+import socket
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 import httpx2
 import structlog
@@ -36,32 +39,61 @@ try:
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from pywebpush import WebPusher, WebPushException
 
     _HAS_CRYPTOGRAPHY = True
 except ModuleNotFoundError as exc:  # pragma: no cover - exercised in base-only wheel
-    if exc.name != "cryptography":
+    if exc.name not in {"cryptography", "pywebpush"}:
         raise
     _HAS_CRYPTOGRAPHY = False
 
 logger = structlog.getLogger(__name__)
 
 # RFC 8188 / RFC 8291 / RFC 8292 Web Push protocol and payload bounds.
-_AES128GCM_RECORD_SIZE = 4096
+_MAX_PLAINTEXT_BYTES = 2900 - 103  # Bridge limit minus header, delimiter and tag.
 _P256_PRIVATE_BYTES = 32
 _P256_UNCOMPRESSED_PUBLIC_BYTES = 65
 _UNCOMPRESSED_POINT_PREFIX = 0x04
 _AUTH_SECRET_BYTES = 16
-_SALT_BYTES = 16
 _HTTPS_DEFAULT_PORT = 443
 _VAPID_TTL_SECONDS = 12 * 3600
 _PUSH_MESSAGE_TTL_SECONDS = 86400
 _MAX_TITLE_CHARS = 120
 _MAX_BODY_CHARS = 1200
+_COMPACT_ROUTE_BYTES = 128
+_COMPACT_TAG_BYTES = 128
+_REQUEST_TIMEOUT = 10.0
 
 
 class WebPushError(Exception):
     """Base error for Web Push delivery failures."""
+
+
+class WebPushDestinationError(WebPushError):
+    """A push endpoint resolved outside the allowed destination networks."""
+
+
+async def resolve_web_push_address(url: httpx2.URL) -> str:
+    """Resolve and return a permitted IP address for a pinned HTTPS connection."""
+    async with asyncio.timeout(_REQUEST_TIMEOUT):
+        records = await asyncio.get_running_loop().getaddrinfo(
+            url.host, url.port or _HTTPS_DEFAULT_PORT, type=socket.SOCK_STREAM
+        )
+    addresses = []
+    for record in records:
+        address = ipaddress.ip_address(record[4][0])
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        if (address.is_global and not address.is_multicast) or any(
+            address in network for network in web_push_config.allowed_private_networks
+        ):
+            addresses.append(address)
+    if not addresses:
+        raise WebPushDestinationError(
+            "Push service address is outside the allowed networks"
+        )
+    # IPv4 first preserves reachability from IPv4-only container deployments.
+    return str(min(addresses, key=lambda address: address.version))
 
 
 class WebPushTransientError(WebPushError):
@@ -90,8 +122,8 @@ class WebPushTarget:
 
     id: uuid.UUID
     """Database identifier of the ``web_push_subscriptions`` row."""
-    endpoint: str
-    """HTTPS push service endpoint URL."""
+    endpoint: str = field(repr=False)
+    """Bearer HTTPS push service endpoint URL."""
     p256dh: str = field(repr=False)
     """Base64url-encoded client ECDH P-256 public key."""
     auth: str = field(repr=False)
@@ -292,75 +324,15 @@ async def get_or_create_vapid_keys(
     return generated
 
 
-def _hkdf_sha256(salt: bytes, ikm: bytes, info: bytes, length: int) -> bytes:
-    """Single-block HKDF-SHA256 (extract + expand) for lengths up to 32 bytes."""
-    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
-    return hmac.new(prk, info + b"\x01", hashlib.sha256).digest()[:length]
-
-
 def encrypt_web_push_payload(
-    plaintext: bytes,
-    *,
-    p256dh: str,
-    auth: str,
-    salt: bytes | None = None,
-    ephemeral_private_key: Any = None,
+    plaintext: bytes, *, endpoint: str, p256dh: str, auth: str
 ) -> bytes:
-    """
-    Encrypt a Web Push message using RFC 8291 (``aes128gcm``) content coding.
-
-    Parameters
-    ----------
-    plaintext : bytes
-        UTF-8 encoded notification payload bytes.
-    p256dh : str
-        Base64url-encoded 65-byte uncompressed client P-256 public key.
-    auth : str
-        Base64url-encoded 16-byte client authentication secret.
-    salt : bytes, optional
-        Optional 16-byte salt override for deterministic RFC test vectors.
-    ephemeral_private_key : EllipticCurvePrivateKey, optional
-        Optional server ephemeral P-256 private key for deterministic tests.
-
-    Returns
-    -------
-    bytes
-        Complete ``aes128gcm`` HTTP request body (86-byte header + ciphertext).
-    """
+    """Produce a single RFC 8291 record using pywebpush."""
     _require_cryptography()
-    ua_public_bytes = validate_p256_public_key(p256dh)
-    auth_secret = validate_auth_secret(auth)
-
-    ua_public_key = ec.EllipticCurvePublicKey.from_encoded_point(
-        ec.SECP256R1(), ua_public_bytes
-    )
-    as_private = ephemeral_private_key or ec.generate_private_key(ec.SECP256R1())
-    as_public_bytes = as_private.public_key().public_bytes(
-        encoding=serialization.Encoding.X962,
-        format=serialization.PublicFormat.UncompressedPoint,
-    )
-    ecdh_secret = as_private.exchange(ec.ECDH(), ua_public_key)
-
-    content_salt = salt if salt is not None else os.urandom(_SALT_BYTES)
-    if len(content_salt) != _SALT_BYTES:
-        raise ValueError("Salt must be exactly 16 bytes")
-
-    key_info = b"WebPush: info\x00" + ua_public_bytes + as_public_bytes
-    ikm = _hkdf_sha256(auth_secret, ecdh_secret, key_info, 32)
-    cek = _hkdf_sha256(content_salt, ikm, b"Content-Encoding: aes128gcm\x00", 16)
-    nonce = _hkdf_sha256(content_salt, ikm, b"Content-Encoding: nonce\x00", 12)
-
-    # RFC 8188 single final record: plaintext followed by 0x02 delimiter.
-    padded_plaintext = plaintext + b"\x02"
-    ciphertext = AESGCM(cek).encrypt(nonce, padded_plaintext, associated_data=None)
-
-    header = (
-        content_salt
-        + struct.pack("!I", _AES128GCM_RECORD_SIZE)
-        + bytes([len(as_public_bytes)])
-        + as_public_bytes
-    )
-    return header + ciphertext
+    if len(plaintext) > _MAX_PLAINTEXT_BYTES:
+        raise ValueError("Web Push payload exceeds the relay size limit")
+    pusher = WebPusher({"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}})
+    return bytes(pusher.encode(plaintext, content_encoding="aes128gcm")["body"])
 
 
 def _vapid_audience(endpoint: str) -> str:
@@ -443,7 +415,8 @@ def _safe_relative_route(value: Any) -> str | None:
     if (
         cleaned.startswith("/")
         and not cleaned.startswith("//")
-        and not any(char.isspace() for char in cleaned)
+        and "\\" not in cleaned
+        and not any(char.isspace() or not char.isprintable() for char in cleaned)
     ):
         return cleaned
     return None
@@ -483,15 +456,15 @@ def build_web_push_payload(
         str(payload.metadata["scan_id"]) if payload.metadata.get("scan_id") else None
     )
     target_url = resolve_notification_route(payload, scan_id=resolved_scan_id)
+    tag = f"camply-scan-{resolved_scan_id}" if resolved_scan_id else "camply-alert"
     body = {
         "title": _truncate(payload.title or "Camply Alert", _MAX_TITLE_CHARS),
         "body": _truncate(payload.message or "", _MAX_BODY_CHARS),
         "icon": "/icons/notification-icon-192.png",
         "badge": "/icons/badge-96.png",
-        "tag": f"camply-scan-{resolved_scan_id}"
-        if resolved_scan_id
-        else "camply-alert",
+        "tag": tag,
         "renotify": True,
+        "url": target_url,
         "data": {
             "url": target_url,
             "scan_id": resolved_scan_id,
@@ -499,7 +472,21 @@ def build_web_push_payload(
             "booking_url": payload.booking_url,
         },
     }
-    return json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode()
+    if len(encoded) <= _MAX_PLAINTEXT_BYTES:
+        return encoded
+    # Keep the route and a shorter description when optional metadata is large.
+    route = target_url if len(target_url.encode()) <= _COMPACT_ROUTE_BYTES else "/"
+    if len(tag.encode()) > _COMPACT_TAG_BYTES:
+        tag = hashlib.sha256(tag.encode()).hexdigest()
+    compact = {
+        "title": body["title"],
+        "body": _truncate(payload.message or "", 220),
+        "url": route,
+        "data": {"url": route},
+        "tag": tag,
+    }
+    return json.dumps(compact, separators=(",", ":"), ensure_ascii=False).encode()
 
 
 async def load_user_web_push_targets(
@@ -551,8 +538,8 @@ async def prune_and_touch_subscriptions(
 class WebPushProvider(BaseNotificationProvider):
     """Deliver encrypted Web Push notifications across all of a user's devices."""
 
-    def __init__(self, client: httpx2.AsyncClient | None = None) -> None:
-        self._client = client
+    def __init__(self, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        self._transport = transport
 
     @property
     def provider_id(self) -> str:
@@ -594,28 +581,52 @@ class WebPushProvider(BaseNotificationProvider):
 
         plaintext = build_web_push_payload(payload, scan_id=scan_id)
 
-        async def deliver_all(client: httpx2.AsyncClient) -> None:
+        proxies = getproxies()
+        https_proxy = proxies.get("https") or proxies.get("all")
+        if https_proxy and "://" not in https_proxy:
+            https_proxy = f"http://{https_proxy}"
+
+        # Use the transport directly because client logs and traces include the
+        # full request URL. Reuse the transport for each proxy route in the fan-out.
+        async with AsyncExitStack() as stack:
+            transports: dict[tuple[str | None, str], httpx2.AsyncBaseTransport] = {}
+
+            async def transport_for(
+                request: httpx2.Request,
+            ) -> httpx2.AsyncBaseTransport:
+                if self._transport is not None:
+                    return self._transport
+                url = request.url
+                address = await resolve_web_push_address(url)
+                proxy = https_proxy
+                if proxy and proxy_bypass(url.netloc.decode("ascii")):
+                    proxy = None
+                # A connection to a shared IP must stay tied to the original TLS name.
+                route = (proxy, url.host)
+                if route not in transports:
+                    transports[route] = await stack.enter_async_context(
+                        httpx2.AsyncHTTPTransport(proxy=proxy)
+                    )
+                request.headers["Host"] = url.netloc.decode("ascii")
+                request.extensions["sni_hostname"] = url.host
+                request.url = url.copy_with(host=address)
+                return transports[route]
+
             for sub in subscriptions:
                 await self._send_single(
-                    client=client,
+                    transport_for=transport_for,
                     sub=sub,
                     vapid_keys=vapid_keys,
                     plaintext=plaintext,
                     result=result,
                 )
 
-        if self._client is not None:
-            await deliver_all(self._client)
-        else:
-            async with httpx2.AsyncClient() as client:
-                await deliver_all(client)
-
         return result
 
     async def _send_single(
         self,
         *,
-        client: httpx2.AsyncClient,
+        transport_for: Callable[[httpx2.Request], Awaitable[httpx2.AsyncBaseTransport]],
         sub: WebPushTarget,
         vapid_keys: VapidKeyPair,
         plaintext: bytes,
@@ -626,6 +637,7 @@ class WebPushProvider(BaseNotificationProvider):
             endpoint = validate_web_push_endpoint(sub.endpoint)
             encrypted_body = encrypt_web_push_payload(
                 plaintext,
+                endpoint=endpoint,
                 p256dh=sub.p256dh,
                 auth=sub.auth,
             )
@@ -636,7 +648,14 @@ class WebPushProvider(BaseNotificationProvider):
                 "TTL": str(_PUSH_MESSAGE_TTL_SECONDS),
                 "Urgency": "high",
             }
-        except (ValueError, InvalidKey) as exc:
+            request = httpx2.Request(
+                "POST",
+                endpoint,
+                content=encrypted_body,
+                headers=headers,
+                extensions={"timeout": httpx2.Timeout(_REQUEST_TIMEOUT).as_dict()},
+            )
+        except (ValueError, InvalidKey, WebPushException, httpx2.InvalidURL) as exc:
             logger.warning(
                 "Invalid Web Push subscription material; marking permanently failed",
                 subscription_id=str(sub.id),
@@ -646,14 +665,14 @@ class WebPushProvider(BaseNotificationProvider):
             return
 
         try:
-            response = await client.post(
-                url=endpoint,
-                content=encrypted_body,
-                headers=headers,
-                timeout=10.0,
-                follow_redirects=False,
-            )
-        except (httpx2.TransportError, TimeoutError) as exc:
+            transport = await transport_for(request)
+            response = await transport.handle_async_request(request)
+            await response.aclose()
+        except WebPushDestinationError:
+            logger.warning("Blocked Web Push destination", subscription_id=str(sub.id))
+            result.permanent_failures += 1
+            return
+        except (httpx2.TransportError, OSError, TimeoutError) as exc:
             logger.warning(
                 "Transient Web Push transport failure",
                 subscription_id=str(sub.id),

@@ -16,22 +16,12 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import DatabaseConfig
-from camply.db.models import (
-    MobileDevice,
-    NotificationOutbox,
-    UniqueTarget,
-    User,
-    UserScan,
-)
+from camply.db.models import NotificationOutbox, UniqueTarget, User, UserScan
 from camply.db.notification_config import ntfy_config as ntfy_defaults
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import current_area_payload
 from camply.worker.notifications.base import NotificationDTO
-from camply.worker.notifications.mobile import (
-    MobileDeviceTarget,
-    MobilePushProvider,
-)
 from camply.worker.notifications.ntfy import NtfyProvider
 from camply.worker.notifications.pushover import PushoverProvider
 from camply.worker.notifications.web_push import (
@@ -213,88 +203,13 @@ async def delivery_outcome(
     return outcome, reason
 
 
-async def _prune_invalid_mobile_tokens(
-    database: DatabaseConfig,
-    user_id: uuid.UUID | None,
-    invalid_tokens: list[str],
-) -> None:
-    """Remove permanently invalid APNs/FCM tokens returned during outbox delivery."""
-    if not invalid_tokens or user_id is None:
-        return
-    while True:
-        try:
-            async with database.get_session() as session:
-                await session.execute(
-                    delete(MobileDevice).where(
-                        MobileDevice.user_id == user_id,
-                        MobileDevice.push_token.in_(invalid_tokens),
-                    )
-                )
-                await session.commit()
-                return
-        except OperationalError as error:
-            if not is_sqlite_busy(error):
-                raise
-            await asyncio.sleep(0.25)
-
-
-async def _load_channel_credentials(
-    session: AsyncSession,
-    user: User | None,
-    channel: str,
-    *,
-    has_payload: bool,
-) -> tuple[dict[str, Any], str | None, list[MobileDeviceTarget]]:
-    """Load channel-specific delivery config, token, or device targets."""
-    if user is None:
-        return {}, None, []
-    config: dict[str, Any] = {
-        "topic": user.ntfy_topic,
-        "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
-        "access_token": user.ntfy_access_token,
-    }
-    token: str | None = None
-    devices: list[MobileDeviceTarget] = []
-    if channel == "mobile":
-        if has_payload:
-            device_rows = (
-                await session.scalars(
-                    select(MobileDevice).where(MobileDevice.user_id == user.id)
-                )
-            ).all()
-            devices = [
-                {"platform": device.platform, "push_token": device.push_token}
-                for device in device_rows
-            ]
-            token = str(user.id) if devices else None
-    elif channel == "web_push":
-        if has_payload:
-            targets = await load_user_web_push_targets(session, user.id)
-            if targets:
-                vapid_keys = await get_or_create_vapid_keys(session)
-                config = {"targets": targets, "vapid_keys": vapid_keys}
-                token = str(user.id)
-    elif channel == "ntfy":
-        token = user.ntfy_topic if user.notification_provider == "ntfy" else None
-    else:
-        token = user.pushover_token
-    return config, token, devices
-
-
 async def _resolve_delivery_candidate(
     session: AsyncSession,
     row: NotificationOutbox,
     *,
     now: dt.datetime,
     invite_only: bool,
-) -> tuple[
-    NotificationDTO | None,
-    str,
-    str,
-    dict[str, Any],
-    str | None,
-    list[MobileDeviceTarget],
-]:
+) -> tuple[NotificationDTO | None, str, str, dict[str, Any], str | None]:
     """Load current scan/user eligibility and revalidate the queued payload."""
     outcome, reason = "skipped", "scan_ineligible"
     payload: NotificationDTO | None = None
@@ -331,92 +246,40 @@ async def _resolve_delivery_candidate(
                     now.date(),
                 )
             )
-            if (
-                payload is not None
-                and row.scan_id is not None
-                and "scan_id" not in payload.metadata
-            ):
-                payload = payload.model_copy(
-                    update={
-                        "metadata": {
-                            **payload.metadata,
-                            "scan_id": str(row.scan_id),
-                        }
-                    }
-                )
         except (ValidationError, ValueError, KeyError, TypeError):
             outcome, reason = "failure", "invalid_payload"
-    ntfy_config, token, mobile_devices = await _load_channel_credentials(
-        session, user, row.channel, has_payload=payload is not None
+    ntfy_config: dict[str, Any] = (
+        {
+            "topic": user.ntfy_topic,
+            "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
+            "access_token": user.ntfy_access_token,
+        }
+        if user
+        else {}
     )
+    token: str | None
+    if user and row.channel == "web_push":
+        if payload is not None:
+            targets = await load_user_web_push_targets(session, user.id)
+            if targets:
+                vapid_keys = await get_or_create_vapid_keys(session)
+                ntfy_config = {
+                    "targets": targets,
+                    "vapid_keys": vapid_keys,
+                }
+                token = str(user.id)
+            else:
+                token = None
+        else:
+            token = None
+    elif user and row.channel == "ntfy":
+        token = user.ntfy_topic if user.notification_provider == "ntfy" else None
+    else:
+        token = user.pushover_token if user else None
     if payload is not None and not token:
         payload = None
         reason = "missing_user_credentials"
-    return payload, outcome, reason, ntfy_config, token, mobile_devices
-
-
-async def _deliver_mobile_outbox(
-    database: DatabaseConfig,
-    user_id: uuid.UUID | None,
-    mobile_devices: list[MobileDeviceTarget],
-    payload: NotificationDTO,
-) -> tuple[str, str]:
-    """Deliver a claimed mobile push outbox payload and prune invalid tokens."""
-    try:
-        delivery = await asyncio.wait_for(
-            MobilePushProvider().send_to_devices(mobile_devices, payload),
-            timeout=30,
-        )
-        await _prune_invalid_mobile_tokens(database, user_id, delivery.invalid_tokens)
-        if delivery.accepted:
-            return "success", "accepted"
-        if delivery.transient_errors > 0:
-            return "retry", "upstream_transient"
-        if (
-            delivery.unconfigured_platforms
-            and delivery.permanent_errors == 0
-            and not delivery.invalid_tokens
-        ):
-            return "skipped", "missing_app_credentials"
-        return "failure", "upstream_rejected"
-    except TimeoutError:
-        return "retry", "transport_error"
-    except Exception:
-        return "failure", "delivery_error"
-
-
-async def _deliver_web_push_outbox(
-    database: DatabaseConfig,
-    *,
-    config: dict[str, Any],
-    payload: NotificationDTO,
-    scan_id: uuid.UUID | None,
-) -> tuple[str, str]:
-    """Deliver a claimed Web Push outbox payload and prune expired subscriptions."""
-    targets: list[WebPushTarget] = config.get("targets", [])
-    vapid_keys: VapidKeyPair = config["vapid_keys"]
-    try:
-        delivery = await asyncio.wait_for(
-            WebPushProvider().send_to_subscriptions(
-                subscriptions=targets,
-                vapid_keys=vapid_keys,
-                payload=payload,
-                scan_id=str(scan_id) if scan_id else None,
-            ),
-            timeout=30,
-        )
-    except TimeoutError:
-        return "retry", "transport_error"
-    except Exception:
-        return "failure", "delivery_error"
-    if delivery.expired_ids or delivery.sent_ids:
-        async with database.get_session() as cleanup_session:
-            await prune_and_touch_subscriptions(cleanup_session, delivery)
-    if delivery.accepted:
-        return "success", "accepted"
-    if delivery.should_retry:
-        return "retry", "upstream_transient"
-    return "failure", "upstream_rejected"
+    return payload, outcome, reason, ntfy_config, token
 
 
 async def _deliver_outbox_payload(
@@ -424,28 +287,43 @@ async def _deliver_outbox_payload(
     *,
     channel: str,
     config: dict[str, Any],
-    token: str | None,
+    token: str,
     payload: NotificationDTO,
     scan_id: uuid.UUID | None,
     send: Callable[[str, NotificationDTO], Awaitable[bool]],
-    user_id: uuid.UUID | None = None,
-    mobile_devices: list[MobileDeviceTarget] | None = None,
 ) -> tuple[str, str]:
     """Dispatch one claimed outbox payload through its selected channel."""
-    if channel == "mobile":
-        return await _deliver_mobile_outbox(
-            database, user_id, mobile_devices or [], payload
-        )
     if channel == "web_push":
-        return await _deliver_web_push_outbox(
-            database, config=config, payload=payload, scan_id=scan_id
-        )
+        targets: list[WebPushTarget] = config.get("targets", [])
+        vapid_keys: VapidKeyPair = config["vapid_keys"]
+        try:
+            delivery = await asyncio.wait_for(
+                WebPushProvider().send_to_subscriptions(
+                    subscriptions=targets,
+                    vapid_keys=vapid_keys,
+                    payload=payload,
+                    scan_id=str(scan_id) if scan_id else None,
+                ),
+                timeout=30,
+            )
+        except TimeoutError:
+            return "retry", "transport_error"
+        except Exception:
+            return "failure", "delivery_error"
+        if delivery.expired_ids or delivery.sent_ids:
+            async with database.get_session() as cleanup_session:
+                await prune_and_touch_subscriptions(cleanup_session, delivery)
+        if delivery.accepted:
+            return "success", "accepted"
+        if delivery.should_retry:
+            return "retry", "upstream_transient"
+        return "failure", "upstream_rejected"
 
     async def send_ntfy(_token: str, dto: NotificationDTO) -> bool:
         return await NtfyProvider().send_accepted(config, dto)
 
     return await delivery_outcome(
-        send_ntfy if channel == "ntfy" else send, str(token), payload
+        send_ntfy if channel == "ntfy" else send, token, payload
     )
 
 
@@ -458,14 +336,13 @@ async def deliver_next(
 ) -> dict[str, Any] | None:
     """Consume one due intent without holding a transaction across network delivery."""
     started = time.monotonic()
+    now = dt.datetime.now(dt.timezone.utc)
     payload: NotificationDTO | None = None
     channel = "pushover"
     ntfy_config: dict[str, Any] = {}
     token: str | None = None
-    mobile_devices: list[MobileDeviceTarget] = []
     job_id = uuid.UUID(int=0)
     attempt = 0
-    user_id: uuid.UUID | None = None
     target_id: uuid.UUID | None = None
     scan_id: uuid.UUID | None = None
     outcome, reason = "skipped", "scan_ineligible"
@@ -495,7 +372,6 @@ async def deliver_next(
                 reason,
                 ntfy_config,
                 token,
-                mobile_devices,
             ) = await _resolve_delivery_candidate(
                 session, row, now=now, invite_only=invite_only
             )
@@ -525,10 +401,9 @@ async def deliver_next(
                 row.status = "failed" if outcome == "failure" else "skipped"
                 row.error_category = reason
                 row.finished_at = now
-            job_id, attempt, user_id, target_id, scan_id = (
+            job_id, attempt, target_id, scan_id = (
                 row.id,
                 row.attempt_count,
-                row.user_id,
                 row.target_id,
                 row.scan_id,
             )
@@ -541,10 +416,8 @@ async def deliver_next(
         outcome, reason = await _deliver_outbox_payload(
             database,
             channel=channel,
-            user_id=user_id,
             config=ntfy_config,
-            token=token,
-            mobile_devices=mobile_devices,
+            token=str(token),
             payload=payload,
             scan_id=scan_id,
             send=send,

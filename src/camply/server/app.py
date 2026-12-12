@@ -3,7 +3,7 @@ camply-backend FastAPI Application
 """
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import structlog
 
@@ -68,7 +68,7 @@ if backend_config.sentry_dsn:
 
 
 @asynccontextmanager
-async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+async def runtime_lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Own standalone resources and supervised tasks only while the app is serving."""
     if backend_config.runtime_mode != RuntimeMode.STANDALONE:
         yield
@@ -94,6 +94,20 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         await local.close()
         local_operations.runner = None
         await db.close()
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Run hosted push resources alongside the regular Camply runtime."""
+    async with AsyncExitStack() as stack:
+        if backend_config.push_bridge_origin:
+            from camply.server.routers.push_bridge import push_bridge_lifespan
+
+            await stack.enter_async_context(
+                push_bridge_lifespan(application, backend_config)
+            )
+        await stack.enter_async_context(runtime_lifespan(application))
+        yield
 
 
 app = FastAPI(
@@ -148,6 +162,18 @@ API_ROUTERS: list[APIRouter] = [
 
 for router in API_ROUTERS:
     app.include_router(router, prefix="/api")
+
+
+if backend_config.push_bridge_origin:
+    try:
+        from camply.server.routers.push_bridge import push_bridge_router
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"firebase_admin", "redis"}:
+            raise
+        raise RuntimeError(
+            "The hosted push bridge requires 'camply-web[server,distributed,push-bridge]'."
+        ) from exc
+    app.include_router(push_bridge_router)
 
 
 if backend_config.runtime_mode == RuntimeMode.STANDALONE:

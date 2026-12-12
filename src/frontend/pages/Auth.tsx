@@ -55,7 +55,7 @@ function Auth0Content() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-dvh bg-background flex flex-col">
       <Header />
 
       <div className="flex-1 flex items-center justify-center px-4 py-6">
@@ -179,7 +179,7 @@ function SessionContent() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-dvh bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
@@ -187,7 +187,7 @@ function SessionContent() {
 
   // Show login form (if already logged in, the useEffect above redirects)
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-dvh bg-background flex flex-col">
       <Header />
 
       <div className="flex-1 flex items-center justify-center px-4 py-6">

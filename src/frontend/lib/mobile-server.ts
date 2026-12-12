@@ -11,7 +11,7 @@ export interface MobileServer {
 
 let activeServer: MobileServer | null = null;
 
-function normalizeServerUrl(value: string): string {
+export function normalizeServerUrl(value: string): string {
   const input = value.trim();
   const invalid =
     "Enter an HTTPS server URL without credentials, a query, or a fragment.";
