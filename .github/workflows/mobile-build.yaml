@@ -155,6 +155,7 @@ jobs:
             exit 1
           fi
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/camply-release.keystore"
+          chmod 600 "$RUNNER_TEMP/camply-release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/camply-release.keystore" >> "$GITHUB_ENV"
       - name: mobile - android release
         uses: ./.github/actions/taskfile
@@ -188,7 +189,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.juftin.camply
-          releaseFiles: ${{ runner.temp }}/camply-android-release.aab
+          releaseFiles: src/android/app/build/outputs/bundle/release/app-release.aab
           track: internal
           status: completed
       - name: artifacts - upload signed Android release
