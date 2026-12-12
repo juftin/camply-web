@@ -31,3 +31,5 @@ Pass the Firebase client configuration and HTTPS relay origin through repository
 ## Android-only hosted relay
 
 Allow at least one configured Firebase App ID and reject absent platform IDs before comparing App Check claims. Publish a distinct Firebase-enabled image without changing the default image. Allow the backend Helm deployment to mount an existing secret as application-default credentials, with access limited to that container. Test disabled-platform registration and render both enabled and default deployments.
+
+Immediately before a Play upload, verify the published release and tag against the triggering commit. Treat verification or upload failure as a warning so GitHub artifacts remain independently publishable; test changed and withdrawn releases with GitHub API doubles.

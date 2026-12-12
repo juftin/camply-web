@@ -576,6 +576,64 @@ test("mobile Android release requires matching Firebase configuration and an HTT
   assert.equal(readFileSync(destination, "utf8"), config);
 });
 
+test("mobile Play upload checks that the release and tag still match the build", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /- name: android - verify Play release[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
+  )?.[1];
+  assert.ok(script, "Play release verification script");
+  const run = new Function(
+    "context",
+    "github",
+    `return (async () => {${script}})()`,
+  );
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    sha: "abc",
+    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+  };
+  let release = {
+    tag_name: "v2.3.4",
+    draft: false,
+    published_at: "2026-01-01",
+  };
+  let sha = "abc";
+  const github = {
+    rest: {
+      repos: {
+        getRelease: async (params) => {
+          assert.deepEqual(params, { ...context.repo, release_id: 42 });
+          return { data: release };
+        },
+        getCommit: async (params) => {
+          assert.deepEqual(params, {
+            ...context.repo,
+            ref: "refs/tags/v2.3.4",
+          });
+          return { data: { sha } };
+        },
+      },
+    },
+  };
+  await run(context, github);
+  sha = "different";
+  await assert.rejects(run(context, github), /built commit/);
+  sha = "abc";
+  release = { ...release, draft: true };
+  await assert.rejects(run(context, github), /no longer published/);
+  release = { ...release, draft: false, published_at: null };
+  await assert.rejects(run(context, github), /no longer published/);
+  release = { ...release, published_at: "2026-01-01", tag_name: "v2.3.5" };
+  await assert.rejects(run(context, github), /no longer published/);
+  assert.match(
+    workflow,
+    /if: steps\.play\.outputs\.enabled == 'true' && steps\.play-release-check\.outcome == 'success'/,
+  );
+});
+
 test("mobile version mapping derives the temporary 0.x version", () => {
   const script = join(root, "scripts/mobile-version.sh");
   const run = (version) => spawnSync(script, [version], { encoding: "utf8" });

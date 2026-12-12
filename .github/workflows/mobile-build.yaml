@@ -205,9 +205,25 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; skipping Google Play upload"
           fi
+      - name: android - verify Play release
+        id: play-release-check
+        if: steps.play.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { id, tag_name: tag } = context.payload.release;
+            const { data: release } = await github.rest.repos.getRelease({ ...context.repo, release_id: id });
+            if (release.draft || !release.published_at || release.tag_name !== tag) {
+              throw new Error(`Release ${id} is no longer published for ${tag}`);
+            }
+            const { data: commit } = await github.rest.repos.getCommit({ ...context.repo, ref: `refs/tags/${tag}` });
+            if (commit.sha !== context.sha) {
+              throw new Error(`Release tag ${tag} no longer points to the built commit ${context.sha}`);
+            }
       - name: android - publish to Google Play internal track
         id: play-upload
-        if: steps.play.outputs.enabled == 'true'
+        if: steps.play.outputs.enabled == 'true' && steps.play-release-check.outcome == 'success'
         continue-on-error: true
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
@@ -217,6 +233,6 @@ jobs:
           track: internal
           status: completed
       - name: android - note Google Play upload failure
-        if: steps.play-upload.outcome == 'failure'
+        if: steps.play-release-check.outcome == 'failure' || steps.play-upload.outcome == 'failure'
         shell: bash
-        run: echo "::warning::Google Play upload failed; the signed APK, AAB, and iOS assets were still published to the GitHub Release."
+        run: echo "::warning::Google Play upload or release verification failed; GitHub Release asset publication remains independent."

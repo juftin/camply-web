@@ -84,3 +84,5 @@ Official signed Android releases must include the registered Firebase Android cl
 ## Android-only hosted relay
 
 The relay can be enabled with a Firebase App ID for either platform independently. It rejects registration for an unconfigured platform, including attestations without an app ID. The hosted deployment requires an image containing the opt-in Firebase dependency and a securely mounted application-default-credentials file.
+
+Before uploading an Android bundle to Google Play, the release must still be published and its tag must still point to the built commit. A failed Play verification or upload must not prevent GitHub release artifacts from being attached.

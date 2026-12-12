@@ -34,3 +34,4 @@
 - [x] Allow one configured platform and reject registrations for an unconfigured platform.
 - [x] Provide a release image with the Firebase extra and backend-only credential mounts.
 - [x] Verify release and chart behavior and prepare hosted deployment configuration.
+- [x] Verify the published release and tag immediately before Google Play upload without blocking GitHub artifacts on failure.
