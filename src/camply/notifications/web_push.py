@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from camply.db.models.web_push import WebPushSubscription, WebPushVapidKey
 from camply.db.notification_config import (
     WebPushConfig,
+    is_native_web_push_endpoint,
     validate_web_push_endpoint,
     web_push_config,
 )
@@ -73,8 +74,8 @@ class WebPushDestinationError(WebPushError):
     """A push endpoint resolved outside the allowed destination networks."""
 
 
-async def resolve_web_push_address(url: httpx2.URL) -> str:
-    """Resolve and return a permitted IP address for a pinned HTTPS connection."""
+async def resolve_web_push_addresses(url: httpx2.URL) -> tuple[str, ...]:
+    """Resolve vetted addresses for pinned HTTPS connection attempts."""
     async with asyncio.timeout(_REQUEST_TIMEOUT):
         records = await asyncio.get_running_loop().getaddrinfo(
             url.host, url.port or _HTTPS_DEFAULT_PORT, type=socket.SOCK_STREAM
@@ -84,16 +85,21 @@ async def resolve_web_push_address(url: httpx2.URL) -> str:
         address = ipaddress.ip_address(record[4][0])
         if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
             address = address.ipv4_mapped
-        if (address.is_global and not address.is_multicast) or any(
+        if (
+            address.is_global
+            and not address.is_multicast
+            and not (
+                isinstance(address, ipaddress.IPv6Address) and address.is_site_local
+            )
+        ) or any(
             address in network for network in web_push_config.allowed_private_networks
         ):
-            addresses.append(address)
+            addresses.append(str(address))
     if not addresses:
         raise WebPushDestinationError(
             "Push service address is outside the allowed networks"
         )
-    # IPv4 first preserves reachability from IPv4-only container deployments.
-    return str(min(addresses, key=lambda address: address.version))
+    return tuple(dict.fromkeys(addresses))
 
 
 class WebPushTransientError(WebPushError):
@@ -137,7 +143,7 @@ class WebPushDeliveryResult:
     sent_ids: list[uuid.UUID] = field(default_factory=list)
     """Subscription IDs accepted with an HTTP 2xx response."""
     expired_ids: list[uuid.UUID] = field(default_factory=list)
-    """Subscription IDs that returned HTTP 404 or 410 and must be pruned."""
+    """Subscription IDs that returned HTTP 404 or 410."""
     transient_failures: int = 0
     """Count of subscriptions that failed with a retryable error."""
     permanent_failures: int = 0
@@ -496,7 +502,10 @@ async def load_user_web_push_targets(
     rows = (
         await session.scalars(
             select(WebPushSubscription)
-            .where(WebPushSubscription.user_id == user_id)
+            .where(
+                WebPushSubscription.user_id == user_id,
+                WebPushSubscription.expired_at.is_(None),
+            )
             .order_by(WebPushSubscription.created_at.desc())
         )
     ).all()
@@ -514,14 +523,34 @@ async def load_user_web_push_targets(
 async def prune_and_touch_subscriptions(
     session: AsyncSession, result: WebPushDeliveryResult
 ) -> None:
-    """Remove expired (404/410) subscriptions and stamp ``last_used_at`` on successes."""
+    """Expire native enrollments, delete dead browsers, and touch successful rows."""
     changed = False
     if result.expired_ids:
-        await session.execute(
-            delete(WebPushSubscription).where(
-                WebPushSubscription.id.in_(result.expired_ids)
+        expired = (
+            await session.execute(
+                select(WebPushSubscription.id, WebPushSubscription.endpoint).where(
+                    WebPushSubscription.id.in_(result.expired_ids)
+                )
             )
-        )
+        ).all()
+        native_ids = [
+            row.id for row in expired if is_native_web_push_endpoint(row.endpoint)
+        ]
+        browser_ids = [
+            row.id for row in expired if not is_native_web_push_endpoint(row.endpoint)
+        ]
+        if native_ids:
+            await session.execute(
+                update(WebPushSubscription)
+                .where(WebPushSubscription.id.in_(native_ids))
+                .values(expired_at=dt.datetime.now(dt.timezone.utc))
+            )
+        if browser_ids:
+            await session.execute(
+                delete(WebPushSubscription).where(
+                    WebPushSubscription.id.in_(browser_ids)
+                )
+            )
         changed = True
     if result.sent_ids:
         now = dt.datetime.now(dt.timezone.utc)
@@ -591,13 +620,11 @@ class WebPushProvider(BaseNotificationProvider):
         async with AsyncExitStack() as stack:
             transports: dict[tuple[str | None, str], httpx2.AsyncBaseTransport] = {}
 
-            async def transport_for(
-                request: httpx2.Request,
-            ) -> httpx2.AsyncBaseTransport:
+            async def send_request(request: httpx2.Request) -> httpx2.Response:
                 if self._transport is not None:
-                    return self._transport
+                    return await self._transport.handle_async_request(request)
                 url = request.url
-                address = await resolve_web_push_address(url)
+                addresses = await resolve_web_push_addresses(url)
                 proxy = https_proxy
                 if proxy and proxy_bypass(url.netloc.decode("ascii")):
                     proxy = None
@@ -609,12 +636,27 @@ class WebPushProvider(BaseNotificationProvider):
                     )
                 request.headers["Host"] = url.netloc.decode("ascii")
                 request.extensions["sni_hostname"] = url.host
-                request.url = url.copy_with(host=address)
-                return transports[route]
+                connect_deadline = time.monotonic() + _REQUEST_TIMEOUT
+                for index, address in enumerate(addresses[:-1]):
+                    remaining = max(0.0, connect_deadline - time.monotonic())
+                    request.extensions["timeout"]["connect"] = remaining / (
+                        len(addresses) - index
+                    )
+                    request.url = url.copy_with(host=address)
+                    try:
+                        return await transports[route].handle_async_request(request)
+                    except (httpx2.ConnectError, httpx2.ConnectTimeout):
+                        # Only connection failures are safe to retry with a different IP.
+                        continue
+                request.url = url.copy_with(host=addresses[-1])
+                request.extensions["timeout"]["connect"] = max(
+                    0.0, connect_deadline - time.monotonic()
+                )
+                return await transports[route].handle_async_request(request)
 
             for sub in subscriptions:
                 await self._send_single(
-                    transport_for=transport_for,
+                    send_request=send_request,
                     sub=sub,
                     vapid_keys=vapid_keys,
                     plaintext=plaintext,
@@ -626,7 +668,7 @@ class WebPushProvider(BaseNotificationProvider):
     async def _send_single(
         self,
         *,
-        transport_for: Callable[[httpx2.Request], Awaitable[httpx2.AsyncBaseTransport]],
+        send_request: Callable[[httpx2.Request], Awaitable[httpx2.Response]],
         sub: WebPushTarget,
         vapid_keys: VapidKeyPair,
         plaintext: bytes,
@@ -665,8 +707,7 @@ class WebPushProvider(BaseNotificationProvider):
             return
 
         try:
-            transport = await transport_for(request)
-            response = await transport.handle_async_request(request)
+            response = await send_request(request)
             await response.aclose()
         except WebPushDestinationError:
             logger.warning("Blocked Web Push destination", subscription_id=str(sub.id))

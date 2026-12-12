@@ -19,6 +19,8 @@ from camply.notifications.web_push import (
     WebPushDeliveryResult,
     WebPushProvider,
     b64url_encode,
+    load_user_web_push_targets,
+    prune_and_touch_subscriptions,
 )
 from camply.server.app import app
 from camply.server.auth import CurrentUser, resolve_current_user
@@ -161,6 +163,59 @@ def test_subscription_crud_ownership_and_secret_redaction(
     deleted = test_client.delete(f"/api/me/web-push/subscriptions/{item['id']}")
     assert deleted.status_code == 204
     assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+
+
+def test_expired_native_subscription_renews_only_while_enrolled(
+    test_client: TestClient,
+) -> None:
+    """Keep expired enrollment for renewal and honor user removal on the server."""
+    _clear_web_push_tables()
+    p256dh, auth = _synthetic_keys()
+    path = "/api/me/web-push/subscriptions"
+    relay = "https://relay.example.test/api/push/v1/push"
+    keys = {"p256dh": p256dh, "auth": auth}
+    first = test_client.post(
+        path, json={**keys, "endpoint": f"{relay}/{uuid.uuid4().hex}"}
+    )
+    assert first.status_code == 201, first.text
+    first_id = uuid.UUID(first.json()["id"])
+
+    async def expire() -> None:
+        async with maker() as session:
+            row = await session.get(WebPushSubscription, first_id)
+            assert row is not None
+            await prune_and_touch_subscriptions(
+                session, WebPushDeliveryResult(expired_ids=[first_id])
+            )
+            assert await load_user_web_push_targets(session, user_id=row.user_id) == []
+
+    asyncio.run(expire())
+    assert test_client.get(path).json()["items"][0]["expired_at"] is not None
+    second = test_client.post(
+        path,
+        json={
+            **keys,
+            "endpoint": f"{relay}/{uuid.uuid4().hex}",
+            "replace_subscription_id": str(first_id),
+        },
+    )
+    assert second.status_code == 201, second.text
+    item = second.json()
+    assert item["id"] != str(first_id)
+    assert item["expired_at"] is None
+    assert test_client.delete(f"{path}/{first_id}").status_code == 404
+    assert test_client.get(path).json()["items"] == [item]
+    assert test_client.delete(f"{path}/{item['id']}").status_code == 204
+    refused = test_client.post(
+        path,
+        json={
+            **keys,
+            "endpoint": f"{relay}/{uuid.uuid4().hex}",
+            "replace_subscription_id": item["id"],
+        },
+    )
+    assert refused.status_code == 404
+    assert test_client.get(path).json()["items"] == []
 
 
 @pytest.mark.parametrize(

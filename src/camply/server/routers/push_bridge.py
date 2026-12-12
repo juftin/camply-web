@@ -22,6 +22,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
 
+from camply.db.notification_config import PUSH_RELAY_ENDPOINT_PREFIX
 from camply.notifications.web_push import validate_p256_public_key
 from camply.server.config import BackendConfig
 
@@ -222,7 +223,7 @@ async def register(request: Request) -> dict[str, str]:
     if not stored:
         raise HTTPException(503, "Could not allocate subscription")
     return {
-        "endpoint": f"{state.origin}/api/push/v1/push/{endpoint_id}",
+        "endpoint": f"{state.origin}{PUSH_RELAY_ENDPOINT_PREFIX}{endpoint_id}",
         "revoke_token": revocation,
     }
 

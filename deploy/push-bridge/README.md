@@ -5,7 +5,7 @@ The relay runs as routes in the hosted Camply API. Only the app distributor enab
 ## Configure the hosted API
 
 1. Register the iOS and Android release apps in your Firebase project. Upload the APNs `.p8` key to Firebase. Configure App Attest on iOS and Play Integrity on Android. Grant the hosted API identity Firebase Cloud Messaging send and Firebase App Check Token Verifier permissions.
-2. Run your regular Camply backend image. A Python deployment outside the image needs the `camply-web[server,distributed,push-bridge]` extras. Supply these settings only to the hosted API.
+2. Build the hosted Camply image with `docker buildx bake --file docker-compose.yaml --set backend.args.CAMPLY_INSTALL_PUSH_BRIDGE=1 backend`. Standard images omit Firebase Admin. A Python deployment outside the image needs the `camply-web[server,distributed,push-bridge]` extras. Supply these settings only to the hosted API.
 
 | Setting                                                              | Value                                                                                                                                                          |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

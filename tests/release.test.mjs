@@ -643,6 +643,12 @@ test("one Python and Nginx image serves every application role", () => {
   assert.match(dockerfile, /AS application-build/i);
   assert.equal((dockerfile.match(/RUN uv build/g) ?? []).length, 1);
   assert.match(dockerfile, /FROM python-base AS camply[\s\S]*USER camply/);
+  assert.match(dockerfile, /^ARG CAMPLY_INSTALL_PUSH_BRIDGE=0$/m);
+  assert.equal((dockerfile.match(/--extra push-bridge/g) ?? []).length, 1);
+  assert.match(
+    dockerfile,
+    /if \[ "\$CAMPLY_INSTALL_PUSH_BRIDGE" = "1" \]; then set -- "\$@" --extra push-bridge/,
+  );
   assert.match(dockerfile, /apt-get install[^\n]*nginx/);
   assert.match(dockerfile, /CMD \["camply", "serve", "backend"\]/);
   assert.doesNotMatch(dockerfile, /envsubst|gettext-base|COPY deploy\/nginx/);

@@ -10,7 +10,7 @@ from typing import Any, Literal, cast
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -423,6 +423,7 @@ def _serialize_subscription(row: WebPushSubscription) -> WebPushSubscriptionItem
         user_agent=row.user_agent,
         created_at=row.created_at,
         last_used_at=row.last_used_at,
+        expired_at=row.expired_at,
     )
 
 
@@ -471,6 +472,21 @@ async def register_web_push_subscription(
     label = body.device_label or _derive_device_label(truncated_ua)
     now = dt.datetime.now(dt.timezone.utc)
 
+    if body.replace_subscription_id is not None:
+        replaced = await session.scalar(
+            delete(WebPushSubscription)
+            .where(
+                WebPushSubscription.id == body.replace_subscription_id,
+                WebPushSubscription.user_id == current_user.id,
+            )
+            .returning(WebPushSubscription.id)
+        )
+        if replaced is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Web Push subscription was removed",
+            )
+
     existing = await session.scalar(
         select(WebPushSubscription).where(WebPushSubscription.endpoint == body.endpoint)
     )
@@ -485,6 +501,7 @@ async def register_web_push_subscription(
         existing.device_label = label
         existing.user_agent = truncated_ua
         existing.updated_at = now
+        existing.expired_at = None
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)
@@ -504,6 +521,11 @@ async def register_web_push_subscription(
         await session.commit()
     except IntegrityError:
         await session.rollback()
+        if body.replace_subscription_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Web Push renewal conflicted with another registration",
+            ) from None
         existing = await session.scalar(
             select(WebPushSubscription).where(
                 WebPushSubscription.endpoint == body.endpoint
@@ -521,6 +543,7 @@ async def register_web_push_subscription(
         existing.device_label = label
         existing.user_agent = truncated_ua
         existing.updated_at = now
+        existing.expired_at = None
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)
@@ -540,17 +563,18 @@ async def delete_web_push_subscription(
     session: SessionDep,
 ) -> Response:
     """Delete one Web Push subscription owned by the authenticated user."""
-    subscription = await session.scalar(
-        select(WebPushSubscription).where(
+    deleted = await session.scalar(
+        delete(WebPushSubscription)
+        .where(
             WebPushSubscription.id == subscription_id,
             WebPushSubscription.user_id == current_user.id,
         )
+        .returning(WebPushSubscription.id)
     )
-    if subscription is None:
+    if deleted is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Web Push subscription not found",
         )
-    await session.delete(subscription)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

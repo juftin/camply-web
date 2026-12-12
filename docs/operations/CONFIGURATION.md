@@ -222,7 +222,7 @@ Web Push notifications work out of the box with **zero configuration**: on first
 | `CAMPLY_VAPID_PRIVATE_KEY` | Base64url 32-byte P-256 private scalar or PEM-encoded P-256 private key                    | Auto-generated and persisted in DB                          |
 | `CAMPLY_VAPID_SUBJECT`     | RFC 8292 `sub` URI identifying the deployment (`mailto:...` or `https://...`)              | `mailto:{CAMPLY_ADMIN_EMAIL}` (`mailto:admin@camply.local`) |
 
-Web Push requires HTTPS in browsers (or `localhost` during local development). On iOS Safari, users must first install Camply to their Home Screen (**Share → Add to Home Screen**) and open the installed PWA before enabling notifications. Expired subscriptions (`404`/`410`) are automatically pruned on delivery.
+Web Push requires HTTPS in browsers (or `localhost` during local development). On iOS Safari, users must first install Camply to their Home Screen (**Share → Add to Home Screen**) and open the installed PWA before enabling notifications. Camply removes expired browser subscriptions (`404`/`410`) on delivery. Expired native registrations stop receiving alerts and remain listed so users can remove them or let the signed-in app renew them.
 
 The native app uses the same Web Push subscription and sender. Firebase and Apple credentials are provisioned for the hosted Camply API. Self-hosted Camply servers use the existing Web Push settings.
 

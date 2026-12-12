@@ -100,7 +100,8 @@ export const NotificationSettings = ({
     provider === "ntfy" &&
     (!topic.trim() || (serverChoice === "custom" && !server.trim()));
   const missingWebPushDevice =
-    provider === "web_push" && webPushSubscriptions.length === 0;
+    provider === "web_push" &&
+    !webPushSubscriptions.some((item) => !item.expired_at);
 
   return (
     <div className="min-w-0 space-y-2 break-words">

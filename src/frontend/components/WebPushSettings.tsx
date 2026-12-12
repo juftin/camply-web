@@ -22,10 +22,10 @@ import type {
   WebPushSubscriptionItem,
 } from "@/lib/structs";
 import {
-  clearNativePush,
   currentNativeSubscription,
   enableNativePush,
   nativePushAvailable,
+  removeCurrentNativeSubscription,
 } from "@/lib/native-web-push";
 import { parseDateTime } from "@/lib/utils";
 import {
@@ -173,14 +173,6 @@ export function WebPushSettings({
       }
     });
 
-    if (nativeEnabled) {
-      void currentNativeSubscription()
-        .then((id) => {
-          if (active) setNativeSubscriptionId(id);
-        })
-        .catch(() => {});
-    }
-
     void getCurrentPushSubscription().then((sub) => {
       if (active) {
         setCurrentEndpoint(sub?.endpoint ?? null);
@@ -192,7 +184,20 @@ export function WebPushSettings({
       unsubInstall();
       unsubPermission();
     };
-  }, [nativeEnabled]);
+  }, []);
+
+  useEffect(() => {
+    if (!nativeEnabled) return;
+    let active = true;
+    void currentNativeSubscription()
+      .then((id) => {
+        if (active) setNativeSubscriptionId(id);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [nativeEnabled, subscriptions]);
 
   const currentRegistered = Boolean(
     currentEndpoint &&
@@ -245,10 +250,7 @@ export function WebPushSettings({
 
   const deleteMutation = useMutation({
     mutationFn: async (item: WebPushSubscriptionItem) => {
-      if (item.id === nativeSubscriptionId) {
-        await clearNativePush({ strict: true });
-        return;
-      }
+      if (await removeCurrentNativeSubscription(item.id)) return;
       await deleteWebPushSubscription(item.id);
       if (currentEndpoint && item.endpoint === currentEndpoint) {
         await unsubscribeCurrentBrowser();
@@ -269,8 +271,13 @@ export function WebPushSettings({
       });
       setFeedback("Device removed.");
     },
-    onError: (err) => {
+    onError: async (err) => {
       setActionError(getApiErrorMessage(err));
+      if (isAxiosError(err) && err.response?.status === 404) {
+        await queryClient.invalidateQueries({
+          queryKey: ["me", "web-push", "subscriptions"],
+        });
+      }
     },
     onSettled: () => {
       setPendingDeleteId(null);
@@ -430,7 +437,7 @@ export function WebPushSettings({
         </div>
       )}
 
-      {subscriptions.length > 0 &&
+      {subscriptions.some((item) => !item.expired_at) &&
         savedProvider &&
         savedProvider !== "web_push" && (
           <p className="text-xs text-muted-foreground">
@@ -489,6 +496,9 @@ export function WebPushSettings({
                       </span>
                       {isCurrent && (
                         <Badge variant="secondary">This device</Badge>
+                      )}
+                      {item.expired_at && (
+                        <Badge variant="secondary">Expired</Badge>
                       )}
                     </div>
                     <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">

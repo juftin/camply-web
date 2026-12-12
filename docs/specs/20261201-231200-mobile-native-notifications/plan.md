@@ -7,3 +7,11 @@
 5. Run relay contract, sender, routing and app lifecycle tests. Verify release builds with a hosted bridge and both hosted and self-hosted instances.
 
 The bridge imports Firebase and Valkey only when hosted mode is enabled. Existing Web Push clients retain the standard subscription and delivery contract. Signed-device checks require release builds and provider credentials.
+
+## Release review follow-up
+
+1. Redact relay paths in server and proxy access logs and record a fixed metrics label.
+2. Reject site-local destinations by default and retry a connection on another vetted address before any request is written.
+3. Retain expired native subscriptions as inactive state so removal survives relay expiry. Replace only subscriptions the authenticated account still owns and has not removed.
+4. Resolve the current device registration when removing it. Retain revocation credentials until queued durably or accepted by the relay.
+5. Make the Firebase Admin image dependency opt-in and verify docs, API contracts, CI and signed-device acceptance.

@@ -5,3 +5,10 @@
 - [x] Protect subscription ownership and Web Push egress destinations.
 - [x] Reconcile native registration and retry revocation when needed.
 - [ ] Verify signed physical-device delivery from hosted and self-hosted instances.
+
+## Release review follow-up
+
+- [x] Fix the Web Push docs anchor and remove opaque endpoints from access logs and metric labels.
+- [x] Block IPv6 site-local destinations by default and test approved address fallback.
+- [x] Preserve explicit removal intent and durable revocation through native subscription renewal.
+- [x] Make the Firebase Admin runtime image extra opt-in.

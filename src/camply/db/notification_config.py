@@ -1,6 +1,7 @@
 """Shared notification deployment defaults used independently by API and worker runtimes."""
 
 import os
+import re
 from typing import ClassVar, Literal
 from urllib.parse import urlsplit
 
@@ -15,6 +16,21 @@ DEFAULT_VAPID_EMAIL = "admin@camply.local"
 
 # Maximum allowed length for a Web Push endpoint URL.
 _MAX_WEB_PUSH_ENDPOINT_LENGTH = 2048
+
+# Path prefix of opaque native relay endpoints.
+PUSH_RELAY_ENDPOINT_PREFIX = "/api/push/v1/push/"
+
+
+def is_native_web_push_endpoint(endpoint: str) -> bool:
+    """Identify the hosted relay's opaque subscription wire format."""
+    path = urlsplit(endpoint).path
+    return (
+        path.startswith(PUSH_RELAY_ENDPOINT_PREFIX)
+        and re.fullmatch(
+            r"[A-Za-z0-9_-]{32}", path.removeprefix(PUSH_RELAY_ENDPOINT_PREFIX)
+        )
+        is not None
+    )
 
 
 def validate_ntfy_url(value: str) -> str:

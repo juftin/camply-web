@@ -47,7 +47,7 @@ from camply.notifications.web_push import (
     get_or_create_vapid_keys,
     resolve_env_vapid_keys,
     resolve_notification_route,
-    resolve_web_push_address,
+    resolve_web_push_addresses,
 )
 from camply.worker.engine.notifications import send_notification
 from camply.worker.engine.scanner import check_target
@@ -414,8 +414,8 @@ async def test_standalone_outbox_web_push_delivery_and_pruning(
 ) -> None:
     """Standalone outbox delivers Web Push, touches last_used_at, and prunes 410s."""
     monkeypatch.setattr(
-        "camply.notifications.web_push.resolve_web_push_address",
-        AsyncMock(return_value="8.8.8.8"),
+        "camply.notifications.web_push.resolve_web_push_addresses",
+        AsyncMock(return_value=("1.1.1.1", "8.8.8.8")),
     )
     database, target, scan = local_data
     _, p256dh, auth = _make_client_subscription_keys()
@@ -456,9 +456,11 @@ async def test_standalone_outbox_web_push_delivery_and_pruning(
         assert auth not in str(rows[0].payload)
 
     async def fake_post(request: httpx2.Request) -> httpx2.Response:
-        assert request.url.host == "8.8.8.8"
         assert request.headers["Host"] == "push.example.test"
         assert request.extensions["sni_hostname"] == "push.example.test"
+        if request.url.host == "1.1.1.1":
+            raise httpx2.ConnectError("First address is unreachable")
+        assert request.url.host == "8.8.8.8"
         status = 201 if request.url.path.endswith("/good") else 410
         return httpx2.Response(status, request=request)
 
@@ -489,8 +491,8 @@ async def test_distributed_web_push_delivery_skip_and_retry(
 ) -> None:
     """Worker engine skips empty subscriptions, prunes 410s, and retries transients."""
     monkeypatch.setattr(
-        "camply.notifications.web_push.resolve_web_push_address",
-        AsyncMock(return_value="8.8.8.8"),
+        "camply.notifications.web_push.resolve_web_push_addresses",
+        AsyncMock(return_value=("8.8.8.8",)),
     )
     database, _, scan = local_data
     _, p256dh, auth = _make_client_subscription_keys()
@@ -805,13 +807,20 @@ async def test_web_push_destination_policy(monkeypatch: pytest.MonkeyPatch) -> N
                 "",
                 ("::ffff:10.0.0.1", 443, 0, 0),
             ),
+            (
+                socket.AF_INET6,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("fec0::1", 443, 0, 0),
+            ),
         ]
     )
     monkeypatch.setattr(loop, "getaddrinfo", lookup)
     url = httpx2.URL("https://push.example.test/secret")
     with pytest.raises(WebPushDestinationError):
-        await resolve_web_push_address(url)
+        await resolve_web_push_addresses(url)
     monkeypatch.setattr(
         web_push_config, "allowed_private_networks", [ip_network("10.0.0.0/24")]
     )
-    assert await resolve_web_push_address(url) == "10.0.0.1"
+    assert await resolve_web_push_addresses(url) == ("10.0.0.1",)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,11 @@ from fastapi.testclient import TestClient
 from camply.server import _prometheus
 from camply.server.app import app, lifespan
 from camply.server.config import RuntimeMode
+from camply.server.push_telemetry import (
+    PushRelayAccessFilter,
+    filter_push_error,
+    sample_push_safe_trace,
+)
 
 
 class TestGunicornConfig:
@@ -80,6 +86,41 @@ class TestOpenApiExport:
 
 class TestPrometheusMetrics:
     """Verify Prometheus middleware, gauge refresh resilience, and metrics exposition."""
+
+    def test_relay_endpoint_ids_are_omitted_from_telemetry(self) -> None:
+        """Keep a fixed relay route label and omit endpoint access log records."""
+        path = "/api/push/v1/push/abcdefghijklmnopqrstuvwxyz123456"
+        assert _prometheus._normalize_path(path) == "/api/push/v1/push/:endpoint"
+
+        def access_record(url: str) -> logging.LogRecord:
+            return logging.LogRecord(
+                "uvicorn.access", logging.INFO, __file__, 0, "POST %s", (url,), None
+            )
+
+        filter_ = PushRelayAccessFilter()
+        assert not filter_.filter(access_record(path))
+        assert filter_.filter(access_record("/api/push/v1/register"))
+        assert (
+            filter_push_error({"request": {"url": f"https://relay.test{path}"}}, {})
+            is None
+        )
+        assert (
+            filter_push_error({"request": {"url": "https://relay.test/api/health"}}, {})
+            is not None
+        )
+        assert (
+            sample_push_safe_trace(
+                {"asgi_scope": {"path": path}, "parent_sampled": True},
+                default_sample_rate=0.5,
+            )
+            == 0.0
+        )
+        assert (
+            sample_push_safe_trace(
+                {"asgi_scope": {"path": "/api/health"}}, default_sample_rate=0.5
+            )
+            == 0.5
+        )
 
     @pytest.mark.asyncio
     async def test_middleware_passes_through_non_http_and_metrics_scopes(self) -> None:

@@ -119,18 +119,36 @@ async function relayStatus(
   return response.status;
 }
 
-async function retryRevocations(extra?: RelayRegistration): Promise<void> {
+async function queueRevocation(registration: RelayRegistration): Promise<void> {
   const queue = await readPreference<RelayRegistration[]>(
     pendingRevocationsKey,
     [],
   );
-  if (extra && !queue.some(({ endpoint }) => endpoint === extra.endpoint)) {
-    queue.push(extra);
-    await Preferences.set({
-      key: pendingRevocationsKey,
-      value: JSON.stringify(queue),
-    });
+  if (queue.some(({ endpoint }) => endpoint === registration.endpoint)) return;
+
+  await Preferences.set({
+    key: pendingRevocationsKey,
+    value: JSON.stringify([...queue, registration]),
+  });
+}
+
+async function revokeOrQueue(registration: RelayRegistration): Promise<void> {
+  try {
+    await queueRevocation(registration);
+  } catch (error) {
+    const status = await relayStatus(registration, "DELETE").catch(() => 0);
+    if (status !== 204 && status !== 410) throw error;
+    return;
   }
+  await retryRevocations().catch(() => {});
+}
+
+async function retryRevocations(): Promise<void> {
+  const queue = await readPreference<RelayRegistration[]>(
+    pendingRevocationsKey,
+    [],
+  );
+  if (queue.length === 0) return;
   const cleared = await Promise.all(
     queue.map(async (registration) => {
       const status = await relayStatus(registration, "DELETE").catch(() => 0);
@@ -191,7 +209,9 @@ async function registerNativePush(
       ...keys,
       endpoint,
       device_label: platform === "ios" ? "Camply on iOS" : "Camply on Android",
+      ...(previous ? { replace_subscription_id: previous.id } : {}),
     });
+    if (previous) await revokeOrQueue(previous);
     const record: NativeSubscription = {
       id: saved.id,
       account,
@@ -207,13 +227,9 @@ async function registerNativePush(
       value: JSON.stringify(record),
     });
   } catch (error) {
-    await retryRevocations({ endpoint, revokeToken }).catch(() => {});
+    await revokeOrQueue({ endpoint, revokeToken }).catch(() => {});
     if (saved) await deleteWebPushSubscription(saved.id).catch(() => {});
     throw error;
-  }
-  if (previous) {
-    await retryRevocations(previous).catch(() => {});
-    await deleteWebPushSubscription(previous.id).catch(() => {});
   }
   return saved;
 }
@@ -224,13 +240,18 @@ export function enableNativePush(
   return serialize(async () => {
     await retryRevocations().catch(() => {});
     const previous = await readSubscription();
-    if (previous && !belongsTo(previous, account))
-      await clearSubscription(previous);
-    return registerNativePush(
-      account,
-      previous && belongsTo(previous, account) ? previous : null,
-      false,
-    );
+    if (previous && belongsTo(previous, account)) {
+      const subscriptions = await listWebPushSubscriptions();
+      if (subscriptions.items.some((item) => item.id === previous.id)) {
+        return registerNativePush(account, previous, false);
+      }
+    }
+    if (previous && !(await clearSubscription(previous))) {
+      throw new Error(
+        "Could not retire the previous notification registration. Try again.",
+      );
+    }
+    return registerNativePush(account, null, false);
   });
 }
 
@@ -254,8 +275,16 @@ export function reconcileNativePush(
       await clearSubscription(previous);
       return null;
     }
+    const subscriptions = await listWebPushSubscriptions();
+    const enrollment = subscriptions.items.find(
+      (item) => item.id === previous.id,
+    );
+    if (!enrollment) {
+      await clearSubscription(previous);
+      return null;
+    }
     const status = await relayStatus(previous, "GET");
-    if (status === 410) {
+    if (status === 410 || (status === 204 && enrollment.expired_at)) {
       return registerNativePush(
         account,
         { ...previous, registeredAt: 0 },
@@ -263,38 +292,50 @@ export function reconcileNativePush(
       );
     }
     if (status !== 204) return null;
-    const subscriptions = await listWebPushSubscriptions();
-    if (!subscriptions.items.some((item) => item.id === previous.id)) {
-      await clearSubscription(previous);
-      return null;
-    }
     return registerNativePush(account, previous, true);
   });
 }
 
 async function clearSubscription(
   subscription: NativeSubscription | null,
-): Promise<void> {
+): Promise<boolean> {
   await nativeWebPush()
     .reset()
     .catch(() => {});
-  if (subscription) await retryRevocations(subscription).catch(() => {});
+  try {
+    if (subscription) await revokeOrQueue(subscription);
+  } catch {
+    // Keep the existing credential when neither revocation nor queue retention succeeded.
+    return false;
+  }
   await Preferences.remove({ key: subscriptionKey }).catch(() => {});
+  return true;
 }
 
-export function clearNativePush({ strict = false } = {}): Promise<void> {
+export function removeCurrentNativeSubscription(id: string): Promise<boolean> {
+  if (!nativePushAvailable()) return Promise.resolve(false);
+  return serialize(async () => {
+    const current = await readSubscription();
+    if (!current || current.id !== id) return false;
+    await deleteWebPushSubscription(id);
+    await clearSubscription(current);
+    return true;
+  });
+}
+
+export function clearNativePush(): Promise<void> {
   if (!nativePushAvailable()) return Promise.resolve();
   return serialize(async () => {
-    const subscription = await readSubscription().catch((error: unknown) => {
-      if (strict) throw error;
-      return null;
-    });
-    if (strict && subscription)
-      await deleteWebPushSubscription(subscription.id);
-    await clearSubscription(subscription);
-    if (!strict && subscription) {
-      await deleteWebPushSubscription(subscription.id).catch(() => {});
+    const subscription = await readSubscription().catch(() => undefined);
+    if (subscription === undefined) {
+      await nativeWebPush()
+        .reset()
+        .catch(() => {});
+      return;
     }
+    await clearSubscription(subscription);
+    if (subscription)
+      await deleteWebPushSubscription(subscription.id).catch(() => {});
   });
 }
 

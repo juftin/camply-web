@@ -16,7 +16,7 @@ UnifiedPush is compatible with the backend when a distributor provides a reachab
 - Capture a relay request and show that it contains no notification content or receiver key material.
 - Validate RFC 8291 interoperability and reject tampered ciphertext.
 - Verify Android background/killed delivery and iOS notification extension delivery on signed physical devices.
-- Handle provider expiry through existing 404/410 cleanup and keep browser and PWA push working.
+- Stop delivery to expired native registrations, renew only while the account still has the registration, and keep browser and PWA expiry cleanup working.
 
 ## Registration and delivery
 
@@ -47,7 +47,7 @@ sequenceDiagram
     alt FCM token expired
         Cloud-->>Relay: Unregistered
         Relay-->>Server: 410 Gone
-        Server->>Server: Delete subscription
+        Server->>Server: Mark native subscription expired
     else FCM accepted
         Relay-->>Server: 201 Created
         Cloud->>Native: Encrypted record
@@ -63,4 +63,6 @@ Deployment settings and response details are documented in the [push bridge runb
 
 Register, deliver and revoke through the hosted Camply API. The relay is enabled only when the hosted operator configures its public origin and Firebase app IDs. Hosted Valkey with persistence stores opaque endpoint mappings and quotas. The relay holds the FCM token. The mobile app holds a separate revocation credential. A different Camply account cannot reassign an existing Web Push endpoint.
 
-The app reconciles its active subscription after authentication. Sign-out and server switching revoke the relay endpoint and clear the device keys, with a retry for relay revocation if connectivity is lost. The sender resolves and pins permitted destination addresses to exclude private and other non-public networks by default. An operator can explicitly allow private push service networks.
+The app reconciles its active subscription after authentication. Renewal atomically replaces a subscription the account still owns. Removing a subscription from settings also prevents automatic renewal after the relay expires. Sign-out and server switching clear the device keys and retain the revocation credential until revocation succeeds or a durable retry is queued.
+
+The sender pins connections to permitted DNS results and tries the next permitted address only after a connection failure. Private and other non-public networks require an explicit operator allowlist. The hosted API omits relay endpoint IDs from access logs and uses a single route label for relay request metrics.

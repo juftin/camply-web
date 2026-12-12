@@ -48,6 +48,7 @@ import {
   enableNativePush,
   notificationRoute,
   reconcileNativePush,
+  removeCurrentNativeSubscription,
 } from "@/lib/native-web-push";
 
 const bridge = "https://push.example.test";
@@ -118,6 +119,7 @@ describe("native Web Push", () => {
       p256dh: "public",
       auth: "auth",
       device_label: "Camply on Android",
+      replace_subscription_id: "old",
     });
     expect(mocks.request).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -126,7 +128,7 @@ describe("native Web Push", () => {
         headers: { Authorization: "Bearer old-revoke" },
       }),
     );
-    expect(mocks.deleteSubscription).toHaveBeenCalledWith("old");
+    expect(mocks.deleteSubscription).not.toHaveBeenCalled();
   });
 
   it("rejects an endpoint from a different origin", async () => {
@@ -164,9 +166,7 @@ describe("native Web Push", () => {
 
   it("respects remote removal and preserves a failed revocation for retry", async () => {
     mocks.list.mockResolvedValue({ items: [] });
-    mocks.request
-      .mockResolvedValueOnce({ status: 204 })
-      .mockRejectedValueOnce(new Error("offline"));
+    mocks.request.mockRejectedValueOnce(new Error("offline"));
     expect(await reconcileNativePush("account")).toBeNull();
     expect(mocks.post).not.toHaveBeenCalled();
     expect(preferences.get("camply-native-push-revocations")).toContain(
@@ -186,9 +186,49 @@ describe("native Web Push", () => {
 
   it("keeps the active keys if explicit removal fails", async () => {
     mocks.deleteSubscription.mockRejectedValue(new Error("offline"));
-    await expect(clearNativePush({ strict: true })).rejects.toThrow("offline");
+    await expect(removeCurrentNativeSubscription("old")).rejects.toThrow(
+      "offline",
+    );
     expect(mocks.reset).not.toHaveBeenCalled();
     expect(mocks.removePreference).not.toHaveBeenCalled();
+  });
+
+  it("honors a remote removal even if the relay endpoint also expired", async () => {
+    mocks.list.mockResolvedValue({ items: [] });
+    mocks.request.mockResolvedValue({ status: 410 });
+    expect(await reconcileNativePush("account")).toBeNull();
+    expect(mocks.registration).not.toHaveBeenCalled();
+    expect(mocks.saveSubscription).not.toHaveBeenCalled();
+  });
+
+  it("removes the current registration after automatic rotation", async () => {
+    await reconcileNativePush("account");
+    await expect(removeCurrentNativeSubscription("new")).resolves.toBe(true);
+    expect(mocks.deleteSubscription).toHaveBeenCalledWith("new");
+    expect(mocks.reset).toHaveBeenCalled();
+    expect(mocks.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: "DELETE",
+        url: endpoint,
+        headers: { Authorization: "Bearer new-revoke" },
+      }),
+    );
+  });
+
+  it("keeps the credential when neither revocation nor durable queuing succeeds", async () => {
+    mocks.setPreference.mockRejectedValueOnce(new Error("storage unavailable"));
+    mocks.request.mockRejectedValueOnce(new Error("offline"));
+    await clearNativePush();
+    expect(preferences.get("camply-native-push-subscription-v2")).toContain(
+      "old-revoke",
+    );
+    expect(mocks.removePreference).not.toHaveBeenCalled();
+    expect(mocks.deleteSubscription).toHaveBeenCalledWith("old");
+
+    mocks.list.mockResolvedValue({ items: [] });
+    await reconcileNativePush("account");
+    expect(preferences.has("camply-native-push-subscription-v2")).toBe(false);
+    expect(mocks.request).toHaveBeenCalledTimes(2);
   });
 
   it("accepts only validated scan and dashboard tap routes", () => {
