@@ -82,13 +82,13 @@ If you prefer the UI over the CLI:
 
 **Key types**
 
-| Key | Who holds it | What it does |
-| --- | --- | --- |
-| Upload key | You (Java keystore) | Signs the AAB before upload; Play verifies identity; can be reset. Must be RSA 2048+. |
-| App signing key | Google Play | Signs the APKs delivered to devices; cannot sign uploads. Register its fingerprints with API providers. |
-| Debug key | Your machine / CI runner | Local debug builds only; never use it for Play. |
-| Service account JSON | You / CI | Authenticates the Play Developer API; not an app signing key. |
-| Firebase API key | Inside `google-services.json` | Identifies the Firebase project to the app; not a signing key. |
+| Key                  | Who holds it                  | What it does                                                                                            |
+| -------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Upload key           | You (Java keystore)           | Signs the AAB before upload; Play verifies identity; can be reset. Must be RSA 2048+.                   |
+| App signing key      | Google Play                   | Signs the APKs delivered to devices; cannot sign uploads. Register its fingerprints with API providers. |
+| Debug key            | Your machine / CI runner      | Local debug builds only; never use it for Play.                                                         |
+| Service account JSON | You / CI                      | Authenticates the Play Developer API; not an app signing key.                                           |
+| Firebase API key     | Inside `google-services.json` | Identifies the Firebase project to the app; not a signing key.                                          |
 
 Play's auto-generated **app signing key** is the one to use by accepting Play App Signing; you cannot use it to sign uploads because Google holds the private key. You still need an upload key, which Android Studio's **Create new…** dialog or `keytool` can generate.
 
