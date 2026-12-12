@@ -467,13 +467,16 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.match(release, /uses: \.\/\.github\/workflows\/mobile-build\.yaml/);
   assert.match(build, /^  workflow_call:/m);
   assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
-  assert.doesNotMatch(build, /contents: write|secrets\./);
+  assert.doesNotMatch(build, /contents: write/);
+  assert.match(build, /secrets:\n\s+ANDROID_KEYSTORE_BASE64:/);
+  assert.match(build, /secrets\.ANDROID_KEYSTORE_BASE64/);
   assert.match(publish, /if: github\.event_name == 'release'/);
   assert.match(publish, /needs: \[build\]/);
   assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
-    "camply-android-debug.apk",
+    "camply-android-release.apk",
+    "camply-android-release.aab",
     "camply-ios-simulator.zip",
   ]) {
     assert.ok(build.includes(filename), filename);
@@ -524,7 +527,8 @@ test("mobile release retries keep existing uploads and use the original release 
     payload: { release: { id: 42, tag_name: "v2.3.4" } },
   };
   const target = { ...context.repo, release_id: 42 };
-  const apk = "camply-android-debug.apk";
+  const apk = "camply-android-release.apk";
+  const aab = "camply-android-release.aab";
   const zip = "camply-ios-simulator.zip";
   const existing = [];
   const uploads = [];
@@ -570,7 +574,7 @@ test("mobile release retries keep existing uploads and use the original release 
     });
 
   await assert.rejects(run, /temporary upload failure/);
-  assert.deepEqual(uploads.splice(0), [apk, zip]);
+  assert.deepEqual(uploads.splice(0), [apk, aab, zip]);
   uploadFailure = undefined;
   await run();
   assert.deepEqual(uploads.splice(0), [zip]);
@@ -578,7 +582,7 @@ test("mobile release retries keep existing uploads and use the original release 
   assert.deepEqual(uploads, []);
 
   existing.splice(0, 2, { name: apk, state: "starter", size: 0 });
-  await assert.rejects(run, /camply-android-debug\.apk.*starter/);
+  await assert.rejects(run, /camply-android-release\.apk.*starter/);
   assert.deepEqual(uploads, []);
   existing.length = 0;
   liveSha = "b".repeat(40);
