@@ -69,6 +69,29 @@ task mobile:android:release
 
 The signed artifacts are written to `src/android/app/build/outputs/apk/release/app-release.apk` and `src/android/app/build/outputs/bundle/release/app-release.aab`. Without a keystore, Gradle writes an unsigned `app-release-unsigned.apk` instead. To build interactively instead, run `task mobile:sync -- android` and `task mobile:open -- android`, then choose **Build → Generate Signed Bundle / APK** in Android Studio and select the `release` variant.
 
+### ClickOps path (Android Studio + Play Console)
+
+If you prefer the UI over the CLI:
+
+1. **Create the upload key in Android Studio.** **Build → Generate Signed Bundle / APK → Android App Bundle → Next → Create new…** Choose the keystore path, password, alias, and validity (25+ years). This keystore is your **upload key**. Back it up and do not commit it.
+2. **Build the signed AAB.** Select the `release` variant and finish the wizard. The output is `src/android/app/build/outputs/bundle/release/app-release.aab`.
+3. **Create the Play app.** In Play Console, create the app, complete the required app content declarations, and upload the first AAB. The artifact's package must be `com.juftin.camply`.
+4. **Accept Play App Signing on the first upload.** Google generates the app signing key and enrolls new apps in quantum-ready hybrid signing. You do not upload or manage that private key.
+5. **Read the app signing fingerprints.** **Protected with Play → Play Store distribution → Play app signing → App signing key.** Copy the SHA-1/SHA-256 values (three keys for quantum-ready hybrid) and register them with Firebase/App Check, Google Sign-In, Google Maps, OAuth providers, and any `assetlinks.json`.
+6. **Add CI credentials.** Store the upload keystore as `ANDROID_KEYSTORE_BASE64` plus its password/alias secrets, and the Play service account JSON as `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. The release workflow then signs and uploads to the internal track.
+
+**Key types**
+
+| Key | Who holds it | What it does |
+| --- | --- | --- |
+| Upload key | You (Java keystore) | Signs the AAB before upload; Play verifies identity; can be reset. Must be RSA 2048+. |
+| App signing key | Google Play | Signs the APKs delivered to devices; cannot sign uploads. Register its fingerprints with API providers. |
+| Debug key | Your machine / CI runner | Local debug builds only; never use it for Play. |
+| Service account JSON | You / CI | Authenticates the Play Developer API; not an app signing key. |
+| Firebase API key | Inside `google-services.json` | Identifies the Firebase project to the app; not a signing key. |
+
+Play's auto-generated **app signing key** is the one to use by accepting Play App Signing; you cannot use it to sign uploads because Google holds the private key. You still need an upload key, which Android Studio's **Create new…** dialog or `keytool` can generate.
+
 ### Publish to Google Play
 
 Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. After that, the release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. Without that secret the step logs a warning and skips, so GitHub Releases keep working.
