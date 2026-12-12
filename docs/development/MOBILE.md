@@ -81,6 +81,20 @@ One-time setup:
 
 Google Play requires a higher `versionCode` for every upload; the release-tag mapping above provides that. The first release of a new app or track still needs a manual console upload. To promote beyond internal testing, change `track` and optionally set `status` or `userFraction` in `.github/workflows/mobile-build.yaml`. [Google Play Developer API](https://developers.google.com/android-publisher)
 
+### Play App Signing
+
+New apps are enrolled automatically in Play App Signing when the first AAB is uploaded. Google generates and holds the **app signing key**, and for new apps it enables quantum-ready hybrid signing: a classical RSA 4096 key plus a post-quantum ML-DSA-65 key, verified with APK signature scheme v3.2 on Android 17 and newer. The keystore this repository signs with is the **upload key**, not the app signing key. Play requires the upload key to be RSA 2048 bits or more; the example above uses RSA 4096.
+
+After the first manual upload, register the Play-held **app signing key** fingerprints with services that authenticate your app:
+
+1. Play Console → **Protected with Play → Play Store distribution → Play app signing**.
+2. Copy the SHA-1/SHA-256 fingerprints from the **App signing key** section. With quantum-ready hybrid signing, copy all three keys: the new classical key, the post-quantum key, and the classical key used on Android 16 and lower.
+3. Register them with Firebase (App Check and Google Sign-In), Google Maps, OAuth providers, and any `assetlinks.json` used for Android App Links.
+
+Do not register only the upload key: Google re-signs the distributed APKs, so API providers see the app signing key.
+
+If you are migrating an app that was previously self-signed, follow the **for existing apps** flow instead: accept the Play App Signing terms, transfer the original app signing key with the PEPK tool, and create and register a new upload key. Changing the application ID, as this repository now does with `com.juftin.camply`, creates a new Play app, so an existing `com.camply.mobile` listing cannot be migrated in place. [Use Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+
 ## Build iOS
 
 Use macOS with Xcode 26 or newer. Install Xcode’s command-line tools and an iOS Simulator runtime. Open Xcode once to complete its setup, then check that `xcode-select -p` points to the full Xcode installation and `xcodebuild -version` reports Xcode 26 or newer. The project uses Xcode’s Swift Package Manager and targets iOS 15 or newer. [Xcode component and simulator setup](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)
