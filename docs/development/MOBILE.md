@@ -51,7 +51,7 @@ You can install an existing debug APK with `adb install -r src/android/app/build
 
 ### Sign an Android release
 
-The Android application ID is `com.juftin.camply`. Mobile versions are published as `0.<minor>.<patch>`, derived from the repository release tag while the app is pre-2.0.0. For example, repository release `2.5.1` produces mobile version `0.5.1` with version code `5001` (`minor * 1000 + patch`), which stays below the eventual `2.0.0` version code. Gradle reads `MOBILE_VERSION` and `MOBILE_VERSION_CODE` from the environment and defaults to `0.0.0` / `1` for local builds.
+The Android application ID is `com.juftin.camply`. Mobile versions are published as `0.<minor>.<patch>`, derived from the repository release tag while the app is pre-2.0.0. For example, repository release `2.43.2` produces mobile version `0.43.2` with version code `2043002` (`major * 1_000_000 + minor * 1_000 + patch`), so codes stay unique and increase across releases. Prerelease suffixes such as `2.44.0-rc.1` use the numeric core. Gradle reads `MOBILE_VERSION` and `MOBILE_VERSION_CODE` from the environment and defaults to `0.0.0` / `1` for local builds.
 
 Release builds read the keystore from `ANDROID_KEYSTORE_PATH` and expect `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. When the keystore path is unset, Gradle builds an unsigned release. Store the keystore and its credentials outside the repository. [Android signing guide](https://developer.android.com/studio/publish/app-signing)
 
@@ -62,12 +62,12 @@ export ANDROID_KEYSTORE_PATH=/path/to/camply-release.keystore
 export ANDROID_KEYSTORE_PASSWORD=...
 export ANDROID_KEY_ALIAS=...
 export ANDROID_KEY_PASSWORD=...
-export MOBILE_VERSION=0.5.1
-export MOBILE_VERSION_CODE=5001
+export MOBILE_VERSION=0.43.2
+export MOBILE_VERSION_CODE=2043002
 task mobile:android:release
 ```
 
-The signed artifacts are written to `src/android/app/build/outputs/apk/release/app-release.apk` and `src/android/app/build/outputs/bundle/release/app-release.aab`. To build interactively instead, run `task mobile:sync -- android` and `task mobile:open -- android`, then choose **Build → Generate Signed Bundle / APK** in Android Studio and select the `release` variant.
+The signed artifacts are written to `src/android/app/build/outputs/apk/release/app-release.apk` and `src/android/app/build/outputs/bundle/release/app-release.aab`. Without a keystore, Gradle writes an unsigned `app-release-unsigned.apk` instead. To build interactively instead, run `task mobile:sync -- android` and `task mobile:open -- android`, then choose **Build → Generate Signed Bundle / APK** in Android Studio and select the `release` variant.
 
 ### Publish to Google Play
 

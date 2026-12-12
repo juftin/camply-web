@@ -469,7 +469,20 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(build, /contents: write/);
   assert.match(build, /secrets:\n\s+ANDROID_KEYSTORE_BASE64:/);
-  assert.match(build, /secrets\.ANDROID_KEYSTORE_BASE64/);
+  for (const secret of [
+    "ANDROID_KEYSTORE_BASE64",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+    "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
+  ]) {
+    assert.ok(
+      workflow.includes(`secrets.${secret}`),
+      `mobile.yaml must forward ${secret}`,
+    );
+  }
+  assert.match(build, /continue-on-error: true/);
+  assert.match(build, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /if: github\.event_name == 'release'/);
   assert.match(publish, /needs: \[build\]/);
   assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
@@ -482,6 +495,24 @@ test("mobile release builds use the event revision and publish both assets only 
     assert.ok(build.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("mobile version mapping derives the temporary 0.x version", () => {
+  const script = join(root, "scripts/mobile-version.sh");
+  const run = (version) => spawnSync(script, [version], { encoding: "utf8" });
+
+  const stable = run("v2.43.2");
+  assert.equal(stable.status, 0, stable.stderr);
+  assert.match(stable.stdout, /^MOBILE_VERSION=0\.43\.2$/m);
+  assert.match(stable.stdout, /^MOBILE_VERSION_CODE=2043002$/m);
+
+  const prerelease = run("v2.44.0-rc.1");
+  assert.equal(prerelease.status, 0, prerelease.stderr);
+  assert.match(prerelease.stdout, /^MOBILE_VERSION=0\.44\.0$/m);
+  assert.match(prerelease.stdout, /^MOBILE_VERSION_CODE=2044000$/m);
+
+  assert.notEqual(run("main").status, 0);
+  assert.notEqual(run("").status, 0);
 });
 
 test("the final PR CI status comment includes both mobile builds", () => {

@@ -1,8 +1,12 @@
 apply plugin: 'com.android.application'
 
 def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-def mobileVersionName = System.getenv("MOBILE_VERSION") ?: "0.0.0"
-def mobileVersionCode = (System.getenv("MOBILE_VERSION_CODE") ?: "1").toInteger()
+def mobileVersionName = System.getenv("MOBILE_VERSION")?.trim() ?: "0.0.0"
+def mobileVersionCode = 1
+def rawVersionCode = System.getenv("MOBILE_VERSION_CODE")
+if (rawVersionCode?.trim()) {
+    mobileVersionCode = rawVersionCode.trim().toInteger()
+}
 
 android {
     namespace = "com.juftin.camply"

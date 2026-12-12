@@ -76,13 +76,8 @@ jobs:
         env:
           SOURCE_VERSION: ${{ inputs.version }}
         run: |
-          version="${SOURCE_VERSION#v}"
-          if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            major="${BASH_REMATCH[1]}"
-            minor="${BASH_REMATCH[2]}"
-            patch="${BASH_REMATCH[3]}"
-            echo "MOBILE_VERSION=0.${minor}.${patch}" >> "$GITHUB_ENV"
-            echo "MOBILE_VERSION_CODE=$((minor * 1000 + patch))" >> "$GITHUB_ENV"
+          if [[ -n "$SOURCE_VERSION" ]]; then
+            scripts/mobile-version.sh "$SOURCE_VERSION" >> "$GITHUB_ENV"
           else
             echo "MOBILE_VERSION=0.0.0" >> "$GITHUB_ENV"
             echo "MOBILE_VERSION_CODE=1" >> "$GITHUB_ENV"
@@ -134,17 +129,11 @@ jobs:
         env:
           SOURCE_VERSION: ${{ inputs.version }}
         run: |
-          version="${SOURCE_VERSION#v}"
-          if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            major="${BASH_REMATCH[1]}"
-            minor="${BASH_REMATCH[2]}"
-            patch="${BASH_REMATCH[3]}"
-            echo "MOBILE_VERSION=0.${minor}.${patch}" >> "$GITHUB_ENV"
-            echo "MOBILE_VERSION_CODE=$((minor * 1000 + patch))" >> "$GITHUB_ENV"
-          else
-            echo "::error::inputs.version must be a semantic version such as 2.5.1"
+          if [[ -z "$SOURCE_VERSION" ]]; then
+            echo "::error::inputs.version must be set for a signed Android release"
             exit 1
           fi
+          scripts/mobile-version.sh "$SOURCE_VERSION" >> "$GITHUB_ENV"
       - name: android - restore signing keystore
         shell: bash
         env:
@@ -171,6 +160,15 @@ jobs:
         run: |
           cp src/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/camply-android-release.apk"
           cp src/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/camply-android-release.aab"
+      - name: artifacts - upload signed Android release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: camply-android-release
+          path: |
+            ${{ runner.temp }}/camply-android-release.apk
+            ${{ runner.temp }}/camply-android-release.aab
+          if-no-files-found: error
+          overwrite: true
       - name: android - check Google Play credentials
         id: play
         shell: bash
@@ -184,7 +182,9 @@ jobs:
             echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; skipping Google Play upload"
           fi
       - name: android - publish to Google Play internal track
+        id: play-upload
         if: steps.play.outputs.enabled == 'true'
+        continue-on-error: true
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -192,12 +192,7 @@ jobs:
           releaseFiles: src/android/app/build/outputs/bundle/release/app-release.aab
           track: internal
           status: completed
-      - name: artifacts - upload signed Android release
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: camply-android-release
-          path: |
-            ${{ runner.temp }}/camply-android-release.apk
-            ${{ runner.temp }}/camply-android-release.aab
-          if-no-files-found: error
-          overwrite: true
+      - name: android - note Google Play upload failure
+        if: steps.play-upload.outcome == 'failure'
+        shell: bash
+        run: echo "::warning::Google Play upload failed; the signed APK, AAB, and iOS assets were still published to the GitHub Release."
