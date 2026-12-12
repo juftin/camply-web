@@ -6,7 +6,7 @@ export function PrivacyPolicy() {
       </h1>
       <div className="prose max-w-none break-words dark:prose-invert sm:prose-lg">
         <p className="text-muted-foreground mb-8">
-          <strong>Last updated:</strong> August 2025
+          <strong>Last updated:</strong> December 2026
         </p>
 
         <section className="mb-8">
@@ -79,6 +79,37 @@ export function PrivacyPolicy() {
               (email delivery, hosting) under strict confidentiality agreements
             </li>
           </ul>
+        </section>
+
+        <section className="mb-8">
+          <h2 className="text-2xl font-semibold mb-4">
+            Mobile Push Notifications
+          </h2>
+          <p className="mb-4">
+            If you enable notifications in the Camply mobile app, the app uses
+            Camply’s hosted push relay whether you connect to Camply or to a
+            self-hosted server. Your selected server creates each alert and
+            stores a subscription address, your device’s public encryption key,
+            and a subscription secret. It encrypts the alert before sending it.
+            The private key used to decrypt the alert stays on your device.
+          </p>
+          <p className="mb-4">
+            The relay stores a Firebase device token, your device platform, the
+            selected server’s public sender key, and a hash used to authorize
+            removal. The relay forwards encrypted alerts through Google Firebase
+            Cloud Messaging and, on iOS, Apple Push Notification service. These
+            services handle delivery metadata, such as timing and routing
+            information. iOS also receives a generic alert. Your device decrypts
+            the campsite alert.
+          </p>
+          <p className="mb-4">
+            You can remove your device in Camply’s notification settings.
+            Removing it on the registered device also asks the relay to delete
+            the registration. If the relay registration isn’t revoked, it
+            expires 180 days after it was issued. Your selected server cleans up
+            expired mobile registrations after 30 days, or after 210 days from
+            enrollment when it hasn’t recorded an expiry.
+          </p>
         </section>
 
         <section className="mb-8">

@@ -24,6 +24,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 - [x] Reuse Web Push subscriptions and the shared sender for native delivery through an attested Firebase relay in the hosted API. [Spec](specs/20261201-231200-mobile-native-notifications/spec.md) | [Plan](specs/20261201-231200-mobile-native-notifications/plan.md) | [Tasks](specs/20261201-231200-mobile-native-notifications/tasks.md).
 - [x] Preserve device removal through renewal, keep relay identifiers out of request telemetry, and make Firebase Admin opt-in for the hosted image.
+- [x] Bound native device and delivery retention and document how hosted mobile push handles user data.
 - [ ] Verify signed iOS and Android builds against a provisioned relay on physical devices.
 
 ## PWA Web Push notifications

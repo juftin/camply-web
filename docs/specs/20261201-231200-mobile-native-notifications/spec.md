@@ -66,3 +66,9 @@ Register, deliver and revoke through the hosted Camply API. The relay is enabled
 The app reconciles its active subscription after authentication. Renewal atomically replaces a subscription the account still owns. Removing a subscription from settings also prevents automatic renewal after the relay expires. Sign-out and server switching clear the device keys and retain the revocation credential until revocation succeeds or a durable retry is queued.
 
 The sender pins connections to permitted DNS results and tries the next permitted address only after a connection failure. Private and other non-public networks require an explicit operator allowlist. The hosted API omits relay endpoint IDs from access logs and uses a single route label for relay request metrics.
+
+## Retention and privacy
+
+- Standalone and distributed servers prune native registrations daily, 30 days after recorded expiry or 210 days after enrollment when no expiry is recorded. If a device returns after cleanup, it must opt in again. Browser Web Push keeps its existing expiry behavior.
+- The hosted relay expires active mappings 180 days after registration and limits the delivery TTL to 24 hours. Publish the distinction between live Valkey keys and operator-managed backup retention.
+- The public privacy policy describes the data held by the selected server, the hosted relay and delivery providers, and how users remove a registered device.

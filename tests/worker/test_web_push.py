@@ -51,7 +51,7 @@ from camply.notifications.web_push import (
 )
 from camply.worker.engine.notifications import send_notification
 from camply.worker.engine.scanner import check_target
-from camply.worker.outbox import deliver_next
+from camply.worker.outbox import deliver_next, prune_finished
 from camply.worker.tasks import notifications as notification_tasks
 
 from .test_outbox import fake_provider
@@ -405,6 +405,54 @@ async def test_fanout_classification_and_expired_pruning() -> None:
     assert retry_result.should_retry is True
     assert retry_result.expired_ids == [sub_gone.id]
     assert retry_result.transient_failures == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("distributed", [False, True])
+async def test_native_retention_preserves_recent_enrollments_and_browsers(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+    distributed: bool,
+) -> None:
+    """Prune known expiry and aged registrations while preserving the renewal window."""
+    database, _, scan = local_data
+    now = dt.datetime.now(dt.timezone.utc)
+    _, p256dh, auth = _make_client_subscription_keys()
+    native = "https://relay.example.test/api/push/v1/push/"
+    async with database.get_session() as session:
+        for label, endpoint, age, expiry_age in (
+            ("expired", native + "a" * 32, 60, 31),
+            ("abandoned", native + "b" * 32, 211, None),
+            ("grace", native + "c" * 32, 220, 29),
+            ("active", native + "d" * 32, 209, None),
+            ("browser", "https://push.example.test/subscription", 365, None),
+        ):
+            session.add(
+                WebPushSubscription(
+                    user_id=scan.user_id,
+                    endpoint=endpoint,
+                    p256dh=p256dh,
+                    auth=auth,
+                    device_label=label,
+                    created_at=now - dt.timedelta(days=age),
+                    expired_at=(
+                        now - dt.timedelta(days=expiry_age)
+                        if expiry_age is not None
+                        else None
+                    ),
+                )
+            )
+        await session.commit()
+
+    if distributed:
+        monkeypatch.setattr(notification_tasks, "db", database)
+        await asyncio.to_thread(notification_tasks.prune_native_push.run)
+    else:
+        await prune_finished(database)
+
+    async with database.get_session() as session:
+        labels = await session.scalars(select(WebPushSubscription.device_label))
+        assert set(labels) == {"grace", "active", "browser"}
 
 
 @pytest.mark.anyio

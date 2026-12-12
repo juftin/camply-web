@@ -22,21 +22,26 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
 
-from camply.db.notification_config import PUSH_RELAY_ENDPOINT_PREFIX
-from camply.notifications.web_push import validate_p256_public_key
+from camply.db.notification_config import (
+    NATIVE_PUSH_REGISTRATION_DAYS,
+    PUSH_RELAY_ENDPOINT_PREFIX,
+)
+from camply.notifications.web_push import (
+    PUSH_MESSAGE_TTL_SECONDS,
+    validate_p256_public_key,
+)
 from camply.server.config import BackendConfig
 
 Platform = Literal["ios", "android"]
 TOKEN_PATTERN = r"^[A-Za-z0-9_:-]{1,512}$"
 ENDPOINT_PATTERN = r"^[A-Za-z0-9_-]{32}$"
-SUBSCRIPTION_TTL = 180 * 86400
+SUBSCRIPTION_TTL = NATIVE_PUSH_REGISTRATION_DAYS * 86400
 MAX_VAPID_EXPIRY = 86400
 REGISTER_LIMIT = 120
 push_bridge_router = APIRouter(prefix="/api/push/v1", include_in_schema=False)
 
 MIN_CIPHERTEXT = 103
 MAX_CIPHERTEXT = 2900
-MAX_TTL = 28 * 86400
 
 # Both quotas are checked and incremented in one Redis operation.
 QUOTA = """
@@ -306,10 +311,10 @@ async def push(request: Request, endpoint_id: str) -> Response:
     )
     if request.headers.get("content-encoding") != "aes128gcm":
         raise HTTPException(415, "Expected aes128gcm")
-    raw_ttl = request.headers.get("ttl", "86400")
+    raw_ttl = request.headers.get("ttl", str(PUSH_MESSAGE_TTL_SECONDS))
     if not re.fullmatch(r"[0-9]{1,10}", raw_ttl):
         raise HTTPException(400, "Invalid TTL")
-    ttl = min(int(raw_ttl), MAX_TTL)
+    ttl = min(int(raw_ttl), PUSH_MESSAGE_TTL_SECONDS)
     ciphertext = await bounded_body(request, MAX_CIPHERTEXT)
     if len(ciphertext) < MIN_CIPHERTEXT:
         raise HTTPException(400, "Incomplete aes128gcm record")

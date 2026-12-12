@@ -20,6 +20,9 @@ _MAX_WEB_PUSH_ENDPOINT_LENGTH = 2048
 # Path prefix of opaque native relay endpoints.
 PUSH_RELAY_ENDPOINT_PREFIX = "/api/push/v1/push/"
 
+# The hosted relay expires each issued registration after this lifetime.
+NATIVE_PUSH_REGISTRATION_DAYS = 180
+
 
 def is_native_web_push_endpoint(endpoint: str) -> bool:
     """Identify the hosted relay's opaque subscription wire format."""

@@ -15,3 +15,7 @@ The bridge imports Firebase and Valkey only when hosted mode is enabled. Existin
 3. Retain expired native subscriptions as inactive state so removal survives relay expiry. Replace only subscriptions the authenticated account still owns and has not removed.
 4. Resolve the current device registration when removing it. Retain revocation credentials until queued durably or accepted by the relay.
 5. Make the Firebase Admin image dependency opt-in and verify docs, API contracts, CI and signed-device acceptance.
+
+## Retention follow-up
+
+Reuse the subscription timestamps and the existing native endpoint format to prune stale registrations. Run the same cleanup from standalone notification maintenance and a daily Celery Beat task. Share the sender's 24-hour TTL with the relay. Verify the cleanup cutoffs and browser isolation against SQLite, verify the distributed schedule, and test Android and iOS delivery TTL through the relay contract.

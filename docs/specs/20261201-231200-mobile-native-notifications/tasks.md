@@ -12,3 +12,9 @@
 - [x] Block IPv6 site-local destinations by default and test approved address fallback.
 - [x] Preserve explicit removal intent and durable revocation through native subscription renewal.
 - [x] Make the Firebase Admin runtime image extra opt-in.
+
+## Retention follow-up
+
+- [x] Bound native subscription retention in standalone and distributed deployments.
+- [x] Cap relay delivery at 24 hours and verify both platform envelopes.
+- [x] Publish the privacy notice and hosted retention guidance.

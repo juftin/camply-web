@@ -21,8 +21,19 @@ Build the mobile app with `VITE_CAMPLY_PUSH_BRIDGE_URL` set to the public origin
 ## Wire contract
 
 - `POST /api/push/v1/register` takes the FCM token, platform, one-time App Check token, and the selected server’s VAPID public key. It returns an opaque `endpoint` and a device-only `revoke_token`. The relay stores the provider token in Valkey and expires endpoint records after 180 days.
-- `POST /api/push/v1/push/{id}` accepts an RFC 8291 binary ciphertext and verifies the VAPID signature, the configured public origin as audience, expiry, and registered public key. The relay accepts up to 2,900 bytes of ciphertext to fit the FCM/APNs envelope. Android receives data-only `p`. iOS receives `p` with a generic mutable alert.
+- `POST /api/push/v1/push/{id}` accepts an RFC 8291 binary ciphertext and verifies the VAPID signature, the configured public origin as audience, expiry, and registered public key. The relay accepts up to 2,900 bytes of ciphertext to fit the FCM/APNs envelope and caps the delivery TTL at 24 hours. Android receives data-only `p`. iOS receives `p` with a generic mutable alert.
 - Status 201 means Firebase accepted delivery. Invalid sender authorization returns 403, expired endpoints 410, oversized ciphertext 413, and quotas 429 with `Retry-After`. Delivery quotas apply per FCM device token across its subscriptions. Registration is also rate-limited.
 - `GET` and `DELETE` on that endpoint authenticate with `Authorization: Bearer <revoke_token>`. The native app uses them to check or revoke a registration. Self-hosted servers receive only the endpoint and receiver encryption material.
+
+## Data retention
+
+| Data                                       | Retention                                                                                                                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relay registration in Valkey               | Expires 180 days after issuance. Successful revocation or an upstream unregistered response removes the affected mapping earlier.                                                                  |
+| Subscription on the selected Camply server | Daily maintenance deletes native rows 30 days after recorded expiry, or 210 days after enrollment when expiry was never recorded. Removing the device deletes its server subscription immediately. |
+| Queued ciphertext                          | The relay forwards ciphertext to the delivery provider without persisting it. The requested provider delivery window is capped at 24 hours.                                                        |
+| Rate limits and invalid-token cache        | Registration counters expire after 2 minutes. Delivery quota counters expire after 1 minute or 24 hours. Invalid-token markers expire after 24 hours.                                              |
+| Logs and telemetry                         | Camply suppresses sensitive relay request details in its access logs and request telemetry. Apply the same controls at external ingress and document the actual log retention for the deployment.  |
+| Valkey backups                             | The live-key expiry does not remove historical backup copies. Document the deployed backup and snapshot expiry separately and restrict access to those copies.                                     |
 
 Run the relay tests with `task mobile:push-bridge:test`. Before enabling the relay for users, exercise the same signed Android and iOS builds against the hosted service and a separate self-hosted instance.

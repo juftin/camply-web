@@ -22,12 +22,14 @@ from urllib.request import getproxies, proxy_bypass
 
 import httpx2
 import structlog
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models.web_push import WebPushSubscription, WebPushVapidKey
 from camply.db.notification_config import (
+    NATIVE_PUSH_REGISTRATION_DAYS,
+    PUSH_RELAY_ENDPOINT_PREFIX,
     WebPushConfig,
     is_native_web_push_endpoint,
     validate_web_push_endpoint,
@@ -58,7 +60,8 @@ _UNCOMPRESSED_POINT_PREFIX = 0x04
 _AUTH_SECRET_BYTES = 16
 _HTTPS_DEFAULT_PORT = 443
 _VAPID_TTL_SECONDS = 12 * 3600
-_PUSH_MESSAGE_TTL_SECONDS = 86400
+PUSH_MESSAGE_TTL_SECONDS = 86400
+_NATIVE_PUSH_EXPIRY_GRACE = dt.timedelta(days=30)
 _MAX_TITLE_CHARS = 120
 _MAX_BODY_CHARS = 1200
 _COMPACT_ROUTE_BYTES = 128
@@ -564,6 +567,36 @@ async def prune_and_touch_subscriptions(
         await session.commit()
 
 
+async def prune_stale_native_subscriptions(session: AsyncSession) -> None:
+    """Delete expired or abandoned native enrollments after the renewal window."""
+    now = dt.datetime.now(dt.timezone.utc)
+    stale = or_(
+        WebPushSubscription.expired_at <= now - _NATIVE_PUSH_EXPIRY_GRACE,
+        and_(
+            WebPushSubscription.expired_at.is_(None),
+            WebPushSubscription.created_at
+            <= now
+            - dt.timedelta(days=NATIVE_PUSH_REGISTRATION_DAYS)
+            - _NATIVE_PUSH_EXPIRY_GRACE,
+        ),
+    )
+    candidates = await session.execute(
+        select(WebPushSubscription.id, WebPushSubscription.endpoint).where(
+            stale,
+            WebPushSubscription.endpoint.contains(PUSH_RELAY_ENDPOINT_PREFIX),
+        )
+    )
+    native_ids = [
+        row.id for row in candidates if is_native_web_push_endpoint(row.endpoint)
+    ]
+    if native_ids:
+        await session.execute(
+            delete(WebPushSubscription).where(
+                WebPushSubscription.id.in_(native_ids), stale
+            )
+        )
+
+
 class WebPushProvider(BaseNotificationProvider):
     """Deliver encrypted Web Push notifications across all of a user's devices."""
 
@@ -687,7 +720,7 @@ class WebPushProvider(BaseNotificationProvider):
                 **build_vapid_headers(endpoint, vapid_keys),
                 "Content-Encoding": "aes128gcm",
                 "Content-Type": "application/octet-stream",
-                "TTL": str(_PUSH_MESSAGE_TTL_SECONDS),
+                "TTL": str(PUSH_MESSAGE_TTL_SECONDS),
                 "Urgency": "high",
             }
             request = httpx2.Request(

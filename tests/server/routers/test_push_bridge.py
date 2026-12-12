@@ -152,6 +152,27 @@ def test_revoke_affects_only_the_selected_subscription(
     )
 
 
+@pytest.mark.parametrize("platform", ["ios", "android"])
+def test_delivery_ttl_is_capped_at_one_day(
+    relay_app: tuple[TestClient, FastAPI, Mock, Mock],
+    platform: relay.Platform,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cap provider queue lifetime for both platform envelopes."""
+    client, _, verify, send = relay_app
+    verify.return_value["app_id"] = f"test-{platform}"
+    monkeypatch.setattr(relay.time, "time", lambda: 1_800_000_000)
+    vapid = generate_vapid_keypair()
+    endpoint = register(client, vapid, platform)["endpoint"]
+    headers = {**HEADERS, **build_vapid_headers(endpoint, vapid), "TTL": "2419200"}
+    assert client.post(endpoint, headers=headers, content=CIPHERTEXT).status_code == 201
+    message = send.call_args.args[0]
+    if platform == "ios":
+        assert message.apns.headers["apns-expiration"] == "1800086400"
+    else:
+        assert message.android.ttl.total_seconds() == 86400
+
+
 def test_rate_limit_and_validation(
     relay_app: tuple[TestClient, FastAPI, Mock, Mock],
 ) -> None:
