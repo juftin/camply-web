@@ -56,6 +56,20 @@ jobs:
         with:
           task: ${{ matrix.task }}
           install: frontend
+      - name: relay - setup Python toolchain
+        if: matrix.platform == 'android'
+        uses: ./.github/actions/setup-backend
+        with:
+          install-task: "false"
+          install-deps: "false"
+      - name: android - test native push and hosted relay
+        if: matrix.platform == 'android'
+        run: |
+          task mobile:android:test
+          task mobile:push-bridge:test
+      - name: ios - verify native Web Push decryption
+        if: matrix.platform == 'ios'
+        run: task mobile:ios:push:test
       - name: android - stage debug APK
         if: matrix.platform == 'android'
         run: cp src/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/${{ matrix.asset }}"

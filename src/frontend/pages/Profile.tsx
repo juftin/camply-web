@@ -1,5 +1,5 @@
-import { useNavigate, Link } from "react-router-dom";
-import { useState } from "react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import {
   Loader2,
   LogOut,
@@ -25,8 +25,15 @@ import { getApiErrorMessage } from "@/lib/api";
 export function Profile() {
   const { user, isLoading, refresh, signOut, authMode, autoLogin } = useAuth();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const userId = user?.id;
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  useEffect(() => {
+    if (hash === "#notifications" && userId && !isLoading) {
+      document.getElementById("notifications")?.focus();
+    }
+  }, [hash, userId, isLoading]);
 
   if (isLoading) {
     return (

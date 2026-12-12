@@ -17,12 +17,12 @@ def test_base_imports_and_metadata(install: Callable[[str], Installation]) -> No
         from camply.db.config import db
         from camply.providers import PROVIDERS
 
-        for module in ('fastapi', 'uvicorn', 'celery', 'redis', 'psycopg', 'sentry_sdk', 'pytest', 'importlinter', 'grimp', 'zensical'):
+        for module in ('fastapi', 'uvicorn', 'celery', 'redis', 'psycopg', 'sentry_sdk', 'firebase_admin', 'pytest', 'importlinter', 'grimp', 'zensical'):
             assert importlib.util.find_spec(module) is None, module
         assert not any(name.startswith(('camply.server', 'camply.worker')) for name in sys.modules)
         distribution = metadata.distribution('camply-web')
         assert distribution.metadata['Requires-Python'] == '>=3.11'
-        assert set(distribution.metadata.get_all('Provides-Extra')) == {'server', 'distributed', 'postgres', 'sentry'}
+        assert set(distribution.metadata.get_all('Provides-Extra')) == {'server', 'distributed', 'postgres', 'sentry', 'push-bridge'}
         assert __about__.__version__ == distribution.version
         assert Path(camply.__file__).with_name('py.typed').is_file()
         assert sorted(PROVIDERS) == list(range(1, 27))

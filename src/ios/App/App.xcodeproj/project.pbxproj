@@ -6,7 +6,68 @@
 	objectVersion = 60;
 	objects = {
 
+/* Begin XCRemoteSwiftPackageReference section */
+
+        CA8000000000000000000013 = {
+            isa = XCRemoteSwiftPackageReference;
+            repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+            requirement = {kind = upToNextMajorVersion; minimumVersion = 12.7.0; };
+        };
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin PBXShellScriptBuildPhase section */
+
+        CA800000000000000000001A = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            name = "Copy optional Firebase configuration";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "source=\"$SRCROOT/App/GoogleService-Info.plist\"\ndestination=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\nif [ -f \"$source\" ]; then cp \"$source\" \"$destination\"; else rm -f \"$destination\"; fi\n";
+        };
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+
+        CA800000000000000000000C = {isa = PBXTargetDependency; target = CA800000000000000000000F; targetProxy = CA800000000000000000000B; };
+/* End PBXTargetDependency section */
+
+/* Begin PBXContainerItemProxy section */
+
+        CA800000000000000000000B = {
+            isa = PBXContainerItemProxy;
+            containerPortal = 504EC2FC1FED79650016851F;
+            proxyType = 1;
+            remoteGlobalIDString = CA800000000000000000000F;
+            remoteInfo = NotificationService;
+        };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+
+        CA800000000000000000000A = {
+            isa = PBXCopyFilesBuildPhase;
+            buildActionMask = 2147483647;
+            dstPath = "";
+            dstSubfolderSpec = 13;
+            files = (CA8000000000000000000009, );
+            name = "Embed Notification Service";
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXBuildFile section */
+
+        CA8000000000000000000002 = {isa = PBXBuildFile; fileRef = CA8000000000000000000001; };
+        CA8000000000000000000003 = {isa = PBXBuildFile; fileRef = CA8000000000000000000001; };
+        CA8000000000000000000005 = {isa = PBXBuildFile; fileRef = CA8000000000000000000004; };
+        CA8000000000000000000007 = {isa = PBXBuildFile; fileRef = CA8000000000000000000006; };
+        CA8000000000000000000009 = {isa = PBXBuildFile; fileRef = CA8000000000000000000008; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+        CA8000000000000000000015 = {isa = PBXBuildFile; productRef = CA8000000000000000000014; };
+        CA8000000000000000000017 = {isa = PBXBuildFile; productRef = CA8000000000000000000016; };
+        CA8000000000000000000019 = {isa = PBXBuildFile; productRef = CA8000000000000000000018; };
 		F10000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* PrivacyInfo.xcprivacy */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
@@ -20,6 +81,11 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+
+        CA8000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPushKeys.swift; sourceTree = "<group>"; };
+        CA8000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPushCryptoPlugin.swift; sourceTree = "<group>"; };
+        CA8000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService/NotificationService.swift; sourceTree = SOURCE_ROOT; };
+        CA8000000000000000000008 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
@@ -35,10 +101,18 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+
+        CA800000000000000000000E = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                CA8000000000000000000015, CA8000000000000000000017, CA8000000000000000000019,
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -58,6 +132,7 @@
 		504EC3051FED79650016851F /* Products */ = {
 			isa = PBXGroup;
 			children = (
+                CA8000000000000000000008,
 				504EC3041FED79650016851F /* App.app */,
 			);
 			name = Products;
@@ -66,6 +141,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+                CA8000000000000000000001, CA8000000000000000000004, CA8000000000000000000006,
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -83,20 +159,33 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+
+        CA800000000000000000000F = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = CA8000000000000000000010;
+            buildPhases = (CA800000000000000000000D, CA800000000000000000000E, );
+            buildRules = ();
+            dependencies = ();
+            name = NotificationService;
+            productName = NotificationService;
+            productReference = CA8000000000000000000008;
+            productType = "com.apple.product-type.app-extension";
+        };
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
 			buildPhases = (
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
+                CA800000000000000000000A, CA800000000000000000001A,
 				504EC3021FED79650016851F /* Resources */,
 			);
 			buildRules = (
 			);
-			dependencies = (
-			);
+			dependencies = (CA800000000000000000000C, );
 			name = App;
 			packageProductDependencies = (
+                CA8000000000000000000014, CA8000000000000000000016, CA8000000000000000000018,
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
 			);
 			productName = App;
@@ -129,12 +218,14 @@
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
+                CA8000000000000000000013,
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+                CA800000000000000000000F,
 				504EC3031FED79650016851F /* App */,
 			);
 		};
@@ -158,10 +249,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+
+        CA800000000000000000000D = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (CA8000000000000000000003, CA8000000000000000000007, );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                CA8000000000000000000002, CA8000000000000000000005,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 			);
@@ -189,6 +288,44 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+
+        CA8000000000000000000012 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                INFOPLIST_FILE = NotificationService/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                MARKETING_VERSION = 1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.camply.mobile.NotificationService;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SKIP_INSTALL = YES;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Release;
+        };
+
+        CA8000000000000000000011 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                INFOPLIST_FILE = NotificationService/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                MARKETING_VERSION = 1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.camply.mobile.NotificationService;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SKIP_INSTALL = YES;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Debug;
+        };
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
@@ -305,6 +442,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				CAMPLY_APS_ENVIRONMENT = development;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -327,6 +467,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				CAMPLY_APS_ENVIRONMENT = production;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -345,6 +488,13 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+
+        CA8000000000000000000010 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (CA8000000000000000000011, CA8000000000000000000012, );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
 		504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -373,6 +523,24 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+
+        CA8000000000000000000018 = {
+            isa = XCSwiftPackageProductDependency;
+            package = CA8000000000000000000013;
+            productName = FirebaseCore;
+        };
+
+        CA8000000000000000000016 = {
+            isa = XCSwiftPackageProductDependency;
+            package = CA8000000000000000000013;
+            productName = FirebaseAppCheck;
+        };
+
+        CA8000000000000000000014 = {
+            isa = XCSwiftPackageProductDependency;
+            package = CA8000000000000000000013;
+            productName = FirebaseMessaging;
+        };
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;

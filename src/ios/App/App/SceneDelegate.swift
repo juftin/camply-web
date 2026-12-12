@@ -8,8 +8,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = CAPBridgeViewController()
+        window?.rootViewController = CamplyBridgeViewController()
         window?.makeKeyAndVisible()
+
+        if let response = connectionOptions.notificationResponse {
+            WebPushCryptoPlugin.tap(response.notification.request.content.userInfo)
+        }
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }

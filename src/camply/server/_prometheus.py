@@ -11,6 +11,8 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from camply.db.notification_config import PUSH_RELAY_ENDPOINT_PREFIX
+
 
 def _resolve_multiproc_dir() -> str | None:
     """Return the configured Prometheus multiprocess directory, if non-empty."""
@@ -281,6 +283,9 @@ def _normalize_path(path: str) -> str:
     Normalize path for metric labels by replacing UUIDs and numeric IDs
     with placeholders to avoid cardinality explosion.
     """
+    if path.startswith(PUSH_RELAY_ENDPOINT_PREFIX):
+        return f"{PUSH_RELAY_ENDPOINT_PREFIX}:endpoint"
+
     import re
 
     path = re.sub(

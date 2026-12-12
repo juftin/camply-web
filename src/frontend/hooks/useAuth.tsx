@@ -1,3 +1,4 @@
+import { clearNativePush } from "@/lib/native-web-push";
 import {
   createContext,
   useContext,
@@ -152,6 +153,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (config.auto_login) return;
     try {
+      await clearNativePush();
       await logoutSession();
     } catch (error) {
       if (!(error instanceof AxiosError && error.response?.status === 401)) {
@@ -379,6 +381,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const native = Boolean(auth0BrowserOptions().openUrl);
+    await clearNativePush();
     await logout({
       ...(native && { openUrl: openLogoutBrowser }),
       logoutParams: {

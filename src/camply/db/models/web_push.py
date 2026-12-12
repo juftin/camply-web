@@ -51,7 +51,7 @@ class WebPushVapidKey(Base):
 
 
 class WebPushSubscription(Base):
-    """Per-user browser or installed PWA push subscription."""
+    """Per-user browser, installed PWA, or native push subscription."""
 
     __tablename__ = "web_push_subscriptions"
 
@@ -97,6 +97,11 @@ class WebPushSubscription(Base):
         DateTime(timezone=True), nullable=True
     )
     """UTC timestamp of the most recent accepted push delivery to this endpoint."""
+
+    expired_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    """Time the native endpoint stopped accepting deliveries."""
 
     user: Mapped["User"] = relationship(
         "User",

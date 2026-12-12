@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from camply.db.config import DatabaseConfig
 from camply.db.models import NotificationOutbox, UniqueTarget, User, UserScan
 from camply.db.notification_config import ntfy_config as ntfy_defaults
+from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import current_area_payload
@@ -107,7 +108,7 @@ def current_payload(
 
 
 async def prune_finished(database: DatabaseConfig) -> None:
-    """Remove old terminal records without touching active delivery attempts."""
+    """Remove old terminal deliveries and stale native push registrations."""
     now = dt.datetime.now(dt.timezone.utc)
     async with database.get_session() as session:
         await session.execute(
@@ -115,6 +116,7 @@ async def prune_finished(database: DatabaseConfig) -> None:
                 NotificationOutbox.finished_at < now - dt.timedelta(hours=24)
             )
         )
+        await prune_stale_native_subscriptions(session)
         await session.commit()
 
 
