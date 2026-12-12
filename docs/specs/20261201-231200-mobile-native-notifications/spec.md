@@ -72,3 +72,7 @@ The sender pins connections to permitted DNS results and tries the next permitte
 - Standalone and distributed servers prune native registrations daily, 30 days after recorded expiry or 210 days after enrollment when no expiry is recorded. If a device returns after cleanup, it must opt in again. Browser Web Push keeps its existing expiry behavior.
 - The hosted relay expires active mappings 180 days after registration and limits the delivery TTL to 24 hours. Publish the distinction between live Valkey keys and operator-managed backup retention.
 - The public privacy policy describes the data held by the selected server, the hosted relay and delivery providers, and how users remove a registered device.
+
+## Notification onboarding
+
+From My Scans, users can reach a single alert setup with a browser choice and phone installation guidance. Browser setup asks for permission on the current device and selects the channel after enrollment. Phone guidance offers Home Screen installation while signed app distribution is pending. Pushover and ntfy remain available under other notification options.

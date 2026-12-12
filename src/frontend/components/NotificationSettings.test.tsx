@@ -540,6 +540,7 @@ it("requires a Pushover key for testing and shows a failed test without saving",
       />
     </QueryClientProvider>,
   );
+  await user.click(screen.getByText("Other notification options"));
   expect(
     screen.getByRole("button", { name: "Send test notification" }),
   ).toBeDisabled();
@@ -597,7 +598,7 @@ describe("Browser / PWA Web Push settings", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText(/Safari's toolbar/i)).toBeInTheDocument();
-    expect(screen.getByText(/Add to Home Screen/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Add to Home Screen$/i)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Send test notification" }),
     ).toBeDisabled();
@@ -711,7 +712,7 @@ describe("Browser / PWA Web Push settings", () => {
       name: /Install Camply app/i,
     });
     expect(
-      await screen.findByText(/switch your campsite alerts to Browser \/ PWA/i),
+      await screen.findByText(/switch your campsite alerts/i),
     ).toBeInTheDocument();
 
     await user.click(installBtn);
@@ -789,6 +790,41 @@ describe("Browser / PWA Web Push settings", () => {
     );
     await waitFor(() =>
       expect(deleteWebPushSubscription).toHaveBeenCalledWith("sub-1"),
+    );
+  });
+
+  it("offers phone setup and saves browser alerts after enrollment", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateMe).mockClear();
+    vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue("supported");
+    vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
+    vi.spyOn(webPush, "subscribeCurrentBrowser").mockResolvedValue({
+      endpoint: "https://push.example.test/sub-1",
+      p256dh: "synthetic-p256dh",
+      auth: "synthetic-auth",
+      device_label: "Chrome",
+    });
+
+    renderReviewSettings({ notification_provider: "pushover" });
+    expect(
+      screen.getByText("Other notification options").closest("details"),
+    ).not.toHaveAttribute("open");
+    await user.click(screen.getByText("Get alerts on your phone"));
+    expect(screen.getByText(/open this site in Safari/i)).toBeVisible();
+    expect(screen.getByText(/open this site in Chrome/i)).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Browser notifications" }),
+    );
+    expect(updateMe).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", {
+        name: "Enable notifications on this device",
+      }),
+    );
+    await waitFor(() =>
+      expect(updateMe).toHaveBeenCalledWith({
+        notification_provider: "web_push",
+      }),
     );
   });
 

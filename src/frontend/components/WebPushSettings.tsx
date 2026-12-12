@@ -125,12 +125,14 @@ export function WebPushSettings({
   isLoading,
   loadError,
   savedProvider,
+  onEnabled,
 }: {
   subscriptions: WebPushSubscriptionItem[];
   nativeAccount?: string;
   isLoading: boolean;
   loadError: unknown;
   savedProvider?: NotificationProvider;
+  onEnabled?: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
   const [env] = useState<WebPushEnvironment>(() => detectWebPushEnvironment());
@@ -235,8 +237,15 @@ export function WebPushSettings({
       await queryClient.invalidateQueries({
         queryKey: ["me", "web-push", "subscriptions"],
       });
+      if (onEnabled) {
+        try {
+          await onEnabled();
+        } catch {
+          return;
+        }
+      }
       setFeedback(
-        savedProvider === "web_push"
+        savedProvider === "web_push" || onEnabled
           ? "Notifications enabled on this device."
           : "Notifications enabled on this device. Click Save notification settings below to switch your scan alerts.",
       );
@@ -305,7 +314,7 @@ export function WebPushSettings({
       <div className="space-y-1">
         <p className="text-sm font-medium flex items-center gap-2">
           <Bell className="h-4 w-4 text-muted-foreground" />
-          {nativeEnabled ? "Push notifications" : "Browser & PWA notifications"}
+          {nativeEnabled ? "Phone notifications" : "Browser notifications"}
         </p>
         <p className="text-xs text-muted-foreground">
           Receive campsite alerts on your registered browsers and devices.
@@ -445,7 +454,7 @@ export function WebPushSettings({
             <strong className="text-foreground">
               Save notification settings
             </strong>{" "}
-            below to switch your campsite alerts to Browser / PWA notifications.
+            below to switch your campsite alerts.
           </p>
         )}
 

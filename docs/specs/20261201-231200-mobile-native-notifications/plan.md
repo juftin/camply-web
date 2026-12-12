@@ -19,3 +19,7 @@ The bridge imports Firebase and Valkey only when hosted mode is enabled. Existin
 ## Retention follow-up
 
 Reuse the subscription timestamps and the existing native endpoint format to prune stale registrations. Run the same cleanup from standalone notification maintenance and a daily Celery Beat task. Share the sender's 24-hour TTL with the relay. Verify the cleanup cutoffs and browser isolation against SQLite, verify the distributed schedule, and test Android and iOS delivery TTL through the relay contract.
+
+## Onboarding follow-up
+
+Route dashboard notification setup to Profile and reuse the existing enrollment. Lead with browser notifications and phone instructions. Keep provider-specific setup behind an optional disclosure. Verify permission and preference save behavior, phone guidance, and the dashboard entry.

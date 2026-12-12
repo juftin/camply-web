@@ -18,3 +18,8 @@
 - [x] Bound native subscription retention in standalone and distributed deployments.
 - [x] Cap relay delivery at 24 hours and verify both platform envelopes.
 - [x] Publish the privacy notice and hosted retention guidance.
+
+## Onboarding follow-up
+
+- [x] Give new users a direct path from My Scans to browser or phone alerts.
+- [x] Verify enrollment, preference saving, and the other provider options.
