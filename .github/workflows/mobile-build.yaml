@@ -23,6 +23,10 @@ on:
         required: false
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:
         required: false
+      ANDROID_GOOGLE_SERVICES_JSON:
+        required: false
+      CAMPLY_PUSH_BRIDGE_URL:
+        required: false
 
 permissions:
   contents: read
@@ -160,6 +164,11 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/camply-release.keystore"
           chmod 600 "$RUNNER_TEMP/camply-release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/camply-release.keystore" >> "$GITHUB_ENV"
+      - name: android - configure Firebase and push bridge
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+          VITE_CAMPLY_PUSH_BRIDGE_URL: ${{ secrets.CAMPLY_PUSH_BRIDGE_URL }}
+        run: node scripts/mobile-android-config.mjs src/android/app/google-services.json
       - name: mobile - android release
         uses: ./.github/actions/taskfile
         with:
@@ -169,6 +178,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VITE_CAMPLY_PUSH_BRIDGE_URL: ${{ secrets.CAMPLY_PUSH_BRIDGE_URL }}
       - name: android - stage release artifacts
         shell: bash
         run: |

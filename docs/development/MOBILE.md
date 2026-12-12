@@ -158,8 +158,12 @@ Android release signing uses these repository secrets:
 - `ANDROID_KEY_ALIAS` — key alias inside the keystore
 - `ANDROID_KEY_PASSWORD` — password for that key
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` — optional Play Developer API service account JSON; when set, release builds upload the AAB to the internal track
+- `ANDROID_GOOGLE_SERVICES_JSON` — the complete `google-services.json` downloaded for the Firebase Android app `com.juftin.camply`
+- `CAMPLY_PUSH_BRIDGE_URL` — the hosted relay's public HTTPS origin, for example `https://push.example.com`
 
 Create them under **Settings → Secrets and variables → Actions → Repository secrets**. Generate the encoded value locally with `base64 -w0 camply-release.keystore` on Linux or `base64 -i camply-release.keystore` on macOS. Pull request builds do not use signing secrets and continue to produce a debug APK.
+
+The release job requires both `CAMPLY_PUSH_BRIDGE_URL` and `ANDROID_GOOGLE_SERVICES_JSON`; it rejects invalid JSON, a configuration for another package, and a URL with a path, query, or credentials before building. The relay origin is embedded in the app and is public. The Firebase client file contains project identifiers, not service-account credentials. Never put an Admin SDK service-account JSON in this secret.
 
 Publication retries preserve completed assets and upload missing files to the original release while its tag still points to the built commit. If GitHub leaves an incomplete asset after an upload failure, remove that incomplete entry before rerunning the upload job.
 
@@ -190,7 +194,7 @@ Camply-operated signed builds use the [central push bridge](https://github.com/j
 3. Configure the hosted relay using the [push bridge deployment guide](https://github.com/juftin/camply-web/tree/main/deploy/push-bridge#configure-the-hosted-api). Set `CAMPLY_PUSH_BRIDGE_ANDROID_APP_ID` to the Firebase Android **App ID** from Project settings, not the package name or project ID, and give the hosted API identity the Firebase permissions described there. Set `CAMPLY_PUSH_BRIDGE_ORIGIN` to the relay's public HTTPS origin.
 4. For a local signed build, set `VITE_CAMPLY_PUSH_BRIDGE_URL` to that same origin before running `task mobile:android:release`, and provide the Android signing environment variables described above. The URL is embedded at build time; changing it requires rebuilding the app.
 
-The GitHub Actions release job currently does **not** restore `google-services.json` or set `VITE_CAMPLY_PUSH_BRIDGE_URL`. Adding Firebase configuration to your project or GitHub alone will not enable push in its published APK/AAB; the workflow must first be updated to supply both values during the build. Until then, use a locally configured signed build to test native push.
+For GitHub releases, paste the contents of the downloaded Android `google-services.json` into the `ANDROID_GOOGLE_SERVICES_JSON` repository secret and set the `CAMPLY_PUSH_BRIDGE_URL` repository secret to the relay origin. The release job validates and restores the file and passes the origin to the mobile bundle. These settings do not deploy or configure the hosted relay; complete the relay setup above before testing delivery. The release fails if either setting is missing. Pull request debug builds do not require them.
 
 - Android requires a Play Integrity eligible build and an installation recognized by the configured Firebase app. Configure Play signing and App Check before testing. Debug CI artifacts build without Firebase configuration.
 - iOS requires a physical device and signed profiles for both `com.juftin.camply` and `com.juftin.camply.NotificationService`. Set the same team on both targets and enable the shared `com.camply.mobile.web-push` Keychain group. The Info.plists use the team ID as the Keychain prefix. For a legacy provisioning profile with another App ID prefix, set the matching group in both targets before distribution. Enable Push Notifications and App Attest for the app ID. The extension reads the shared Keychain directly.

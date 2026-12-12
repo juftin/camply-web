@@ -76,3 +76,7 @@ The sender pins connections to permitted DNS results and tries the next permitte
 ## Notification onboarding
 
 From My Scans, users can reach a single alert setup with a browser choice and phone installation guidance. Browser setup asks for permission on the current device and selects the channel after enrollment. Phone guidance offers Home Screen installation while signed app distribution is pending. Pushover and ntfy remain available under other notification options.
+
+## Android release configuration follow-up
+
+Official signed Android releases must include the registered Firebase Android client and hosted relay origin so phone notification enrollment is available. Releases must fail clearly when configuration is missing or belongs to a different Android package; pull request debug builds remain usable without production configuration. Operators configure the Firebase app and hosted relay separately.

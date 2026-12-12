@@ -477,12 +477,26 @@ test("mobile release builds use the event revision and publish both assets only 
     "ANDROID_KEY_ALIAS",
     "ANDROID_KEY_PASSWORD",
     "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
+    "ANDROID_GOOGLE_SERVICES_JSON",
+    "CAMPLY_PUSH_BRIDGE_URL",
   ]) {
     assert.ok(
       workflow.includes(`secrets.${secret}`),
       `mobile.yaml must forward ${secret}`,
     );
   }
+  assert.match(
+    build,
+    /ANDROID_GOOGLE_SERVICES_JSON: \$\{\{ secrets\.ANDROID_GOOGLE_SERVICES_JSON \}\}/,
+  );
+  assert.match(
+    build,
+    /VITE_CAMPLY_PUSH_BRIDGE_URL: \$\{\{ secrets\.CAMPLY_PUSH_BRIDGE_URL \}\}/,
+  );
+  assert.ok(
+    build.indexOf("node scripts/mobile-android-config.mjs") <
+      build.indexOf("task: mobile:android:release"),
+  );
   assert.match(build, /continue-on-error: true/);
   assert.match(build, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /if: github\.event_name == 'release'/);
@@ -497,6 +511,54 @@ test("mobile release builds use the event revision and publish both assets only 
     assert.ok(build.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("mobile Android release requires matching Firebase configuration and an HTTPS relay origin", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "camply-firebase-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const destination = join(directory, "google-services.json");
+  const config = JSON.stringify({
+    client: [
+      {
+        client_info: {
+          android_client_info: { package_name: "com.juftin.camply" },
+        },
+      },
+    ],
+  });
+  const run = (json, origin) =>
+    spawnSync(
+      "node",
+      [join(root, "scripts/mobile-android-config.mjs"), destination],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          ANDROID_GOOGLE_SERVICES_JSON: json,
+          VITE_CAMPLY_PUSH_BRIDGE_URL: origin,
+        },
+      },
+    );
+  assert.notEqual(run("", "https://push.example.test").status, 0);
+  assert.notEqual(run("invalid", "https://push.example.test").status, 0);
+  assert.notEqual(
+    run(
+      config.replace("com.juftin.camply", "com.example.other"),
+      "https://push.example.test",
+    ).status,
+    0,
+  );
+  for (const origin of [
+    "",
+    "http://push.example.test",
+    "https://push.example.test/path",
+    "https://user@push.example.test",
+  ]) {
+    assert.notEqual(run(config, origin).status, 0, origin);
+  }
+  const result = run(config, "https://push.example.test");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(destination, "utf8"), config);
 });
 
 test("mobile version mapping derives the temporary 0.x version", () => {

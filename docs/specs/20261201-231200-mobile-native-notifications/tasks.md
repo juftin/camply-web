@@ -23,3 +23,8 @@
 
 - [x] Give new users a direct path from My Scans to browser or phone alerts.
 - [x] Verify enrollment, preference saving, and the other provider options.
+
+## Android release configuration follow-up
+
+- [x] Forward and validate Android Firebase configuration and the relay origin in signed release builds.
+- [x] Verify valid and invalid release configurations and document operator setup.
