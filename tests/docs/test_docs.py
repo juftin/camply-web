@@ -114,6 +114,7 @@ class DocumentationTests(unittest.TestCase):
         )
         self.assertLess(upload_idx, wait_idx)
         self.assertLess(wait_idx, deploy_idx)
+        self.assertIs(action_steps[deploy_idx]["continue-on-error"], True)
         ci = yaml.safe_load((ROOT / ".github/workflows/ci.yaml").read_text())
         checks = yaml.safe_load((ROOT / ".github/workflows/ci-checks.yaml").read_text())
         tasks = [
