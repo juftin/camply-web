@@ -85,6 +85,11 @@ export function recordSnapshot(
   }: { update?: boolean; createBaseline?: boolean; baselinesDir?: string } = {},
 ): SnapshotResult {
   const baselinePath = path.join(baselinesDir, `${metadata.name}.png`);
+  const alternatePath = path.join(
+    baselinesDir,
+    "alternates",
+    `${metadata.name}.png`,
+  );
   const currentPath = path.join(
     snapshotsDir,
     "current",
@@ -100,9 +105,24 @@ export function recordSnapshot(
   for (const directory of ["current", "before", "diffs"]) {
     fs.mkdirSync(path.join(snapshotsDir, directory), { recursive: true });
   }
-  const baselineBuffer = fs.existsSync(baselinePath)
+  const primaryBuffer = fs.existsSync(baselinePath)
     ? fs.readFileSync(baselinePath)
     : null;
+  const alternateBuffer =
+    primaryBuffer && fs.existsSync(alternatePath)
+      ? fs.readFileSync(alternatePath)
+      : null;
+  // Keep reviewed variants separate so ordinary screenshots retain one baseline.
+  const matchesPrimary = Boolean(
+    primaryBuffer &&
+    alternateBuffer &&
+    screenshotsMatch(primaryBuffer, currentBuffer),
+  );
+  const matchesAlternate = Boolean(
+    alternateBuffer && screenshotsMatch(alternateBuffer, currentBuffer),
+  );
+  const baselineBuffer =
+    matchesAlternate && !matchesPrimary ? alternateBuffer : primaryBuffer;
   const current = PNG.sync.read(currentBuffer);
   const result: SnapshotResult = {
     ...metadata,
@@ -163,8 +183,14 @@ export function recordSnapshot(
   }
   if (!result.diffPath) fs.rmSync(diffPath, { force: true });
   fs.writeFileSync(currentPath, currentBuffer);
-  if (update || (!baselineBuffer && createBaseline))
+  if (
+    (update && !(alternateBuffer && (matchesPrimary || matchesAlternate))) ||
+    (!baselineBuffer && createBaseline)
+  )
     fs.writeFileSync(baselinePath, currentBuffer);
+  // A genuine accepted visual change invalidates the previously reviewed variant.
+  if (update && alternateBuffer && !matchesPrimary && !matchesAlternate)
+    fs.rmSync(alternatePath);
   return result;
 }
 

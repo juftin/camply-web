@@ -141,3 +141,7 @@ As a camper managing a campground or recreation-area scan, I want the scan detai
 - **Check-in / check-out range semantics**: Selecting two dates on the calendar follows standard lodging and camping conventions where the first date is check-in (first occupied night) and the second date is check-out (exclusive), matching the rest of Camply's scan creation and stay display.
 - **Default view and session state**: Cards view (paired with the interactive calendar) is the default view on both desktop and mobile so first-time and mobile users immediately get a clean, readable layout; view switcher selection is retained for the active visit and across live refreshes without requiring server-side preference persistence.
 - **Scope boundary**: Dashboard scan cards, scan creation/editing form workflows, admin scan detail tables, and provider booking URL deep-linking remain unchanged and out of scope for this feature.
+
+## Snapshot rendering follow-up
+
+The mobile dark grid snapshot must accept both reviewed one-pixel table renderings observed in the pinned CI browser, while continuing to reject other visual changes under the existing comparison threshold.

@@ -100,3 +100,7 @@ docs/
 ## Complexity Tracking
 
 No Constitution violations — no complexity exceptions required.
+
+## Snapshot rendering follow-up
+
+Store the second reviewed grid rendering separately from primary baselines. Compare a capture against the alternate only when one exists for that scenario. Preserve both variants on matching baseline updates and remove the alternate when a genuinely changed image is accepted; keep deleted-snapshot detection scoped to primary baselines.
