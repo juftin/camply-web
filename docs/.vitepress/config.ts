@@ -59,6 +59,7 @@ const sidebar = [
       { text: "Runtime & Packaging", link: "/operations/RUNNING" },
       { text: "Release Operations", link: "/operations/RELEASES" },
       { text: "License", link: "/license" },
+      { text: "Attributions & Dependencies", link: "/attributions" },
       {
         text: "Specs & Planning",
         collapsed: true,
@@ -183,7 +184,8 @@ export default defineConfig<CamplyThemeConfig>({
                 route.includes("/development/") ||
                 route.includes("/contributing") ||
                 route.includes("/reference") ||
-                route.includes("/license")
+                route.includes("/license") ||
+                route.includes("/attributions")
               ) {
                 return 1;
               }
