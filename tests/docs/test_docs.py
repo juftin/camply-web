@@ -79,7 +79,7 @@ class DocumentationTests(unittest.TestCase):
         deploy = release["jobs"]["docs"]
         self.assertIn("ci", deploy["needs"])
         self.assertEqual(deploy["if"], "github.repository == 'juftin/camply-web'")
-        self.assertEqual(deploy["permissions"]["actions"], "read")
+        self.assertEqual(deploy["permissions"]["actions"], "write")
         self.assertEqual(deploy["permissions"]["pages"], "write")
         self.assertEqual(deploy["permissions"]["id-token"], "write")
         self.assertEqual(deploy["environment"]["name"], "github-pages")

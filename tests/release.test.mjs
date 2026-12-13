@@ -1137,6 +1137,34 @@ test("GitHub Pages artifact wait polls Octokit and warns on timeout", async () =
   assert.equal(timedOut, false);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /88/);
+
+  const deleted = [];
+  const pruned = await waitForPagesArtifact({
+    github: {
+      rest: {
+        actions: {
+          async listWorkflowRunArtifacts() {
+            return {
+              data: { artifacts: [{ id: 10 }, { id: 20 }, { id: 77 }] },
+            };
+          },
+          async deleteArtifact(params) {
+            deleted.push(params);
+          },
+        },
+      },
+    },
+    context,
+    core,
+    env: { ARTIFACT_ID: "77" },
+    attempts: 1,
+    sleep: async () => {},
+  });
+  assert.equal(pruned, true);
+  assert.deepEqual(deleted, [
+    { owner: "example", repo: "camply", artifact_id: 10 },
+    { owner: "example", repo: "camply", artifact_id: 20 },
+  ]);
 });
 
 async function renderCiStatus(directory, stage, checkRuns) {
