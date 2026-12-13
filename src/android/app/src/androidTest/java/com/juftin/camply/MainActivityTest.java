@@ -3,6 +3,7 @@ package com.juftin.camply;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.view.View;
 import android.view.Window;
@@ -23,6 +24,7 @@ public class MainActivityTest {
             scenario.onActivity(activity -> {
                 assertFalse(activity.getWindow().hasFeature(Window.FEATURE_ACTION_BAR));
                 assertNull(activity.getSupportActionBar());
+                assertTrue(activity.getBridge().getWebView() instanceof CamplyWebView);
             });
         }
     }
