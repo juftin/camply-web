@@ -127,14 +127,13 @@ def generate_feature_graphic() -> None:
     canvas = Image.new("RGBA", (width, height), (*PINE_INK, 255))
     draw = ImageDraw.Draw(canvas)
 
-    # Left-aligned editorial typography using Camply's bundled Bitter + Source Sans 3
+    # Left-aligned editorial headline using Camply's bundled Bitter font
     left_x = 76
     headline_font = load_font(BITTER_WOFF2, size=60, weight=700)
-    sub_font = load_font(SOURCE_SANS_WOFF2, size=24, weight=400)
-    line_height = 70
+    line_height = 72
 
     # Reuse the homepage headline treatment: "Find Campsites at [Sold-Out] Campgrounds"
-    top_y = 112
+    top_y = 148
     draw.text(
         (left_x, top_y), "Find Campsites", font=headline_font, fill=TWILIGHT_CREAM
     )
@@ -152,15 +151,6 @@ def generate_feature_graphic() -> None:
 
     line3_y = line2_y + line_height
     draw.text((left_x, line3_y), "Campgrounds", font=headline_font, fill=TWILIGHT_CREAM)
-
-    # Subline directly from README / Home copy
-    sub_y = line3_y + line_height + 24
-    draw.text(
-        (left_x, sub_y),
-        "camply, the campsite finder. Free and open source.",
-        font=sub_font,
-        fill=(214, 210, 202),
-    )
 
     # Right column: crisp camply-icon-dark.svg mark
     mark = render_svg(
