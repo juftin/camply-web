@@ -18,6 +18,22 @@ export async function waitForPagesArtifact({
         name: "github-pages",
       });
       if (data.artifacts.some((artifact) => artifact.id === artifactId)) {
+        const staleArtifacts = data.artifacts.filter(
+          (artifact) => artifact.id !== artifactId,
+        );
+        for (const stale of staleArtifacts) {
+          try {
+            await github.rest.actions.deleteArtifact({
+              owner,
+              repo,
+              artifact_id: stale.id,
+            });
+          } catch (error) {
+            core.warning(
+              `Failed to delete stale github-pages artifact ${stale.id}: ${error?.message ?? error}`,
+            );
+          }
+        }
         return true;
       }
     } catch {

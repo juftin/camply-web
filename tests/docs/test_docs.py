@@ -79,7 +79,7 @@ class DocumentationTests(unittest.TestCase):
         deploy = release["jobs"]["docs"]
         self.assertIn("ci", deploy["needs"])
         self.assertEqual(deploy["if"], "github.repository == 'juftin/camply-web'")
-        self.assertEqual(deploy["permissions"]["actions"], "read")
+        self.assertEqual(deploy["permissions"]["actions"], "write")
         self.assertEqual(deploy["permissions"]["pages"], "write")
         self.assertEqual(deploy["permissions"]["id-token"], "write")
         self.assertEqual(deploy["environment"]["name"], "github-pages")
@@ -114,6 +114,7 @@ class DocumentationTests(unittest.TestCase):
         )
         self.assertLess(upload_idx, wait_idx)
         self.assertLess(wait_idx, deploy_idx)
+        self.assertIs(action_steps[deploy_idx]["continue-on-error"], True)
         ci = yaml.safe_load((ROOT / ".github/workflows/ci.yaml").read_text())
         checks = yaml.safe_load((ROOT / ".github/workflows/ci-checks.yaml").read_text())
         tasks = [

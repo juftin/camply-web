@@ -487,10 +487,10 @@ test("mobile release builds use the event revision and publish both assets only 
     "utf8",
   );
   const workflow = readFileSync(
-    join(root, ".github/workflows/mobile.yaml"),
+    join(root, ".github/workflows/publish.yaml"),
     "utf8",
   );
-  const [release, publish] = workflow.split("\n  publish:\n");
+  const [release, publish] = workflow.split("\n  mobile-publish:\n");
   assert.match(release, /release:\s*\n\s+types: \[published\]/);
   assert.doesNotMatch(release, /^  pull_request:/m);
   assert.match(release, /uses: \.\/\.github\/workflows\/mobile-build\.yaml/);
@@ -509,7 +509,7 @@ test("mobile release builds use the event revision and publish both assets only 
   ]) {
     assert.ok(
       workflow.includes(`secrets.${secret}`),
-      `mobile.yaml must forward ${secret}`,
+      `publish.yaml must forward ${secret}`,
     );
   }
   assert.match(
@@ -526,8 +526,8 @@ test("mobile release builds use the event revision and publish both assets only 
   );
   assert.match(build, /continue-on-error: true/);
   assert.match(build, /steps\.play-upload\.outcome == 'failure'/);
-  assert.match(publish, /if: github\.event_name == 'release'/);
-  assert.match(publish, /needs: \[build\]/);
+  assert.match(publish, /github\.event_name == 'release'/);
+  assert.match(publish, /needs: \[mobile\]/);
   assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
@@ -694,10 +694,12 @@ test("the final PR CI status comment includes both mobile builds", () => {
 
 test("mobile release retries keep existing uploads and use the original release ID", async () => {
   const workflow = readFileSync(
-    join(root, ".github/workflows/mobile.yaml"),
+    join(root, ".github/workflows/publish.yaml"),
     "utf8",
   );
-  const script = workflow.match(/script: \|\n([\s\S]+)$/)?.[1];
+  const script = workflow.match(
+    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]+)$/,
+  )?.[1];
   assert.ok(script, "mobile release upload script");
   const execute = new Function(
     "context",
@@ -789,7 +791,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /publish-main:\s*\n\s+name: publish - main without release[\s\S]*?permissions:\s*\n\s+contents: read\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /publish-main:\s*\n\s+name: publish - main without release[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const publish = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -797,7 +799,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     publish,
-    /permissions:\s*\n\s+contents: read\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
@@ -1137,6 +1139,34 @@ test("GitHub Pages artifact wait polls Octokit and warns on timeout", async () =
   assert.equal(timedOut, false);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /88/);
+
+  const deleted = [];
+  const pruned = await waitForPagesArtifact({
+    github: {
+      rest: {
+        actions: {
+          async listWorkflowRunArtifacts() {
+            return {
+              data: { artifacts: [{ id: 10 }, { id: 20 }, { id: 77 }] },
+            };
+          },
+          async deleteArtifact(params) {
+            deleted.push(params);
+          },
+        },
+      },
+    },
+    context,
+    core,
+    env: { ARTIFACT_ID: "77" },
+    attempts: 1,
+    sleep: async () => {},
+  });
+  assert.equal(pruned, true);
+  assert.deepEqual(deleted, [
+    { owner: "example", repo: "camply", artifact_id: 10 },
+    { owner: "example", repo: "camply", artifact_id: 20 },
+  ]);
 });
 
 async function renderCiStatus(directory, stage, checkRuns) {
