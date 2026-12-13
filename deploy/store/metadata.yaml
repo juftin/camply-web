@@ -1,0 +1,94 @@
+# Canonical App Store & Google Play Submission Metadata for camply
+# Single source of truth for store listings, compliance forms, and Fastlane exports.
+
+app:
+  name: "camply" # Google Play <= 30 chars | Apple <= 30 chars
+  subtitle: "The campsite finder" # Apple App Store <= 30 chars
+  bundle_id: "com.juftin.camply"
+  license: "AGPL-3.0-or-later"
+  pricing: "Free (no ads, no in-app purchases)"
+
+descriptions:
+  # Google Play Short Description (<= 80 chars)
+  short: "Find campsites at sold-out campgrounds. Free, open-source campsite finder."
+
+  # Apple App Store Promotional Text (<= 170 chars)
+  promotional: "Never miss out on your dream camping spot again. camply monitors availability and alerts you when cancellations open up at popular campgrounds."
+
+  # Google Play Full Description & Apple App Store Description (<= 4000 chars)
+  long: |
+    camply, the campsite finder, is a tool to help you book a campsite online. Finding reservations at sold-out campgrounds can be tough. That's where camply comes in.
+
+    camply searches thousands of campgrounds via the APIs of booking services like Recreation.gov, ReserveAmerica, ReserveCalifornia, Parks Canada, and more. It continuously checks for cancellations and availabilities to pop up—once a campsite becomes available, camply sends you a notification so you can book your spot.
+
+    Scan for the nights you can go
+    Watch one campground or several in a recreation area. Set a minimum stay, pick weekends or specific nights of the week, and filter for electric hookups, accessibility, or RV length.
+
+    Book with the campground
+    When a scan finds a match, see which sites and nights opened up in an availability calendar, site cards, or a Sites x Dates grid. Follow the link to reserve directly on the provider's site—camply never auto-books on your behalf.
+
+    Free and open source
+    camply will always be free. There will never be a subscription service, ads, or paid features that give some users an advantage. Use the hosted app at camply.rocks or connect to your own self-hosted camply server.
+
+    Supported booking providers
+    Recreation.gov, ReserveAmerica, ReserveCalifornia, Florida State Parks, Minnesota State Parks, Missouri State Parks, Ohio State Parks, Virginia State Parks, Parks Canada, BC Parks, Ontario Parks, Washington State Parks, Wisconsin State Parks, Michigan State Parks, and more.
+
+    Source code and self-hosting docs: https://github.com/juftin/camply-web
+
+  # Apple App Store Keywords (<= 100 chars, comma-separated, no spaces after commas)
+  keywords: "camping,campsite,campground,recreation.gov,national parks,rv,tent,cancellations,alerts,outdoors"
+
+  # Default Release Notes template (Google Play <= 500 chars)
+  whats_new: |
+    - Search campgrounds and monitor sold-out dates across 25+ booking providers
+    - Set a minimum stay and filter for electric hookups, accessibility, or RV length
+    - Receive push notifications when cancellations open up
+
+categorization:
+  google_play:
+    app_or_game: "App"
+    category: "Travel & Local"
+    tags:
+      - "Camping"
+      - "Travel"
+      - "Outdoors"
+      - "Trip planning"
+      - "National parks"
+  apple_app_store:
+    primary_category: "Travel"
+    secondary_category: "Navigation"
+
+contact:
+  website: "https://camply.rocks"
+  privacy_policy: "https://camply.rocks/privacy"
+  terms_of_service: "https://camply.rocks/terms"
+  support_url: "https://camply.rocks/contact"
+  source_code: "https://github.com/juftin/camply-web"
+  email: "camply@juftin.com"
+  # Required by Google Play when accounts can be created in-app:
+  account_deletion_url: "https://camply.rocks/profile"
+
+compliance:
+  content_rating: "Everyone / 4+"
+  target_audience: "13+ (General audience; not directed to children)"
+  contains_ads: false
+  in_app_purchases: false
+  auto_booking: false
+  encryption:
+    uses_https_only: true
+    apple_its_app_uses_non_exempt_encryption: false
+  data_safety:
+    collects_personal_info: true
+    personal_info_details: "Email address / account credentials when signed in to a camply server"
+    collects_device_ids: true
+    device_id_details: "Push notification tokens (FCM / APNs) used solely to deliver campsite availability alerts"
+    collects_app_activity: true
+    app_activity_details: "User-saved campground scans and notification preferences"
+    shares_data_with_third_parties: false
+    sells_data: false
+    encrypted_in_transit: true
+    users_can_request_deletion: true
+  app_review_notes: |
+    Campground search, provider directory, and the interactive example scan work without signing in.
+    Users can connect to https://camply.rocks or any self-hosted HTTPS camply server.
+    camply only monitors public campground availability and links to official reservation providers; it does not process payments or book campsites automatically.
