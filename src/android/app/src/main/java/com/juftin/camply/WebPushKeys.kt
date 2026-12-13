@@ -1,4 +1,4 @@
-package com.camply.mobile
+package com.juftin.camply
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec

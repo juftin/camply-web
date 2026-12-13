@@ -13,6 +13,7 @@ from camply.notifications.web_push import (
     build_vapid_headers,
     generate_vapid_keypair,
 )
+from camply.server.config import BackendConfig
 from camply.server.routers import push_bridge as relay
 
 ORIGIN = "https://push.example.test"
@@ -72,6 +73,37 @@ def register(
     )
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def test_relay_supports_one_platform() -> None:
+    """The relay can start with Android alone but requires at least one app."""
+    from pydantic import ValidationError
+
+    config = BackendConfig(
+        push_bridge_origin=ORIGIN, push_bridge_android_app_id="test-android"
+    )
+    assert config.push_bridge_android_app_id == "test-android"
+    with pytest.raises(ValidationError):
+        BackendConfig(push_bridge_origin=ORIGIN)
+
+
+def test_disabled_platform_rejects_attestation_without_app_id(
+    relay_app: tuple[TestClient, FastAPI, Mock, Mock],
+) -> None:
+    """An omitted App Check claim cannot authorize an unconfigured platform."""
+    client, app, verify, _ = relay_app
+    app.state.app_ids["ios"] = None
+    verify.return_value = {"already_consumed": False}
+    response = client.post(
+        "/api/push/v1/register",
+        json={
+            "fcm_token": TOKEN,
+            "attest_token": "synthetic-assertion",
+            "platform": "ios",
+            "vapid_key": generate_vapid_keypair().public_key,
+        },
+    )
+    assert response.status_code == 403
 
 
 @pytest.mark.parametrize("platform", ["ios", "android"])

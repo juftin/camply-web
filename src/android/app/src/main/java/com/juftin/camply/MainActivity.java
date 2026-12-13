@@ -1,4 +1,4 @@
-package com.camply.mobile;
+package com.juftin.camply;
 
 import android.os.Bundle;
 import android.view.View;

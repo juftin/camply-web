@@ -1,4 +1,4 @@
-package com.camply.mobile
+package com.juftin.camply
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -49,7 +49,7 @@ class WebPushService : FirebaseMessagingService() {
 
     companion object {
         internal const val CHANNEL = "camply_alerts"
-        internal const val ROUTE_EXTRA = "com.camply.mobile.NOTIFICATION_ROUTE"
+        internal const val ROUTE_EXTRA = "com.juftin.camply.NOTIFICATION_ROUTE"
         internal val ROUTE = Regex("^/dashboard(?:/scans/[a-fA-F0-9-]{36}(?:#results)?)?$")
     }
 }

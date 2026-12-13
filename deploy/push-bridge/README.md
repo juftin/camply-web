@@ -4,17 +4,19 @@ The relay runs as routes in the hosted Camply API. Only the app distributor enab
 
 ## Configure the hosted API
 
-1. Register the iOS and Android release apps in your Firebase project. Upload the APNs `.p8` key to Firebase. Configure App Attest on iOS and Play Integrity on Android. Grant the hosted API identity Firebase Cloud Messaging send and Firebase App Check Token Verifier permissions.
-2. Build the hosted Camply image with `docker buildx bake --file docker-compose.yaml --set backend.args.CAMPLY_INSTALL_PUSH_BRIDGE=1 backend`. Standard images omit Firebase Admin. A Python deployment outside the image needs the `camply-web[server,distributed,push-bridge]` extras. Supply these settings only to the hosted API.
+1. Register the release apps you intend to support in your Firebase project. Configure Play Integrity on Android; for iOS, upload the APNs `.p8` key and configure App Attest. Grant the hosted API identity Firebase Cloud Messaging send and Firebase App Check Token Verifier permissions.
+2. Use the published `ghcr.io/juftin/camply-web:latest-push-bridge` image, or its versioned `v<version>-push-bridge` equivalent. Standard images omit Firebase Admin. A Python deployment outside the image needs the `camply-web[server,distributed,push-bridge]` extras. Supply these settings only to the hosted API.
 
 | Setting                                                              | Value                                                                                                                                                          |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CAMPLY_PUSH_BRIDGE_ORIGIN`                                          | Public HTTPS origin routed to this API, such as `https://camply.rocks`. Setting it enables the relay.                                                          |
-| `CAMPLY_PUSH_BRIDGE_IOS_APP_ID`, `CAMPLY_PUSH_BRIDGE_ANDROID_APP_ID` | Allowed Firebase App IDs for the signed release builds.                                                                                                        |
+| `CAMPLY_PUSH_BRIDGE_IOS_APP_ID`, `CAMPLY_PUSH_BRIDGE_ANDROID_APP_ID` | Allowed Firebase App IDs for signed release builds. Configure at least one; registrations for an unconfigured platform are rejected.                           |
 | `CAMPLY_PUSH_BRIDGE_VALKEY_URL`                                      | Optional override for relay storage. Falls back to `CAMPLY_VALKEY_URL`. Use a persistent Valkey database with an eviction policy that preserves subscriptions. |
 | Firebase application default credentials                             | Hosted API service identity or securely injected ADC credentials.                                                                                              |
 
 The regular `/api/*` proxy includes these routes. Forward the raw body, request method, `Authorization`, `Content-Encoding`, and `TTL`. On the public ingress, rate-limit registration and enforce an 8 KiB body cap on `/api/push/v1/register` and a 4 KiB cap on `/api/push/v1/push/*`. Keep full endpoint identifiers, authorization headers, and bodies out of access logs and telemetry. The relay also enforces request limits in the API.
+
+For the Helm chart, `backend.firebaseCredentialsSecret` can name an existing Kubernetes Secret with a `credentials.json` key containing the Firebase service-account JSON. The chart mounts it read-only in the backend container and sets `GOOGLE_APPLICATION_CREDENTIALS`. Use a secret manager to create the Secret; do not store credentials in chart values or Git. Workload identity can supply application-default credentials instead, without this setting.
 
 Build the mobile app with `VITE_CAMPLY_PUSH_BRIDGE_URL` set to the public origin above. Users select their own Camply server in the app. See [mobile builds](../../docs/development/MOBILE.md#native-push-builds).
 

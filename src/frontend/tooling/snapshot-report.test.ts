@@ -103,6 +103,53 @@ describe("local screenshot reports", () => {
     expect(fs.existsSync(path.join(root, "diffs/sample-diff.png"))).toBe(false);
   });
 
+  it("accepts either reviewed rendering without accepting a different image", () => {
+    const root = directory();
+    const baselinesDir = path.join(root, "baselines");
+    const primary = image(0);
+    const alternate = image(100);
+    const changed = image(255);
+    recordSnapshot(root, scenario, primary);
+    fs.mkdirSync(path.join(baselinesDir, "alternates"));
+    fs.writeFileSync(
+      path.join(baselinesDir, "alternates/sample.png"),
+      alternate,
+    );
+
+    expect(recordSnapshot(root, scenario, primary).status).toBe("UNCHANGED");
+    const result = recordSnapshot(root, scenario, alternate);
+    expect(result.status).toBe("UNCHANGED");
+    expect(reconcileSnapshotChanges(root, baselinesDir, [result])).toHaveLength(
+      1,
+    );
+    expect(recordSnapshot(root, scenario, changed).status).toBe("MODIFIED");
+  });
+
+  it("keeps alternate renderings on matching updates and removes stale alternatives after a visual change", () => {
+    const root = directory();
+    const baselinesDir = path.join(root, "baselines");
+    const alternatePath = path.join(baselinesDir, "alternates/sample.png");
+    const primary = image(0);
+    const alternate = image(100);
+    recordSnapshot(root, scenario, primary);
+    fs.mkdirSync(path.dirname(alternatePath));
+    fs.writeFileSync(alternatePath, alternate);
+
+    recordSnapshot(root, scenario, alternate, { update: true });
+    expect(fs.readFileSync(path.join(baselinesDir, "sample.png"))).toEqual(
+      primary,
+    );
+    expect(fs.readFileSync(alternatePath)).toEqual(alternate);
+    const changed = image(255);
+    expect(
+      recordSnapshot(root, scenario, changed, { update: true }).status,
+    ).toBe("MODIFIED");
+    expect(fs.readFileSync(path.join(baselinesDir, "sample.png"))).toEqual(
+      changed,
+    );
+    expect(fs.existsSync(alternatePath)).toBe(false);
+  });
+
   it("does not accept new baselines while rebuilding a report", () => {
     const root = directory();
     const result = recordSnapshot(root, scenario, image(0), {

@@ -24,6 +24,8 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 - [x] Reuse Web Push subscriptions and the shared sender for native delivery through an attested Firebase relay in the hosted API. [Spec](specs/20261201-231200-mobile-native-notifications/spec.md) | [Plan](specs/20261201-231200-mobile-native-notifications/plan.md) | [Tasks](specs/20261201-231200-mobile-native-notifications/tasks.md).
 - [x] Preserve device removal through renewal, keep relay identifiers out of request telemetry, and make Firebase Admin opt-in for the hosted image.
+- [x] Require Firebase Android client configuration and the hosted push bridge origin when building signed Android releases.
+- [x] Support Android-only relay deployments and publish a Firebase-enabled image with backend-only credential mounting.
 - [x] Bound native device and delivery retention and document how hosted mobile push handles user data.
 - [x] Lead alert setup with browser notifications and phone installation guidance from My Scans.
 - [ ] Verify signed iOS and Android builds against a provisioned relay on physical devices.
@@ -36,6 +38,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 - [x] Specify, plan, task out, and implement the Found Campsites & Scan Detail UI rework: interactive availability calendar with single-night and check-in/check-out range filtering, deduplicated campsite cards with capability badges and inline stay expansion, Cards ↔ Sites × Dates Availability Grid view switcher with inline stay inspection, cohesive Scan Detail header consolidation, structured recreation-area coverage summary with relative timestamps, updated snapshot scenarios, and full Vitest/typecheck/lint coverage. [Spec](specs/20261122-140251-found-campsites-ui/spec.md) | [Plan](specs/20261122-140251-found-campsites-ui/plan.md) | [Tasks](specs/20261122-140251-found-campsites-ui/tasks.md).
 - [ ] Refresh Playwright visual snapshot baselines (`scan-detail-*`, `scan-detail-grid-*`, `scan-detail-paginated-*`, `area-scan-detail-*`) in `tests/frontend/snapshots/baselines/` via `task frontend:snapshot:update -- --filter scan-detail` on an environment with Chromium system libraries (`T019`/`T023`).
+- [x] Accept the two reviewed mobile grid renderings observed in pinned CI while retaining normal regression thresholds.
 
 ## CLI YAML configuration
 

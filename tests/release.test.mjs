@@ -275,6 +275,21 @@ test("runtime defaults and compatibility checks preserve the Python support poli
   assert.match(ci, /task: backend:test/);
 });
 
+test("push bridge release image includes Firebase without changing the default image", (t) => {
+  const result = task(fixture(t), ["release:push-bridge", "--", "--print"], {
+    CI: "true",
+    RELEASE_VERSION: "2.3.4",
+    GITHUB_SHA: "0123456789abcdef",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const target = JSON.parse(result.stdout).target["backend-push-bridge"];
+  assert.equal(target.args.CAMPLY_INSTALL_PUSH_BRIDGE, "1");
+  assert.deepEqual(target.tags, [
+    "ghcr.io/juftin/camply-web:v2.3.4-push-bridge",
+    "ghcr.io/juftin/camply-web:latest-push-bridge",
+  ]);
+});
+
 for (const [version, major] of [
   ["1.2.3", "v1"],
   ["2.3.4", "v2"],
@@ -439,6 +454,18 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   }
 });
 
+test("standard Helm chart publication precedes the optional push bridge image", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const chart = workflow.indexOf("name: helm - publish matching chart tags");
+  const bridge = workflow.indexOf(
+    "name: docker - publish hosted push bridge image",
+  );
+  assert.ok(chart >= 0 && bridge > chart);
+});
+
 test("publish workflow does not publish camply-web to PyPI", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -469,18 +496,177 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.match(release, /uses: \.\/\.github\/workflows\/mobile-build\.yaml/);
   assert.match(build, /^  workflow_call:/m);
   assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
-  assert.doesNotMatch(build, /contents: write|secrets\./);
+  assert.doesNotMatch(build, /contents: write/);
+  assert.match(build, /secrets:\n\s+ANDROID_KEYSTORE_BASE64:/);
+  for (const secret of [
+    "ANDROID_KEYSTORE_BASE64",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+    "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
+    "ANDROID_GOOGLE_SERVICES_JSON",
+    "CAMPLY_PUSH_BRIDGE_URL",
+  ]) {
+    assert.ok(
+      workflow.includes(`secrets.${secret}`),
+      `mobile.yaml must forward ${secret}`,
+    );
+  }
+  assert.match(
+    build,
+    /ANDROID_GOOGLE_SERVICES_JSON: \$\{\{ secrets\.ANDROID_GOOGLE_SERVICES_JSON \}\}/,
+  );
+  assert.match(
+    build,
+    /VITE_CAMPLY_PUSH_BRIDGE_URL: \$\{\{ secrets\.CAMPLY_PUSH_BRIDGE_URL \}\}/,
+  );
+  assert.ok(
+    build.indexOf("node scripts/mobile-android-config.mjs") <
+      build.indexOf("task: mobile:android:release"),
+  );
+  assert.match(build, /continue-on-error: true/);
+  assert.match(build, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /if: github\.event_name == 'release'/);
   assert.match(publish, /needs: \[build\]/);
   assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
-    "camply-android-debug.apk",
+    "camply-android-release.apk",
+    "camply-android-release.aab",
     "camply-ios-simulator.zip",
   ]) {
     assert.ok(build.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("mobile Android release requires matching Firebase configuration and an HTTPS relay origin", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "camply-firebase-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const destination = join(directory, "google-services.json");
+  const config = JSON.stringify({
+    client: [
+      {
+        client_info: {
+          android_client_info: { package_name: "com.juftin.camply" },
+        },
+      },
+    ],
+  });
+  const run = (json, origin) =>
+    spawnSync(
+      "node",
+      [join(root, "scripts/mobile-android-config.mjs"), destination],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          ANDROID_GOOGLE_SERVICES_JSON: json,
+          VITE_CAMPLY_PUSH_BRIDGE_URL: origin,
+        },
+      },
+    );
+  assert.notEqual(run("", "https://push.example.test").status, 0);
+  assert.notEqual(run("invalid", "https://push.example.test").status, 0);
+  assert.notEqual(
+    run(
+      config.replace("com.juftin.camply", "com.example.other"),
+      "https://push.example.test",
+    ).status,
+    0,
+  );
+  for (const origin of [
+    "",
+    "http://push.example.test",
+    "https://push.example.test/path",
+    "https://user@push.example.test",
+  ]) {
+    assert.notEqual(run(config, origin).status, 0, origin);
+  }
+  const result = run(config, "https://push.example.test");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(destination, "utf8"), config);
+});
+
+test("mobile Play upload checks that the release and tag still match the build", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /- name: android - verify Play release[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
+  )?.[1];
+  assert.ok(script, "Play release verification script");
+  const run = new Function(
+    "context",
+    "github",
+    `return (async () => {${script}})()`,
+  );
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    sha: "abc",
+    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+  };
+  let release = {
+    tag_name: "v2.3.4",
+    draft: false,
+    published_at: "2026-01-01",
+  };
+  let sha = "abc";
+  const github = {
+    rest: {
+      repos: {
+        getRelease: async (params) => {
+          assert.deepEqual(params, { ...context.repo, release_id: 42 });
+          return { data: release };
+        },
+        getCommit: async (params) => {
+          assert.deepEqual(params, {
+            ...context.repo,
+            ref: "refs/tags/v2.3.4",
+          });
+          return { data: { sha } };
+        },
+      },
+    },
+  };
+  await run(context, github);
+  sha = "different";
+  await assert.rejects(run(context, github), /built commit/);
+  sha = "abc";
+  release = { ...release, draft: true };
+  await assert.rejects(run(context, github), /no longer published/);
+  release = { ...release, draft: false, published_at: null };
+  await assert.rejects(run(context, github), /no longer published/);
+  release = { ...release, published_at: "2026-01-01", tag_name: "v2.3.5" };
+  await assert.rejects(run(context, github), /no longer published/);
+  assert.match(
+    workflow,
+    /if: steps\.play\.outputs\.enabled == 'true' && steps\.play-release-check\.outcome == 'success'/,
+  );
+});
+
+test("mobile version mapping derives the temporary 0.x version", () => {
+  const script = join(root, "scripts/mobile-version.sh");
+  const run = (version) => spawnSync(script, [version], { encoding: "utf8" });
+
+  const stable = run("v2.43.2");
+  assert.equal(stable.status, 0, stable.stderr);
+  assert.match(stable.stdout, /^MOBILE_VERSION=0\.43\.2$/m);
+  assert.match(stable.stdout, /^MOBILE_VERSION_CODE=1430299$/m);
+
+  const prerelease = run("v2.44.0-rc.1");
+  assert.equal(prerelease.status, 0, prerelease.stderr);
+  assert.match(prerelease.stdout, /^MOBILE_VERSION=0\.44\.0-rc\.1$/m);
+  assert.match(prerelease.stdout, /^MOBILE_VERSION_CODE=1440001$/m);
+
+  assert.match(run("v2.44.0-rc.2").stdout, /^MOBILE_VERSION_CODE=1440002$/m);
+  assert.match(run("v2.44.0").stdout, /^MOBILE_VERSION_CODE=1440099$/m);
+  assert.notEqual(run("v3.0.0").status, 0);
+  assert.notEqual(run("v2.44.0-beta.1").status, 0);
+  assert.notEqual(run("v2.1000.0").status, 0);
+  assert.notEqual(run("main").status, 0);
+  assert.notEqual(run("").status, 0);
 });
 
 test("the final PR CI status comment includes both mobile builds", () => {
@@ -526,7 +712,8 @@ test("mobile release retries keep existing uploads and use the original release 
     payload: { release: { id: 42, tag_name: "v2.3.4" } },
   };
   const target = { ...context.repo, release_id: 42 };
-  const apk = "camply-android-debug.apk";
+  const apk = "camply-android-release.apk";
+  const aab = "camply-android-release.aab";
   const zip = "camply-ios-simulator.zip";
   const existing = [];
   const uploads = [];
@@ -572,7 +759,7 @@ test("mobile release retries keep existing uploads and use the original release 
     });
 
   await assert.rejects(run, /temporary upload failure/);
-  assert.deepEqual(uploads.splice(0), [apk, zip]);
+  assert.deepEqual(uploads.splice(0), [apk, aab, zip]);
   uploadFailure = undefined;
   await run();
   assert.deepEqual(uploads.splice(0), [zip]);
@@ -580,7 +767,7 @@ test("mobile release retries keep existing uploads and use the original release 
   assert.deepEqual(uploads, []);
 
   existing.splice(0, 2, { name: apk, state: "starter", size: 0 });
-  await assert.rejects(run, /camply-android-debug\.apk.*starter/);
+  await assert.rejects(run, /camply-android-release\.apk.*starter/);
   assert.deepEqual(uploads, []);
   existing.length = 0;
   liveSha = "b".repeat(40);

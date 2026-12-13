@@ -16,6 +16,16 @@ jobs:
   build:
     name: mobile
     uses: ./.github/workflows/mobile-build.yaml
+    with:
+      version: ${{ github.event.release.tag_name }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+      CAMPLY_PUSH_BRIDGE_URL: ${{ secrets.CAMPLY_PUSH_BRIDGE_URL }}
 
   publish:
     name: mobile - attach release assets
@@ -49,7 +59,8 @@ jobs:
 
             const existing = await github.paginate(github.rest.repos.listReleaseAssets, target);
             const missing = [
-              ['camply-android-debug.apk', 'application/vnd.android.package-archive'],
+              ['camply-android-release.apk', 'application/vnd.android.package-archive'],
+              ['camply-android-release.aab', 'application/octet-stream'],
               ['camply-ios-simulator.zip', 'application/zip'],
             ].flatMap(([name, contentType]) => {
               const data = readFileSync(`mobile-assets/${name}`);

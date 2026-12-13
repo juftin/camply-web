@@ -23,3 +23,16 @@
 
 - [x] Give new users a direct path from My Scans to browser or phone alerts.
 - [x] Verify enrollment, preference saving, and the other provider options.
+
+## Android release configuration follow-up
+
+- [x] Forward and validate Android Firebase configuration and the relay origin in signed release builds.
+- [x] Verify valid and invalid release configurations and document operator setup.
+
+## Android-only hosted relay
+
+- [x] Allow one configured platform and reject registrations for an unconfigured platform.
+- [x] Provide a release image with the Firebase extra and backend-only credential mounts.
+- [x] Verify release and chart behavior and prepare hosted deployment configuration.
+- [x] Verify the published release and tag immediately before Google Play upload without blocking GitHub artifacts on failure.
+- [x] Verify default Helm installs need no Firebase configuration and publish the standard chart before the optional relay image.

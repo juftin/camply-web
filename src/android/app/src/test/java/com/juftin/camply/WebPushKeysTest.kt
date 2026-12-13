@@ -1,4 +1,4 @@
-package com.camply.mobile
+package com.juftin.camply
 
 import java.util.Base64
 import javax.crypto.AEADBadTagException

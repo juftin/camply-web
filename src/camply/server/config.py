@@ -85,7 +85,7 @@ class BackendConfig(BaseSettings):
 
     @model_validator(mode="after")
     def validate_push_bridge(self) -> "BackendConfig":
-        """Enable the hosted relay only with an HTTPS origin and both app IDs."""
+        """Enable the hosted relay with an HTTPS origin and at least one app ID."""
         if not self.push_bridge_origin:
             return self
         origin = urlsplit(self.push_bridge_origin)
@@ -99,8 +99,10 @@ class BackendConfig(BaseSettings):
             or origin.fragment
         ):
             raise ValueError("CAMPLY_PUSH_BRIDGE_ORIGIN must be an HTTPS origin")
-        if not self.push_bridge_ios_app_id or not self.push_bridge_android_app_id:
-            raise ValueError("Both hosted push bridge Firebase app IDs are required")
+        if not self.push_bridge_ios_app_id and not self.push_bridge_android_app_id:
+            raise ValueError(
+                "At least one hosted push bridge Firebase app ID is required"
+            )
         host = origin.hostname
         if ":" in host:
             host = f"[{host}]"

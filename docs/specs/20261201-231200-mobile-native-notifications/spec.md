@@ -76,3 +76,15 @@ The sender pins connections to permitted DNS results and tries the next permitte
 ## Notification onboarding
 
 From My Scans, users can reach a single alert setup with a browser choice and phone installation guidance. Browser setup asks for permission on the current device and selects the channel after enrollment. Phone guidance offers Home Screen installation while signed app distribution is pending. Pushover and ntfy remain available under other notification options.
+
+## Android release configuration follow-up
+
+Official signed Android releases must include the registered Firebase Android client and hosted relay origin so phone notification enrollment is available. Releases must fail clearly when configuration is missing or belongs to a different Android package; pull request debug builds remain usable without production configuration. Operators configure the Firebase app and hosted relay separately.
+
+## Android-only hosted relay
+
+The relay can be enabled with a Firebase App ID for either platform independently. It rejects registration for an unconfigured platform, including attestations without an app ID. The hosted deployment requires an image containing the opt-in Firebase dependency and a securely mounted application-default-credentials file.
+
+Ordinary self-hosted deployments must continue using the standard image and chart without Firebase configuration. Publishing the optional relay image must not prevent the standard Helm chart from being published.
+
+Before uploading an Android bundle to Google Play, the release must still be published and its tag must still point to the built commit. A failed Play verification or upload must not prevent GitHub release artifacts from being attached.

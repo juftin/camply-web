@@ -189,3 +189,8 @@ Task: "T021 [P] Update docs/CHECKLIST.md"
 - [x] T024 Add automated tests in `src/frontend/components/FoundCampsites.test.tsx` and `src/frontend/pages/ScanDetail.test.tsx` covering partial-coverage recreation-area empty state, checked paused-scan empty state, active-scan empty state, and date-filter-only / combined search+date-filter empty reset (`Clear dates` / `Clear filters`) per FR-015 (partial)
 - [x] T025 Re-anchor `gridStartDate` in `src/frontend/components/FoundCampsites.tsx` when initial openings arrive after a waiting/empty mount or when saved scan dates change (without overriding manual user grid navigation) and add a regression test in `src/frontend/components/FoundCampsites.test.tsx` per FR-008 / FR-012 (partial)
 - [x] T026 Align the Found campsites UI rework entry in `docs/CHECKLIST.md` so Playwright visual baseline status accurately reflects whether `T023` has completed per plan: Documentation (partial)
+
+## Snapshot rendering follow-up
+
+- [x] Preserve both observed mobile grid renderings without relaxing the visual comparison threshold.
+- [x] Verify alternate matching, real regression detection, update behavior, and deletion reconciliation.
