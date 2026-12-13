@@ -43,11 +43,12 @@ export interface AuthState {
   refresh: () => Promise<void>;
   updatePushoverToken: (token: string | null) => Promise<void>;
   signOut: () => Promise<void>;
-  login: () => void;
+  login: (screenHint?: "login" | "signup") => void;
   authMode: AuthMode;
   inviteOnly: boolean;
   autoLogin: boolean;
   signupEnabled: boolean;
+  nativeBrowserLogin?: boolean;
   accountPath: string;
 }
 
@@ -188,6 +189,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
+    nativeBrowserLogin: Boolean(config.native_browser_login),
     accountPath:
       currentUser || config.auto_login
         ? "/dashboard"
@@ -397,11 +399,21 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     queryClient.removeQueries({ queryKey: ["admin"] });
   }, [queryClient, logout, openLogoutBrowser]);
 
-  const login = useCallback(() => {
-    setSessionError(null);
-    setSignedOut(false);
-    loginWithRedirect(auth0BrowserOptions());
-  }, [loginWithRedirect]);
+  const login = useCallback(
+    (screenHint?: "login" | "signup") => {
+      setSessionError(null);
+      setSignedOut(false);
+      if (screenHint) {
+        loginWithRedirect({
+          ...auth0BrowserOptions(),
+          authorizationParams: { screen_hint: screenHint },
+        });
+      } else {
+        loginWithRedirect(auth0BrowserOptions());
+      }
+    },
+    [loginWithRedirect],
+  );
 
   const effectiveLoading =
     initialLoading ||
@@ -431,6 +443,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
+    nativeBrowserLogin: Boolean(config.native_browser_login),
     accountPath:
       user || config.auto_login
         ? "/dashboard"

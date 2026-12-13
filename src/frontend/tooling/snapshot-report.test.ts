@@ -277,4 +277,34 @@ describe("local screenshot reports", () => {
       "DELETED",
     ]);
   });
+
+  it("ignores subpixel anti-aliasing jitter while flagging larger regressions", () => {
+    const root = directory();
+    const width = 100;
+    const height = 100;
+    const base = new PNG({ width, height });
+    const aaJitter = new PNG({ width, height });
+    const regressed = new PNG({ width, height });
+    for (let i = 0; i < base.data.length; i += 4) {
+      base.data[i + 3] = 255;
+      aaJitter.data[i + 3] = 255;
+      regressed.data[i + 3] = 255;
+    }
+    // 15 pixels out of 10,000 (0.15%) simulates narrow-viewport subpixel AA jitter.
+    for (let px = 0; px < 15; px++) {
+      aaJitter.data[px * 4] = 255;
+    }
+    // 30 pixels out of 10,000 (0.30%) exceeds the jitter tolerance.
+    for (let px = 0; px < 30; px++) {
+      regressed.data[px * 4] = 255;
+    }
+
+    recordSnapshot(root, scenario, PNG.sync.write(base));
+    expect(
+      recordSnapshot(root, scenario, PNG.sync.write(aaJitter)).status,
+    ).toBe("UNCHANGED");
+    expect(
+      recordSnapshot(root, scenario, PNG.sync.write(regressed)).status,
+    ).toBe("MODIFIED");
+  });
 });

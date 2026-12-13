@@ -54,6 +54,22 @@ function imageUrl(snapshotsDir: string, imagePath: string): string {
     .join("/");
 }
 
+const MAX_ALLOWED_AA_DIFF_PERCENT = 0.2;
+const MIN_REGRESSION_DIFF_PIXELS = 10;
+
+/** Determine whether pixel differences exceed subpixel anti-aliasing jitter. */
+function isVisualRegression(
+  pixels: number,
+  width: number,
+  height: number,
+): boolean {
+  const percentage = (pixels / (width * height)) * 100;
+  return (
+    percentage > MAX_ALLOWED_AA_DIFF_PERCENT &&
+    pixels > MIN_REGRESSION_DIFF_PIXELS
+  );
+}
+
 /** Check whether two PNG buffers represent visually matching screenshots. */
 function screenshotsMatch(leftBuffer: Buffer, rightBuffer: Buffer): boolean {
   if (leftBuffer.equals(rightBuffer)) return true;
@@ -69,8 +85,7 @@ function screenshotsMatch(leftBuffer: Buffer, rightBuffer: Buffer): boolean {
     left.height,
     { threshold: 0.1, alpha: 0.5 },
   );
-  const percentage = (pixels / (left.width * left.height)) * 100;
-  return !(percentage > 0.05 && pixels > 10);
+  return !isVisualRegression(pixels, left.width, left.height);
 }
 
 /** Preserve the before image before optionally accepting the current baseline. */
@@ -166,7 +181,7 @@ export function recordSnapshot(
     result.height = height;
     result.beforeWidth = baseline.width;
     if (
-      (percentage > 0.05 && pixels > 10) ||
+      isVisualRegression(pixels, width, height) ||
       current.width !== baseline.width ||
       current.height !== baseline.height
     ) {

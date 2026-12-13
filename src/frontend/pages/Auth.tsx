@@ -159,6 +159,7 @@ function SessionContent() {
   const [loginError, setLoginError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [handoffUrl, setHandoffUrl] = React.useState<string | null>(null);
+  const autoLaunchedRef = React.useRef(false);
 
   // Redirect if already logged in (except when completing a native app browser handoff)
   React.useEffect(() => {
@@ -167,7 +168,7 @@ function SessionContent() {
     }
   }, [isReady, user, browserHandoff, navigate, returnTo]);
 
-  const handleBrowserLaunch = async () => {
+  const handleBrowserLaunch = React.useCallback(async () => {
     if (!mobileServer) return;
     setLoginError(null);
     setSubmitting(true);
@@ -181,7 +182,27 @@ function SessionContent() {
     } finally {
       setSubmitting(false);
     }
-  };
+  }, [mobileServer, returnTo]);
+
+  React.useEffect(() => {
+    if (
+      !nativeBrowserLogin ||
+      isLoading ||
+      user ||
+      browserHandoff ||
+      autoLaunchedRef.current
+    ) {
+      return;
+    }
+    autoLaunchedRef.current = true;
+    void handleBrowserLaunch();
+  }, [
+    nativeBrowserLogin,
+    isLoading,
+    user,
+    browserHandoff,
+    handleBrowserLaunch,
+  ]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { communityPagesEnabled } from "@/lib/features";
 import { CamplyLogo } from "@/components/CamplyLogo";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
+import { startMobileSessionLogin } from "@/lib/mobile-auth";
 import { getMobileServer } from "@/lib/mobile-server";
 
 interface HeaderProps {
@@ -23,7 +24,14 @@ interface HeaderProps {
 export function Header({ showLogo = true }: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signupEnabled, autoLogin } = useAuth();
+  const {
+    user,
+    signupEnabled,
+    autoLogin,
+    authMode,
+    login,
+    nativeBrowserLogin,
+  } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const mobileServer = getMobileServer();
 
@@ -32,6 +40,26 @@ export function Header({ showLogo = true }: HeaderProps) {
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
+    if (mobileServer !== null) {
+      if (authMode === "auth0") {
+        login(mode === "signup" ? "signup" : "login");
+        return;
+      }
+      if (
+        authMode === "session" &&
+        Boolean(nativeBrowserLogin) &&
+        mode !== "signup"
+      ) {
+        const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+        void startMobileSessionLogin(
+          mobileServer.url,
+          `${basePath}/dashboard`,
+        ).catch(() => {
+          navigate("/auth");
+        });
+        return;
+      }
+    }
     if (location.pathname === "/auth") {
       const searchParams = new URLSearchParams(location.search);
       if (mode === "signup") {

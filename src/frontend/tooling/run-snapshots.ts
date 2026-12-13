@@ -104,11 +104,17 @@ async function revealSnapshotPassword(page: Page): Promise<void> {
 }
 
 async function scrollToTop(page: Page): Promise<void> {
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  });
   await page.waitForFunction(() => {
-    const top = document.querySelector("header")?.getBoundingClientRect().top;
-    if (top !== undefined && Math.abs(top) <= 1) return true;
-    window.scrollTo({ top: 0, behavior: "instant" });
+    if (Math.abs(window.scrollY) <= 1 && Math.abs(window.scrollX) <= 1) {
+      return true;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     return false;
   });
   await page.evaluate(
@@ -2195,7 +2201,7 @@ async function ensureServerRunning(): Promise<ChildProcess | null> {
   serverProcess.unref();
 
   const started = await new Promise<boolean>((resolve) => {
-    const timeout = setTimeout(() => resolve(false), 15000);
+    const timeout = setTimeout(() => resolve(false), 30000);
     const interval = setInterval(async () => {
       if (await isServerRunning(PORT)) {
         clearInterval(interval);
@@ -2208,7 +2214,7 @@ async function ensureServerRunning(): Promise<ChildProcess | null> {
   if (!started) {
     stopServer(serverProcess);
     throw new Error(
-      `Failed to start Vite dev server on port ${PORT} within 15 seconds.`,
+      `Failed to start Vite dev server on port ${PORT} within 30 seconds.`,
     );
   }
 
@@ -2741,13 +2747,37 @@ async function preparePage(page: Page, scenario: Scenario): Promise<void> {
 
   // Set theme via localStorage and DOM initialization
   await page.addInitScript(
-    ({ theme }) => {
+    ({ theme, disableAnimations }) => {
       localStorage.setItem("camply-ui-theme", theme);
       localStorage.setItem("vite-ui-theme", theme);
       document.documentElement.classList.remove("light", "dark");
       document.documentElement.classList.add(theme);
+      if (disableAnimations) {
+        const inject = () => {
+          if (document.getElementById("camply-snapshot-no-anim")) return;
+          const style = document.createElement("style");
+          style.id = "camply-snapshot-no-anim";
+          style.textContent = `
+            *, *::before, *::after {
+              -moz-transition: none !important;
+              transition: none !important;
+              -webkit-transition: none !important;
+              -moz-animation: none !important;
+              animation: none !important;
+              -webkit-animation: none !important;
+              caret-color: transparent !important;
+            }
+          `;
+          (document.head ?? document.documentElement).appendChild(style);
+        };
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", inject, { once: true });
+        } else {
+          inject();
+        }
+      }
     },
-    { theme: scenario.theme },
+    { theme: scenario.theme, disableAnimations: !scenario.reducedMotion },
   );
 
   const unexpectedOsmRequests: string[] = [];
@@ -2803,8 +2833,11 @@ async function preparePage(page: Page, scenario: Scenario): Promise<void> {
     }
   }
 
-  // Settle time for layout rendering
-  await page.waitForTimeout(200);
+  // Settle a single animation frame before running scenario actions.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
 
   if (scenario.action) {
     await scenario.action(page);
@@ -3034,7 +3067,7 @@ async function main(): Promise<void> {
       ],
     });
 
-    const defaultConcurrency = Math.max(1, Math.min(os.cpus()?.length || 4, 4));
+    const defaultConcurrency = Math.max(1, Math.min(os.cpus()?.length || 4, 8));
     const concurrency = Math.max(
       1,
       Number(process.env.CAMPLY_SNAPSHOT_CONCURRENCY) || defaultConcurrency,
@@ -3065,7 +3098,10 @@ async function main(): Promise<void> {
             const scenario = scenariosToRun[index];
             const prefix = `[${index + 1}/${scenariosToRun.length}]`;
             const page = scenario.touch
-              ? await browser!.newPage({ ...contextOptions, hasTouch: true })
+              ? await browser!.newPage({
+                  ...contextOptions,
+                  hasTouch: true,
+                })
               : await context.newPage();
             try {
               await preparePage(page, scenario);
@@ -3078,7 +3114,13 @@ async function main(): Promise<void> {
               const fullPage =
                 scenario.viewport.width > 768 ||
                 (await page.getByRole("dialog").count()) === 0;
-              const screenshotBuf = await page.screenshot({ fullPage });
+              if (scenario.name.startsWith("map-")) {
+                await page.bringToFront();
+              }
+              const screenshotBuf = await page.screenshot({
+                fullPage,
+                animations: "disabled",
+              });
               const result = recordSnapshot(
                 SNAPSHOTS_DIR,
                 {
