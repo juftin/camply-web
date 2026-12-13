@@ -61,8 +61,8 @@ class BackendConfig(BaseSettings):
     """Shared account password, supplied through environment configuration."""
     session_secret: Optional[str] = Field(default=None, repr=False)
     """Signing secret for session cookies; at least 32 characters."""
-    session_max_age: int = Field(default=43200, ge=1)
-    """Absolute cookie-session lifetime in seconds (12 hours by default)."""
+    session_max_age: int = Field(default=2592000, ge=1)
+    """Absolute cookie-session lifetime in seconds (30 days by default)."""
     session_cookie_secure: bool = True
     """Require HTTPS for session cookies; disable explicitly for local HTTP."""
 
