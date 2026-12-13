@@ -107,6 +107,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/login/native-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Native Login Code
+         * @description Validate password credentials in a trusted browser and issue a single-use PKCE handoff code.
+         */
+        post: operations["create_native_login_code_api_login_native_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/login/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange Native Login Code
+         * @description Exchange a single-use PKCE handoff code for a native password-session bearer.
+         */
+        post: operations["exchange_native_login_code_api_login_exchange_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/change-password": {
         parameters: {
             query?: never;
@@ -1977,6 +2017,11 @@ export interface components {
              * @default false
              */
             native_password_sessions: boolean;
+            /**
+             * Native Browser Login
+             * @default false
+             */
+            native_browser_login: boolean;
         };
         /**
          * AuthMode
@@ -2284,6 +2329,36 @@ export interface components {
             has_more: boolean;
             /** Catalog Revision */
             catalog_revision: number;
+        };
+        /**
+         * NativeLoginCodeRequest
+         * @description Credentials plus a PKCE S256 challenge for browser-to-app login handoff.
+         */
+        NativeLoginCodeRequest: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+            /** Code Challenge */
+            code_challenge: string;
+        };
+        /**
+         * NativeLoginCodeResponse
+         * @description Single-use handoff code returned to redirect back into the mobile app.
+         */
+        NativeLoginCodeResponse: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * NativeLoginExchangeRequest
+         * @description Single-use handoff code and PKCE verifier exchanged for a native bearer.
+         */
+        NativeLoginExchangeRequest: {
+            /** Code */
+            code: string;
+            /** Code Verifier */
+            code_verifier: string;
         };
         /**
          * NotificationTestResponse
@@ -3463,6 +3538,74 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SessionLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Bearer credential issued for a native password session. */
+                    "X-Camply-Session-Token"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_native_login_code_api_login_native_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeLoginCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeLoginCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_native_login_code_api_login_exchange_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeLoginExchangeRequest"];
             };
         };
         responses: {

@@ -4,7 +4,11 @@ import { AxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { loginSession, getApiErrorMessage } from "@/lib/api";
+import {
+  loginSession,
+  createNativeLoginCode,
+  getApiErrorMessage,
+} from "@/lib/api";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,9 +20,15 @@ import {
 } from "@/components/ui/card";
 import { Link, useSearchParams, useNavigate, Navigate } from "react-router-dom";
 import { Header } from "@/components/Header";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth, AuthConfigContext } from "@/hooks/useAuth";
 import { authReturnTo } from "@/lib/authRedirect";
-import { auth0BrowserOptions } from "@/lib/mobile-auth";
+import {
+  auth0BrowserOptions,
+  buildNativeLoginCallbackUrl,
+  parseNativeBrowserLoginParams,
+  startMobileSessionLogin,
+} from "@/lib/mobile-auth";
+import { getMobileServer } from "@/lib/mobile-server";
 function Auth0Content() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -140,15 +150,38 @@ function SessionContent() {
   const returnTo = authReturnTo(searchParams.get("returnTo"));
   const queryClient = useQueryClient();
   const { isReady, user, isLoading } = useAuth();
+  const authConfig = React.useContext(AuthConfigContext);
+  const mobileServer = getMobileServer();
+  const nativeBrowserLogin =
+    mobileServer !== null && Boolean(authConfig.native_browser_login);
+  const browserHandoff =
+    mobileServer === null ? parseNativeBrowserLoginParams(searchParams) : null;
   const [loginError, setLoginError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [handoffUrl, setHandoffUrl] = React.useState<string | null>(null);
 
-  // Redirect if already logged in
+  // Redirect if already logged in (except when completing a native app browser handoff)
   React.useEffect(() => {
-    if (isReady && user) {
+    if (isReady && user && !browserHandoff) {
       navigate(returnTo, { replace: true });
     }
-  }, [isReady, user, navigate, returnTo]);
+  }, [isReady, user, browserHandoff, navigate, returnTo]);
+
+  const handleBrowserLaunch = async () => {
+    if (!mobileServer) return;
+    setLoginError(null);
+    setSubmitting(true);
+    try {
+      await startMobileSessionLogin(
+        mobileServer.url,
+        `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
+      );
+    } catch {
+      setLoginError("Could not open the sign-in page. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -162,6 +195,20 @@ function SessionContent() {
       .value;
 
     try {
+      if (browserHandoff) {
+        const code = await createNativeLoginCode(
+          username,
+          password,
+          browserHandoff.codeChallenge,
+        );
+        const callbackUrl = buildNativeLoginCallbackUrl(
+          code,
+          browserHandoff.state,
+        );
+        setHandoffUrl(callbackUrl);
+        window.location.assign(callbackUrl);
+        return;
+      }
       const profile = await loginSession(username, password);
       queryClient.setQueryData(["me"], profile);
       navigate(returnTo, { replace: true });
@@ -177,10 +224,55 @@ function SessionContent() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !browserHandoff) {
     return (
       <div className="flex items-center justify-center min-h-dvh bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (nativeBrowserLogin) {
+    return (
+      <div className="min-h-dvh bg-background flex flex-col">
+        <Header />
+
+        <div className="flex-1 flex items-center justify-center px-4 py-6">
+          <div className="w-full max-w-md">
+            <div className="text-center mb-6">
+              <Link to="/" className="inline-flex items-center space-x-2">
+                <CamplyLogo variant="stacked" height={128} />
+              </Link>
+            </div>
+
+            <Card>
+              <CardHeader className="text-center pb-4">
+                <CardTitle className="text-xl">Sign In</CardTitle>
+                <CardDescription className="text-sm">
+                  Sign in to {new URL(mobileServer.url).host} in your browser so
+                  password managers can autofill your credentials.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {loginError && (
+                  <p
+                    role="alert"
+                    className="break-words text-sm text-destructive text-center"
+                  >
+                    {loginError}
+                  </p>
+                )}
+                <Button
+                  className="min-h-11 w-full sm:min-h-0"
+                  onClick={handleBrowserLaunch}
+                  disabled={submitting}
+                >
+                  {submitting ? "Opening browser…" : "Sign In"}
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     );
   }
@@ -201,45 +293,61 @@ function SessionContent() {
           <Card>
             <CardHeader className="text-center pb-4">
               <CardTitle className="text-xl">Sign In</CardTitle>
+              {browserHandoff && (
+                <CardDescription className="text-sm">
+                  Sign in to return to the camply app.
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="username">Username</Label>
-                  <Input
-                    id="username"
-                    name="username"
-                    type="text"
-                    autoComplete="username"
-                    autoFocus
-                    required
-                    disabled={submitting}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    disabled={submitting}
-                  />
-                </div>
-                {loginError && (
-                  <p className="break-words text-sm text-destructive">
-                    {loginError}
+              {handoffUrl ? (
+                <div className="space-y-4 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Signed in. Returning to camply…
                   </p>
-                )}
-                <Button
-                  type="submit"
-                  className="min-h-11 w-full sm:min-h-0"
-                  disabled={submitting}
-                >
-                  {submitting ? "Signing in…" : "Sign In"}
-                </Button>
-              </form>
+                  <Button asChild className="min-h-11 w-full sm:min-h-0">
+                    <a href={handoffUrl}>Open camply</a>
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="username">Username</Label>
+                    <Input
+                      id="username"
+                      name="username"
+                      type="text"
+                      autoComplete="username"
+                      autoFocus
+                      required
+                      disabled={submitting}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      disabled={submitting}
+                    />
+                  </div>
+                  {loginError && (
+                    <p className="break-words text-sm text-destructive">
+                      {loginError}
+                    </p>
+                  )}
+                  <Button
+                    type="submit"
+                    className="min-h-11 w-full sm:min-h-0"
+                    disabled={submitting}
+                  >
+                    {submitting ? "Signing in…" : "Sign In"}
+                  </Button>
+                </form>
+              )}
             </CardContent>
           </Card>
         </div>

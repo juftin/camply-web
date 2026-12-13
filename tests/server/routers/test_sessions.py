@@ -145,6 +145,113 @@ def test_web_origin_cannot_request_native_token(
     assert "x-camply-session-token" not in response.headers
 
 
+@pytest.mark.parametrize("origin", ["https://localhost", "capacitor://localhost"])
+def test_native_browser_login_pkce_handoff_is_single_use(
+    session_mode: None,
+    test_client: TestClient,
+    origin: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Browser login issues a single-use PKCE code that exchanges into a native bearer."""
+    import base64
+    import hashlib
+
+    monkeypatch.setattr(
+        backend_config, "admin_email", f"handoff-{uuid.uuid4().hex}@example.com"
+    )
+    auth_cfg = test_client.get("/api/auth-config")
+    assert auth_cfg.status_code == 200
+    assert auth_cfg.json()["native_browser_login"] is True
+
+    verifier = "synthetic-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+        .rstrip(b"=")
+        .decode("ascii")
+    )
+    code_resp = test_client.post(
+        "/api/login/native-code",
+        json={
+            "username": "test-admin",
+            "password": "synthetic-test-password",
+            "code_challenge": challenge,
+        },
+    )
+    assert code_resp.status_code == 200
+    assert code_resp.headers["Cache-Control"] == "no-store"
+    assert "set-cookie" not in code_resp.headers
+    code = code_resp.json()["code"]
+
+    # Wrong PKCE verifier is rejected.
+    bad_verifier = test_client.post(
+        "/api/login/exchange",
+        headers={"Origin": origin},
+        json={
+            "code": code,
+            "code_verifier": "wrong-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz",
+        },
+    )
+    assert bad_verifier.status_code == 401
+    assert "x-camply-session-token" not in bad_verifier.headers
+
+    # Non-native origins cannot exchange the handoff code.
+    bad_origin = test_client.post(
+        "/api/login/exchange",
+        headers={"Origin": "https://camply.rocks"},
+        json={"code": code, "code_verifier": verifier},
+    )
+    assert bad_origin.status_code == 403
+
+    # Valid exchange succeeds once and yields a working native bearer.
+    exchanged = test_client.post(
+        "/api/login/exchange",
+        headers={"Origin": origin},
+        json={"code": code, "code_verifier": verifier},
+    )
+    assert exchanged.status_code == 200
+    assert exchanged.headers["Cache-Control"] == "no-store"
+    assert "set-cookie" not in exchanged.headers
+    token = exchanged.headers["X-Camply-Session-Token"]
+    bearer = {"Authorization": f"Bearer {token}"}
+    assert test_client.get("/api/me", headers=bearer).status_code == 200
+    assert len(test_client.get("/api/me/sessions", headers=bearer).json()["items"]) == 1
+
+    # Replaying the same code fails.
+    replay = test_client.post(
+        "/api/login/exchange",
+        headers={"Origin": origin},
+        json={"code": code, "code_verifier": verifier},
+    )
+    assert replay.status_code == 401
+
+
+def test_native_login_code_rejects_bad_credentials_and_untrusted_origin(
+    session_mode: None, test_client: TestClient
+) -> None:
+    """Native code issuance enforces credentials and trusted web origins."""
+    challenge = "A" * 43
+    bad_creds = test_client.post(
+        "/api/login/native-code",
+        json={
+            "username": "test-admin",
+            "password": "wrong-password",
+            "code_challenge": challenge,
+        },
+    )
+    assert bad_creds.status_code == 401
+
+    bad_origin = test_client.post(
+        "/api/login/native-code",
+        headers={"Origin": "https://untrusted.example"},
+        json={
+            "username": "test-admin",
+            "password": "synthetic-test-password",
+            "code_challenge": challenge,
+        },
+    )
+    assert bad_origin.status_code == 403
+
+
 @pytest.mark.parametrize("scheme", ["http", "https"])
 def test_session_scan_requests(
     session_mode: None,

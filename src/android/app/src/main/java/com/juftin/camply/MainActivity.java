@@ -4,7 +4,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewParent;
 import androidx.activity.EdgeToEdge;
-import androidx.annotation.LayoutRes;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
@@ -19,15 +18,6 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         preventDuplicateImeInsets();
-    }
-
-    @Override
-    public void setContentView(@LayoutRes int layoutResID) {
-        if (layoutResID == com.getcapacitor.android.R.layout.capacitor_bridge_layout_main) {
-            super.setContentView(R.layout.activity_main);
-        } else {
-            super.setContentView(layoutResID);
-        }
     }
 
     private void preventDuplicateImeInsets() {
