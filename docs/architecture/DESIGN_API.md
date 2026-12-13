@@ -14,7 +14,7 @@ camply never merges accounts by email automatically: verified email collisions a
 
 ### Native password sessions
 
-`GET /api/auth-config` advertises `native_password_sessions` in session mode. A native login sends `X-Camply-Session-Transport: bearer` and must originate from `https://localhost` or `capacitor://localhost`. The login returns the user profile and `X-Camply-Session-Token` with `Cache-Control: no-store`. The CORS response exposes that header to the app.
+`GET /api/auth-config` advertises `native_password_sessions` and `native_browser_login` in session mode. A native login either opens the deployment's `/auth` page in the system browser (Chrome Custom Tabs / `ASWebAuthenticationSession`) with an S256 PKCE challenge—exchanging the single-use `POST /api/login/native-code` handoff code via `POST /api/login/exchange` from `https://localhost` or `capacitor://localhost`—or falls back to sending `X-Camply-Session-Transport: bearer` on `POST /api/login` for older backends. Both flows return the user profile and `X-Camply-Session-Token` with `Cache-Control: no-store`. The CORS response exposes that header to the app.
 
 Send the token in `Authorization: Bearer …`. The token has a native-only audience, and each request checks expiration, the user's current credentials, and the stored session record. The API rejects a web cookie presented as a bearer and a native token presented as a cookie. Password changes issue a replacement credential via the same transport. `/api/logout` revokes the session.
 

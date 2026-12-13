@@ -453,6 +453,7 @@ export interface AuthConfig {
   auto_login: boolean;
   signup_enabled: boolean;
   native_password_sessions?: boolean;
+  native_browser_login?: boolean;
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
@@ -667,6 +668,33 @@ export async function loginSession(
     }
     throw error;
   }
+}
+
+/** Issue a single-use PKCE handoff code from the browser login page for the mobile app. */
+export async function createNativeLoginCode(
+  username: string,
+  password: string,
+  codeChallenge: string,
+): Promise<string> {
+  const response = await api.post<{ code: string }>("/login/native-code", {
+    username,
+    password,
+    code_challenge: codeChallenge,
+  });
+  return response.data.code;
+}
+
+/** Exchange a single-use PKCE handoff code for a native password-session bearer. */
+export async function exchangeNativeLoginCode(
+  code: string,
+  codeVerifier: string,
+): Promise<MeResponse> {
+  const response = await api.post<MeResponse>("/login/exchange", {
+    code,
+    code_verifier: codeVerifier,
+  });
+  rememberMobileSession(response.headers);
+  return response.data;
 }
 
 /** Revoke the session and discard its bearer if the app had one. */

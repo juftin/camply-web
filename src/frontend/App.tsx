@@ -47,6 +47,7 @@ import { authReturnTo } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import { mobileAuthCallback } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
+import { MobileSessionCallback } from "@/components/MobileSessionCallback";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
 import { Button } from "@/components/ui/button";
 import { defaultMobileServerUrl, getMobileServer } from "@/lib/mobile-server";
@@ -283,9 +284,20 @@ function App() {
     );
   }
 
+  const nativeSessionBrowser =
+    mobileServer !== null &&
+    config.auth_mode === "session" &&
+    Boolean(config.native_browser_login);
+
   return (
     <AuthConfigContext.Provider value={config}>
       <AuthProvider>
+        {nativeSessionBrowser && (
+          <MobileSessionCallback
+            redirectUri={mobileAuthCallback}
+            onRedirect={restoreAuthDestination}
+          />
+        )}
         <AppRoutes />
       </AuthProvider>
     </AuthConfigContext.Provider>

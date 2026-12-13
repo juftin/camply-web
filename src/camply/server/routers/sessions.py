@@ -1,6 +1,8 @@
 """In-app password login, credential rotation, session management, and logout."""
 
+import base64
 import datetime
+import hashlib
 import re
 import secrets
 import time
@@ -31,6 +33,9 @@ from camply.server.routers.me import build_me_response, get_invitation_status
 from camply.server.schemas import (
     ChangePasswordRequest,
     MeResponse,
+    NativeLoginCodeRequest,
+    NativeLoginCodeResponse,
+    NativeLoginExchangeRequest,
     SessionLoginRequest,
     UserSessionItem,
     UserSessionListResponse,
@@ -41,6 +46,8 @@ session_router = APIRouter(tags=["auth"])
 _SESSION_PRUNE_GRACE_DAYS: int = 7
 _MAX_USER_AGENT_LENGTH: int = 512
 _MAX_IP_ADDRESS_LENGTH: int = 64
+_NATIVE_LOGIN_CODE_AUDIENCE: str = "camply:native-login-code"
+_NATIVE_LOGIN_CODE_TTL_SECONDS: int = 120
 _SESSION_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
         "headers": {
@@ -168,6 +175,35 @@ def require_trusted_origin(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Untrusted login origin")
 
 
+async def _authenticate_password_credentials(
+    session: AsyncSession, username: str, password: str
+) -> UserDB:
+    """Validate password-session credentials and return the authenticated user."""
+    is_bootstrap_login = secrets.compare_digest(
+        username.encode(), (backend_config.login_username or "").encode()
+    )
+    email = backend_config.admin_email if is_bootstrap_login else username
+    stmt = select(UserDB).where(func.lower(UserDB.email) == email.lower())
+    db_user = (await session.execute(stmt)).scalar_one_or_none()
+    if db_user is not None and db_user.password_hash is not None:
+        password_matches = verify_password(password, db_user.password_hash)
+    else:
+        password_matches = is_bootstrap_login and secrets.compare_digest(
+            password.encode(), (backend_config.login_password or "").encode()
+        )
+    if not password_matches:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    user = await _get_or_create_admin_user(session) if is_bootstrap_login else db_user
+    assert user is not None
+    return user
+
+
+def _pkce_s256_challenge(verifier: str) -> str:
+    """Compute an RFC 7636 S256 PKCE code challenge from a verifier string."""
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
 @session_router.post("/login", responses=_SESSION_RESPONSE)
 async def login(
     body: SessionLoginRequest,
@@ -186,22 +222,9 @@ async def login(
     else:
         require_trusted_origin(request)
 
-    is_bootstrap_login = secrets.compare_digest(
-        body.username.encode(), (backend_config.login_username or "").encode()
+    user = await _authenticate_password_credentials(
+        session=session, username=body.username, password=body.password
     )
-    email = backend_config.admin_email if is_bootstrap_login else body.username
-    stmt = select(UserDB).where(func.lower(UserDB.email) == email.lower())
-    db_user = (await session.execute(stmt)).scalar_one_or_none()
-    if db_user is not None and db_user.password_hash is not None:
-        password_matches = verify_password(body.password, db_user.password_hash)
-    else:
-        password_matches = is_bootstrap_login and secrets.compare_digest(
-            body.password.encode(), (backend_config.login_password or "").encode()
-        )
-    if not password_matches:
-        raise HTTPException(status_code=401, detail="Invalid username or password")
-    user = await _get_or_create_admin_user(session) if is_bootstrap_login else db_user
-    assert user is not None
     db_session = await _create_user_session(session=session, user=user, request=request)
     session_id = db_session.id
     await session.commit()
@@ -216,6 +239,122 @@ async def login(
         user=user,
         session_id=session_id,
         native=transport == "bearer",
+    )
+    return build_me_response(user=user, invitation_status=invitation_status)
+
+
+@session_router.post("/login/native-code")
+async def create_native_login_code(
+    body: NativeLoginCodeRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> NativeLoginCodeResponse:
+    """Validate password credentials in a trusted browser and issue a single-use PKCE handoff code."""
+    require_session_mode()
+    require_trusted_origin(request)
+    user = await _authenticate_password_credentials(
+        session=session, username=body.username, password=body.password
+    )
+    now = datetime.datetime.now(tz=datetime.timezone.utc)
+    handoff_session = UserSession(
+        user_id=user.id,
+        user_agent=None,
+        ip_address=_extract_client_ip(request),
+        created_at=now,
+        expires_at=now + datetime.timedelta(seconds=_NATIVE_LOGIN_CODE_TTL_SECONDS),
+    )
+    session.add(handoff_session)
+    await session.flush()
+    handoff_id = handoff_session.id
+    await session.commit()
+    code = jwt.encode(
+        {
+            "sub": user.email,
+            "jti": str(handoff_id),
+            "credentials": session_credential_version(user),
+            "code_challenge": body.code_challenge,
+            "aud": _NATIVE_LOGIN_CODE_AUDIENCE,
+            "exp": int(time.time()) + _NATIVE_LOGIN_CODE_TTL_SECONDS,
+        },
+        session_signing_key(),
+        algorithm="HS256",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return NativeLoginCodeResponse(code=code)
+
+
+@session_router.post("/login/exchange", responses=_SESSION_RESPONSE)
+async def exchange_native_login_code(
+    body: NativeLoginExchangeRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> MeResponse:
+    """Exchange a single-use PKCE handoff code for a native password-session bearer."""
+    require_session_mode()
+    if request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
+        raise HTTPException(status_code=403, detail="Untrusted native login origin")
+
+    invalid_code = HTTPException(
+        status_code=401, detail="Invalid or expired login code"
+    )
+    try:
+        payload = jwt.decode(
+            body.code,
+            session_signing_key(),
+            algorithms=["HS256"],
+            audience=_NATIVE_LOGIN_CODE_AUDIENCE,
+            options={"require": ["sub", "jti", "credentials", "code_challenge", "exp"]},
+        )
+        handoff_id = uuid.UUID(str(payload["jti"]))
+    except (jwt.InvalidTokenError, ValueError):
+        raise invalid_code from None
+
+    expected_challenge = payload.get("code_challenge")
+    if not isinstance(expected_challenge, str) or not secrets.compare_digest(
+        _pkce_s256_challenge(body.code_verifier), expected_challenge
+    ):
+        raise invalid_code
+
+    stmt = select(UserDB).where(func.lower(UserDB.email) == str(payload["sub"]).lower())
+    user = (await session.execute(stmt)).scalar_one_or_none()
+    if user is None or not secrets.compare_digest(
+        str(payload["credentials"]), session_credential_version(user)
+    ):
+        raise invalid_code
+
+    now = datetime.datetime.now(tz=datetime.timezone.utc)
+    consumed = (
+        await session.execute(
+            delete(UserSession)
+            .where(
+                UserSession.id == handoff_id,
+                UserSession.user_id == user.id,
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+            .returning(UserSession.id)
+        )
+    ).scalar_one_or_none()
+    if consumed is None:
+        await session.rollback()
+        raise invalid_code
+
+    db_session = await _create_user_session(session=session, user=user, request=request)
+    session_id = db_session.id
+    await session.commit()
+    await session.refresh(user)
+    invitation_status = await get_invitation_status(
+        session=session,
+        user_id=user.id,
+        email=user.email,
+    )
+    _issue_password_session(
+        response,
+        user=user,
+        session_id=session_id,
+        native=True,
     )
     return build_me_response(user=user, invitation_status=invitation_status)
 

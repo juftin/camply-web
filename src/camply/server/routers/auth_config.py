@@ -26,6 +26,7 @@ class AuthConfigResponse(BaseModel):
     auto_login: bool
     signup_enabled: bool
     native_password_sessions: bool = False
+    native_browser_login: bool = False
 
 
 @auth_config_router.get("/auth-config")
@@ -40,4 +41,5 @@ async def auth_config() -> AuthConfigResponse:
         auto_login=backend_config.auto_login,
         signup_enabled=backend_config.signup_enabled,
         native_password_sessions=backend_config.auth_mode == AuthMode.SESSION,
+        native_browser_login=backend_config.auth_mode == AuthMode.SESSION,
     )

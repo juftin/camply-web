@@ -251,6 +251,34 @@ class SessionLoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024, repr=False)
 
 
+class NativeLoginCodeRequest(SessionLoginRequest):
+    """Credentials plus a PKCE S256 challenge for browser-to-app login handoff."""
+
+    code_challenge: str = Field(
+        min_length=43,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9_-]{43,128}$",
+    )
+
+
+class NativeLoginCodeResponse(BaseModel):
+    """Single-use handoff code returned to redirect back into the mobile app."""
+
+    code: str
+
+
+class NativeLoginExchangeRequest(BaseModel):
+    """Single-use handoff code and PKCE verifier exchanged for a native bearer."""
+
+    code: str = Field(min_length=1, max_length=2048, repr=False)
+    code_verifier: str = Field(
+        min_length=43,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9._~-]{43,128}$",
+        repr=False,
+    )
+
+
 class UserSessionItem(BaseModel):
     """Active server-side password session belonging to the current user."""
 
