@@ -34,7 +34,7 @@ They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 | `CAMPLY_LOGIN_USERNAME`            | Shared username for in-app password login                     | `None`                                                             |
 | `CAMPLY_LOGIN_PASSWORD`            | Shared password for in-app password login                     | `None`                                                             |
 | `CAMPLY_SESSION_SECRET`            | Cookie signing secret (at least 32 characters)                | `None`                                                             |
-| `CAMPLY_SESSION_MAX_AGE`           | Absolute session lifetime in seconds                          | `43200`                                                            |
+| `CAMPLY_SESSION_MAX_AGE`           | Absolute session lifetime in seconds                          | `2592000`                                                          |
 | `CAMPLY_SESSION_COOKIE_SECURE`     | Require HTTPS for session cookies                             | `true`                                                             |
 | `CAMPLY_CORS_ORIGINS`              | JSON list of trusted frontend origins for CORS and login      | localhost:5173 and camply.rocks                                    |
 | `CAMPLY_CORS_ORIGIN_REGEX`         | Regex of additional trusted origins for CORS and login        | Local/Tailscale origins and HTTPS camply-81r.pages.dev deployments |
