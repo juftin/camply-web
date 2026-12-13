@@ -253,6 +253,74 @@ describe("Header", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/auth");
   });
 
+  it("launches the system browser directly from mobile Sign In when native browser login is enabled", async () => {
+    const user = userEvent.setup();
+    const mobileServerModule = await import("@/lib/mobile-server");
+    const mobileAuthModule = await import("@/lib/mobile-auth");
+    vi.spyOn(mobileServerModule, "getMobileServer").mockReturnValue({
+      url: "https://camply.rocks/",
+      auth0ClientId: "",
+    });
+    const startLoginSpy = vi
+      .spyOn(mobileAuthModule, "startMobileSessionLogin")
+      .mockResolvedValue(undefined);
+    mockAuthState.authMode = "session";
+    mockAuthState.signupEnabled = false;
+    mockAuthState.nativeBrowserLogin = true;
+
+    renderHeader("/");
+
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getByRole("button", { name: "Sign In" }),
+    );
+
+    expect(startLoginSpy).toHaveBeenCalledWith(
+      "https://camply.rocks/",
+      "/dashboard",
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
+  });
+
+  it("launches Auth0 SSO directly from mobile Sign In and Sign Up when running in the native app", async () => {
+    const user = userEvent.setup();
+    const mobileServerModule = await import("@/lib/mobile-server");
+    vi.spyOn(mobileServerModule, "getMobileServer").mockReturnValue({
+      url: "https://camply.rocks/",
+      auth0ClientId: "native-client",
+    });
+    mockAuthState.authMode = "auth0";
+    mockAuthState.signupEnabled = true;
+
+    renderHeader("/");
+
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getByRole("button", { name: "Sign In" }),
+    );
+    expect(mockAuthState.login).toHaveBeenCalledWith("login");
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
+
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getByRole("button", { name: "Sign Up" }),
+    );
+    expect(mockAuthState.login).toHaveBeenCalledWith("signup");
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
+  });
+
   it("scrolls to hash targets respecting prefers-reduced-motion", () => {
     vi.useFakeTimers();
     const target = document.createElement("div");

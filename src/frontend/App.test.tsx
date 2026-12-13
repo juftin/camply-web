@@ -574,6 +574,29 @@ describe("Application authentication", () => {
     );
   });
 
+  it("auto-launches the system browser on /auth when native_browser_login is enabled", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example", "");
+    await loadMobileServer();
+    renderApp(
+      {
+        ...sessionConfig,
+        native_password_sessions: true,
+        native_browser_login: true,
+      },
+      "/auth",
+    );
+    await waitFor(() => {
+      expect(Browser.open).toHaveBeenCalledOnce();
+    });
+    const openedUrl = new URL(
+      vi.mocked(Browser.open).mock.calls[0][0].url as string,
+    );
+    expect(openedUrl.origin).toBe("https://camply.example");
+    expect(openedUrl.pathname).toBe("/auth");
+    expect(openedUrl.searchParams.get("native_login")).toBe("1");
+  });
+
   it.each([false, true])(
     "allows retry when the Auth0 browser fails to open (signup=%s)",
     async (signup) => {
