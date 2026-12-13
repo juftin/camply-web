@@ -145,7 +145,7 @@ def test_server_only_routes_and_operations(
         from camply.db.config import db
         from camply.db.models import Base
 
-        assert all(importlib.util.find_spec(name) is None for name in ('celery', 'redis', 'psycopg', 'sentry_sdk', 'pytest'))
+        assert all(importlib.util.find_spec(name) is None for name in ('celery', 'redis', 'psycopg', 'sentry_sdk', 'firebase_admin', 'pytest'))
 
         async def exercise():
             engine = db.create_async_engine()
@@ -157,6 +157,7 @@ def test_server_only_routes_and_operations(
             assert '/api/admin/operations' in app.openapi()['paths']
             async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url='http://test') as client:
                 assert (await client.get('/api/ping')).status_code == 200
+                assert (await client.post('/api/push/v1/register', json={})).status_code == 404
                 assert (await client.get('/api/providers')).status_code == 200
                 overview = await client.get('/api/admin/operations')
                 assert overview.status_code == 200, overview.text

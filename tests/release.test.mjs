@@ -454,6 +454,18 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   }
 });
 
+test("standard Helm chart publication precedes the optional push bridge image", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const chart = workflow.indexOf("name: helm - publish matching chart tags");
+  const bridge = workflow.indexOf(
+    "name: docker - publish hosted push bridge image",
+  );
+  assert.ok(chart >= 0 && bridge > chart);
+});
+
 test("publish workflow does not publish camply-web to PyPI", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),

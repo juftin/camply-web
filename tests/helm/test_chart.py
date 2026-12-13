@@ -66,6 +66,18 @@ def test_push_bridge_credentials_are_mounted_only_in_backend() -> None:
             assert "GOOGLE_APPLICATION_CREDENTIALS" not in env
 
 
+def test_default_backend_does_not_require_firebase() -> None:
+    """Ordinary installations use the standard image and need no Firebase secret."""
+    pod = resource(render(), "Deployment", "-backend")["spec"]["template"]["spec"]
+    container = pod["containers"][0]
+    assert container["image"] == "ghcr.io/juftin/camply-web:latest"
+    assert all(volume["name"] != "firebase-credentials" for volume in pod["volumes"])
+    assert all(
+        env["name"] != "GOOGLE_APPLICATION_CREDENTIALS" for env in container["env"]
+    )
+    assert all(env["name"] != "CAMPLY_PUSH_BRIDGE_ORIGIN" for env in container["env"])
+
+
 def test_default_stack_and_migration_barrier() -> None:
     """All database consumers wait on the exact migration Job, with limited RBAC."""
     items = render()
