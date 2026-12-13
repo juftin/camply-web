@@ -6,14 +6,14 @@ This directory is the central source of truth for **camply**'s mobile store list
 
 - **`metadata.yaml`** — Canonical store copy, character-limited fields, URLs, categories, Data Safety / App Privacy answers, and App Review notes.
 - **`android/en-US/`** — Fastlane `supply`-compatible layout (`title.txt`, `short_description.txt`, `full_description.txt`, and `images/`) ready for direct upload in Google Play Console or automated sync.
-- **`generate_assets.py`** — Reproducible script that renders the 512×512 store icon, 1024×512 feature graphic, and 1080×1920 (9:16) phone screenshots, and syncs the `.txt` files from `metadata.yaml`.
+- **`generate_assets.py`** — Reproducible script that renders the 512×512 store icon, 1024×512 feature graphic, and 1080×1920 (9:16) phone screenshots using the bundled Bitter and Source Sans 3 fonts, and syncs the `.txt` files from `metadata.yaml`.
 
 ## Regenerating Assets
 
 From the repository root:
 
 ```sh
-uv run --with pillow --with resvg-py --with pyyaml python deploy/store/generate_assets.py
+uv run --with pillow --with resvg-py --with pyyaml --with fonttools --with brotli python deploy/store/generate_assets.py
 ```
 
 ## Google Play Console Checklist
@@ -38,12 +38,8 @@ uv run --with pillow --with resvg-py --with pyyaml python deploy/store/generate_
 
 When submitting to iOS App Store Connect, reuse `metadata.yaml` plus:
 
-- **Subtitle** (`<= 30 chars`): `Find sold-out campsites`
+- **Subtitle** (`<= 30 chars`): `The campsite finder`
 - **Promotional Text** (`<= 170 chars`) and **Keywords** (`<= 100 chars`): in `metadata.yaml`
 - **App Icon**: `src/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (`1024×1024` RGB, bundled in the Xcode archive)
 - **Export Compliance**: `ITSAppUsesNonExemptEncryption = false` (HTTPS/TLS only)
-- **iPhone 6.9" Screenshots**: Resize/capture at `1320×2868` or `1290×2796` (optional: extend `generate_assets.py` when preparing the iOS release)
-
-## Asset Attribution
-
-- `featureGraphic.png` incorporates `src/frontend/public/images/swiftcurrent-lake-1920.webp`, derived from Christopher Michel's _Swiftcurrent Lake, Glacier National Park_ photograph under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- **iPhone 6.9" Screenshots**: Resize/capture at `1320×2868` or `1290×2796` when preparing the iOS release

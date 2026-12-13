@@ -1,22 +1,17 @@
-camply, the campsite finder, searches public campground booking APIs and continuously monitors sold-out campgrounds for cancellations and new availability. When a matching consecutive stay opens up, camply alerts you so you can follow the link and book directly on the official reservation provider's website.
+camply, the campsite finder, is a tool to help you book a campsite online. Finding reservations at sold-out campgrounds can be tough. That's where camply comes in.
 
-WHY CAMPLY?
-- Always free and open source (AGPL-3.0-or-later): no subscriptions, no paid tiers, no priority queues, and no ads.
-- Hosted or self-hosted: connect to camply.rocks or point the app at your own self-hosted camply instance.
-- Built for speed: cancellations disappear in minutes, so camply surfaces the exact matching dates, sites, and direct provider booking link.
+camply searches thousands of campgrounds via the APIs of booking services like Recreation.gov, ReserveAmerica, ReserveCalifornia, Parks Canada, and more. It continuously checks for cancellations and availabilities to pop up—once a campsite becomes available, camply sends you a notification so you can book your spot.
 
-KEY FEATURES
-- Cross-provider campground discovery: search campgrounds and recreation areas across Recreation.gov, ReserveAmerica, 10 UseDirect state/county/territory parks, and 14 GoingToCamp US/Canadian park systems.
-- Flexible scan filters: watch a single campground or an entire recreation area, set your date window and minimum stay length, choose Any night, Weekends, or specific weekdays, and filter by site type, electric hookups, ADA accessibility, or RV length.
-- Clear availability views: inspect openings in an interactive calendar, deduplicated campsite cards, or a Sites x Dates grid.
-- Fast notifications: receive push notifications on your phone (plus Pushover, ntfy, and Web Push options) when a matching stay opens up.
-- Direct provider handoff: camply never auto-books on your behalf; tap any opening to reserve directly on the official campground site.
+Scan for the nights you can go
+Watch one campground or several in a recreation area. Set a minimum stay, pick weekends or specific nights of the week, and filter for electric hookups, accessibility, or RV length.
 
-SUPPORTED PROVIDERS INCLUDE
-- Recreation.gov (National Parks, National Forests, BLM, USACE, and more)
-- ReserveAmerica
-- ReserveCalifornia, Florida State Parks, Minnesota State Parks, Missouri State Parks, Ohio State Parks, Virginia State Parks, and more UseDirect systems
-- Parks Canada, BC Parks, Ontario Parks, Washington State Parks, Wisconsin State Parks, Michigan State Parks, and more GoingToCamp systems
+Book with the campground
+When a scan finds a match, see which sites and nights opened up in an availability calendar, site cards, or a Sites x Dates grid. Follow the link to reserve directly on the provider's site—camply never auto-books on your behalf.
 
-OPEN SOURCE & COMMUNITY
-Source code and self-hosting documentation are available at https://github.com/juftin/camply-web.
+Free and open source
+camply will always be free. There will never be a subscription service, ads, or paid features that give some users an advantage. Use the hosted app at camply.rocks or connect to your own self-hosted camply server.
+
+Supported booking providers
+Recreation.gov, ReserveAmerica, ReserveCalifornia, Florida State Parks, Minnesota State Parks, Missouri State Parks, Ohio State Parks, Virginia State Parks, Parks Canada, BC Parks, Ontario Parks, Washington State Parks, Wisconsin State Parks, Michigan State Parks, and more.
+
+Source code and self-hosting docs: https://github.com/juftin/camply-web

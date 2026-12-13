@@ -1,18 +1,21 @@
 """Generate Google Play / App Store submission assets from canonical branding and snapshots.
 
 Run from the repository root:
-    uv run --with pillow --with resvg-py --with pyyaml python deploy/store/generate_assets.py
+    uv run --with pillow --with resvg-py --with pyyaml --with fonttools --with brotli \
+        python deploy/store/generate_assets.py
 """
 
 from __future__ import annotations
 
 import io
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import resvg_py
 import yaml
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from fontTools.ttLib import TTFont
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE_DIR = ROOT / "deploy" / "store"
@@ -21,9 +24,8 @@ IMAGES_DIR = ANDROID_EN_US / "images"
 SCREENSHOTS_DIR = IMAGES_DIR / "phoneScreenshots"
 BASELINES_DIR = ROOT / "tests" / "frontend" / "snapshots" / "baselines"
 
-SERIF_BOLD = Path("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf")
-SANS_REGULAR = Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf")
-SANS_BOLD = Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
+BITTER_WOFF2 = ROOT / "src" / "frontend" / "fonts" / "bitter-latin.woff2"
+SOURCE_SANS_WOFF2 = ROOT / "src" / "frontend" / "fonts" / "source-sans-3-latin.woff2"
 
 # Camply "Trailhead Field Guide" palette (from docs/DESIGN.md)
 PARCHMENT_CANVAS = (249, 245, 238)
@@ -33,7 +35,6 @@ HEARTH_CHARCOAL = (27, 23, 20)
 TWILIGHT_CREAM = (242, 237, 229)
 MUTED_SAND = (182, 173, 162)
 CAMPFIRE_AMBER = (233, 143, 35)
-CHARRED_WOOD = (34, 26, 19)
 STONE_BORDER = (224, 217, 205)
 
 MAX_TITLE_LEN = 30
@@ -43,9 +44,21 @@ MAX_FULL_DESC_LEN = 4000
 MAX_KEYWORDS_LEN = 100
 
 
-def load_font(path: Path, size: int) -> ImageFont.FreeTypeFont:
-    """Load a TrueType font at the requested pixel size."""
-    return ImageFont.truetype(str(path), size=size)
+@lru_cache(maxsize=4)
+def _woff2_to_ttf_bytes(path: Path) -> bytes:
+    """Decode a bundled WOFF2 variable font into raw TTF bytes in memory."""
+    tt = TTFont(path)
+    tt.flavor = None
+    buf = io.BytesIO()
+    tt.save(buf)
+    return buf.getvalue()
+
+
+def load_font(path: Path, *, size: int, weight: int) -> ImageFont.FreeTypeFont:
+    """Load a bundled Camply variable font at the requested pixel size and weight."""
+    font = ImageFont.truetype(io.BytesIO(_woff2_to_ttf_bytes(path)), size=size)
+    font.set_variation_by_axes([weight])
+    return font
 
 
 def render_svg(svg_path: Path, *, width: int) -> Image.Image:
@@ -109,75 +122,54 @@ def generate_store_icon() -> None:
 
 
 def generate_feature_graphic() -> None:
-    """Generate the 1024x512 Google Play feature graphic using Swiftcurrent Lake & camply mark."""
+    """Generate the 1024x512 Google Play feature graphic in Camply's Trailhead Field Guide palette."""
     width, height = 1024, 512
-    hero = Image.open(
-        ROOT / "src/frontend/public/images/swiftcurrent-lake-1920.webp"
-    ).convert("RGBA")
-
-    # Center-crop hero to 2:1 aspect ratio
-    target_ratio = width / height
-    src_ratio = hero.width / hero.height
-    if src_ratio > target_ratio:
-        new_w = round(hero.height * target_ratio)
-        left = (hero.width - new_w) // 2
-        hero = hero.crop((left, 0, left + new_w, hero.height))
-    else:
-        new_h = round(hero.width / target_ratio)
-        top = round((hero.height - new_h) * 0.42)
-        hero = hero.crop((0, top, hero.width, top + new_h))
-    hero = hero.resize((width, height), Image.Resampling.LANCZOS)
-
-    # Dark pine-ink vertical gradient scrim for crisp contrast
-    scrim = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    scrim_draw = ImageDraw.Draw(scrim)
-    for y in range(height):
-        alpha = int(155 + 45 * (y / height))
-        scrim_draw.line([(0, y), (width, y)], fill=(15, 28, 30, alpha))
-    canvas = Image.alpha_composite(hero, scrim)
-
-    # Horizontal dark-mode camply logo centered near top-middle
-    logo = render_svg(
-        ROOT / "src/frontend/public/branding/camply-horizontal-dark.svg",
-        width=490,
-    )
-    logo_x = (width - logo.width) // 2
-    logo_y = 84
-    canvas.alpha_composite(logo, (logo_x, logo_y))
-
+    canvas = Image.new("RGBA", (width, height), (*PINE_INK, 255))
     draw = ImageDraw.Draw(canvas)
 
-    # Tagline
-    tagline_font = load_font(SERIF_BOLD, 38)
-    tagline = "Find campsites at sold-out campgrounds"
-    bbox = draw.textbbox((0, 0), tagline, font=tagline_font)
-    tw = bbox[2] - bbox[0]
-    tagline_y = logo_y + logo.height + 34
+    # Left-aligned editorial typography using Camply's bundled Bitter + Source Sans 3
+    left_x = 76
+    headline_font = load_font(BITTER_WOFF2, size=60, weight=700)
+    sub_font = load_font(SOURCE_SANS_WOFF2, size=24, weight=400)
+    line_height = 70
+
+    # Reuse the homepage headline treatment: "Find Campsites at [Sold-Out] Campgrounds"
+    top_y = 112
     draw.text(
-        ((width - tw) // 2, tagline_y), tagline, font=tagline_font, fill=TWILIGHT_CREAM
+        (left_x, top_y), "Find Campsites", font=headline_font, fill=TWILIGHT_CREAM
     )
 
-    # Campfire Amber pill badge
-    pill_font = load_font(SANS_BOLD, 21)
-    pill_text = "Free & Open Source  ·  25+ Booking Providers"
-    pb = draw.textbbox((0, 0), pill_text, font=pill_font)
-    pw, ph = pb[2] - pb[0], pb[3] - pb[1]
-    pad_x, pad_y = 26, 12
-    pill_w = pw + pad_x * 2
-    pill_h = ph + pad_y * 2
-    pill_x = (width - pill_w) // 2
-    pill_y = tagline_y + 72
-    draw.rounded_rectangle(
-        (pill_x, pill_y, pill_x + pill_w, pill_y + pill_h),
-        radius=pill_h // 2,
+    line2_y = top_y + line_height
+    prefix = "at "
+    prefix_w = draw.textlength(prefix, font=headline_font)
+    draw.text((left_x, line2_y), prefix, font=headline_font, fill=TWILIGHT_CREAM)
+    draw.text(
+        (left_x + prefix_w, line2_y),
+        "Sold-Out",
+        font=headline_font,
         fill=CAMPFIRE_AMBER,
     )
+
+    line3_y = line2_y + line_height
+    draw.text((left_x, line3_y), "Campgrounds", font=headline_font, fill=TWILIGHT_CREAM)
+
+    # Subline directly from README / Home copy
+    sub_y = line3_y + line_height + 24
     draw.text(
-        (pill_x + pad_x, pill_y + pad_y - pb[1]),
-        pill_text,
-        font=pill_font,
-        fill=CHARRED_WOOD,
+        (left_x, sub_y),
+        "camply, the campsite finder. Free and open source.",
+        font=sub_font,
+        fill=(214, 210, 202),
     )
+
+    # Right column: crisp camply-icon-dark.svg mark
+    mark = render_svg(
+        ROOT / "src/frontend/public/branding/camply-icon-dark.svg",
+        width=364,
+    )
+    mark_x = width - mark.width - 68
+    mark_y = (height - mark.height) // 2
+    canvas.alpha_composite(mark, (mark_x, mark_y))
 
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     canvas.convert("RGB").save(IMAGES_DIR / "featureGraphic.png", optimize=True)
@@ -194,6 +186,29 @@ def make_rounded_mask(width: int, height: int, radius: int) -> Image.Image:
         fill=255,
     )
     return mask.resize((width, height), Image.Resampling.LANCZOS)
+
+
+def _wrap_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    *,
+    font: ImageFont.FreeTypeFont,
+    max_width: int,
+) -> list[str]:
+    """Wrap prose to fit cleanly within max_width pixels."""
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if draw.textlength(candidate, font=font) <= max_width or not current:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
 
 
 def _prepare_screen(
@@ -230,60 +245,36 @@ def generate_phone_screenshot(
     bg_color = HEARTH_CHARCOAL if dark else PARCHMENT_CANVAS
     title_color = TWILIGHT_CREAM if dark else PINE_INK
     sub_color = MUTED_SAND if dark else BARK_MUTED
-    bezel_color = (48, 43, 39) if dark else (28, 34, 36)
+    bezel_color = (42, 37, 33) if dark else (24, 34, 36)
+    border_color = (72, 65, 58, 255) if dark else (*STONE_BORDER, 255)
 
     canvas = Image.new("RGBA", (canvas_w, canvas_h), (*bg_color, 255))
     draw = ImageDraw.Draw(canvas)
 
-    # Top accent bar in Campfire Amber
-    bar_w, bar_h = 84, 8
-    draw.rounded_rectangle(
-        ((canvas_w - bar_w) // 2, 76, (canvas_w + bar_w) // 2, 76 + bar_h),
-        radius=4,
-        fill=CAMPFIRE_AMBER,
-    )
-
-    # Headline & subheadline
-    h_font = load_font(SERIF_BOLD, 56)
-    hb = draw.textbbox((0, 0), headline, font=h_font)
-    draw.text(
-        ((canvas_w - (hb[2] - hb[0])) // 2, 114),
-        headline,
-        font=h_font,
-        fill=title_color,
-    )
-
-    s_font = load_font(SANS_REGULAR, 34)
-    sb = draw.textbbox((0, 0), subheadline, font=s_font)
-    draw.text(
-        ((canvas_w - (sb[2] - sb[0])) // 2, 196),
-        subheadline,
-        font=s_font,
-        fill=sub_color,
-    )
-
-    # Phone frame geometry
-    frame_w, frame_h, frame_y, bezel, outer_radius = 840, 1580, 286, 18, 56
+    frame_w, frame_h, bezel, outer_radius = 860, 1520, 16, 52
     frame_x = (canvas_w - frame_w) // 2
 
-    # Soft drop shadow behind phone frame
-    shadow = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle(
-        (frame_x, frame_y + 18, frame_x + frame_w, frame_y + frame_h + 18),
-        radius=outer_radius,
-        fill=(0, 0, 0, 90 if dark else 48),
-    )
-    canvas = Image.alpha_composite(
-        canvas, shadow.filter(ImageFilter.GaussianBlur(radius=28))
-    )
+    # Left-aligned Bitter + Source Sans 3 header aligned with the phone frame
+    h_font = load_font(BITTER_WOFF2, size=54, weight=700)
+    s_font = load_font(SOURCE_SANS_WOFF2, size=31, weight=400)
 
-    # Phone outer bezel
+    head_y = 96
+    draw.text((frame_x, head_y), headline, font=h_font, fill=title_color)
+
+    sub_lines = _wrap_text(draw, subheadline, font=s_font, max_width=frame_w)
+    sub_y = head_y + 74
+    for idx, line in enumerate(sub_lines):
+        draw.text((frame_x, sub_y + idx * 42), line, font=s_font, fill=sub_color)
+
+    frame_y = sub_y + len(sub_lines) * 42 + 44
+
+    # Clean border-before-shadow device frame (no ghost shadow stacking)
     bezel_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
     ImageDraw.Draw(bezel_layer).rounded_rectangle(
         (frame_x, frame_y, frame_x + frame_w, frame_y + frame_h),
         radius=outer_radius,
         fill=(*bezel_color, 255),
-        outline=(75, 68, 62, 255) if dark else (*STONE_BORDER, 255),
+        outline=border_color,
         width=2,
     )
     canvas = Image.alpha_composite(canvas, bezel_layer)
@@ -311,40 +302,40 @@ def main() -> None:
         (
             "dashboard-mobile-light.png",
             "01-my-scans.png",
-            "Track sold-out campgrounds",
-            "Monitor active scans and spot openings fast",
+            "Monitor sold-out campgrounds",
+            "camply checks for cancellations and alerts you when sites open.",
             False,
             0,
         ),
         (
             "scan-detail-mobile-light.png",
             "02-availability-calendar.png",
-            "See every open night",
-            "Interactive calendar with direct provider links",
+            "Book with the campground",
+            "See which sites and nights opened up, then reserve on the provider's site.",
             False,
             510,
         ),
         (
             "scan-detail-grid-mobile-dark.png",
             "03-sites-grid-dark.png",
-            "Compare sites at a glance",
-            "Filter by RV length, electric hookups & ADA access",
+            "See open sites at a glance",
+            "Filter for electric hookups, accessibility, or RV length.",
             True,
             520,
         ),
         (
             "scan-form-dialog-mobile-light.png",
             "04-create-scan.png",
-            "Match your exact trip",
-            "Choose dates, stay length & weekend nights",
+            "Scan for the nights you can go",
+            "Watch one campground or several in a recreation area with a minimum stay.",
             False,
             0,
         ),
         (
             "providers-mobile-light.png",
             "05-providers.png",
-            "25+ booking providers",
-            "Recreation.gov, ReserveAmerica & state parks",
+            "Free and open source",
+            "Search Recreation.gov, ReserveAmerica, and 25+ park systems—always free.",
             False,
             0,
         ),
