@@ -17,6 +17,7 @@ env:
 
 concurrency:
   group: publish-artifacts
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -67,22 +68,6 @@ jobs:
         run: task release:prepare
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
-      - name: release - build Python distributions
-        if: steps.source.outputs.version != ''
-        run: task dist
-      - name: release - attach Python distributions
-        if: steps.source.outputs.version != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: v${{ steps.source.outputs.version }}
-        run: |
-          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
-          for file in dist/camply_web-*.whl dist/camply_web-*.tar.gz; do
-            test -s "$file"
-            if ! grep -Fxq -- "${file##*/}" <<< "$assets"; then
-              gh release upload "$RELEASE_TAG" "$file"
-            fi
-          done
       - name: git - record source revision
         id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -101,17 +86,34 @@ jobs:
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
             core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
             core.exportVariable('ACTIONS_CACHE_SERVICE_V2', process.env.ACTIONS_CACHE_SERVICE_V2);
+      - name: git - resolve latest tag eligibility
+        id: latest
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SOURCE_SHA: ${{ steps.revision.outputs.sha }}
+        with:
+          script: |
+            const { data: main } = await github.rest.git.getRef({
+              ...context.repo, ref: 'heads/main',
+            });
+            const eligible = process.env.SOURCE_SHA === main.object.sha;
+            core.setOutput('eligible', eligible);
+            core.info(eligible
+              ? 'Publishing latest tags for the current main revision'
+              : 'Skipping latest tags for a non-current main revision');
       - name: docker - publish release image
         if: steps.source.outputs.version != ''
         run: task publish
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
+          PUBLISH_LATEST: ${{ steps.latest.outputs.eligible }}
       - name: docker - publish latest image for main build
         if: steps.source.outputs.version == ''
         run: task publish:latest
         env:
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
+          PUBLISH_LATEST: ${{ steps.latest.outputs.eligible }}
       - name: helm - setup helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
@@ -126,11 +128,13 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
+          PUBLISH_LATEST: ${{ steps.latest.outputs.eligible }}
       - name: docker - publish hosted push bridge image
         run: task release:push-bridge
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version || 'latest' }}
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
+          PUBLISH_LATEST: ${{ steps.latest.outputs.eligible }}
 
       - name: auth - generate token for the Git major alias
         if: steps.source.outputs.version != ''

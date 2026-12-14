@@ -32,9 +32,11 @@ def main() -> None:
 
     short_sha = revision[:7]
     version = release or f"0.0.0-sha-{short_sha}"
-    tags = [short_sha, "latest"]
+    tags = [short_sha]
     if release:
-        tags = [f"v{release}", short_sha, f"v{release.split('.')[0]}", "latest"]
+        tags = [f"v{release}", short_sha, f"v{release.split('.')[0]}"]
+    if os.environ.get("PUBLISH_LATEST", "true") == "true":
+        tags.append("latest")
     subprocess.run(["helm", "lint", "deploy/helm", "--strict"], check=True)
     for tag in tags:
         destination = Path("dist/helm") / tag

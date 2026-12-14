@@ -808,14 +808,168 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
   assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
   assert.match(
     release,
-    /id: version\s+run: node \.github\/scripts\/release-version\.mjs\s+- name: release - draft next version\s+if: steps\.version\.outputs\.version != ''\s+uses: juftin\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+config-name: release-drafter\.json\s+commitish: \$\{\{ github\.sha \}\}\s+version: \$\{\{ steps\.version\.outputs\.version \}\}\s+from: \$\{\{ steps\.version\.outputs\.from \}\}\s+publish: false/,
+    /id: version\s+run: node \.github\/scripts\/release-version\.mjs[\s\S]*?run: \|\s+task release:prepare\s+task dist\s+- name: release - draft next version\s+id: draft\s+if: steps\.version\.outputs\.version != ''\s+uses: juftin\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+config-name: release-drafter\.json\s+commitish: \$\{\{ github\.sha \}\}\s+version: \$\{\{ steps\.version\.outputs\.version \}\}\s+from: \$\{\{ steps\.version\.outputs\.from \}\}\s+publish: false/,
   );
   assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
   assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
   assert.match(
-    publish,
-    /stamp application version[\s\S]*?run: task release:prepare[\s\S]*?build Python distributions\s+if: steps.source.outputs.version != ''\s+run: task dist[\s\S]*?attach Python distributions\s+if: steps.source.outputs.version != ''/,
+    release,
+    /attach Python distributions to draft[\s\S]*?RELEASE_ID: \$\{\{ steps\.draft\.outputs\.id \}\}/,
   );
+  assert.doesNotMatch(publish, /task dist|attach Python distributions/);
+  assert.match(publish, /group: publish-artifacts\s+queue: max/);
+});
+
+test("an older release keeps versioned and SHA image tags and skips latest", (t) => {
+  const directory = fixture(t);
+  const env = {
+    CI: "true",
+    RELEASE_VERSION: "2.3.4",
+    GITHUB_SHA: "0123456789abcdef",
+    PUBLISH_LATEST: "false",
+  };
+  const release = task(directory, ["publish", "--", "--print"], env);
+  assert.equal(release.status, 0, release.stderr);
+  assert.deepEqual(JSON.parse(release.stdout).target.backend.tags, [
+    "ghcr.io/juftin/camply-web:v2",
+    "ghcr.io/juftin/camply-web:v2.3.4",
+    "ghcr.io/juftin/camply-web:0123456",
+  ]);
+  const main = task(directory, ["publish:latest", "--", "--print"], env);
+  assert.equal(main.status, 0, main.stderr);
+  assert.deepEqual(JSON.parse(main.stdout).target.backend.tags, [
+    "ghcr.io/juftin/camply-web:0123456",
+  ]);
+  const bridge = task(directory, ["release:push-bridge", "--", "--print"], env);
+  assert.equal(bridge.status, 0, bridge.stderr);
+  assert.deepEqual(
+    JSON.parse(bridge.stdout).target["backend-push-bridge"].tags,
+    ["ghcr.io/juftin/camply-web:v2.3.4-push-bridge"],
+  );
+});
+
+test("the current main revision controls latest for every publisher", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /git - resolve latest tag eligibility[\s\S]*?script: \|\n((?: {12}.*\n)+)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "core",
+    "process",
+    "return (async () => {" + script + "})()",
+  );
+  const context = { repo: { owner: "example", repo: "camply-web" } };
+  const github = {
+    rest: {
+      git: {
+        async getRef(params) {
+          assert.deepEqual(params, { ...context.repo, ref: "heads/main" });
+          return { data: { object: { sha: "current-main" } } };
+        },
+      },
+    },
+  };
+  const outputs = {};
+  const core = {
+    setOutput: (name, value) => (outputs[name] = value),
+    info() {},
+  };
+
+  await run(github, context, core, { env: { SOURCE_SHA: "older-draft" } });
+  assert.equal(outputs.eligible, false);
+  await run(github, context, core, { env: { SOURCE_SHA: "current-main" } });
+  assert.equal(outputs.eligible, true);
+  assert.equal(
+    workflow.match(/PUBLISH_LATEST: \$\{\{ steps.latest.outputs.eligible \}\}/g)
+      .length,
+    4,
+  );
+});
+
+test("draft uploads replace partial assets and preserve complete assets for the same commit", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /attach Python distributions to draft[\s\S]*?script: \|\n((?: {12}.*\n|\n)+)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "process",
+    "return (async () => {" + script + "})()",
+  );
+  const context = {
+    repo: { owner: "example", repo: "camply-web" },
+    sha: "a".repeat(40),
+  };
+  const process = { env: { RELEASE_ID: "42", RELEASE_VERSION: "2.3.4" } };
+  const wheel = "camply_web-2.3.4-py3-none-any.whl";
+  const sdist = "camply_web-2.3.4.tar.gz";
+  const files = new Map([
+    [wheel, Buffer.from("wheel")],
+    [sdist, Buffer.from("sdist")],
+  ]);
+  const assets = [
+    { id: 17, name: wheel, state: "uploaded", size: 5, label: context.sha },
+    { id: 18, name: sdist, state: "starter", size: 0 },
+  ];
+  const mutations = [];
+  let draft = true;
+  const github = {
+    rest: {
+      repos: {
+        async getRelease(params) {
+          assert.deepEqual(params, { ...context.repo, release_id: 42 });
+          return {
+            data: { draft, tag_name: "v2.3.4", target_commitish: context.sha },
+          };
+        },
+        listReleaseAssets() {},
+        async deleteReleaseAsset(params) {
+          assert.deepEqual(params, { ...context.repo, asset_id: 18 });
+          assets.pop();
+          mutations.push("delete");
+        },
+        async uploadReleaseAsset({ name, label, data, headers, ...target }) {
+          assert.deepEqual(target, { ...context.repo, release_id: 42 });
+          assert.equal(name, sdist);
+          assert.equal(label, context.sha);
+          assert.equal(data, files.get(sdist));
+          assert.equal(headers["content-length"], 5);
+          assets.push({ name, label, state: "uploaded", size: data.length });
+          mutations.push("upload");
+        },
+      },
+    },
+    async paginate() {
+      return [...assets];
+    },
+  };
+  const execute = () =>
+    run(
+      github,
+      context,
+      () => ({
+        readFileSync: (path) => files.get(path.slice(5)),
+      }),
+      process,
+    );
+
+  await execute();
+  assert.deepEqual(mutations, ["delete", "upload"]);
+  await execute();
+  assert.deepEqual(mutations, ["delete", "upload"]);
+  draft = false;
+  await assert.rejects(execute, /Draft no longer matches/);
+  assert.deepEqual(mutations, ["delete", "upload"]);
 });
 
 test("Release Drafter labels PRs using only trusted workflow metadata", () => {

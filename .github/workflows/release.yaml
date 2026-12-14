@@ -96,7 +96,7 @@ jobs:
     needs: [ci]
     if: github.repository == 'juftin/camply-web'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: read
@@ -109,7 +109,23 @@ jobs:
       - name: release - resolve version from Gitmoji commits
         id: version
         run: node .github/scripts/release-version.mjs
+      - name: backend - setup toolchain for distributions
+        if: steps.version.outputs.version != ''
+        uses: ./.github/actions/setup-backend
+      - name: frontend - setup toolchain for distributions
+        if: steps.version.outputs.version != ''
+        uses: ./.github/actions/setup-frontend
+        with:
+          install-task: "false"
+      - name: release - build Python distributions before drafting
+        if: steps.version.outputs.version != ''
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          task release:prepare
+          task dist
       - name: release - draft next version
+        id: draft
         if: steps.version.outputs.version != ''
         uses: juftin/release-drafter@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
         with:
@@ -118,6 +134,49 @@ jobs:
           version: ${{ steps.version.outputs.version }}
           from: ${{ steps.version.outputs.from }}
           publish: false
+      - name: release - attach Python distributions to draft
+        if: steps.draft.outputs.id != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const version = process.env.RELEASE_VERSION;
+            const target = { ...context.repo, release_id: Number(process.env.RELEASE_ID) };
+            const artifacts = [
+              [`camply_web-${version}-py3-none-any.whl`, 'application/zip'],
+              [`camply_web-${version}.tar.gz`, 'application/gzip'],
+            ].map(([name, contentType]) => {
+              const data = readFileSync(`dist/${name}`);
+              if (!data.length) throw new Error(`Build asset ${name} is empty`);
+              return { name, contentType, data };
+            });
+            const requireDraft = async () => {
+              const { data } = await github.rest.repos.getRelease(target);
+              if (!data.draft || data.tag_name !== `v${version}` || data.target_commitish !== context.sha) {
+                throw new Error('Draft no longer matches this release version and CI revision');
+              }
+            };
+            await requireDraft();
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
+
+            for (const { name, contentType, data } of artifacts) {
+              const asset = assets.find(asset => asset.name === name);
+              if (asset?.state === 'uploaded' && asset.size === data.length && asset.label === context.sha) {
+                continue;
+              }
+              if (asset) {
+                await requireDraft();
+                await github.rest.repos.deleteReleaseAsset({ ...context.repo, asset_id: asset.id });
+              }
+              await requireDraft();
+              await github.rest.repos.uploadReleaseAsset({
+                ...target, name, label: context.sha, data,
+                headers: { 'content-type': contentType, 'content-length': data.length },
+              });
+            }
 
   publish-main:
     name: publish - main image and chart
