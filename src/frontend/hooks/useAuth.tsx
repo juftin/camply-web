@@ -285,6 +285,10 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (isAuthenticated && !auth0Loading) {
+      setSignedOut(false);
+    }
+
     if (wasAuthenticatedRef.current && !isAuthenticated && !auth0Loading) {
       clearProtectedCaches("null");
       lastSubRef.current = undefined;
@@ -422,7 +426,10 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   const effectiveLoading =
     initialLoading ||
     auth0Loading ||
-    (isAuthenticated && !sessionError && !signedOut && meLoading);
+    (isAuthenticated &&
+      !sessionError &&
+      !signedOut &&
+      (meLoading || (user === undefined && !error)));
   const auth0ClassifiedError = auth0Error
     ? classifyTokenAcquisitionError(auth0Error).message
     : null;
