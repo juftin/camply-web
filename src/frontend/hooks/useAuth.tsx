@@ -221,6 +221,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   const [initialLoading, setInitialLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [logoutBrowserUrl, setLogoutBrowserUrl] = useState<string | null>(null);
   const lastSubRef = useRef<string | undefined>(auth0User?.sub);
   const wasAuthenticatedRef = useRef<boolean>(isAuthenticated);
@@ -387,23 +388,34 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const native = Boolean(auth0BrowserOptions().openUrl);
-    await clearNativePush();
-    await logout({
-      ...(native && { openUrl: openLogoutBrowser }),
-      logoutParams: {
-        returnTo: native ? mobileAuthCallback : window.location.origin,
-      },
-    });
-    lastSubRef.current = undefined;
-    setSessionError(null);
-    setSignedOut(true);
-    await queryClient.cancelQueries();
-    queryClient.setQueryData(["me"], null);
-    queryClient.removeQueries({ queryKey: ["scans"] });
-    queryClient.removeQueries({ queryKey: ["admin"] });
-    if (native) {
-      window.history.replaceState({}, document.title, import.meta.env.BASE_URL);
-      window.dispatchEvent(new PopStateEvent("popstate"));
+    setSigningOut(true);
+    try {
+      await clearNativePush();
+      await logout({
+        ...(native && { openUrl: openLogoutBrowser }),
+        logoutParams: {
+          returnTo: native ? mobileAuthCallback : window.location.origin,
+        },
+      });
+      lastSubRef.current = undefined;
+      setSessionError(null);
+      setSignedOut(true);
+      await queryClient.cancelQueries();
+      queryClient.setQueryData(["me"], null);
+      queryClient.removeQueries({ queryKey: ["scans"] });
+      queryClient.removeQueries({ queryKey: ["admin"] });
+      if (native) {
+        setSigningOut(false);
+        window.history.replaceState(
+          {},
+          document.title,
+          import.meta.env.BASE_URL,
+        );
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+    } catch (err) {
+      setSigningOut(false);
+      throw err;
     }
   }, [queryClient, logout, openLogoutBrowser]);
 
@@ -426,6 +438,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   const effectiveLoading =
     initialLoading ||
     auth0Loading ||
+    signingOut ||
     (isAuthenticated &&
       !sessionError &&
       !signedOut &&
