@@ -30,6 +30,15 @@ export function MobileAuthCallback({
           flow === "login" ? handleRedirectCallback(url) : undefined;
         // Close this browser before the SDK's token exchange can outlast it.
         void Browser.close().catch(() => {});
+        if (flow === "logout") {
+          window.history.replaceState(
+            {},
+            document.title,
+            import.meta.env.BASE_URL,
+          );
+          window.dispatchEvent(new PopStateEvent("popstate"));
+          return;
+        }
         const result = await redirect;
         if (active && result)
           onRedirect("appState" in result ? result.appState : undefined);

@@ -59,26 +59,32 @@ describe("Header", () => {
     vi.restoreAllMocks();
   });
 
-  it("navigates to Sign In and Sign Up, preserving existing /auth query params when toggling modes", async () => {
+  it("triggers Auth0 login and signup directly without navigating to /auth", async () => {
     const user = userEvent.setup();
     renderHeader("/search");
 
     await user.click(screen.getByRole("button", { name: "Sign Up" }));
-    expect(screen.getByTestId("location")).toHaveTextContent(
-      "/auth?mode=signup",
-    );
+    expect(mockAuthState.login).toHaveBeenCalledWith("signup");
+    expect(screen.getByTestId("location")).toHaveTextContent("/search");
 
-    // Clicking Sign In while already on /auth clears mode without losing other params
-    const { unmount } = renderHeader("/auth?returnTo=%2Fdashboard");
-    unmount();
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(mockAuthState.login).toHaveBeenCalledWith("login");
+    expect(screen.getByTestId("location")).toHaveTextContent("/search");
+  });
 
-    const view2 = renderHeader("/auth?returnTo=%2Fdashboard");
-    await user.click(
-      within(view2.container).getByRole("button", { name: "Sign Up" }),
-    );
-    expect(within(view2.container).getByTestId("location")).toHaveTextContent(
-      "/auth?returnTo=%2Fdashboard&mode=signup",
-    );
+  it("navigates to /auth in session mode while preserving existing /auth query params", async () => {
+    const user = userEvent.setup();
+    mockAuthState = {
+      ...mockAuthState,
+      authMode: "session",
+      signupEnabled: false,
+    };
+    renderHeader("/search");
+
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
+
+    const view2 = renderHeader("/auth?returnTo=%2Fdashboard&mode=signup");
     await user.click(
       within(view2.container).getByRole("button", { name: "Sign In" }),
     );
@@ -226,7 +232,7 @@ describe("Header", () => {
     }
   });
 
-  it("navigates via mobile Sign In and Sign Up buttons when unauthenticated", async () => {
+  it("triggers Auth0 login and signup directly from mobile menu buttons when unauthenticated", async () => {
     const user = userEvent.setup();
     renderHeader("/");
 
@@ -238,9 +244,8 @@ describe("Header", () => {
         screen.getByRole("navigation", { name: "Mobile navigation" }),
       ).getByRole("button", { name: "Sign Up" }),
     );
-    expect(screen.getByTestId("location")).toHaveTextContent(
-      "/auth?mode=signup",
-    );
+    expect(mockAuthState.login).toHaveBeenCalledWith("signup");
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
 
     await user.click(
       screen.getByRole("button", { name: "Toggle mobile menu" }),
@@ -250,7 +255,8 @@ describe("Header", () => {
         screen.getByRole("navigation", { name: "Mobile navigation" }),
       ).getByRole("button", { name: "Sign In" }),
     );
-    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
+    expect(mockAuthState.login).toHaveBeenCalledWith("login");
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
   });
 
   it("launches the system browser directly from mobile Sign In when native browser login is enabled", async () => {

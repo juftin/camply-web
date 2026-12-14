@@ -446,9 +446,8 @@ describe("Application authentication", () => {
 
     try {
       const { unmount } = renderApp(auth0Config, "/auth");
-      await waitFor(() =>
-        expect(auth0.loginWithRedirect).toHaveBeenCalledTimes(1),
-      );
+      await screen.findByText("Sign in to your camply account");
+      expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "native-client",
@@ -458,6 +457,11 @@ describe("Application authentication", () => {
             redirect_uri: redirectUri,
           }),
         }),
+      );
+      fireEvent.click(
+        screen
+          .getAllByRole("button", { name: "Sign In" })
+          .find((button) => button.classList.contains("w-full"))!,
       );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
       const authorizeUrl =
@@ -610,12 +614,18 @@ describe("Application authentication", () => {
       );
       renderApp(auth0Config, signup ? "/auth?mode=signup" : "/auth");
       const name = signup ? "Create Account" : "Sign In";
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Could not open the sign-in page",
+      await screen.findByText(
+        signup
+          ? "Create a camply account to save scans."
+          : "Sign in to your camply account",
       );
       const button = screen
         .getAllByRole("button", { name })
         .find((candidate) => candidate.classList.contains("w-full"))!;
+      fireEvent.click(button);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Could not open the sign-in page",
+      );
       expect(button).toBeEnabled();
       auth0.loginWithRedirect.mockImplementationOnce(
         async ({ openUrl }) => await openUrl(authorizeUrl),
@@ -758,9 +768,7 @@ describe("Application authentication", () => {
         { ...auth0Config, auth0_mobile_client_id: "server-native-client" },
         "/auth",
       );
-      await waitFor(() =>
-        expect(auth0.loginWithRedirect).toHaveBeenCalledTimes(1),
-      );
+      await screen.findByText("Sign in to your camply account");
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "server-native-client",

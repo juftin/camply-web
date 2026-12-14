@@ -66,10 +66,14 @@ function Auth0Content() {
     }
   }, [loginWithRedirect, returnTo, isSignUp]);
 
-  // Immediately redirect to Auth0 Universal Login unless recovering from an error
-  // or waiting on an in-flight native mobile callback.
+  const mobileServer = getMobileServer();
+
+  // Immediately redirect to Auth0 Universal Login on web unless recovering from
+  // an error. Native mobile launches Auth0 directly from Header Sign In / Sign Up
+  // so /auth never auto-pops stacked system browser sheets.
   React.useEffect(() => {
     if (
+      mobileServer !== null ||
       isLoading ||
       user ||
       error ||
@@ -82,9 +86,9 @@ function Auth0Content() {
     }
     autoLaunchedRef.current = true;
     void handleLogin();
-  }, [isLoading, user, error, browserError, handleLogin]);
+  }, [mobileServer, isLoading, user, error, browserError, handleLogin]);
 
-  if (!error && !browserError) {
+  if (mobileServer === null && !error && !browserError) {
     return (
       <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4 gap-3">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -119,12 +123,14 @@ function Auth0Content() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p
-                role="alert"
-                className="break-words text-sm text-destructive text-center"
-              >
-                {browserError || error}
-              </p>
+              {(browserError || error) && (
+                <p
+                  role="alert"
+                  className="break-words text-sm text-destructive text-center"
+                >
+                  {browserError || error}
+                </p>
+              )}
               <Button
                 className="min-h-11 w-full sm:min-h-0"
                 onClick={handleLogin}

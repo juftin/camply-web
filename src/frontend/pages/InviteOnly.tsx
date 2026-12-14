@@ -219,6 +219,23 @@ export function InviteOnly() {
                   ) : null}
                   Request Access
                 </Button>
+                <p className="text-xs text-muted-foreground text-center">
+                  By requesting access, you agree to our{" "}
+                  <Link
+                    to="/terms"
+                    className="text-primary-ink hover:text-primary-ink/80 font-medium"
+                  >
+                    Terms of Service
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    to="/privacy"
+                    className="text-primary-ink hover:text-primary-ink/80 font-medium"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
               </form>
             )}
 
