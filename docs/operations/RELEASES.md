@@ -73,7 +73,7 @@ The mirror is available at <https://juftin.com/camply-web/>. Before its first de
 
 Camply extends Release Drafter’s [Gitmoji preset](https://github.com/juftin/release-drafter/blob/v1.1.0/configs/gitmoji.yaml) for PR labels, changelog categories, and version selection. The preset recognizes Gitmoji and their shortcodes. It proposes the highest matching bump and defaults to patch when no rule selects another bump. Drafting does not publish the release.
 
-The Autolabeler syncs its managed labels when PRs open, reopen, receive commits, or are edited. Same-repository PRs use the pinned Autolabeler action directly. Fork PRs signal a default-branch workflow, which fetches the live PR metadata and passes it to the same pinned Autolabeler. GitHub may require maintainer approval to run the fork’s signal workflow.
+The Autolabeler syncs its managed labels when PRs open, reopen, receive commits, or are edited. Same-repository PRs use the pinned Autolabeler action directly. Fork PRs can be labeled manually. Automated fork labeling depends on upstream Release Drafter support for GitHub’s default event policy.
 
 ## Images
 

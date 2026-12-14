@@ -976,22 +976,15 @@ test("draft uploads replace partial assets and preserve complete assets for the 
   assert.deepEqual(mutations, ["delete", "upload"]);
 });
 
-test("release drafts and both PR labeling routes use the standard Gitmoji preset", () => {
+test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/release-labels.yaml"),
-    "utf8",
-  );
-  const fork = readFileSync(
-    join(root, ".github/workflows/release-fork-labels.yaml"),
     "utf8",
   );
   const config = readFileSync(
     join(root, ".github/release-drafter.yml"),
     "utf8",
   );
-  const pin = workflow.match(
-    /uses: juftin\/release-drafter\/autolabeler@([a-f0-9]{40})/,
-  )[1];
 
   assert.match(config, /^_extends: presets:gitmoji$/m);
   assert.doesNotMatch(config, /^(?:autolabeler|categories|version-resolver):/m);
@@ -1004,97 +997,13 @@ test("release drafts and both PR labeling routes use the standard Gitmoji preset
     /permissions: \{\}[\s\S]*?head.repo.full_name == github.repository[\s\S]*?pull-requests: write/,
   );
   assert.match(
-    fork,
-    /workflow_run:\s+workflows: \[release labels\]\s+types: \[completed\]/,
+    workflow,
+    /uses: juftin\/release-drafter\/autolabeler@[a-f0-9]{40}/,
   );
-  assert.match(fork, /head_repository.id != github.event.repository.id/);
-  assert.ok(
-    fork.includes("repository: juftin/release-drafter\n          ref: " + pin),
+  assert.doesNotMatch(
+    workflow,
+    /pull_request_target|workflow_run|actions\/checkout|download-artifact/,
   );
-  assert.doesNotMatch(workflow + fork, /pull_request_target|download-artifact/);
-});
-
-test("trusted fork labeling sends only the live matching PR to the pinned Autolabeler", async () => {
-  const workflow = readFileSync(
-    join(root, ".github/workflows/release-fork-labels.yaml"),
-    "utf8",
-  );
-  const script = workflow.match(/script: \|\n((?: {12}.*\n|\n)+)/)[1];
-  const execute = new Function(
-    "github",
-    "context",
-    "require",
-    "process",
-    "return (async () => {" + script + "})()",
-  );
-  const context = {
-    repo: { owner: "example", repo: "camply-web" },
-    payload: {
-      workflow_run: {
-        path: ".github/workflows/release-labels.yaml",
-        head_repository: { id: 42, owner: { login: "contributor" } },
-        head_branch: "patch-branch",
-        pull_requests: [],
-      },
-    },
-  };
-  const pr = {
-    number: 17,
-    title: "✨ New provider",
-    head: { repo: { id: 42 } },
-  };
-  const github = {
-    rest: { pulls: { list() {} } },
-    async paginate(endpoint, params) {
-      assert.equal(endpoint, this.rest.pulls.list);
-      assert.deepEqual(params, {
-        ...context.repo,
-        state: "open",
-        base: "main",
-        head: "contributor:patch-branch",
-      });
-      return [pr, { ...pr, number: 99, head: { repo: { id: 43 } } }];
-    },
-  };
-  const calls = [];
-  let payload;
-  const modules = {
-    "node:fs": {
-      mkdtempSync: () => "/runner-temp/labels-test",
-      writeFileSync: (_, content) => {
-        payload = JSON.parse(content);
-      },
-      rmSync: () => calls.push("cleanup"),
-    },
-    "node:path": { join },
-    "node:child_process": {
-      execFileSync(executable, args, { env }) {
-        assert.equal(executable, process.execPath);
-        assert.deepEqual(args, [
-          "release-drafter/dist/actions/autolabeler/run.js",
-        ]);
-        assert.equal(env.GITHUB_EVENT_NAME, "pull_request");
-        assert.equal(env.GITHUB_REF, "refs/heads/main");
-        assert.equal(
-          env.GITHUB_EVENT_PATH,
-          "/runner-temp/labels-test/event.json",
-        );
-        assert.deepEqual(payload, { number: 17, pull_request: pr });
-        calls.push("autolabel");
-      },
-    },
-  };
-  const run = () =>
-    execute(github, context, (name) => modules[name], {
-      execPath: process.execPath,
-      env: { RUNNER_TEMP: "/runner-temp", GITHUB_REF: "refs/heads/main" },
-    });
-  await run();
-  assert.deepEqual(calls.splice(0), ["autolabel", "cleanup"]);
-
-  context.payload.workflow_run.path = ".github/workflows/unrelated.yaml";
-  await run();
-  assert.deepEqual(calls, []);
 });
 
 test("one Python and Nginx image serves every application role", () => {

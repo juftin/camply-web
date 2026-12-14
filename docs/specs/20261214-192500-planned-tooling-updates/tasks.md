@@ -5,4 +5,4 @@
 - [x] Add the Capacitor badge and update the roadmap and release guide.
 - [x] Label pull requests and resolve release versions with the default Gitmoji preset.
 - [x] Queue published-release runs, guard latest tags, and attach Python distributions to the draft.
-- [x] Preserve PR labeling under GitHub's default public-repository event policy.
+- [x] Use Release Drafter directly for same-repository PR labels under GitHub's default event policy.

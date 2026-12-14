@@ -23,13 +23,3 @@ jobs:
     steps:
       - name: release - apply Gitmoji labels
         uses: juftin/release-drafter/autolabeler@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
-
-  fork:
-    name: release - signal fork label update
-    if: >-
-      github.repository == 'juftin/camply-web' &&
-      github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - run: echo "The default-branch workflow will label this fork PR using GitHub metadata."
