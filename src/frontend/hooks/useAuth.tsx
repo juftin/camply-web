@@ -397,6 +397,10 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(["me"], null);
     queryClient.removeQueries({ queryKey: ["scans"] });
     queryClient.removeQueries({ queryKey: ["admin"] });
+    if (native) {
+      window.history.replaceState({}, document.title, import.meta.env.BASE_URL);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
   }, [queryClient, logout, openLogoutBrowser]);
 
   const login = useCallback(
