@@ -55,6 +55,12 @@ class BackendConfig(BaseSettings):
     auth0_audience: Optional[str] = None
     auth0_client_id: Optional[str] = None
     auth0_mobile_client_id: Optional[str] = None
+    auth0_mobile_callback_url: Optional[str] = None
+    """Optional HTTPS App Link / Universal Link callback URL for native mobile Auth0 login."""
+    android_app_link_sha256: str = ""
+    """Comma-separated SHA-256 signing certificate fingerprints for /.well-known/assetlinks.json."""
+    android_app_link_package: str = "com.juftin.camply"
+    """Android application package name for /.well-known/assetlinks.json."""
     admin_email: str = "admin@camply.local"
     login_username: Optional[str] = None
     """Shared account username for in-app session login."""

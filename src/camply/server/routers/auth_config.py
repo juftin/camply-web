@@ -7,12 +7,13 @@ whether to render in-app password login, Auth0, or automatic login.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from camply.server.config import AuthMode, backend_config
 
 auth_config_router = APIRouter(tags=["config"])
+well_known_router = APIRouter(include_in_schema=False)
 
 
 class AuthConfigResponse(BaseModel):
@@ -22,6 +23,7 @@ class AuthConfigResponse(BaseModel):
     auth0_domain: str | None = None
     auth0_client_id: str | None = None
     auth0_mobile_client_id: str | None = None
+    auth0_mobile_callback_url: str | None = None
     auth0_audience: str | None = None
     invite_only: bool
     auto_login: bool
@@ -38,6 +40,7 @@ async def auth_config() -> AuthConfigResponse:
         auth0_domain=backend_config.auth0_domain,
         auth0_client_id=backend_config.auth0_client_id,
         auth0_mobile_client_id=backend_config.auth0_mobile_client_id,
+        auth0_mobile_callback_url=backend_config.auth0_mobile_callback_url,
         auth0_audience=backend_config.auth0_audience,
         invite_only=backend_config.invite_only,
         auto_login=backend_config.auto_login,
@@ -45,3 +48,25 @@ async def auth_config() -> AuthConfigResponse:
         native_password_sessions=backend_config.auth_mode == AuthMode.SESSION,
         native_browser_login=backend_config.auth_mode == AuthMode.SESSION,
     )
+
+
+@well_known_router.get("/.well-known/assetlinks.json")
+async def android_assetlinks() -> list[dict[str, object]]:
+    """Serve Android Digital Asset Links when signing certificate fingerprints are configured."""
+    fingerprints = [
+        fp.strip()
+        for fp in backend_config.android_app_link_sha256.split(",")
+        if fp.strip()
+    ]
+    if not fingerprints:
+        raise HTTPException(status_code=404, detail="Android App Links not configured")
+    return [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": backend_config.android_app_link_package,
+                "sha256_cert_fingerprints": fingerprints,
+            },
+        }
+    ]

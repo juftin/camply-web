@@ -30,7 +30,7 @@ from camply.server.push_telemetry import (
 )
 from camply.server.routers.access import access_router
 from camply.server.routers.admin import admin_router
-from camply.server.routers.auth_config import auth_config_router
+from camply.server.routers.auth_config import auth_config_router, well_known_router
 from camply.server.routers.campgrounds import campground_router
 from camply.server.routers.health import health_router
 from camply.server.routers.me import me_router
@@ -173,6 +173,8 @@ API_ROUTERS: list[APIRouter] = [
 
 for router in API_ROUTERS:
     app.include_router(router, prefix="/api")
+
+app.include_router(well_known_router)
 
 
 if backend_config.push_bridge_origin:

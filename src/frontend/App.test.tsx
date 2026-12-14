@@ -681,6 +681,26 @@ describe("Application authentication", () => {
     expect(auth0.handleRedirectCallback).not.toHaveBeenCalled();
   });
 
+  it("does not abort Auth0 web logout by redirecting from /profile to /auth", async () => {
+    auth0.isAuthenticated = true;
+    auth0.user = { sub: "test-user" };
+    vi.mocked(getMe).mockResolvedValue(user);
+    auth0.logout.mockImplementationOnce(async () => {
+      auth0.isAuthenticated = false;
+      auth0.user = undefined;
+    });
+
+    renderApp(auth0Config, "/profile");
+    fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
+
+    await waitFor(() =>
+      expect(auth0.logout).toHaveBeenCalledWith({
+        logoutParams: { returnTo: window.location.origin },
+      }),
+    );
+    expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+  });
+
   it("retries the selected deployment after a connection failure", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await saveMobileServer("https://camply.example", "");
@@ -765,7 +785,11 @@ describe("Application authentication", () => {
     await loadMobileServer();
     try {
       renderApp(
-        { ...auth0Config, auth0_mobile_client_id: "server-native-client" },
+        {
+          ...auth0Config,
+          auth0_mobile_client_id: "server-native-client",
+          auth0_mobile_callback_url: "https://camply.rocks/auth/callback",
+        },
         "/auth",
       );
       await screen.findByText("Sign in to your camply account");
@@ -773,7 +797,7 @@ describe("Application authentication", () => {
         expect.objectContaining({
           clientId: "server-native-client",
           authorizationParams: expect.objectContaining({
-            redirect_uri: mobileAuthCallback,
+            redirect_uri: "https://camply.rocks/auth/callback",
           }),
         }),
       );
