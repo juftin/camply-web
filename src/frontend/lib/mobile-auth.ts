@@ -2,6 +2,24 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 
 export const mobileAuthCallback = "com.juftin.camply://auth/callback";
+
+export function resolveMobileAuthCallback(configured?: string | null): string {
+  if (!configured) return mobileAuthCallback;
+  try {
+    const parsed = new URL(configured);
+    if (
+      parsed.protocol === "https:" &&
+      parsed.pathname === "/auth/callback" &&
+      !parsed.search &&
+      !parsed.hash
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    // Fall back to custom URL scheme when callback URL is invalid.
+  }
+  return mobileAuthCallback;
+}
 const pendingBrowserKey = "camply.mobile.auth-browser";
 const pendingSessionKey = "camply.mobile.session-browser";
 const statePattern = /^[A-Za-z0-9_-]{16,128}$/;

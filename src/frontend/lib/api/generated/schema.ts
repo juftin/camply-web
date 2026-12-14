@@ -2006,6 +2006,8 @@ export interface components {
             auth0_client_id?: string | null;
             /** Auth0 Mobile Client Id */
             auth0_mobile_client_id?: string | null;
+            /** Auth0 Mobile Callback Url */
+            auth0_mobile_callback_url?: string | null;
             /** Auth0 Audience */
             auth0_audience?: string | null;
             /** Invite Only */

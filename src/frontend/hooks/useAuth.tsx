@@ -12,7 +12,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
-import { auth0BrowserOptions, mobileAuthCallback } from "@/lib/mobile-auth";
+import {
+  auth0BrowserOptions,
+  resolveMobileAuthCallback,
+} from "@/lib/mobile-auth";
 import {
   getMe,
   logoutSession,
@@ -394,7 +397,9 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       await logout({
         ...(native && { openUrl: openLogoutBrowser }),
         logoutParams: {
-          returnTo: native ? mobileAuthCallback : window.location.origin,
+          returnTo: native
+            ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
+            : window.location.origin,
         },
       });
       lastSubRef.current = undefined;
@@ -417,7 +422,12 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       setSigningOut(false);
       throw err;
     }
-  }, [queryClient, logout, openLogoutBrowser]);
+  }, [
+    queryClient,
+    logout,
+    openLogoutBrowser,
+    config.auth0_mobile_callback_url,
+  ]);
 
   const login = useCallback(
     (screenHint?: "login" | "signup") => {

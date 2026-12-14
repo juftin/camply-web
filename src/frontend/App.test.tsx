@@ -785,7 +785,11 @@ describe("Application authentication", () => {
     await loadMobileServer();
     try {
       renderApp(
-        { ...auth0Config, auth0_mobile_client_id: "server-native-client" },
+        {
+          ...auth0Config,
+          auth0_mobile_client_id: "server-native-client",
+          auth0_mobile_callback_url: "https://camply.rocks/auth/callback",
+        },
         "/auth",
       );
       await screen.findByText("Sign in to your camply account");
@@ -793,7 +797,7 @@ describe("Application authentication", () => {
         expect.objectContaining({
           clientId: "server-native-client",
           authorizationParams: expect.objectContaining({
-            redirect_uri: mobileAuthCallback,
+            redirect_uri: "https://camply.rocks/auth/callback",
           }),
         }),
       );

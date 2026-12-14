@@ -400,14 +400,51 @@ def test_auth_config_includes_api_audience(
     monkeypatch.setattr(backend_config, "auth0_domain", "test.example.com")
     monkeypatch.setattr(backend_config, "auth0_client_id", "test-client")
     monkeypatch.setattr(backend_config, "auth0_mobile_client_id", "test-mobile-client")
+    monkeypatch.setattr(
+        backend_config,
+        "auth0_mobile_callback_url",
+        "https://camply.rocks/auth/callback",
+    )
     monkeypatch.setattr(backend_config, "auth0_audience", "https://api.example.com")
     monkeypatch.setattr(backend_config, "invite_only", True)
     response = test_client.get("/api/auth-config")
     assert response.status_code == 200
     assert response.json()["auth0_audience"] == "https://api.example.com"
     assert response.json()["auth0_mobile_client_id"] == "test-mobile-client"
+    assert (
+        response.json()["auth0_mobile_callback_url"]
+        == "https://camply.rocks/auth/callback"
+    )
     assert response.json()["invite_only"] is True
     assert response.json()["signup_enabled"] is True
+
+
+def test_android_assetlinks_well_known(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """/.well-known/assetlinks.json returns 404 when unconfigured and valid JSON when set."""
+    from camply.server.config import backend_config
+
+    monkeypatch.setattr(backend_config, "android_app_link_sha256", "")
+    assert test_client.get("/.well-known/assetlinks.json").status_code == 404
+
+    monkeypatch.setattr(
+        backend_config,
+        "android_app_link_sha256",
+        "AA:BB:CC, DD:EE:FF",
+    )
+    response = test_client.get("/.well-known/assetlinks.json")
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "com.juftin.camply",
+                "sha256_cert_fingerprints": ["AA:BB:CC", "DD:EE:FF"],
+            },
+        }
+    ]
 
 
 def test_local_environment_auto_login(
