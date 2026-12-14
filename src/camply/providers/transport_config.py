@@ -19,6 +19,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = structlog.getLogger(__name__)
 
+DEFAULT_PROVIDER_MAX_CONCURRENCY = 4
+DEFAULT_PROVIDER_MIN_INTERVAL_SECONDS = 0.0
+DEFAULT_PROVIDER_MAX_COOLDOWN_SECONDS = 60.0
+
 TransportEventKind = Literal["cooldown_wait"]
 
 
@@ -35,13 +39,19 @@ class ProviderTransportConfig(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    provider_max_concurrency: int = Field(default=4, ge=0)
+    provider_max_concurrency: int = Field(
+        default=DEFAULT_PROVIDER_MAX_CONCURRENCY, ge=0
+    )
     """Maximum concurrent in-flight HTTP requests per provider (0 disables cap)."""
 
-    provider_min_interval_seconds: float = Field(default=0.0, ge=0.0, le=60.0)
+    provider_min_interval_seconds: float = Field(
+        default=DEFAULT_PROVIDER_MIN_INTERVAL_SECONDS, ge=0.0, le=60.0
+    )
     """Optional minimum start spacing in seconds between requests to a provider."""
 
-    provider_max_cooldown_seconds: float = Field(default=60.0, gt=0.0, le=600.0)
+    provider_max_cooldown_seconds: float = Field(
+        default=DEFAULT_PROVIDER_MAX_COOLDOWN_SECONDS, gt=0.0, le=600.0
+    )
     """Maximum single cooldown wait duration in seconds."""
 
 

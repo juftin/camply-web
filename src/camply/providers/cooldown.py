@@ -15,11 +15,17 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from weakref import WeakKeyDictionary
+from weakref import ReferenceType, WeakKeyDictionary, ref
 
 import structlog
 
-from camply.providers.transport_config import TransportEvent, emit_transport_event
+from camply.providers.transport_config import (
+    DEFAULT_PROVIDER_MAX_CONCURRENCY,
+    DEFAULT_PROVIDER_MAX_COOLDOWN_SECONDS,
+    DEFAULT_PROVIDER_MIN_INTERVAL_SECONDS,
+    TransportEvent,
+    emit_transport_event,
+)
 
 logger = structlog.getLogger(__name__)
 
@@ -87,10 +93,9 @@ class ProviderCooldownGate:
     """
     In-process shared cooldown, concurrency cap, and pacing gate for one provider.
 
-    Synchronization primitives (``asyncio.Semaphore`` and ``asyncio.Lock``) are
-    stored per running event loop in ``WeakKeyDictionary`` maps so sequential
-    ``asyncio.run()`` invocations share monotonic timestamps without binding
-    primitives across closed event loops.
+    Pending and active attempts share a semaphore in their event loop.
+    Weak references to both keys and values let a contended semaphore and its
+    bound loop be collected when attempts finish.
 
     Parameters
     ----------
@@ -107,22 +112,19 @@ class ProviderCooldownGate:
     def __init__(
         self,
         provider_name: str,
-        max_concurrency: int = 4,
-        min_interval_seconds: float = 0.0,
-        max_cooldown_seconds: float = 60.0,
+        max_concurrency: int = DEFAULT_PROVIDER_MAX_CONCURRENCY,
+        min_interval_seconds: float = DEFAULT_PROVIDER_MIN_INTERVAL_SECONDS,
+        max_cooldown_seconds: float = DEFAULT_PROVIDER_MAX_COOLDOWN_SECONDS,
     ) -> None:
         self.provider_name = provider_name
         self.max_concurrency = max_concurrency
         self.min_interval_seconds = min_interval_seconds
         self.max_cooldown_seconds = max_cooldown_seconds
         self._cooldown_until: float = 0.0
-        self._last_request_at: float = 0.0
+        self._last_request_at: float = -math.inf
         self._semaphores: WeakKeyDictionary[
-            asyncio.AbstractEventLoop, asyncio.Semaphore
+            asyncio.AbstractEventLoop, ReferenceType[asyncio.Semaphore]
         ] = WeakKeyDictionary()
-        self._pace_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
-            WeakKeyDictionary()
-        )
 
     @property
     def cooldown_until(self) -> float:
@@ -136,7 +138,7 @@ class ProviderCooldownGate:
     def reset(self) -> None:
         """Clear cooldown and pacing timestamps (primarily for tests)."""
         self._cooldown_until = 0.0
-        self._last_request_at = 0.0
+        self._last_request_at = -math.inf
 
     def trigger_cooldown(self, delay_seconds: float, *, reason: str = "429") -> float:
         """
@@ -199,77 +201,36 @@ class ProviderCooldownGate:
             await asyncio.sleep(remaining)
             total_waited += remaining
 
-    async def acquire_pacing(self) -> float:
-        """
-        Reserve the next request-start slot and sleep outside the pacing lock.
-
-        Returns
-        -------
-        float
-            Seconds slept to honor ``min_interval_seconds``.
-        """
-        if self.min_interval_seconds <= 0.0:
-            return 0.0
-
-        pace_lock = self._get_pace_lock()
-        async with pace_lock:
-            now = time.monotonic()
-            next_allowed = self._last_request_at + self.min_interval_seconds
-            if self._last_request_at == 0.0 or now >= next_allowed:
-                self._last_request_at = now
-                wait_for = 0.0
-            else:
-                wait_for = next_allowed - now
-                self._last_request_at = next_allowed
-
-        if wait_for > 0.0:
-            await asyncio.sleep(wait_for)
-        return wait_for
-
     @asynccontextmanager
     async def slot(self) -> AsyncIterator[None]:
-        """
-        Guard one upstream HTTP attempt with cooldown wait, concurrency cap, and pacing.
-
-        Concurrency slots are never held while sleeping on a shared cooldown
-        window, and are always released in ``finally`` on completion or cancellation.
-        """
+        """Admit an attempt after checking cooldown and pacing at dispatch."""
         semaphore = self._get_semaphore()
         while True:
             await self.wait_for_cooldown()
-            if semaphore is None:
-                break
-            await semaphore.acquire()
-            if self.remaining_cooldown() > 0.0:
-                # A sibling triggered cooldown while we waited for a slot;
-                # release the slot before sleeping so we never starve concurrency.
-                semaphore.release()
-                continue
-            break
-
-        try:
-            await self.acquire_pacing()
-            yield
-        finally:
             if semaphore is not None:
-                semaphore.release()
+                await semaphore.acquire()
+            try:
+                if self.remaining_cooldown() > 0.0:
+                    continue
+                now = time.monotonic()
+                pacing_wait = self._last_request_at + self.min_interval_seconds - now
+                if pacing_wait <= 0.0:
+                    self._last_request_at = now
+                    yield
+                    return
+            finally:
+                if semaphore is not None:
+                    semaphore.release()
+            await asyncio.sleep(pacing_wait)
 
     def _get_semaphore(self) -> asyncio.Semaphore | None:
         """Return the loop-scoped concurrency semaphore, or ``None`` if uncapped."""
         if self.max_concurrency <= 0:
             return None
         loop = asyncio.get_running_loop()
-        semaphore = self._semaphores.get(loop)
+        reference = self._semaphores.get(loop)
+        semaphore = reference() if reference is not None else None
         if semaphore is None:
             semaphore = asyncio.Semaphore(self.max_concurrency)
-            self._semaphores[loop] = semaphore
+            self._semaphores[loop] = ref(semaphore)
         return semaphore
-
-    def _get_pace_lock(self) -> asyncio.Lock:
-        """Return the loop-scoped pacing mutex."""
-        loop = asyncio.get_running_loop()
-        lock = self._pace_locks.get(loop)
-        if lock is None:
-            lock = asyncio.Lock()
-            self._pace_locks[loop] = lock
-        return lock
