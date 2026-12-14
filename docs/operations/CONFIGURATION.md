@@ -87,7 +87,7 @@ Every booking provider (`BaseProvider`) routes upstream HTTP traffic through a s
 
 ### Shared per-provider cooldown and pacing (always on)
 
-In direct egress mode (when `CAMPLY_PROXY_URLS` is unset or empty), receiving HTTP 429 from a provider sets a shared in-process cooldown deadline for that provider so concurrent and subsequent requests wait together instead of amplifying rate limits. Both numeric delta-seconds and RFC 9110 HTTP-date `Retry-After` headers are parsed and clamped to `CAMPLY_PROVIDER_MAX_COOLDOWN_SECONDS`; missing or non-positive headers fall back to the provider's exponential backoff strategy. Cooldown deadlines move forward monotonically and never affect unrelated providers. Concurrency slots are always released before sleeping on cooldown or retry backoff.
+In direct egress mode (when `CAMPLY_PROXY_URLS` is unset or empty), receiving HTTP 429 from a provider sets a shared in-process cooldown deadline for that provider so concurrent and subsequent requests wait together instead of amplifying rate limits. Both numeric delta-seconds and RFC 9110 HTTP-date `Retry-After` headers are parsed and clamped to `CAMPLY_PROVIDER_MAX_COOLDOWN_SECONDS`; missing or non-positive headers fall back to the provider's exponential backoff strategy. Cooldown deadlines move forward monotonically and never affect unrelated providers. In direct mode, concurrency slots cover open response bodies and are released before pacing, cooldown, or retry sleeps. Restart the process after changing these transport settings.
 
 ### Opt-in BYO proxy rotation (`CAMPLY_PROXY_URLS`)
 

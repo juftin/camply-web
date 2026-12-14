@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import time
+import weakref
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 
@@ -440,3 +443,186 @@ class TestProviderCooldownGate:
         asyncio.run(run_first_loop())
         elapsed = asyncio.run(run_second_loop())
         assert elapsed >= 0.03
+
+    @pytest.mark.asyncio
+    async def test_paced_request_observes_new_cooldown(self) -> None:
+        """A queued request rechecks cooldown before dispatch."""
+        gate = ProviderCooldownGate("PacedProvider", min_interval_seconds=0.02)
+        async with gate.slot():
+            pass
+
+        async def remaining_at_dispatch() -> float:
+            async with gate.slot():
+                return gate.remaining_cooldown()
+
+        waiting = asyncio.create_task(remaining_at_dispatch())
+        await asyncio.sleep(0)
+        gate.trigger_cooldown(0.12)
+        assert await asyncio.wait_for(waiting, timeout=1.0) == 0.0
+
+    @pytest.mark.asyncio
+    async def test_paced_starts_are_spaced_after_event_loop_stall(self) -> None:
+        """Request spacing is measured from dispatch, including after a late wakeup."""
+        interval = 0.08
+        gate = ProviderCooldownGate("PacedProvider", min_interval_seconds=interval)
+
+        async def dispatch() -> float:
+            async with gate.slot():
+                return time.monotonic()
+
+        await dispatch()
+        waiting = [asyncio.create_task(dispatch()) for _ in range(2)]
+        await asyncio.sleep(0)
+        time.sleep(interval * 3)
+        starts = sorted(await asyncio.wait_for(asyncio.gather(*waiting), timeout=1.0))
+        assert starts[1] - starts[0] >= interval - 0.005
+
+    @pytest.mark.asyncio
+    async def test_retry_disabled_still_sets_cooldown(self) -> None:
+        """Disabling retries still shares a 429's cooldown with sibling requests."""
+        gate = ProviderCooldownGate("RateLimitedProvider")
+        transport = RetryTransport(
+            cooldown_gate=gate,
+            retry_strategy=RetryStrategy(retry_on_429=False),
+        )
+        transport._inner = MagicMock(spec=httpx2.AsyncHTTPTransport)
+        transport._inner.handle_async_request = AsyncMock(
+            return_value=_make_response(429, headers={"Retry-After": "10"})
+        )
+
+        async with httpx2.AsyncClient(transport=transport) as client:
+            response = await client.get("https://provider.invalid")
+            assert response.status_code == 429
+            assert gate.remaining_cooldown() > 0.0
+
+    def test_contended_semaphore_does_not_retain_loop(self) -> None:
+        """A process-wide gate permits a closed contended event loop to be collected."""
+        gate = ProviderCooldownGate("MultiLoopProvider", max_concurrency=1)
+
+        async def run_contended_loop() -> weakref.ReferenceType[
+            asyncio.AbstractEventLoop
+        ]:
+            async def use_slot() -> None:
+                async with gate.slot():
+                    await asyncio.sleep(0)
+
+            await asyncio.gather(use_slot(), use_slot())
+            return weakref.ref(asyncio.get_running_loop())
+
+        for _ in range(2):
+            loop = asyncio.run(run_contended_loop())
+            gc.collect()
+            assert loop() is None
+
+    @pytest.mark.asyncio
+    async def test_process_settings_keep_one_gate(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Existing and later instances of a provider share the same cooldown."""
+        BaseProvider.reset_transport_state()
+        monkeypatch.setenv("CAMPLY_PROVIDER_MAX_CONCURRENCY", "1")
+        first = _DummyProviderA()
+        monkeypatch.setenv("CAMPLY_PROVIDER_MAX_CONCURRENCY", "2")
+        second = _DummyProviderA()
+        try:
+            first_transport = first.async_client._transport
+            second_transport = second.async_client._transport
+            assert isinstance(first_transport, RetryTransport)
+            assert isinstance(second_transport, RetryTransport)
+            assert first_transport._cooldown_gate is second_transport._cooldown_gate
+        finally:
+            await first.async_client.aclose()
+            await second.async_client.aclose()
+            BaseProvider.reset_transport_state()
+
+
+class _TrackedStream(httpx2.AsyncByteStream):
+    """Synthetic transport-level response with observable close behavior."""
+
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b"body"
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+class TestResponseLifetime:
+    """Response ownership and capacity across HTTPX's transport boundary."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("close_client", [False, True])
+    async def test_open_response_holds_slot_until_close(
+        self, close_client: bool
+    ) -> None:
+        """Closing a stream or its client admits the next request."""
+        gate = ProviderCooldownGate("StreamingProvider", max_concurrency=1)
+        first = RetryTransport(cooldown_gate=gate)
+        second = RetryTransport(cooldown_gate=gate)
+        body = _TrackedStream()
+        first._inner = MagicMock(spec=httpx2.AsyncHTTPTransport)
+        first._inner.handle_async_request = AsyncMock(
+            return_value=httpx2.Response(200, stream=body),
+        )
+        second._inner = MagicMock(spec=httpx2.AsyncHTTPTransport)
+        second._inner.handle_async_request = AsyncMock(return_value=_make_response(200))
+
+        async with (
+            httpx2.AsyncClient(transport=first) as client,
+            httpx2.AsyncClient(transport=second) as sibling,
+        ):
+            response = await client.send(
+                client.build_request("GET", "https://provider.invalid/first"),
+                stream=True,
+            )
+            waiting = asyncio.create_task(
+                sibling.get("https://provider.invalid/second")
+            )
+            try:
+                await asyncio.sleep(0)
+                second._inner.handle_async_request.assert_not_awaited()
+                if close_client:
+                    await client.aclose()
+                else:
+                    assert await response.aread() == b"body"
+                assert body.closed
+                assert (await asyncio.wait_for(waiting, timeout=1.0)).status_code == 200
+            finally:
+                await response.aclose()
+                if not waiting.done():
+                    waiting.cancel()
+                    await asyncio.gather(waiting, return_exceptions=True)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("status", "max_retries"), [(429, 0), (429, 1), (500, 1)])
+    async def test_discarded_response_is_closed(
+        self, status: int, max_retries: int
+    ) -> None:
+        """A retry or terminal 429 closes the response it discards."""
+        body = _TrackedStream()
+        transport = RetryTransport(
+            retry_strategy=RetryStrategy(max_retries=max_retries, _5xx_base_delay=0.0),
+            cooldown_gate=ProviderCooldownGate("RetryProvider", max_concurrency=1),
+        )
+        discarded = httpx2.Response(
+            status, headers={"Retry-After": "0.001"}, stream=body
+        )
+
+        async def send(request: httpx2.Request) -> httpx2.Response:
+            if transport._inner.handle_async_request.await_count == 1:
+                return discarded
+            assert body.closed
+            return _make_response(200)
+
+        transport._inner = MagicMock(spec=httpx2.AsyncHTTPTransport)
+        transport._inner.handle_async_request = AsyncMock(side_effect=send)
+        async with httpx2.AsyncClient(transport=transport) as client:
+            if max_retries:
+                response = await client.get("https://provider.invalid")
+                assert response.status_code == 200
+            else:
+                with pytest.raises(ProviderRateLimitedError):
+                    await client.get("https://provider.invalid")
+            assert body.closed
