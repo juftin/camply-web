@@ -590,13 +590,26 @@ async def _match_access_request_on_provision(
         access_request.user_id = auth0_user.id
 
 
+_DEFAULT_ADMIN_EMAIL = "admin@camply.local"
+
+
+def _is_configured_auth0_admin_email(verified_email: str | None) -> bool:
+    """Return True when a verified Auth0 email matches an explicit ``CAMPLY_ADMIN_EMAIL``."""
+    if verified_email is None:
+        return False
+    configured = backend_config.admin_email.strip().lower()
+    if not configured or configured == _DEFAULT_ADMIN_EMAIL:
+        return False
+    return verified_email.strip().lower() == configured
+
+
 async def _sync_existing_auth0_user_email(
     session: AsyncSession,
     auth0_user: User,
     verified_email: str | None,
 ) -> User:
     """
-    Synchronize verified email changes for an existing Auth0 user.
+    Synchronize verified email changes and configured admin bootstrap for an existing Auth0 user.
 
     Parameters
     ----------
@@ -617,32 +630,44 @@ async def _sync_existing_auth0_user_email(
     HTTPException
         409 if the updated email is claimed by another user account.
     """
-    if verified_email is None or verified_email == auth0_user.email.lower():
+    email_changed = (
+        verified_email is not None and verified_email != auth0_user.email.lower()
+    )
+    should_promote_admin = _is_configured_auth0_admin_email(verified_email) and (
+        not auth0_user.is_admin or not auth0_user.is_invited
+    )
+    if not email_changed and not should_promote_admin:
         return auth0_user
 
-    conflict = await session.execute(
-        select(User).where(
-            func.lower(User.email) == verified_email,
-            User.id != auth0_user.id,
+    if email_changed and verified_email is not None:
+        conflict = await session.execute(
+            select(User).where(
+                func.lower(User.email) == verified_email,
+                User.id != auth0_user.id,
+            )
         )
-    )
-    if conflict.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": "ERR_EMAIL_CONFLICT",
-                "message": "An account with this email address already exists.",
-            },
-        )
-    previous_email = auth0_user.email.lower()
-    auth0_user.email = verified_email
-    if not auth0_user.is_invited:
-        await _match_approved_request_on_email_change(
-            session=session,
-            auth0_user=auth0_user,
-            previous_email=previous_email,
-            new_verified_email=verified_email,
-        )
+        if conflict.scalar_one_or_none() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error": "ERR_EMAIL_CONFLICT",
+                    "message": "An account with this email address already exists.",
+                },
+            )
+        previous_email = auth0_user.email.lower()
+        auth0_user.email = verified_email
+        if not auth0_user.is_invited and not should_promote_admin:
+            await _match_approved_request_on_email_change(
+                session=session,
+                auth0_user=auth0_user,
+                previous_email=previous_email,
+                new_verified_email=verified_email,
+            )
+
+    if should_promote_admin:
+        auth0_user.is_admin = True
+        auth0_user.is_invited = True
+
     try:
         await session.commit()
         await session.refresh(auth0_user)
@@ -707,11 +732,12 @@ async def _provision_auth0_user(
             },
         )
 
+    is_bootstrap_admin = _is_configured_auth0_admin_email(verified_email)
     auth0_user = User(
         auth0_id=auth0_id,
         email=verified_email,
-        is_invited=False,
-        is_admin=False,
+        is_invited=is_bootstrap_admin,
+        is_admin=is_bootstrap_admin,
         scanning_enabled=True,
     )
     try:

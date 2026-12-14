@@ -195,6 +195,7 @@ function App() {
   const isAuth0 = config?.auth_mode === "auth0" && !config.auto_login;
   const clientId = mobileServer
     ? mobileServer.auth0ClientId ||
+      config?.auth0_mobile_client_id ||
       (mobileServer.url === defaultMobileServerUrl
         ? import.meta.env.VITE_MOBILE_AUTH0_CLIENT_ID
         : undefined)

@@ -21,6 +21,7 @@ class AuthConfigResponse(BaseModel):
     auth_mode: AuthMode
     auth0_domain: str | None = None
     auth0_client_id: str | None = None
+    auth0_mobile_client_id: str | None = None
     auth0_audience: str | None = None
     invite_only: bool
     auto_login: bool
@@ -36,6 +37,7 @@ async def auth_config() -> AuthConfigResponse:
         auth_mode=backend_config.auth_mode,
         auth0_domain=backend_config.auth0_domain,
         auth0_client_id=backend_config.auth0_client_id,
+        auth0_mobile_client_id=backend_config.auth0_mobile_client_id,
         auth0_audience=backend_config.auth0_audience,
         invite_only=backend_config.invite_only,
         auto_login=backend_config.auto_login,

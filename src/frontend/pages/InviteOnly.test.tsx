@@ -53,7 +53,7 @@ describe("InviteOnly", () => {
       screen.getByRole("heading", { name: "Pending Review" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/email notifications are not sent/i),
+      screen.getByText(/without email notifications/i),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Request Access" }),
@@ -162,6 +162,7 @@ describe("InviteOnly", () => {
     const user = setup();
     const emailInput = screen.getByLabelText("Email");
     expect(emailInput).toHaveValue("camper@example.test");
+    expect(emailInput).toBeDisabled();
 
     await user.type(screen.getByLabelText("Name (optional)"), "Sam");
     const submit = screen.getByRole("button", { name: "Request Access" });
@@ -192,6 +193,7 @@ describe("InviteOnly", () => {
     const user = setup();
     const emailInput = screen.getByLabelText("Email");
     expect(emailInput).toHaveValue("");
+    expect(emailInput).toBeEnabled();
 
     await user.type(emailInput, "visitor@example.test");
     await user.click(screen.getByRole("button", { name: "Request Access" }));

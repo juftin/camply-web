@@ -25,9 +25,9 @@ import { getApiErrorMessage, submitAccessRequest } from "@/lib/api";
 
 export function InviteOnly() {
   const { user, refresh } = useAuth();
-  const [email, setEmail] = useState(
-    user?.email.includes("@") ? user.email : "",
-  );
+  const signedInEmail = user?.email.includes("@") ? user.email : null;
+  const [email, setEmail] = useState("");
+  const effectiveEmail = signedInEmail ?? email;
 
   const [name, setName] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -47,7 +47,7 @@ export function InviteOnly() {
     setSubmitting(true);
     try {
       await submitAccessRequest({
-        email,
+        email: effectiveEmail,
         name: name.trim() || null,
       });
       setSubmitted(true);
@@ -101,7 +101,7 @@ export function InviteOnly() {
     }
     if (isPending) {
       return submitted
-        ? `Thanks, ${name.trim() || email}! Your invitation request has been received.`
+        ? `Thanks, ${name.trim() || effectiveEmail}! Your invitation request has been received.`
         : "Your invitation request has been received and is awaiting review.";
     }
     if (isRejected) {
@@ -143,9 +143,8 @@ export function InviteOnly() {
               <div className="space-y-3">
                 <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 p-4 border border-amber-200 dark:border-amber-800">
                   <p className="text-sm text-amber-900 dark:text-amber-200">
-                    An administrator reviews requests manually in the app —
-                    email notifications are not sent. Check back here and
-                    refresh your status to see when your access is approved.
+                    Requests are reviewed manually, without email notifications.
+                    Check back here to see when your access is ready.
                   </p>
                 </div>
                 {user && (
@@ -195,10 +194,10 @@ export function InviteOnly() {
                   <Input
                     id="invite-email"
                     type="email"
-                    value={email}
+                    value={effectiveEmail}
                     onChange={(event) => setEmail(event.target.value)}
+                    disabled={signedInEmail !== null}
                     required
-                    className="text-muted-foreground"
                   />
                 </div>
                 <div className="space-y-1">

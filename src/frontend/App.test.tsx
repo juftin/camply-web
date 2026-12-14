@@ -446,7 +446,9 @@ describe("Application authentication", () => {
 
     try {
       const { unmount } = renderApp(auth0Config, "/auth");
-      await screen.findByText("Sign in to your camply account");
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledTimes(1),
+      );
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "native-client",
@@ -456,11 +458,6 @@ describe("Application authentication", () => {
             redirect_uri: redirectUri,
           }),
         }),
-      );
-      fireEvent.click(
-        screen
-          .getAllByRole("button", { name: "Sign In" })
-          .find((button) => button.classList.contains("w-full"))!,
       );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
       const authorizeUrl =
@@ -613,18 +610,12 @@ describe("Application authentication", () => {
       );
       renderApp(auth0Config, signup ? "/auth?mode=signup" : "/auth");
       const name = signup ? "Create Account" : "Sign In";
-      await screen.findByText(
-        signup
-          ? "Create a camply account to save scans."
-          : "Sign in to your camply account",
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Could not open the sign-in page",
       );
       const button = screen
         .getAllByRole("button", { name })
         .find((candidate) => candidate.classList.contains("w-full"))!;
-      fireEvent.click(button);
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Could not open the sign-in page",
-      );
       expect(button).toBeEnabled();
       auth0.loginWithRedirect.mockImplementationOnce(
         async ({ openUrl }) => await openUrl(authorizeUrl),
@@ -758,9 +749,36 @@ describe("Application authentication", () => {
     }
   });
 
+  it("uses server-advertised auth0_mobile_client_id automatically on native", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example/trips", "");
+    await loadMobileServer();
+    try {
+      renderApp(
+        { ...auth0Config, auth0_mobile_client_id: "server-native-client" },
+        "/auth",
+      );
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledTimes(1),
+      );
+      expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({
+          clientId: "server-native-client",
+          authorizationParams: expect.objectContaining({
+            redirect_uri: mobileAuthCallback,
+          }),
+        }),
+      );
+    } finally {
+      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
+    }
+  });
+
   it("opens the notified scan when Auth0 completes while the router is mounted", async () => {
     const { client } = renderApp(auth0Config, "/auth");
-    await screen.findByText("Sign in to your camply account");
+    await waitFor(() =>
+      expect(auth0.loginWithRedirect).toHaveBeenCalledTimes(1),
+    );
     const calls = vi.mocked(Auth0Provider).mock.calls;
     const onRedirect = calls[calls.length - 1][0].onRedirectCallback!;
     vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
@@ -780,16 +798,12 @@ describe("Application authentication", () => {
   it("passes the notification destination through Auth0 login", async () => {
     const destination = "/dashboard/scans/test#results";
     renderApp(auth0Config, destination);
-    await screen.findByText("Sign in to your camply account");
-    fireEvent.click(
-      screen
-        .getAllByRole("button", { name: "Sign In" })
-        .find((button) => button.classList.contains("w-full"))!,
+    await waitFor(() =>
+      expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
+        appState: { returnTo: appPath(destination) },
+        authorizationParams: { screen_hint: "login" },
+      }),
     );
-    expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
-      appState: { returnTo: appPath(destination) },
-      authorizationParams: { screen_hint: "login" },
-    });
   });
 
   it("hides login and signup on desktop and mobile during local auto-login", async () => {
@@ -809,31 +823,26 @@ describe("Application authentication", () => {
     expect(window.location.pathname).toBe(appPath("/dashboard"));
   });
 
-  it("uses the application sign-in page without a Basic credential form", async () => {
+  it("redirects directly to Auth0 login without a Basic credential form", async () => {
     renderApp(auth0Config, "/auth");
-    await screen.findByText("Sign in to your camply account");
-    const button = screen
-      .getAllByRole("button", { name: "Sign In" })
-      .find((button) => button.classList.contains("w-full"))!;
-    fireEvent.click(button);
-    expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
-      appState: { returnTo: appPath("/dashboard") },
-      authorizationParams: { screen_hint: "login" },
-    });
+    await waitFor(() =>
+      expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
+        appState: { returnTo: appPath("/dashboard") },
+        authorizationParams: { screen_hint: "login" },
+      }),
+    );
     expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
-  it("offers Auth0 signup and passes the API audience to the SDK", async () => {
+  it("redirects directly to Auth0 signup and passes the API audience to the SDK", async () => {
     renderApp(auth0Config, "/auth?mode=signup");
-    const button = await screen.findByRole("button", {
-      name: "Create Account",
-    });
-    fireEvent.click(button);
-    expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
-      appState: { returnTo: appPath("/dashboard") },
-      authorizationParams: { screen_hint: "signup" },
-    });
+    await waitFor(() =>
+      expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
+        appState: { returnTo: appPath("/dashboard") },
+        authorizationParams: { screen_hint: "signup" },
+      }),
+    );
     const calls = vi.mocked(Auth0Provider).mock.calls;
     const props = calls[calls.length - 1][0];
     expect(props).toMatchObject({
@@ -967,7 +976,12 @@ describe("Application authentication", () => {
 
   it("redirects signed-out protected-route visitors to sign-in", async () => {
     renderApp(auth0Config, "/dashboard");
-    await screen.findByText("Sign in to your camply account");
+    await waitFor(() =>
+      expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
+        appState: { returnTo: appPath("/dashboard") },
+        authorizationParams: { screen_hint: "login" },
+      }),
+    );
     expect(window.location.pathname).toBe(appPath("/auth"));
   });
 

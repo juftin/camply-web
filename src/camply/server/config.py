@@ -54,6 +54,7 @@ class BackendConfig(BaseSettings):
     auth0_domain: Optional[str] = None
     auth0_audience: Optional[str] = None
     auth0_client_id: Optional[str] = None
+    auth0_mobile_client_id: Optional[str] = None
     admin_email: str = "admin@camply.local"
     login_username: Optional[str] = None
     """Shared account username for in-app session login."""

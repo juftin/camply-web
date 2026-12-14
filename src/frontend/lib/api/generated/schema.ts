@@ -2004,6 +2004,8 @@ export interface components {
             auth0_domain?: string | null;
             /** Auth0 Client Id */
             auth0_client_id?: string | null;
+            /** Auth0 Mobile Client Id */
+            auth0_mobile_client_id?: string | null;
             /** Auth0 Audience */
             auth0_audience?: string | null;
             /** Invite Only */

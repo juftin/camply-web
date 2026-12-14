@@ -59,6 +59,13 @@ export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
   };
 }
 
+export function hasPendingMobileAuth(): boolean {
+  return (
+    Capacitor.isNativePlatform() &&
+    sessionStorage.getItem(pendingBrowserKey) !== null
+  );
+}
+
 export function consumeMobileAuthCallback({ search, searchParams }: URL) {
   const flow = search ? "login" : "logout";
   const states = searchParams.getAll("state");
