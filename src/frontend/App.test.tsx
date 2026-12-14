@@ -758,6 +758,29 @@ describe("Application authentication", () => {
     }
   });
 
+  it("uses server-advertised auth0_mobile_client_id automatically on native", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example/trips", "");
+    await loadMobileServer();
+    try {
+      renderApp(
+        { ...auth0Config, auth0_mobile_client_id: "server-native-client" },
+        "/auth",
+      );
+      await screen.findByText("Sign in to your camply account");
+      expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({
+          clientId: "server-native-client",
+          authorizationParams: expect.objectContaining({
+            redirect_uri: mobileAuthCallback,
+          }),
+        }),
+      );
+    } finally {
+      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
+    }
+  });
+
   it("opens the notified scan when Auth0 completes while the router is mounted", async () => {
     const { client } = renderApp(auth0Config, "/auth");
     await screen.findByText("Sign in to your camply account");

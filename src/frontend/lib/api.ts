@@ -448,6 +448,7 @@ export interface AuthConfig {
   auth_mode: "none" | "session" | "auth0";
   auth0_domain: string | null;
   auth0_client_id: string | null;
+  auth0_mobile_client_id?: string | null;
   auth0_audience: string | null;
   invite_only: boolean;
   auto_login: boolean;

@@ -399,11 +399,13 @@ def test_auth_config_includes_api_audience(
     monkeypatch.setattr(backend_config, "auth_mode", AuthMode.AUTH0)
     monkeypatch.setattr(backend_config, "auth0_domain", "test.example.com")
     monkeypatch.setattr(backend_config, "auth0_client_id", "test-client")
+    monkeypatch.setattr(backend_config, "auth0_mobile_client_id", "test-mobile-client")
     monkeypatch.setattr(backend_config, "auth0_audience", "https://api.example.com")
     monkeypatch.setattr(backend_config, "invite_only", True)
     response = test_client.get("/api/auth-config")
     assert response.status_code == 200
     assert response.json()["auth0_audience"] == "https://api.example.com"
+    assert response.json()["auth0_mobile_client_id"] == "test-mobile-client"
     assert response.json()["invite_only"] is True
     assert response.json()["signup_enabled"] is True
 
