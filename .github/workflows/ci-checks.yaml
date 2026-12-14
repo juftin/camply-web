@@ -33,10 +33,10 @@ jobs:
             annotations_ruff: true
 
           - name: backend - type check
-            description: Run static type checks with MyPy
+            description: Run static type checks with ty
             task: backend:check
             install: backend
-            problem_matcher: mypy
+            problem_matcher: ty
 
           - name: backend - test - 3.11
             description: Run backend pytest suite on Python 3.11

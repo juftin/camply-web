@@ -66,7 +66,7 @@ This project uses **Spec-Kit** for formal feature definition and task tracking.
 - **Worker**: Smart De-duplicated Poller (Celery + Valkey).
 - **Infrastructure**: Docker & Docker Compose.
 - **API**: OpenAPI with automated TypeScript client generation.
-- **Quality Gates**: `mypy`, Import Linter, native TypeScript 7, `ruff`, `oxlint`, `oxfmt`, `pytest`, `vitest`.
+- **Quality Gates**: `ty`, Import Linter, native TypeScript 7, `ruff`, `oxlint`, `oxfmt`, `pytest`, `vitest`.
 
 ## 🌳 Working with Git Worktrees
 
@@ -98,7 +98,7 @@ All commands use `go-task` (`Taskfile.yaml`) for consistent execution.
 - **Code Quality**:
   - `task fix`: Automatically fix issues with linters and formatters (`ruff`, `oxlint`, `oxfmt`).
   - `task lint`: Run linters across the codebase.
-  - `task check`: Run static type checking (`mypy` for backend, `tsc` for frontend).
+  - `task check`: Run static type checking (`ty` for backend, `tsc` for frontend).
   - `task backend:imports`: Enforce internal layers and optional dependency boundaries (also included in lint and pre-commit).
 
 ## 🧪 Testing Locally

@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
       packages: write
       id-token: write
     steps:
@@ -67,6 +67,22 @@ jobs:
         run: task release:prepare
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
+      - name: release - build Python distributions
+        if: steps.source.outputs.version != ''
+        run: task dist
+      - name: release - attach Python distributions
+        if: steps.source.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v${{ steps.source.outputs.version }}
+        run: |
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          for file in dist/camply_web-*.whl dist/camply_web-*.tar.gz; do
+            test -s "$file"
+            if ! grep -Fxq -- "${file##*/}" <<< "$assets"; then
+              gh release upload "$RELEASE_TAG" "$file"
+            fi
+          done
       - name: git - record source revision
         id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -115,6 +131,41 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version || 'latest' }}
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
+
+      - name: auth - generate token for the Git major alias
+        if: steps.source.outputs.version != ''
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - name: git - update major release alias
+        if: steps.source.outputs.version != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RELEASE_VERSION: ${{ steps.source.outputs.version }}
+          RELEASE_SHA: ${{ steps.revision.outputs.sha }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const ref = 'tags/v' + process.env.RELEASE_VERSION.split('.')[0];
+            const sha = process.env.RELEASE_SHA;
+            const current = await github.rest.git.getRef({ ...context.repo, ref }).catch(error => {
+              if (error.status !== 404) throw error;
+            });
+            if (!current) {
+              await github.rest.git.createRef({ ...context.repo, ref: 'refs/' + ref, sha });
+              return;
+            }
+
+            const { data: comparison } = await github.rest.repos.compareCommits({
+              ...context.repo, base: ref, head: sha,
+            });
+            if (comparison.status === 'ahead') {
+              await github.rest.git.updateRef({ ...context.repo, ref, sha, force: true });
+            }
 
   mobile:
     name: mobile

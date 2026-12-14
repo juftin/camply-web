@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import structlog
 from sqlalchemy import or_, select, update
@@ -70,7 +70,7 @@ async def stale_destinations(
             if model is Campground:
                 query = query.where(Campground.reservable.is_(True))
             for record in (await session.scalars(query)).all():
-                row = cast(Campground | RecreationArea, record)
+                row = record
                 previous = row.details or {}
                 candidates.append(
                     (

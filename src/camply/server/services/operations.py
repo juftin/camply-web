@@ -11,7 +11,7 @@ import asyncio
 import datetime as dt
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import jiter
 import structlog
@@ -21,7 +21,7 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name != "redis":
         raise
-    redis = None  # type: ignore[assignment]
+    redis = None
 
 try:
     from celery import Celery
@@ -40,6 +40,9 @@ from camply.server.schemas import (
     AdminTaskTelemetryItem,
     AdminWorkerItem,
 )
+
+if TYPE_CHECKING:
+    from redis import Redis
 
 logger = structlog.getLogger(__name__)
 
@@ -65,9 +68,10 @@ def require_distributed() -> None:
         raise DistributedUnavailableError(DISTRIBUTED_INSTALL_HINT)
 
 
-def _get_redis_client() -> redis.Redis:
+def _get_redis_client() -> Redis:
     """Create a short-lived sync Redis client with a 2-second timeout."""
-    require_distributed()
+    if Celery is None or redis is None:
+        raise DistributedUnavailableError(DISTRIBUTED_INSTALL_HINT)
     return redis.Redis.from_url(
         backend_config.valkey_url,
         decode_responses=True,
@@ -85,6 +89,8 @@ def _inspect_celery_sync() -> tuple[
     A missing worker response yields an unknown count rather than zero.
     """
     try:
+        if Celery is None:
+            raise DistributedUnavailableError(DISTRIBUTED_INSTALL_HINT)
         app = Celery("camply_inspect", broker=backend_config.valkey_url)
         app.conf.broker_connection_timeout = 2.0
         # Workers reply with msgpack (see worker/celery_app.py); accept it.
@@ -636,7 +642,8 @@ def dispatch_sync_all_providers() -> str:
     str
         The Celery task ID of the dispatched task.
     """
-    require_distributed()
+    if Celery is None or redis is None:
+        raise DistributedUnavailableError(DISTRIBUTED_INSTALL_HINT)
     app = Celery("camply_backend", broker=backend_config.valkey_url)
     app.conf.broker_connection_timeout = 2.0
     task = app.send_task("catalog.sync_all", queue="celery")

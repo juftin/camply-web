@@ -293,7 +293,9 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] Implement and verify [the root project layout plan](specs/20261030-231534-root-project-layout/plan.md), including the constitution directory amendment and all packaging/deployment/Spec-Kit acceptance checks.
 
 - [x] T4.2.1 Add separate release/publish workflows with CI-gated Gitmoji semantic releases using the shared cookiecutter infrastructure and the existing App through `APP_ID`/`APP_PRIVATE_KEY`, synchronized application build versions, full-version/major-alias GHCR images, latest images for successful main builds, Git major aliases via semantic-release-major-tag, workspace sdists attached to releases, publication regression checks, and [release operations documentation](operations/RELEASES.md); see the [release plan](specs/20261027-223723-release-ci/plan.md).
-- [x] Run CI Taskfile jobs, Pages deployments, and semantic releases through repository-local composite actions.
+- [x] Run CI Taskfile jobs and Pages deployments through repository-local composite actions.
+- [x] Use ty for the backend type check and Release Drafter for human-reviewed GitHub releases.
+- [x] Add a Capacitor badge to the README.
 - [x] Publish CI JUnit test summaries, frontend Vitest coverage, and downloadable test artifacts in Actions. Exercise the Pages integration check in CI.
 - [x] T4.2.2 Specify and plan consolidation into one `camply` Python distribution with internal subpackages and optional runtime extras; see the [package migration plan](specs/20261029-024929-python-package/plan.md). CLI implementation, local scheduling, UI bundling, and PyPI publication are excluded.
 - [x] T4.2.2a Resolve the migration's Python policy (`>=3.11` support; 3.14 development/primary CI/Docker/release defaults), align extras/tooling task order, and add a [requirements and acceptance checklist](specs/20261029-024929-python-package/checklists/requirements.md).

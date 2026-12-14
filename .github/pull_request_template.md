@@ -25,7 +25,7 @@
 
 - [ ] `task check:format` (Ruff & Oxfmt code formatting)
 - [ ] `task check:lint` (Ruff, Oxlint, Import Linter)
-- [ ] `task check:types` (MyPy & TypeScript)
+- [ ] `task check:types` (ty & TypeScript)
 - [ ] `task test` (Full backend & frontend test suites)
 - [ ] Manual verification step
 - [ ] Post-merge verification (if applicable)

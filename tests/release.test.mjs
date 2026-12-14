@@ -143,17 +143,6 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     "camply_web-2.3.4-py3-none-any.whl",
     "camply_web-2.3.4.tar.gz",
   ]);
-  const config = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).release;
-  const [, github] = config.plugins.find(
-    (plugin) =>
-      Array.isArray(plugin) && plugin[0] === "@semantic-release/github",
-  );
-  assert.deepEqual(
-    globSync(github.assets, { cwd: directory }).sort(),
-    artifacts.map((file) => `dist/${file}`).sort(),
-  );
   const archive = join(directory, "dist/camply_web-2.3.4.tar.gz");
   const metadata = spawnSync(
     "tar",
@@ -791,7 +780,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /publish-main:\s*\n\s+name: publish - main without release[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /publish-main:\s*\n\s+name: publish - main image and chart[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const publish = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -805,26 +794,33 @@ test("reusable workflow calls grant all required permissions", () => {
   assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
 });
 
-test("semantic release signals publication only after preparing source assets", (t) => {
-  const directory = fixture(t);
-  const config = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).release;
-  const [, exec] = config.plugins.find(
-    (plugin) => Array.isArray(plugin) && plugin[0] === "@semantic-release/exec",
+test("drafts target a CI-verified SHA and publication has independent entry points", () => {
+  const release = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
   );
-  assert.equal(
-    exec.prepareCmd,
-    "task release:prepare RELEASE_VERSION=${nextRelease.version} && task dist",
+  const config = readFileSync(
+    join(root, ".github/release-drafter.yml"),
+    "utf8",
   );
-  const marker = () => readdirSync(directory).includes(".release-published");
-  assert.equal(marker(), false);
-  const result = spawnSync("sh", ["-c", exec.successCmd], {
-    cwd: directory,
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(marker(), true);
+  const publish = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+
+  assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
+  assert.match(
+    release,
+    /uses: juftin\/release-drafter@[a-f0-9]{40}.*\n\s+with:\s+commitish: \$\{\{ github.sha \}\}\s+publish: false/,
+  );
+  assert.match(config, /^_extends: presets:gitmoji$/m);
+  assert.match(config, /^tag-template: (["'])v\$RESOLVED_VERSION\1$/m);
+  assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
+  assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
+  assert.match(
+    publish,
+    /stamp application version[\s\S]*?run: task release:prepare[\s\S]*?build Python distributions\s+if: steps.source.outputs.version != ''\s+run: task dist[\s\S]*?attach Python distributions\s+if: steps.source.outputs.version != ''/,
+  );
 });
 
 test("one Python and Nginx image serves every application role", () => {

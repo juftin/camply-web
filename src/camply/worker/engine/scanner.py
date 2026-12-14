@@ -249,7 +249,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                             f"is available at {normalize_name(campground.name)}"
                         ),
                         booking_url=booking_url,
-                        park_name=normalize_name(campground.name),  # type: ignore[arg-type]
+                        park_name=normalize_name(campground.name) or campground.name,
                         campsite_name=campsite.campsite_name,
                         start_date=target.start_date,
                         end_date=target.end_date,
@@ -288,7 +288,8 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
         session.add_all(new_results_to_store)
 
         # Update last_checked_at
-        target.last_checked_at = datetime.datetime.now(tz=datetime.timezone.utc)
+        checked_at = datetime.datetime.now(tz=datetime.timezone.utc)
+        target.last_checked_at = checked_at
         session.add(target)
 
         await record_attempt(session, target, attempt)
@@ -341,7 +342,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                             target,
                             matching,
                             channel=channel,
-                            now=target.last_checked_at,
+                            now=checked_at,
                             direct=notification_mode == "direct",
                         )
                     )
