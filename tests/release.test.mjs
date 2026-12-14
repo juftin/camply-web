@@ -972,9 +972,13 @@ test("draft uploads replace partial assets and preserve complete assets for the 
   assert.deepEqual(mutations, ["delete", "upload"]);
 });
 
-test("Release Drafter labels PRs using only trusted workflow metadata", () => {
+test("PR labeling uses the read-only fork signal and trusted API metadata", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  const fork = readFileSync(
+    join(root, ".github/workflows/release-fork-labels.yaml"),
     "utf8",
   );
   const config = JSON.parse(
@@ -983,15 +987,26 @@ test("Release Drafter labels PRs using only trusted workflow metadata", () => {
 
   assert.match(
     workflow,
-    /pull_request_target:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited\]/,
+    /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited\]/,
   );
-  assert.match(workflow, /pull-requests: write/);
+  assert.match(
+    workflow,
+    /permissions: \{\}[\s\S]*?head.repo.full_name == github.repository[\s\S]*?pull-requests: write/,
+  );
   assert.match(
     workflow,
     /uses: juftin\/release-drafter\/autolabeler@[a-f0-9]{40}/,
   );
   assert.match(workflow, /config-name: release-drafter\.json/);
-  assert.doesNotMatch(workflow, /actions\/checkout|\brun:/);
+  assert.match(
+    fork,
+    /workflow_run:\s+workflows: \[release labels\]\s+types: \[completed\]/,
+  );
+  assert.match(fork, /head_repository.id != github.event.repository.id/);
+  assert.doesNotMatch(
+    workflow + fork,
+    /pull_request_target|actions\/checkout|download-artifact/,
+  );
   assert.equal(config["tag-template"], "v$RESOLVED_VERSION");
   assert.equal(config["sync-labels"], true);
   assert.equal(config["include-commits"], true);
@@ -1002,6 +1017,92 @@ test("Release Drafter labels PRs using only trusted workflow metadata", () => {
       fallback: true,
     },
   );
+});
+
+test("trusted fork labeling resolves the live PR instead of trusting event artifacts", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-fork-labels.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(/script: \|\n((?: {12}.*\n|\n)+)/)[1];
+  const execute = new Function(
+    "github",
+    "context",
+    "return (async () => {" + script + "})()",
+  );
+  const config = readFileSync(
+    join(root, ".github/release-drafter.json"),
+  ).toString("base64");
+  const context = {
+    repo: { owner: "example", repo: "camply-web" },
+    sha: "trusted-main-sha",
+    payload: {
+      workflow_run: {
+        path: ".github/workflows/release-labels.yaml",
+        head_repository: { id: 42, owner: { login: "contributor" } },
+        head_branch: "patch-branch",
+        pull_requests: [],
+      },
+    },
+  };
+  const pr = {
+    number: 17,
+    title: "✨ New provider",
+    head: { repo: { id: 42 } },
+    labels: [{ name: "release:patch" }, { name: "skip-ci" }],
+  };
+  const calls = [];
+  const github = {
+    rest: {
+      pulls: { list() {} },
+      repos: {
+        async getContent(params) {
+          assert.deepEqual(params, {
+            ...context.repo,
+            ref: context.sha,
+            path: ".github/release-drafter.json",
+          });
+          return { data: { content: config } };
+        },
+      },
+      issues: {
+        async addLabels(params) {
+          calls.push(["add", params]);
+        },
+        async removeLabel(params) {
+          calls.push(["remove", params]);
+        },
+      },
+    },
+    async paginate(endpoint, params) {
+      assert.equal(endpoint, this.rest.pulls.list);
+      assert.deepEqual(params, {
+        ...context.repo,
+        state: "open",
+        base: "main",
+        head: "contributor:patch-branch",
+      });
+      return [pr, { ...pr, number: 99, head: { repo: { id: 43 } } }];
+    },
+  };
+  await execute(github, context);
+  const target = { ...context.repo, issue_number: 17 };
+  assert.deepEqual(calls.splice(0), [
+    ["add", { ...target, labels: ["release:minor"] }],
+    ["remove", { ...target, name: "release:patch" }],
+  ]);
+
+  pr.title = "📝 Edit docs";
+  pr.labels = [{ name: "release:minor" }, { name: "skip-ci" }];
+  await execute(github, context);
+  assert.deepEqual(calls.splice(0), [
+    ["add", { ...target, labels: ["release:none"] }],
+    ["remove", { ...target, name: "release:minor" }],
+  ]);
+
+  context.payload.workflow_run.path = ".github/workflows/unrelated.yaml";
+  await execute(github, context);
+  assert.deepEqual(calls, []);
 });
 
 test("release versions keep the previous commit-based Gitmoji rules", (t) => {

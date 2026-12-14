@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: release labels for forks
+
+on:
+  workflow_run:
+    workflows: [release labels]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  labels:
+    name: release - label fork pull request
+    if: >-
+      github.repository == 'juftin/camply-web' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id != github.event.repository.id
+    concurrency:
+      group: release-fork-labels-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: release - apply labels from trusted configuration
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            if (run.path !== '.github/workflows/release-labels.yaml' || !run.head_repository || !run.head_branch) return;
+
+            // Fork workflow runs can have an empty pull_requests array. Resolve
+            // the source branch against the base repository's open PRs.
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              state: 'open',
+              base: 'main',
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            });
+            const matches = pulls.filter(pr => pr.head.repo?.id === run.head_repository.id);
+            if (!matches.length) return;
+
+            const { data: config } = await github.rest.repos.getContent({
+              ...context.repo, path: '.github/release-drafter.json', ref: context.sha,
+            });
+            const { autolabeler } = JSON.parse(Buffer.from(config.content, 'base64').toString());
+            const managedLabels = new Set(autolabeler.map(rule => rule.label));
+
+            for (const pr of matches) {
+              const title = pr.title.trim();
+              const rule = autolabeler.find(rule => rule.title?.some(pattern =>
+                new RegExp(pattern.slice(1, -1)).test(title)
+              )) ?? autolabeler.find(rule => rule.fallback);
+              const target = { ...context.repo, issue_number: pr.number };
+              const existing = new Set(pr.labels.map(label => label.name));
+              if (!existing.has(rule.label)) {
+                await github.rest.issues.addLabels({ ...target, labels: [rule.label] });
+              }
+              for (const name of existing) {
+                if (name !== rule.label && managedLabels.has(name)) {
+                  await github.rest.issues.removeLabel({ ...target, name });
+                }
+              }
+            }

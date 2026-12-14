@@ -71,7 +71,7 @@ The mirror is available at <https://juftin.com/camply-web/>. Before its first de
 
 ## Version rules
 
-Release Drafter labels PRs when they open, reopen, receive commits, or have their title edited. It applies `release:major` for 💥, `release:minor` for ✨, `release:patch` for 🐛, 🚑, and 🔒, or `release:none` for other changes. The equivalent Gitmoji shortcodes also work. The workflow updates these four labels on title changes and preserves other PR labels.
+Release Drafter labels PRs when they open, reopen, receive commits, or have their title edited. It applies `release:major` for 💥, `release:minor` for ✨, `release:patch` for 🐛, 🚑, and 🔒, or `release:none` for other changes. The equivalent Gitmoji shortcodes also work. The workflow updates these four labels on title changes and preserves other PR labels. Same-repository PRs use Release Drafter’s Autolabeler directly. Fork PRs signal a default-branch workflow that reads the current PR title and release rules through the GitHub API. Fork labeling starts after GitHub runs the signal workflow, which may require maintainer approval.
 
 The same Gitmoji rules determine release eligibility from commit subjects on `main` since the last stable tag. The highest bump wins. A commit message with `[skip release]` or `[release skip]` cannot trigger a bump. Other commits appear in release notes when a qualifying change lands. If the repository has no stable tag, the first qualifying version is `1.0.0`. Review the proposed `vMAJOR.MINOR.PATCH` tag and target commit before publishing.
 
