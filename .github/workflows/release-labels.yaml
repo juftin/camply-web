@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: release labels
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  labels:
+    name: release - label pull request
+    if: github.repository == 'juftin/camply-web'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: release - apply Gitmoji labels
+        uses: juftin/release-drafter/autolabeler@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
+        with:
+          config-name: release-drafter.json

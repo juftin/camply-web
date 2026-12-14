@@ -1,4 +1,0 @@
-_extends: presets:gitmoji
-name-template: "v$RESOLVED_VERSION"
-tag-template: "v$RESOLVED_VERSION"
-tag-prefix: v

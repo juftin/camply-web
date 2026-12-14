@@ -4,7 +4,7 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 ## Flow
 
-Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/juftin/release-drafter) updates the GitHub draft with release notes and a version targeting that verified commit. The same CI run independently calls the publisher to update the SHA and `latest` images and charts. Drafting and publication run in `juftin/camply-web`.
+Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/juftin/release-drafter) updates the GitHub draft when the commits since the last stable tag warrant a release. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA and `latest` images and charts. Drafting and publication run in `juftin/camply-web`.
 
 A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, attaches Python distributions, publishes the versioned images and charts, and builds the mobile releases.
 
@@ -71,7 +71,9 @@ The mirror is available at <https://juftin.com/camply-web/>. Before its first de
 
 ## Version rules
 
-Release Drafter uses the [Gitmoji preset](https://github.com/juftin/release-drafter/blob/v1.1.0/configs/gitmoji.yaml) to categorize pull requests and direct commits and propose the next semantic version. Breaking changes such as 💥 suggest a major bump, features such as ✨ suggest a minor bump, and fixes such as 🐛 suggest a patch bump. The publisher accepts stable tags in the `vMAJOR.MINOR.PATCH` format. Review the proposed version and commit before publishing.
+Release Drafter labels PRs when they open, reopen, receive commits, or have their title edited. It applies `release:major` for 💥, `release:minor` for ✨, `release:patch` for 🐛, 🚑, and 🔒, or `release:none` for other changes. The equivalent Gitmoji shortcodes also work. The workflow updates these four labels on title changes and preserves other PR labels.
+
+The same Gitmoji rules determine release eligibility from commit subjects on `main` since the last stable tag. The highest bump wins. A commit message with `[skip release]` or `[release skip]` cannot trigger a bump. Other commits appear in release notes when a qualifying change lands. If the repository has no stable tag, the first qualifying version is `1.0.0`. Review the proposed `vMAJOR.MINOR.PATCH` tag and target commit before publishing.
 
 ## Images
 

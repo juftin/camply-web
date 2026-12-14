@@ -1,0 +1,36 @@
+{
+  "name-template": "v$RESOLVED_VERSION",
+  "tag-template": "v$RESOLVED_VERSION",
+  "tag-prefix": "v",
+  "include-commits": true,
+  "sync-labels": true,
+  "autolabeler": [
+    { "label": "release:major", "title": ["/^(💥|:boom:)/"] },
+    { "label": "release:minor", "title": ["/^(✨|:sparkles:)/"] },
+    {
+      "label": "release:patch",
+      "title": ["/^(🐛|🚑|🔒|:bug:|:ambulance:|:lock:)/"]
+    },
+    { "label": "release:none", "fallback": true }
+  ],
+  "categories": [
+    {
+      "title": "💥 Breaking Changes",
+      "when": { "label": "release:major" },
+      "exclusive": true
+    },
+    {
+      "title": "✨ Features",
+      "when": { "label": "release:minor" },
+      "exclusive": true
+    },
+    {
+      "title": "🐛 Fixes and Security",
+      "when": { "label": "release:patch" },
+      "exclusive": true
+    },
+    { "title": "Maintenance" }
+  ],
+  "change-template": "- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS",
+  "template": "## What's Changed\n\n$CHANGES\n\n**Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG"
+}

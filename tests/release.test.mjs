@@ -799,10 +799,7 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
     join(root, ".github/workflows/release.yaml"),
     "utf8",
   );
-  const config = readFileSync(
-    join(root, ".github/release-drafter.yml"),
-    "utf8",
-  );
+
   const publish = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
     "utf8",
@@ -811,16 +808,99 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
   assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
   assert.match(
     release,
-    /uses: juftin\/release-drafter@[a-f0-9]{40}.*\n\s+with:\s+commitish: \$\{\{ github.sha \}\}\s+publish: false/,
+    /id: version\s+run: node \.github\/scripts\/release-version\.mjs\s+- name: release - draft next version\s+if: steps\.version\.outputs\.version != ''\s+uses: juftin\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+config-name: release-drafter\.json\s+commitish: \$\{\{ github\.sha \}\}\s+version: \$\{\{ steps\.version\.outputs\.version \}\}\s+from: \$\{\{ steps\.version\.outputs\.from \}\}\s+publish: false/,
   );
-  assert.match(config, /^_extends: presets:gitmoji$/m);
-  assert.match(config, /^tag-template: (["'])v\$RESOLVED_VERSION\1$/m);
   assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
   assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
   assert.match(
     publish,
     /stamp application version[\s\S]*?run: task release:prepare[\s\S]*?build Python distributions\s+if: steps.source.outputs.version != ''\s+run: task dist[\s\S]*?attach Python distributions\s+if: steps.source.outputs.version != ''/,
   );
+});
+
+test("Release Drafter labels PRs using only trusted workflow metadata", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  const config = JSON.parse(
+    readFileSync(join(root, ".github/release-drafter.json"), "utf8"),
+  );
+
+  assert.match(
+    workflow,
+    /pull_request_target:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited\]/,
+  );
+  assert.match(workflow, /pull-requests: write/);
+  assert.match(
+    workflow,
+    /uses: juftin\/release-drafter\/autolabeler@[a-f0-9]{40}/,
+  );
+  assert.match(workflow, /config-name: release-drafter\.json/);
+  assert.doesNotMatch(workflow, /actions\/checkout|\brun:/);
+  assert.equal(config["tag-template"], "v$RESOLVED_VERSION");
+  assert.equal(config["sync-labels"], true);
+  assert.equal(config["include-commits"], true);
+  assert.deepEqual(
+    config.autolabeler.find(({ fallback }) => fallback),
+    {
+      label: "release:none",
+      fallback: true,
+    },
+  );
+});
+
+test("release versions keep the previous commit-based Gitmoji rules", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "camply-release-version-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const git = (...args) => {
+    const result = spawnSync("git", args, { cwd: directory, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  const commit = (subject) => git("commit", "--allow-empty", "-m", subject);
+  const version = () => {
+    const output = join(directory, "output");
+    writeFileSync(output, "");
+    const result = spawnSync(
+      process.execPath,
+      [join(root, ".github/scripts/release-version.mjs")],
+      {
+        cwd: directory,
+        env: { ...process.env, GITHUB_OUTPUT: output },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(output, "utf8");
+  };
+
+  git("init", "--initial-branch=main");
+  git("config", "user.name", "Release Test");
+  git("config", "user.email", "test@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  commit("📝 Initial documentation");
+  assert.equal(version(), "");
+
+  commit("🔒️ Harden session validation");
+  assert.equal(version(), "version=1.0.0\nfrom=\n");
+  git("tag", "v2.7.3");
+  git("tag", "v2");
+  git("tag", "v3.0.0-beta.1");
+  commit("🔨 Update CI");
+  commit("📱 Update mobile onboarding");
+  commit("📝 Describe a 🐛 fix");
+  commit("💥 Internal experiment [skip release]");
+  commit("✨ Skip this change\n\n[RELEASE SKIP]");
+  assert.equal(version(), "");
+
+  commit(":ambulance: Repair login");
+  commit("🐛 Handle a missing callback");
+  assert.equal(version(), "version=2.7.4\nfrom=refs/tags/v2.7.3\n");
+  commit(":sparkles: Add notifications");
+  assert.equal(version(), "version=2.8.0\nfrom=refs/tags/v2.7.3\n");
+  commit("💥 Change the API contract");
+  assert.equal(version(), "version=3.0.0\nfrom=refs/tags/v2.7.3\n");
 });
 
 test("one Python and Nginx image serves every application role", () => {

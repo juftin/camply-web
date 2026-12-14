@@ -101,10 +101,22 @@ jobs:
       contents: write
       pull-requests: read
     steps:
+      - name: checkout - verified source and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: release - resolve version from Gitmoji commits
+        id: version
+        run: node .github/scripts/release-version.mjs
       - name: release - draft next version
+        if: steps.version.outputs.version != ''
         uses: juftin/release-drafter@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
         with:
+          config-name: release-drafter.json
           commitish: ${{ github.sha }}
+          version: ${{ steps.version.outputs.version }}
+          from: ${{ steps.version.outputs.from }}
           publish: false
 
   publish-main:
