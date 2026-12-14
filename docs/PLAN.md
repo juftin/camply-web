@@ -95,6 +95,8 @@ PyPI publication remains separate work.
 - [x] **Frontend Refactor**: Update `package.json` scripts and dependency management with pnpm, Oxlint, Oxfmt, Vite 8, Vitest 5, and native TypeScript 7.
 - [ ] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
 - [ ] **User Config**: Secure storage for user-specific Pushover keys and notification preferences.
+- [ ] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
+- [ ] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
 - [ ] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
 
 ### Phase 3: Provider Coverage & Advanced Filtering
@@ -105,7 +107,10 @@ PyPI publication remains separate work.
 - [x] **ReserveCalifornia**: Port California State Parks availability and metadata to the current Tyler RDR API; preserve modern booking routes on the shared UseDirect ABC.
 - [x] **Shared UseDirect providers**: Implement independent metadata sync and availability for Florida, Virginia, Minnesota, Ohio, Arizona, Missouri, Fairfax County, Oregon Metro, and Northern Territory (all 10 UseDirect providers verified live). Alabama State Parks (`reserve.alapark.com`, Itinio) and Maricopa County Parks (`exploremaricopacountyparks.org`, Cedar) moved off UseDirect; see [provider TODOs](specs/20261013-133646-usedirect-providers/TODO.md).
 - [x] **GoingToCamp**: Re-engineer `GoingToCampProvider` on async catalog/map endpoints and register all 14 live GoingToCamp deployments (Washington, Wisconsin, Michigan, Tacoma Power, Parks Canada, BC Parks, Ontario Parks, Nova Scotia, Manitoba, Newfoundland & Labrador, Gatineau Park, Long Point, Maitland Valley, and St. Clair). Maryland DNR (ReserveAmerica/Aspira), New Brunswick (custom), Algonquin Highlands (`algonquinhighlands.ca`), and Saugeen Valley (`saugeenconservation.ca`) no longer use GoingToCamp; see [GoingToCamp TODOs](specs/20261106-035753-going-to-camp/TODO.md).
+- [ ] **Provider Metadata Enrichment**: Improve provider data enrichment and integrate it more closely with provider metadata syncing.
+- [ ] **Direct Recreation.gov Campsite Links**: Link Recreation.gov campsites directly to their campsite pages, including the selected start and end dates.
 - [x] **Advanced Filters**: Implement RV length, electric hookup, and ADA accessibility filters across discovery, saved scans, poller, alerts, and UI.
+- [ ] **Stale Availability Notifications**: When a user opens a campsite from a notification and the availability is gone, show a brief message such as “Dang, that site isn’t available anymore.”
 - [ ] **CLI Saved-Scan & Catalog Management**: Add optional database/server-backed CLI commands for persistent saved scan CRUD (`camply scans`) and catalog-backed cross-provider amenity/geographic search once stateless CLI parity ([CLI full-stack parity spec](specs/20261117-193928-cli-fullstack-parity/spec.md)) is complete.
 - [x] **CLI YAML Configuration (Multi-Search & Multi-Provider)**: Support a declarative YAML configuration file in the CLI for running multiple concurrent searches, spanning multiple providers, target definitions, equipment/site filters, and notification channels in a single command. [CLI YAML configuration spec](specs/20261121-153915-cli-yaml-config/spec.md).
 - [ ] **Permits**: Add support for scanning wilderness permit and tour availability.
@@ -117,7 +122,20 @@ PyPI publication remains separate work.
 - [ ] **Rate Limiting**: Implement proxy rotation and intelligent backoff strategies.
 - [x] **Observability**: Native Admin UI monitoring backed by Prometheus for usage trends, API/worker performance, scan outcomes, and queue visibility; replaced legacy Grafana deployment as part of the [Admin UI plan](specs/20261013-032156-admin-ui/plan.md).
 - [x] **Polish**: Full mobile-responsive UI/UX with Shadcn/UI refinements. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
+- [ ] **Documentation Review and Improvement**: Ruthlessly review and improve user documentation so it covers what users need, is easy to navigate and understand, and is free of filler and AI-generated slop.
+- [ ] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
+- [ ] **Security Sweep**: Perform an extensive security review of the application, dependencies, and deployment configuration, and address findings. Account for the increased risk of exposing the source code publicly.
+- [ ] **Abuse Prevention and Resilience**: Review and plan anti-spam, anti-DDoS, and sensible rate-limiting protections across the application and deployment stack to help keep the service online.
+- [ ] **Mobile Releases with Fastlane**: Integrate Fastlane into the mobile app release workflow.
+- [ ] **Official iOS App**: Set up the official Camply iOS app and publish it through the App Store.
+- [ ] **Official Android App**: Finalize the Camply Android app and publish it through Google Play.
+- [ ] **Switch Backend Type Checker to ty**: Replace mypy with ty in the backend type-checking workflow.
+- [ ] **Switch to `juftin/release-drafter`**: Replace semantic-release with `juftin/release-drafter` for release drafting.
+- [ ] **Capacitor Mobile Badge**: Add a Capacitor mobile badge to the project.
+- [ ] **Auth0 Deployment Integration**: Integrate Camply with Auth0 in the upstream `juftin/home-ops` deployment configuration.
+- [ ] **Delete Roadmap Before Repository Move**: Delete `docs/PLAN.md` before moving the project to `juftin/camply`.
 - [ ] **Migration to `juftin/camply` & PyPI Cutover**: Before the final stable v2 move back to `github.com/juftin/camply`, rename `camply-web` to `camply`, re-enable PyPI Trusted Publishing in `.github/workflows/publish.yaml`, and switch installation instructions from `git+https://github.com/juftin/camply-web` back to PyPI (`camply` / `camply[server]`).
+- [ ] **Rewrite Git History Before Cutover**: Before moving to `juftin/camply`, rewrite every commit that references a PR number or links to activity in `juftin/camply-web`, and ensure every commit author is `@juftin`.
 
 ---
 

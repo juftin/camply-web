@@ -51,6 +51,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 ## Documentation rework
 
+- [x] Capture additional roadmap work for notification onboarding, account/data deletion, provider enrichment and direct Recreation.gov links, stale availability messaging, documentation quality, app error pages, security and abuse protection, mobile releases, tooling, deployment integrations, and pre-cutover cleanup.
 - [x] Specify, clarify, plan, and task out the four-perspective documentation rework (`User Documentation`, `Self-Hosting`, `Technical and Architectural Documentation`, `Technical Reference`) with a collapsible sidebar (User and Self-Hosting expanded by default) and human-readable editorial standard in [the documentation rework spec](specs/20261116-171913-docs-rework/spec.md).
 - [x] Reorganize `docs/.vitepress/config.ts` with a 4-item navbar, unified collapsible sidebar, client-side Mermaid diagram rendering, dedicated [license](license.md) page, and search exclusion/ranking for internal specs/checklists/agent docs; consolidate and rewrite User Documentation, Self-Hosting, Technical & Architectural Documentation, Technical Reference, and `README.md`; verify link/editorial/search hygiene and bundled `/docs/` packaging checks.
 
