@@ -227,7 +227,7 @@ class ProviderCooldownGate:
         return wait_for
 
     @asynccontextmanager
-    async def slot(self) -> AsyncIterator[None]:
+    async def slot(self, *, wait_cooldown: bool = True) -> AsyncIterator[None]:
         """
         Guard one upstream HTTP attempt with cooldown wait, concurrency cap, and pacing.
 
@@ -236,11 +236,12 @@ class ProviderCooldownGate:
         """
         semaphore = self._get_semaphore()
         while True:
-            await self.wait_for_cooldown()
+            if wait_cooldown:
+                await self.wait_for_cooldown()
             if semaphore is None:
                 break
             await semaphore.acquire()
-            if self.remaining_cooldown() > 0.0:
+            if wait_cooldown and self.remaining_cooldown() > 0.0:
                 # A sibling triggered cooldown while we waited for a slot;
                 # release the slot before sleeping so we never starve concurrency.
                 semaphore.release()

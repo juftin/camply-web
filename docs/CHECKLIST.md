@@ -283,7 +283,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 
 ### 4.1 Stability
 
-- [ ] T4.1.1 Implement proxy rotation logic for provider requests.
+- [ ] T4.1.1 Implement [opt-in proxy rotation for provider requests](specs/20261214-034801-provider-proxy-rotation/spec.md).
 - [ ] Add [shared provider cooldown and pacing](specs/20261214-034800-provider-cooldown/spec.md).
 - [x] T4.1.2 Implement backoff/retry strategy for provider API failures.
 - [x] T4.1.3 Setup Prometheus-backed native Admin UI monitoring for scan success metrics (Grafana replaced).
