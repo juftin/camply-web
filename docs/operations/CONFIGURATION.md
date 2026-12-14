@@ -183,6 +183,8 @@ Auth0 should be configured (via custom Actions or standard scopes) to emit `emai
 
 The production and branch-preview bundles include documentation at `/docs/`, linked from the app footer on the same Pages origin. The frontend build runs VitePress directly via Node. The deployed Pages runtime needs neither Python nor documentation generators. The local Pages check verifies the docs index, nested page, search index, asset routing, and documentation 404s alongside the API Function.
 
+The main Pages site and PR previews set `CAMPLY_API_ORIGIN` to `https://camply.juftin.dev` and use the Camply Dev session login and database.
+
 GitHub Actions builds the frontend and uploads it using Wrangler from `src/frontend` so the deploy includes the Pages Function. The build uses `/` for assets and `/api` for browser requests. The build copies `src/frontend/public/_routes.json` into output to invoke the Function only for `/api` and `/api/*`. The checked-in compatibility date supports standard Fetch `cache: "no-store"`. [Cloudflare compatibility change](https://developers.cloudflare.com/changelog/post/2024-11-11-cache-no-store/)
 
 #### Switch the existing project to GitHub Actions
