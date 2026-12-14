@@ -101,45 +101,47 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - name: checkout - verified source and tags
+      - name: checkout - verified source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: release - resolve version from Gitmoji commits
+      - name: release - resolve version with Release Drafter
         id: version
-        run: node .github/scripts/release-version.mjs
+        uses: juftin/release-drafter@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
+        with:
+          commitish: ${{ github.sha }}
+          publish: false
+          dry-run: true
+          summary: false
       - name: backend - setup toolchain for distributions
-        if: steps.version.outputs.version != ''
+        if: steps.version.outputs.resolved_version != ''
         uses: ./.github/actions/setup-backend
       - name: frontend - setup toolchain for distributions
-        if: steps.version.outputs.version != ''
+        if: steps.version.outputs.resolved_version != ''
         uses: ./.github/actions/setup-frontend
         with:
           install-task: "false"
       - name: release - build Python distributions before drafting
-        if: steps.version.outputs.version != ''
+        if: steps.version.outputs.resolved_version != ''
         env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.resolved_version }}
         run: |
           task release:prepare
           task dist
       - name: release - draft next version
         id: draft
-        if: steps.version.outputs.version != ''
+        if: steps.version.outputs.resolved_version != ''
         uses: juftin/release-drafter@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
         with:
-          config-name: release-drafter.json
           commitish: ${{ github.sha }}
-          version: ${{ steps.version.outputs.version }}
-          from: ${{ steps.version.outputs.from }}
+          version: ${{ steps.version.outputs.resolved_version }}
           publish: false
       - name: release - attach Python distributions to draft
         if: steps.draft.outputs.id != ''
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           RELEASE_ID: ${{ steps.draft.outputs.id }}
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.resolved_version }}
         with:
           script: |
             const { readFileSync } = require('node:fs');

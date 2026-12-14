@@ -4,7 +4,7 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 ## Flow
 
-Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/juftin/release-drafter) updates the GitHub draft when the commits since the last stable tag warrant a release. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA images and charts. The publisher updates `latest` when the build is for the current `main` revision. Drafting and publication run in `juftin/camply-web`.
+Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/juftin/release-drafter) resolves the next version from its Gitmoji preset and updates the GitHub draft. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA images and charts. The publisher updates `latest` when the build is for the current `main` revision. Drafting and publication run in `juftin/camply-web`.
 
 The draft job builds the Python wheel and sdist before updating the draft, then attaches both for the verified commit. After that job succeeds, a maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, publishes versioned images and charts, and builds the mobile releases.
 
@@ -71,9 +71,9 @@ The mirror is available at <https://juftin.com/camply-web/>. Before its first de
 
 ## Version rules
 
-Release Drafter labels PRs when they open, reopen, receive commits, or have their title edited. It applies `release:major` for 💥, `release:minor` for ✨, `release:patch` for 🐛, 🚑, and 🔒, or `release:none` for other changes. The equivalent Gitmoji shortcodes also work. The workflow updates these four labels on title changes and preserves other PR labels. Same-repository PRs use Release Drafter’s Autolabeler directly. Fork PRs signal a default-branch workflow that reads the current PR title and release rules through the GitHub API. Fork labeling starts after GitHub runs the signal workflow, which may require maintainer approval.
+Camply extends Release Drafter’s [Gitmoji preset](https://github.com/juftin/release-drafter/blob/v1.1.0/configs/gitmoji.yaml) for PR labels, changelog categories, and version selection. The preset recognizes Gitmoji and their shortcodes. It proposes the highest matching bump and defaults to patch when no rule selects another bump. Drafting does not publish the release.
 
-The same Gitmoji rules determine release eligibility from commit subjects on `main` since the last stable tag. The highest bump wins. A commit message with `[skip release]` or `[release skip]` cannot trigger a bump. Other commits appear in release notes when a qualifying change lands. If the repository has no stable tag, the first qualifying version is `1.0.0`. Review the proposed `vMAJOR.MINOR.PATCH` tag and target commit before publishing.
+The Autolabeler syncs its managed labels when PRs open, reopen, receive commits, or are edited. Same-repository PRs use the pinned Autolabeler action directly. Fork PRs signal a default-branch workflow, which fetches the live PR metadata and passes it to the same pinned Autolabeler. GitHub may require maintainer approval to run the fork’s signal workflow.
 
 ## Images
 

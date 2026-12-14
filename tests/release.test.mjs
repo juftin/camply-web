@@ -808,7 +808,11 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
   assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
   assert.match(
     release,
-    /id: version\s+run: node \.github\/scripts\/release-version\.mjs[\s\S]*?run: \|\s+task release:prepare\s+task dist\s+- name: release - draft next version\s+id: draft\s+if: steps\.version\.outputs\.version != ''\s+uses: juftin\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+config-name: release-drafter\.json\s+commitish: \$\{\{ github\.sha \}\}\s+version: \$\{\{ steps\.version\.outputs\.version \}\}\s+from: \$\{\{ steps\.version\.outputs\.from \}\}\s+publish: false/,
+    /id: version\s+uses: juftin\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+commitish: \$\{\{ github\.sha \}\}\s+publish: false\s+dry-run: true/,
+  );
+  assert.match(
+    release,
+    /RELEASE_VERSION: \$\{\{ steps\.version\.outputs\.resolved_version \}\}\s+run: \|\s+task release:prepare\s+task dist\s+- name: release - draft next version[\s\S]*?version: \$\{\{ steps\.version\.outputs\.resolved_version \}\}\s+publish: false/,
   );
   assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
   assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
@@ -972,7 +976,7 @@ test("draft uploads replace partial assets and preserve complete assets for the 
   assert.deepEqual(mutations, ["delete", "upload"]);
 });
 
-test("PR labeling uses the read-only fork signal and trusted API metadata", () => {
+test("release drafts and both PR labeling routes use the standard Gitmoji preset", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/release-labels.yaml"),
     "utf8",
@@ -981,10 +985,16 @@ test("PR labeling uses the read-only fork signal and trusted API metadata", () =
     join(root, ".github/workflows/release-fork-labels.yaml"),
     "utf8",
   );
-  const config = JSON.parse(
-    readFileSync(join(root, ".github/release-drafter.json"), "utf8"),
+  const config = readFileSync(
+    join(root, ".github/release-drafter.yml"),
+    "utf8",
   );
+  const pin = workflow.match(
+    /uses: juftin\/release-drafter\/autolabeler@([a-f0-9]{40})/,
+  )[1];
 
+  assert.match(config, /^_extends: presets:gitmoji$/m);
+  assert.doesNotMatch(config, /^(?:autolabeler|categories|version-resolver):/m);
   assert.match(
     workflow,
     /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited\]/,
@@ -994,32 +1004,17 @@ test("PR labeling uses the read-only fork signal and trusted API metadata", () =
     /permissions: \{\}[\s\S]*?head.repo.full_name == github.repository[\s\S]*?pull-requests: write/,
   );
   assert.match(
-    workflow,
-    /uses: juftin\/release-drafter\/autolabeler@[a-f0-9]{40}/,
-  );
-  assert.match(workflow, /config-name: release-drafter\.json/);
-  assert.match(
     fork,
     /workflow_run:\s+workflows: \[release labels\]\s+types: \[completed\]/,
   );
   assert.match(fork, /head_repository.id != github.event.repository.id/);
-  assert.doesNotMatch(
-    workflow + fork,
-    /pull_request_target|actions\/checkout|download-artifact/,
+  assert.ok(
+    fork.includes("repository: juftin/release-drafter\n          ref: " + pin),
   );
-  assert.equal(config["tag-template"], "v$RESOLVED_VERSION");
-  assert.equal(config["sync-labels"], true);
-  assert.equal(config["include-commits"], true);
-  assert.deepEqual(
-    config.autolabeler.find(({ fallback }) => fallback),
-    {
-      label: "release:none",
-      fallback: true,
-    },
-  );
+  assert.doesNotMatch(workflow + fork, /pull_request_target|download-artifact/);
 });
 
-test("trusted fork labeling resolves the live PR instead of trusting event artifacts", async () => {
+test("trusted fork labeling sends only the live matching PR to the pinned Autolabeler", async () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/release-fork-labels.yaml"),
     "utf8",
@@ -1028,14 +1023,12 @@ test("trusted fork labeling resolves the live PR instead of trusting event artif
   const execute = new Function(
     "github",
     "context",
+    "require",
+    "process",
     "return (async () => {" + script + "})()",
   );
-  const config = readFileSync(
-    join(root, ".github/release-drafter.json"),
-  ).toString("base64");
   const context = {
     repo: { owner: "example", repo: "camply-web" },
-    sha: "trusted-main-sha",
     payload: {
       workflow_run: {
         path: ".github/workflows/release-labels.yaml",
@@ -1049,31 +1042,9 @@ test("trusted fork labeling resolves the live PR instead of trusting event artif
     number: 17,
     title: "✨ New provider",
     head: { repo: { id: 42 } },
-    labels: [{ name: "release:patch" }, { name: "skip-ci" }],
   };
-  const calls = [];
   const github = {
-    rest: {
-      pulls: { list() {} },
-      repos: {
-        async getContent(params) {
-          assert.deepEqual(params, {
-            ...context.repo,
-            ref: context.sha,
-            path: ".github/release-drafter.json",
-          });
-          return { data: { content: config } };
-        },
-      },
-      issues: {
-        async addLabels(params) {
-          calls.push(["add", params]);
-        },
-        async removeLabel(params) {
-          calls.push(["remove", params]);
-        },
-      },
-    },
+    rest: { pulls: { list() {} } },
     async paginate(endpoint, params) {
       assert.equal(endpoint, this.rest.pulls.list);
       assert.deepEqual(params, {
@@ -1085,77 +1056,45 @@ test("trusted fork labeling resolves the live PR instead of trusting event artif
       return [pr, { ...pr, number: 99, head: { repo: { id: 43 } } }];
     },
   };
-  await execute(github, context);
-  const target = { ...context.repo, issue_number: 17 };
-  assert.deepEqual(calls.splice(0), [
-    ["add", { ...target, labels: ["release:minor"] }],
-    ["remove", { ...target, name: "release:patch" }],
-  ]);
-
-  pr.title = "📝 Edit docs";
-  pr.labels = [{ name: "release:minor" }, { name: "skip-ci" }];
-  await execute(github, context);
-  assert.deepEqual(calls.splice(0), [
-    ["add", { ...target, labels: ["release:none"] }],
-    ["remove", { ...target, name: "release:minor" }],
-  ]);
+  const calls = [];
+  let payload;
+  const modules = {
+    "node:fs": {
+      mkdtempSync: () => "/runner-temp/labels-test",
+      writeFileSync: (_, content) => {
+        payload = JSON.parse(content);
+      },
+      rmSync: () => calls.push("cleanup"),
+    },
+    "node:path": { join },
+    "node:child_process": {
+      execFileSync(executable, args, { env }) {
+        assert.equal(executable, process.execPath);
+        assert.deepEqual(args, [
+          "release-drafter/dist/actions/autolabeler/run.js",
+        ]);
+        assert.equal(env.GITHUB_EVENT_NAME, "pull_request");
+        assert.equal(env.GITHUB_REF, "refs/heads/main");
+        assert.equal(
+          env.GITHUB_EVENT_PATH,
+          "/runner-temp/labels-test/event.json",
+        );
+        assert.deepEqual(payload, { number: 17, pull_request: pr });
+        calls.push("autolabel");
+      },
+    },
+  };
+  const run = () =>
+    execute(github, context, (name) => modules[name], {
+      execPath: process.execPath,
+      env: { RUNNER_TEMP: "/runner-temp", GITHUB_REF: "refs/heads/main" },
+    });
+  await run();
+  assert.deepEqual(calls.splice(0), ["autolabel", "cleanup"]);
 
   context.payload.workflow_run.path = ".github/workflows/unrelated.yaml";
-  await execute(github, context);
+  await run();
   assert.deepEqual(calls, []);
-});
-
-test("release versions keep the previous commit-based Gitmoji rules", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "camply-release-version-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-
-  const git = (...args) => {
-    const result = spawnSync("git", args, { cwd: directory, encoding: "utf8" });
-    assert.equal(result.status, 0, result.stderr);
-  };
-  const commit = (subject) => git("commit", "--allow-empty", "-m", subject);
-  const version = () => {
-    const output = join(directory, "output");
-    writeFileSync(output, "");
-    const result = spawnSync(
-      process.execPath,
-      [join(root, ".github/scripts/release-version.mjs")],
-      {
-        cwd: directory,
-        env: { ...process.env, GITHUB_OUTPUT: output },
-        encoding: "utf8",
-      },
-    );
-    assert.equal(result.status, 0, result.stderr);
-    return readFileSync(output, "utf8");
-  };
-
-  git("init", "--initial-branch=main");
-  git("config", "user.name", "Release Test");
-  git("config", "user.email", "test@example.invalid");
-  git("config", "commit.gpgsign", "false");
-  commit("📝 Initial documentation");
-  assert.equal(version(), "");
-
-  commit("🔒️ Harden session validation");
-  assert.equal(version(), "version=1.0.0\nfrom=\n");
-  git("tag", "v2.7.3");
-  git("tag", "v2");
-  git("tag", "v3.0.0-beta.1");
-  commit("🔨 Update CI");
-  commit("📱 Update mobile onboarding");
-  commit("📝 Describe a 🐛 fix");
-  commit("💥 Internal experiment [skip release]");
-  commit("✨ Skip this change\n\n[RELEASE SKIP]");
-  assert.equal(version(), "");
-
-  commit(":ambulance: Repair login");
-  commit("🐛 Handle a missing callback");
-  assert.equal(version(), "version=2.7.4\nfrom=refs/tags/v2.7.3\n");
-  commit(":sparkles: Add notifications");
-  assert.equal(version(), "version=2.8.0\nfrom=refs/tags/v2.7.3\n");
-  commit("💥 Change the API contract");
-  assert.equal(version(), "version=3.0.0\nfrom=refs/tags/v2.7.3\n");
 });
 
 test("one Python and Nginx image serves every application role", () => {

@@ -25,8 +25,17 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: release - apply labels from trusted configuration
+      - name: checkout - pinned Release Drafter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: juftin/release-drafter
+          ref: abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
+          path: release-drafter
+          persist-credentials: false
+      - name: release - apply Gitmoji labels to fork PRs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RELEASE_LABEL_TOKEN: ${{ github.token }}
         with:
           script: |
             const run = context.payload.workflow_run;
@@ -43,25 +52,27 @@ jobs:
             const matches = pulls.filter(pr => pr.head.repo?.id === run.head_repository.id);
             if (!matches.length) return;
 
-            const { data: config } = await github.rest.repos.getContent({
-              ...context.repo, path: '.github/release-drafter.json', ref: context.sha,
-            });
-            const { autolabeler } = JSON.parse(Buffer.from(config.content, 'base64').toString());
-            const managedLabels = new Set(autolabeler.map(rule => rule.label));
+            const { execFileSync } = require('node:child_process');
+            const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+            const { join } = require('node:path');
+            const directory = mkdtempSync(join(process.env.RUNNER_TEMP, 'release-labels-'));
+            const eventPath = join(directory, 'event.json');
 
-            for (const pr of matches) {
-              const title = pr.title.trim();
-              const rule = autolabeler.find(rule => rule.title?.some(pattern =>
-                new RegExp(pattern.slice(1, -1)).test(title)
-              )) ?? autolabeler.find(rule => rule.fallback);
-              const target = { ...context.repo, issue_number: pr.number };
-              const existing = new Set(pr.labels.map(label => label.name));
-              if (!existing.has(rule.label)) {
-                await github.rest.issues.addLabels({ ...target, labels: [rule.label] });
+            try {
+              for (const pr of matches) {
+                // Adapt GitHub's live PR metadata to the Autolabeler's event input.
+                // The child uses this trusted run's repository and main ref.
+                writeFileSync(eventPath, JSON.stringify({ number: pr.number, pull_request: pr }));
+                execFileSync(process.execPath, ['release-drafter/dist/actions/autolabeler/run.js'], {
+                  stdio: 'inherit',
+                  env: {
+                    ...process.env,
+                    GITHUB_EVENT_NAME: 'pull_request',
+                    GITHUB_EVENT_PATH: eventPath,
+                    INPUT_TOKEN: process.env.RELEASE_LABEL_TOKEN,
+                  },
+                });
               }
-              for (const name of existing) {
-                if (name !== rule.label && managedLabels.has(name)) {
-                  await github.rest.issues.removeLabel({ ...target, name });
-                }
-              }
+            } finally {
+              rmSync(directory, { recursive: true, force: true });
             }

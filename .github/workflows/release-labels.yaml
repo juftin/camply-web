@@ -23,8 +23,6 @@ jobs:
     steps:
       - name: release - apply Gitmoji labels
         uses: juftin/release-drafter/autolabeler@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
-        with:
-          config-name: release-drafter.json
 
   fork:
     name: release - signal fork label update
