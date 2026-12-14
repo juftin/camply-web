@@ -40,11 +40,11 @@ export function Header({ showLogo = true }: HeaderProps) {
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
+    if (authMode === "auth0") {
+      login(mode === "signup" ? "signup" : "login");
+      return;
+    }
     if (mobileServer !== null) {
-      if (authMode === "auth0") {
-        login(mode === "signup" ? "signup" : "login");
-        return;
-      }
       if (
         authMode === "session" &&
         Boolean(nativeBrowserLogin) &&
