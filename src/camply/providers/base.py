@@ -30,6 +30,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import Campground, Provider, RecreationArea, Search
+from camply.providers.cooldown import ProviderCooldownGate, parse_retry_after
 from camply.providers.dto import (
     CampgroundSearchResult,
     CampsiteDTO,
@@ -39,6 +40,7 @@ from camply.providers.dto import (
     SearchEntityType,
 )
 from camply.providers.errors import CircuitBreakerOpenError, ProviderRateLimitedError
+from camply.providers.transport_config import ProviderTransportConfig
 
 logger = structlog.getLogger()
 
@@ -301,22 +303,32 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
         retry_strategy: RetryStrategy | None = None,
         circuit_breaker: ProviderCircuitBreaker | None = None,
         limits: httpx2.Limits | None = None,
+        *,
+        provider_name: str = "Provider",
+        cooldown_gate: ProviderCooldownGate | None = None,
+        max_cooldown_seconds: float = 60.0,
     ) -> None:
         self._retry_strategy = retry_strategy or RetryStrategy()
         self._circuit_breaker = circuit_breaker
-        self._inner = httpx2.AsyncHTTPTransport(
-            limits=limits
-            or httpx2.Limits(
-                max_keepalive_connections=50,
-                max_connections=200,
-                keepalive_expiry=30.0,
-            )
+        self._provider_name = provider_name
+        self._max_cooldown_seconds = max_cooldown_seconds
+        self._limits = limits or httpx2.Limits(
+            max_keepalive_connections=50,
+            max_connections=200,
+            keepalive_expiry=30.0,
         )
+        self._cooldown_gate = cooldown_gate or ProviderCooldownGate(
+            provider_name=provider_name,
+            max_concurrency=4,
+            min_interval_seconds=0.0,
+            max_cooldown_seconds=max_cooldown_seconds,
+        )
+        self._inner = httpx2.AsyncHTTPTransport(limits=self._limits)
         self._cb_tasks: set[asyncio.Task[None]] = set()
         super().__init__()
 
     async def aclose(self) -> None:
-        """Release retry sockets and reap owned circuit-breaker update tasks."""
+        """Release sockets and reap owned circuit-breaker update tasks."""
         try:
             await self._inner.aclose()
         finally:
@@ -347,7 +359,7 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
         for attempt in range(self._retry_strategy.max_retries + 1):
             try:
                 req = self._request_for_attempt(request, request_body, attempt)
-                result = await self._execute_attempt(req, attempt)
+                result = await self._execute_direct_attempt(req, attempt)
             except ProviderRateLimitedError:
                 self._record_failure()
                 raise
@@ -360,7 +372,6 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
                 last_exception = result
                 break
 
-            # 5xx that exhausted retries
             if self._is_5xx(result):
                 self._record_failure()
                 last_response = result
@@ -393,25 +404,15 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
             content=body,
         )
 
-    async def _execute_attempt(
+    async def _execute_direct_attempt(
         self,
         request: httpx2.Request,
         attempt: int,
     ) -> httpx2.Response | Exception | None:
-        """
-        Execute one attempt and return the result.
-
-        Returns
-        -------
-        ``None``
-            Retry needed (connection or server error within limits).
-        ``Exception``
-            Non-recoverable error; caller should re-raise.
-        ``httpx2.Response``
-            Final response (success or exhausted retries).
-        """
+        """Execute one direct-egress attempt coordinated by the shared cooldown gate."""
         try:
-            response = await self._inner.handle_async_request(request)
+            async with self._cooldown_gate.slot():
+                response = await self._inner.handle_async_request(request)
         except _RETRYABLE_CONNECTION_ERRORS as exc:
             if self._connection_retryable(attempt):
                 delay = self._compute_delay(
@@ -429,11 +430,8 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
             return exc
 
         if self._is_429(response) and self._retry_strategy.retry_on_429:
-            if await self._handle_retryable_response(response, attempt, "429"):
-                return None
-            raise ProviderRateLimitedError(
-                f"Rate limited after {self._retry_strategy.max_retries} retries"
-            )
+            self._handle_direct_429(response, attempt)
+            return None
 
         if self._is_5xx(response) and self._retry_strategy.retry_on_5xx:
             if await self._handle_retryable_response(
@@ -443,6 +441,38 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
             return response
 
         return response
+
+    def _handle_direct_429(
+        self,
+        response: httpx2.Response,
+        attempt: int,
+    ) -> None:
+        """Trigger shared cooldown on HTTP 429 and retry via gate or raise on exhaustion."""
+        delay = self._parse_retry_after(
+            response, max_seconds=self._max_cooldown_seconds
+        )
+        if delay is None:
+            delay = min(
+                self._compute_delay(
+                    attempt,
+                    base=self._retry_strategy.base_delay,
+                    max_delay=self._retry_strategy.max_delay,
+                ),
+                self._max_cooldown_seconds,
+            )
+
+        self._cooldown_gate.trigger_cooldown(delay, reason="429")
+        if attempt >= self._retry_strategy.max_retries:
+            raise ProviderRateLimitedError(
+                f"Rate limited after {self._retry_strategy.max_retries} retries"
+            )
+
+        logger.debug(
+            "Retrying after 429 via shared cooldown gate",
+            provider=self._provider_name,
+            attempt=attempt + 1,
+            delay=round(delay, 2),
+        )
 
     # ── response classification helpers ────────────────────────────────
 
@@ -478,15 +508,11 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
         if attempt >= self._retry_strategy.max_retries:
             return False
 
-        delay: float | None = None
-        if self._is_429(response):
-            delay = self._parse_retry_after(response)
-        if delay is None:
-            delay = self._compute_delay(
-                attempt,
-                base=self._retry_strategy._5xx_base_delay,
-                max_delay=self._retry_strategy._5xx_max_delay,
-            )
+        delay = self._compute_delay(
+            attempt,
+            base=self._retry_strategy._5xx_base_delay,
+            max_delay=self._retry_strategy._5xx_max_delay,
+        )
 
         logger.debug(
             "Retrying after %s",
@@ -512,15 +538,14 @@ class RetryTransport(httpx2.AsyncHTTPTransport):
         return delay
 
     @staticmethod
-    def _parse_retry_after(response: httpx2.Response) -> float | None:
+    def _parse_retry_after(
+        response: httpx2.Response, *, max_seconds: float = 60.0
+    ) -> float | None:
         """Parse the ``Retry-After`` header from a response."""
-        raw = response.headers.get("Retry-After")
-        if raw is None:
-            return None
-        try:
-            return float(raw)
-        except ValueError:
-            return None
+        return parse_retry_after(
+            response.headers.get("Retry-After"),
+            max_seconds=max_seconds,
+        )
 
     # ── circuit-breaker helpers ─────────────────────────────────────────
 
@@ -549,8 +574,10 @@ class BaseProvider(ABC):
     Base Class for Providers
     """
 
-    # ── class-level circuit breaker registry ───────────────────────────
+    # ── class-level circuit breaker & shared transport state ───────────
     _circuit_breakers: ClassVar[dict[str, ProviderCircuitBreaker]] = {}
+    _cooldown_gates: ClassVar[dict[str, ProviderCooldownGate]] = {}
+    _cooldown_gate_configs: ClassVar[dict[str, tuple[int, float, float]]] = {}
     filter_capabilities: ClassVar[ProviderFilterCapabilities] = (
         ProviderFilterCapabilities()
     )
@@ -571,10 +598,14 @@ class BaseProvider(ABC):
                 "Chrome/120.0.0.0 Safari/537.36"
             )
 
-        # Build retry transport with circuit breaker and tuned connection pool
+        # Build retry transport with circuit breaker, and shared cooldown gate
         provider_name = type(self).__name__
         self._retry_strategy = self.retry_strategy
+        transport_config = ProviderTransportConfig()
         cb = self._get_or_create_circuit_breaker(provider_name)
+        cooldown_gate = self._get_or_create_cooldown_gate(
+            provider_name, transport_config
+        )
         limits = httpx2.Limits(
             max_keepalive_connections=50,
             max_connections=200,
@@ -584,6 +615,9 @@ class BaseProvider(ABC):
             retry_strategy=self._retry_strategy,
             circuit_breaker=cb,
             limits=limits,
+            provider_name=provider_name,
+            cooldown_gate=cooldown_gate,
+            max_cooldown_seconds=transport_config.provider_max_cooldown_seconds,
         )
         self.async_client = httpx2.AsyncClient(
             headers=self.headers,
@@ -635,6 +669,38 @@ class BaseProvider(ABC):
                 provider_name=provider_name,
             )
         return cls._circuit_breakers[provider_name]
+
+    @classmethod
+    def _get_or_create_cooldown_gate(
+        cls,
+        provider_name: str,
+        config: ProviderTransportConfig,
+    ) -> ProviderCooldownGate:
+        """Return the shared per-provider cooldown gate, refreshing if config changed."""
+        config_sig = (
+            config.provider_max_concurrency,
+            config.provider_min_interval_seconds,
+            config.provider_max_cooldown_seconds,
+        )
+        gate = cls._cooldown_gates.get(provider_name)
+        if gate is None or cls._cooldown_gate_configs.get(provider_name) != config_sig:
+            gate = ProviderCooldownGate(
+                provider_name=provider_name,
+                max_concurrency=config.provider_max_concurrency,
+                min_interval_seconds=config.provider_min_interval_seconds,
+                max_cooldown_seconds=config.provider_max_cooldown_seconds,
+            )
+            cls._cooldown_gates[provider_name] = gate
+            cls._cooldown_gate_configs[provider_name] = config_sig
+        return gate
+
+    @classmethod
+    def reset_transport_state(cls) -> None:
+        """Reset and clear all process-wide provider cooldown state."""
+        for gate in cls._cooldown_gates.values():
+            gate.reset()
+        cls._cooldown_gates.clear()
+        cls._cooldown_gate_configs.clear()
 
     async def search(
         self,

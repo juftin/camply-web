@@ -243,3 +243,48 @@ def test_shutdown_hook_and_start_metrics_server_modes(tmp_path: Path) -> None:
         ),
     ):
         metrics.start_metrics_server(port=8125)
+
+
+def test_provider_transport_observer_metrics_and_low_cardinality_labels(
+    tmp_path: Path,
+) -> None:
+    """Worker metrics observer records cooldown waits with low-cardinality labels."""
+    script = """
+import os
+os.environ["PROMETHEUS_MULTIPROC_DIR"] = ""
+os.environ.pop("CAMPLY_PROMETHEUS_MULTIPROC_DIR", None)
+
+import camply.worker.metrics as wm
+from prometheus_client import REGISTRY, generate_latest
+from prometheus_client.parser import text_string_to_metric_families
+from camply.providers.transport_config import TransportEvent, emit_transport_event
+
+emit_transport_event(
+    TransportEvent(
+        kind="cooldown_wait",
+        provider="RecreationGovProvider",
+        reason="429",
+        delay_seconds=1.5,
+    )
+)
+payload = generate_latest(REGISTRY).decode()
+
+samples = [
+    sample
+    for family in text_string_to_metric_families(payload)
+    for sample in family.samples
+]
+assert any(
+    s.name == "camply_provider_cooldown_waits_total"
+    and s.labels == {"provider": "RecreationGovProvider", "reason": "429"}
+    and s.value >= 1.0
+    for s in samples
+), payload
+assert any(
+    s.name == "camply_provider_cooldown_wait_seconds_count"
+    and s.labels == {"provider": "RecreationGovProvider"}
+    and s.value >= 1.0
+    for s in samples
+), payload
+"""
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
