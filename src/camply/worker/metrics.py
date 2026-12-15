@@ -128,7 +128,7 @@ APPLICATION_OUTCOMES_TOTAL = Counter(
 
 PROVIDER_COOLDOWN_WAITS_TOTAL = Counter(
     f"{METRICS_PREFIX}_provider_cooldown_waits_total",
-    "Total provider cooldown wait events",
+    "Total provider cooldown and proxy exhaustion wait events",
     labelnames=["provider", "reason"],
 )
 
@@ -138,6 +138,18 @@ PROVIDER_COOLDOWN_WAIT_SECONDS = Histogram(
     labelnames=["provider"],
     buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0),
 )
+
+PROVIDER_PROXY_EVENTS_TOTAL = Counter(
+    f"{METRICS_PREFIX}_provider_proxy_events_total",
+    "Total opt-in proxy rotation, quarantine, and exhaustion events",
+    labelnames=["provider", "event", "reason"],
+)
+
+_PROXY_EVENT_NAMES: dict[str, str] = {
+    "proxy_selected": "selected",
+    "proxy_quarantined": "quarantined",
+    "proxy_exhausted": "exhausted",
+}
 
 
 def _on_provider_transport_event(event: TransportEvent) -> None:
@@ -151,6 +163,15 @@ def _on_provider_transport_event(event: TransportEvent) -> None:
             PROVIDER_COOLDOWN_WAIT_SECONDS.labels(
                 provider=event.provider,
             ).observe(event.delay_seconds)
+        return
+
+    proxy_event = _PROXY_EVENT_NAMES.get(event.kind)
+    if proxy_event is not None:
+        PROVIDER_PROXY_EVENTS_TOTAL.labels(
+            provider=event.provider,
+            event=proxy_event,
+            reason=event.reason,
+        ).inc()
 
 
 register_transport_observer(_on_provider_transport_event)

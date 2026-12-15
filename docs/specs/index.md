@@ -96,3 +96,5 @@ This catalog indexes all feature specifications, technical implementation plans,
   - [Plan](20261202-024400-pwa-web-push/plan.md) | [Tasks](20261202-024400-pwa-web-push/tasks.md)
 - **[20261214-034800: Shared Provider Cooldown and Pacing](20261214-034800-provider-cooldown/spec.md)**
   - [Plan](20261214-034800-provider-cooldown/plan.md) | [Tasks](20261214-034800-provider-cooldown/tasks.md)
+- **[20261214-034801: Opt-In Provider Proxy Rotation](20261214-034801-provider-proxy-rotation/spec.md)**
+  - [Plan](20261214-034801-provider-proxy-rotation/plan.md) | [Tasks](20261214-034801-provider-proxy-rotation/tasks.md)

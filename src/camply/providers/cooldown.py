@@ -202,15 +202,16 @@ class ProviderCooldownGate:
             total_waited += remaining
 
     @asynccontextmanager
-    async def slot(self) -> AsyncIterator[None]:
+    async def slot(self, *, wait_cooldown: bool = True) -> AsyncIterator[None]:
         """Admit an attempt after checking cooldown and pacing at dispatch."""
         semaphore = self._get_semaphore()
         while True:
-            await self.wait_for_cooldown()
+            if wait_cooldown:
+                await self.wait_for_cooldown()
             if semaphore is not None:
                 await semaphore.acquire()
             try:
-                if self.remaining_cooldown() > 0.0:
+                if wait_cooldown and self.remaining_cooldown() > 0.0:
                     continue
                 now = time.monotonic()
                 pacing_wait = self._last_request_at + self.min_interval_seconds - now
