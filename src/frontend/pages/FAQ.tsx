@@ -118,23 +118,23 @@ const faqs: FAQItem[] = [
     question: "How do I delete my account and data?",
     answer: (
       <>
-        Open your{" "}
+        Open{" "}
         <Link
           to="/profile"
           className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           Profile
         </Link>{" "}
-        page and choose <strong>Delete Account</strong> to permanently erase
-        your account, saved scans, notification preferences, push device
-        registrations, active sessions, and invitation requests immediately. See{" "}
+        and select <strong>Delete account</strong> to immediately and
+        permanently delete your Camply data. See{" "}
         <Link
           to="/privacy#account-deletion"
           className="text-primary-ink hover:text-primary-ink/80 underline"
         >
           Account and Data Deletion
         </Link>{" "}
-        for full details and manual request options.
+        for details on what Camply deletes, how Auth0 logins work, and how to
+        request manual removal.
       </>
     ),
   },

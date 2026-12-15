@@ -257,14 +257,14 @@ export function InviteOnly() {
             </p>
             {user && !autoLogin && (
               <p className="text-xs text-muted-foreground text-center">
-                Need to manage notifications or delete your account?{" "}
+                Open{" "}
                 <Link
                   to="/profile"
                   className="text-primary-ink hover:text-primary-ink/80 font-medium"
                 >
-                  Visit your Profile
-                </Link>
-                .
+                  your Profile
+                </Link>{" "}
+                to manage notifications or delete your account.
               </p>
             )}
             <Button

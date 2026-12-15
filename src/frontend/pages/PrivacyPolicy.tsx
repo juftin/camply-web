@@ -136,8 +136,7 @@ export function PrivacyPolicy() {
                 className="text-primary-ink hover:text-primary-ink/80 underline"
               >
                 Delete your personal data
-              </a>{" "}
-              (see Account and Data Deletion below)
+              </a>
             </li>
             <li>Object to processing of your data</li>
             <li>Data portability</li>
@@ -159,70 +158,67 @@ export function PrivacyPolicy() {
             Account and Data Deletion
           </h2>
           <p className="mb-4">
-            You can permanently delete your Camply account and associated
-            personal data at any time from your{" "}
+            You can permanently delete your Camply account and data at any time
+            from{" "}
             <Link
               to="/profile"
               className="text-primary-ink hover:text-primary-ink/80 underline"
             >
               Profile
-            </Link>{" "}
-            page (including if you signed in on an invite-only instance while
-            awaiting approval). Self-service deletion is unavailable when an
-            instance uses automatic single-user login with authentication
-            disabled.
+            </Link>
+            . This includes accounts awaiting approval on an invite-only
+            instance. Single-user instances with automatic login do not offer
+            self-service deletion.
           </p>
           <p className="mb-4">
-            To delete your account yourself, open <strong>Profile</strong>,
-            select <strong>Delete Account</strong>, enter your email address
-            (and your current password when using in-app password login), and
-            confirm permanent deletion. Deletion takes effect immediately:
+            Open <strong>Profile</strong> and select{" "}
+            <strong>Delete account</strong>. Enter your email address to
+            confirm. If your instance uses in-app password login, enter your
+            current password as well.
           </p>
-          <ul className="list-disc list-inside mb-4 space-y-2">
-            <li>
-              <strong>Erased immediately:</strong> your user account record,
-              saved scans and target subscriptions, notification preferences and
-              tokens, browser/mobile push subscriptions, active sessions,
-              pending outbound alerts, and matching invitation requests.
-            </li>
-            <li>
-              <strong>What remains:</strong> shared campground availability
-              observations used for other campers, anonymized aggregate
-              telemetry counters, alerts already delivered to third-party
-              services (such as Pushover, ntfy, or device notification centers),
-              and administrative governance audit records (where a deleted
-              administrator appears as <em>Deleted administrator</em>).
-            </li>
-            <li>
-              <strong>Auth0 accounts:</strong> when a deployment configures
-              automated identity deletion, deleting your Camply account also
-              deletes your external Auth0 user login; otherwise your Auth0 login
-              remains managed by the Auth0 tenant and can be removed on request.
-            </li>
-          </ul>
           <p className="mb-4">
-            If you cannot access self-service deletion—or submitted a standalone{" "}
+            Deletion takes effect immediately. Camply deletes your account,
+            active sessions, saved scans, notification settings, browser and
+            mobile push subscriptions, pending alerts, and invitation requests
+            for your email address.
+          </p>
+          <p className="mb-4">
+            Camply keeps shared campground availability data, anonymized
+            aggregate telemetry counters, and admin audit logs. In the audit
+            log, a deleted administrator appears as{" "}
+            <em>Deleted administrator</em>. Camply cannot remove alerts already
+            delivered to Pushover, ntfy, or your device.
+          </p>
+          <p className="mb-4">
+            Some Auth0 instances also delete your Auth0 login at the same time.
+            Otherwise, Camply deletes your Camply data and signs you out, while
+            your Auth0 login stays active in Auth0. Signing in with Auth0 again
+            creates a new empty Camply account. Contact your instance
+            administrator if you also want your Auth0 login removed.
+          </p>
+          <p className="mb-4">
+            If you cannot access self-service deletion, or if you submitted an{" "}
             <Link
               to="/invite-only"
               className="text-primary-ink hover:text-primary-ink/80 underline"
             >
               invitation request
             </Link>{" "}
-            without ever creating an account—email{" "}
+            without creating an account, email{" "}
             <a
               href="mailto:camply@juftin.com"
               className="text-primary-ink hover:text-primary-ink/80 underline"
             >
               camply@juftin.com
             </a>{" "}
-            or reach out through our{" "}
+            or use our{" "}
             <Link
               to="/contact"
               className="text-primary-ink hover:text-primary-ink/80 underline"
             >
               Contact page
-            </Link>{" "}
-            and an administrator can permanently erase your records.
+            </Link>
+            . An administrator will permanently delete your records.
           </p>
         </section>
 
@@ -232,10 +228,9 @@ export function PrivacyPolicy() {
             We retain your personal data only as long as necessary to provide
             our services and fulfill the purposes outlined in this policy,
             unless a longer retention period is required by law. Deleting your
-            account immediately erases personal records; for Auth0 logins, a
-            one-way cryptographic subject hash is retained for up to 24 hours
-            solely to prevent already-issued access tokens from recreating your
-            account.
+            account immediately removes your personal records. For Auth0 logins,
+            Camply stores a one-way hash of your Auth0 user ID for up to 24
+            hours so older access tokens cannot recreate your account.
           </p>
         </section>
 

@@ -391,8 +391,8 @@ export function AdminUserDetail() {
           <DialogHeader className="shrink-0 px-6 pb-4 pt-6 max-sm:pr-12">
             <DialogTitle>Delete user account?</DialogTitle>
             <DialogDescription className="break-words">
-              This permanently erases {user.email} and all of their Camply data
-              immediately.
+              This immediately and permanently deletes {user.email} and their
+              Camply data. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -404,9 +404,7 @@ export function AdminUserDetail() {
                 deleteConfirmEmail.trim().toLowerCase() !==
                 user.email.trim().toLowerCase()
               ) {
-                setDeleteError(
-                  "Entered email does not match this user's email.",
-                );
+                setDeleteError("That email does not match this user's email.");
                 return;
               }
               try {
@@ -414,9 +412,9 @@ export function AdminUserDetail() {
                 const deletedMessage =
                   authMode === "auth0"
                     ? res.auth0_identity_deleted
-                      ? `Deleted ${user.email}, all Camply data, and their external Auth0 login.`
-                      : `Deleted ${user.email} and all Camply data. Their external Auth0 login remains managed by Auth0.`
-                    : `Deleted ${user.email} and all associated Camply data.`;
+                      ? `Deleted ${user.email}, their Camply data, and their Auth0 login.`
+                      : `Deleted ${user.email} and their Camply data. Their Auth0 login is still active in Auth0.`
+                    : `Deleted ${user.email} and their Camply data.`;
                 setIsDeleteOpen(false);
                 navigate("/admin/users", {
                   replace: true,
@@ -431,19 +429,20 @@ export function AdminUserDetail() {
             <DialogBody className="space-y-4 break-words">
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-muted-foreground space-y-1">
                 <p className="font-medium text-foreground">
-                  Permanent erasure scope:
+                  What Camply deletes:
                 </p>
                 <p>
-                  Deletes this account, all {user.total_scans} saved scans,
-                  active sessions, push registrations, outbound alerts, and
-                  matching invitation requests. Shared availability observations
-                  and audit history remain intact.
+                  This deletes their account, {user.total_scans} saved{" "}
+                  {user.total_scans === 1 ? "scan" : "scans"}, active sessions,
+                  push subscriptions, pending alerts, and invitation requests
+                  for their email. Shared campground availability data and admin
+                  audit logs stay unchanged.
                 </p>
                 {authMode === "auth0" && (
                   <p>
                     {auth0IdentityDeletionEnabled
-                      ? "Their external Auth0 login will also be deleted."
-                      : "Their external Auth0 login remains managed by your Auth0 tenant."}
+                      ? "Camply also deletes their Auth0 login."
+                      : "Camply does not delete their Auth0 login. If they sign in with Auth0 again, Camply creates a new empty account. Remove the user in Auth0 to block sign-in."}
                   </p>
                 )}
               </div>
@@ -496,7 +495,7 @@ export function AdminUserDetail() {
                 {deleteUserMutation.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Deleting…
+                    Deleting user…
                   </>
                 ) : (
                   "Permanently delete user"
@@ -708,7 +707,8 @@ export function AdminUserDetail() {
             <CardHeader>
               <CardTitle className="text-lg">Delete account</CardTitle>
               <CardDescription>
-                Permanently erase this user and all associated personal records.
+                Immediately and permanently delete this user and their Camply
+                data.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

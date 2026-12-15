@@ -38,7 +38,13 @@ By default, camply sends one summary alert per scan when new matching openings a
 
 ## Delete your account
 
-To permanently remove your account and all associated Camply data, open **Profile** and select **Delete Account**. Confirm with your email address (and current password when using in-app password login). Your saved scans, notification preferences, push subscriptions, active sessions, and invitation requests are erased immediately. On instances configured with external Auth0 identity deletion, your Auth0 login is also removed; otherwise your Auth0 login remains managed by your identity provider. Shared campground availability data is unaffected, and you can review full details or request manual removal of standalone invitation requests via the Privacy Policy.
+Open **Profile** and select **Delete account** to immediately and permanently delete your Camply account and data. Enter your email address to confirm. If your instance uses in-app password login, enter your current password as well.
+
+Camply immediately deletes your account, active sessions, saved scans, notification settings, push subscriptions, pending alerts, and invitation requests for your email. Shared campground availability data stays unchanged.
+
+On Auth0 instances, Camply deletes your Auth0 login only when the instance operator configures Auth0 user deletion. Otherwise, Camply deletes your Camply data and signs you out, while your Auth0 login stays active in Auth0. Signing in with Auth0 again creates a new empty account.
+
+See the Privacy Policy for full details or to request manual removal of an invitation request submitted without an account.
 
 ## Fresh self-hosted instances
 

@@ -291,7 +291,7 @@ describe("Profile account deletion", () => {
       accountDeletionEnabled: false,
     });
     expect(
-      screen.queryByRole("button", { name: "Delete Account" }),
+      screen.queryByRole("button", { name: "Delete account" }),
     ).not.toBeInTheDocument();
 
     mockAuthState = {
@@ -309,7 +309,7 @@ describe("Profile account deletion", () => {
       </QueryClientProvider>,
     );
     expect(
-      screen.queryByRole("button", { name: "Delete Account" }),
+      screen.queryByRole("button", { name: "Delete account" }),
     ).not.toBeInTheDocument();
   });
 
@@ -322,10 +322,17 @@ describe("Profile account deletion", () => {
       screen.getByText(/immediately and permanently purges your Camply data/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /external Auth0 login remains managed by your identity provider/i,
+      screen.getByText(/Your Auth0 login stays active\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        /Camply signs you out, but it does not delete your Auth0 login\. Signing in with Auth0 again creates a new empty account\./i,
       ),
     ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     mockAuthState = {
       ...mockAuthState,
@@ -347,7 +354,7 @@ describe("Profile account deletion", () => {
 
   it("validates confirmation email and password, displays API errors inline, and navigates home on session deletion", async () => {
     renderProfile({ authMode: "session" });
-    fireEvent.click(screen.getByRole("button", { name: "Delete Account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
 
     const dialog = await screen.findByRole("dialog");
     const emailInput = within(dialog).getByLabelText(/Type test@example\.com/i);
@@ -361,7 +368,7 @@ describe("Profile account deletion", () => {
     fireEvent.change(passwordInput, { target: { value: "CampPass123!" } });
     fireEvent.click(submitBtn);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      /Entered email does not match your account email\./i,
+      /That email does not match your account email\./i,
     );
     expect(mockAuthState.deleteAccount).not.toHaveBeenCalled();
 
@@ -415,7 +422,7 @@ describe("Profile account deletion", () => {
         pushover_token: null,
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Delete Account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(

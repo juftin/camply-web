@@ -60,11 +60,11 @@ export function Layout({ children }: LayoutProps) {
               <p>
                 {deletedNotice.authMode === "auth0" &&
                 !deletedNotice.auth0IdentityDeleted
-                  ? "Your Camply account and all Camply data have been permanently deleted. Your external Auth0 login remains managed by your identity provider."
+                  ? "Camply deleted your account and data. Your Auth0 login stays active. Signing in again creates a new empty account."
                   : deletedNotice.authMode === "auth0" &&
                       deletedNotice.auth0IdentityDeleted
-                    ? "Your Camply account, associated data, and external Auth0 login have been permanently deleted."
-                    : "Your Camply account and associated data have been permanently deleted."}
+                    ? "Camply deleted your account, data, and Auth0 login."
+                    : "Camply deleted your account and data."}
               </p>
             </div>
             <Button

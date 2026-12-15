@@ -51,7 +51,7 @@ export function DeleteAccountSection() {
     setError(null);
 
     if (confirmEmail.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
-      setError("Entered email does not match your account email.");
+      setError("That email does not match your account email.");
       return;
     }
 
@@ -89,7 +89,7 @@ export function DeleteAccountSection() {
             aria-hidden="true"
             className="h-4 w-4 text-destructive shrink-0"
           />
-          Delete Account
+          Delete account
         </h3>
         <p className="text-xs text-muted-foreground">
           Deleting your account immediately and permanently purges your Camply
@@ -97,7 +97,7 @@ export function DeleteAccountSection() {
           {authMode === "auth0"
             ? auth0IdentityDeletionEnabled
               ? " This also deletes your Auth0 login."
-              : " Your external Auth0 login remains managed by your identity provider."
+              : " Your Auth0 login stays active."
             : null}
         </p>
       </div>
@@ -109,7 +109,7 @@ export function DeleteAccountSection() {
         onClick={() => handleOpenChange(true)}
       >
         <Trash2 aria-hidden="true" className="h-4 w-4 mr-2" />
-        Delete Account
+        Delete account
       </Button>
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -128,21 +128,19 @@ export function DeleteAccountSection() {
               </p>
               <ul className="list-disc pl-4 space-y-1">
                 <li>Your account and active sessions</li>
-                <li>Saved campground scans and alert preferences</li>
-                <li>
-                  Browser and mobile push subscriptions and pending alerts
-                </li>
-                <li>Invitation requests matching your email</li>
+                <li>Saved scans and notification settings</li>
+                <li>Push subscriptions and pending alerts</li>
+                <li>Invitation requests for your email</li>
               </ul>
               <p>
-                Shared campground availability data and alerts already sent to
-                external services stay unchanged.
+                Shared campground availability data stays unchanged. Camply
+                cannot remove alerts already sent to other services.
               </p>
               {authMode === "auth0" && (
                 <p>
                   {auth0IdentityDeletionEnabled
-                    ? "This also deletes your Auth0 login."
-                    : "Your external Auth0 login remains managed by your identity provider."}
+                    ? "Camply also deletes your Auth0 login."
+                    : "Camply signs you out, but it does not delete your Auth0 login. Signing in with Auth0 again creates a new empty account."}
                 </p>
               )}
             </div>
@@ -204,13 +202,17 @@ export function DeleteAccountSection() {
                 className="min-h-11 sm:min-h-0"
                 disabled={submitting}
               >
-                {submitting && (
-                  <Loader2
-                    aria-hidden="true"
-                    className="h-4 w-4 animate-spin mr-2"
-                  />
+                {submitting ? (
+                  <>
+                    <Loader2
+                      aria-hidden="true"
+                      className="h-4 w-4 animate-spin mr-2"
+                    />
+                    Deleting account…
+                  </>
+                ) : (
+                  "Permanently delete account"
                 )}
-                Permanently delete account
               </Button>
             </DialogFooter>
           </form>

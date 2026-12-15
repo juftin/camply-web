@@ -55,16 +55,14 @@ describe("Layout", () => {
     );
 
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent(
-      /Camply account and associated data have been permanently deleted\./i,
-    );
+    expect(status).toHaveTextContent(/Camply deleted your account and data\./i);
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Dismiss notice" }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("renders Auth0-retained notice on event when Auth0 login remains managed externally", () => {
+  it("renders Auth0-retained notice on event when Auth0 login stays active", () => {
     render(
       <MemoryRouter>
         <Layout>Content</Layout>
@@ -81,9 +79,19 @@ describe("Layout", () => {
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent(
-      /external Auth0 login remains managed by your identity provider/i,
+      /Camply deleted your account and data\. Your Auth0 login stays active\. Signing in again creates a new empty account\./i,
     );
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
+
+    act(() => {
+      storeAccountDeletedNotice({
+        authMode: "auth0",
+        auth0IdentityDeleted: true,
+      });
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Camply deleted your account, data, and Auth0 login\./i,
+    );
   });
 });
 

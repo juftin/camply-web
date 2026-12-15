@@ -251,9 +251,10 @@ describe("InviteOnly", () => {
         <InviteOnly />
       </MemoryRouter>,
     );
-    expect(
-      screen.getByRole("link", { name: "Visit your Profile" }),
-    ).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "your Profile" })).toHaveAttribute(
+      "href",
+      "/profile",
+    );
 
     mockAuthState = {
       ...mockAuthState,
@@ -265,7 +266,7 @@ describe("InviteOnly", () => {
       </MemoryRouter>,
     );
     expect(
-      screen.queryByRole("link", { name: "Visit your Profile" }),
+      screen.queryByRole("link", { name: "your Profile" }),
     ).not.toBeInTheDocument();
   });
 });

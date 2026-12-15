@@ -592,7 +592,7 @@ describe("AdminUserDetail Permissions", () => {
     await user.type(emailInput, "wrong@example.com");
     await user.click(submitBtn);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      /Entered email does not match this user's email\./i,
+      /That email does not match this user's email\./i,
     );
     expect(api.deleteAdminUser).not.toHaveBeenCalled();
 
@@ -611,7 +611,7 @@ describe("AdminUserDetail Permissions", () => {
           detail: {
             error: "ERR_LAST_ADMIN_PROTECTED",
             message:
-              "The sole remaining administrator account cannot be deleted.",
+              "You cannot delete the only administrator account. Promote another user to administrator first.",
           },
         },
       },
@@ -622,7 +622,7 @@ describe("AdminUserDetail Permissions", () => {
     await user.type(emailInput, otherUser.email);
     await user.click(submitBtn);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      /sole remaining administrator/i,
+      /only administrator account/i,
     );
 
     // Succeeding deletion redirects to /admin/users

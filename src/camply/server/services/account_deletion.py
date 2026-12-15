@@ -86,7 +86,7 @@ async def _ensure_not_last_admin(session: AsyncSession, user: User) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "error": "ERR_LAST_ADMIN_PROTECTED",
-                "message": "The sole remaining administrator account cannot be deleted.",
+                "message": "You cannot delete the only administrator account. Promote another user to administrator first.",
             },
         )
 
@@ -105,7 +105,7 @@ async def _validate_deletion_preconditions(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "error": "ERR_DELETION_UNAVAILABLE",
-                "message": "Account deletion is not available when automatic login is enabled.",
+                "message": "Account deletion is unavailable when automatic login is enabled.",
             },
         )
     if actor_admin_id is not None and actor_admin_id == user_id:
@@ -133,7 +133,7 @@ async def _validate_deletion_preconditions(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "error": "ERR_EMAIL_CONFIRMATION_MISMATCH",
-                "message": "Entered email does not match your account email.",
+                "message": "That email does not match your account email.",
             },
         )
 
@@ -148,7 +148,7 @@ async def _validate_deletion_preconditions(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "error": "ERR_BOOTSTRAP_ADMIN_PROTECTED",
-                "message": "The configured bootstrap administrator account cannot be deleted.",
+                "message": "You cannot delete the bootstrap administrator account.",
             },
         )
 
@@ -305,7 +305,7 @@ async def delete_user_account(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail={
                     "error": "ERR_AUTH0_DELETION_FAILED",
-                    "message": "Unable to delete the external Auth0 identity right now. No account data was deleted; please try again shortly.",
+                    "message": "Camply could not delete the Auth0 login right now. No account data changed. Try again in a moment.",
                 },
             ) from None
 

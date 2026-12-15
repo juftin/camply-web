@@ -834,7 +834,7 @@ async def _check_deleted_identity_tombstone(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail={
             "error": "ERR_ACCOUNT_DELETED",
-            "message": "This account has been deleted.",
+            "message": "This account was deleted.",
         },
     )
 

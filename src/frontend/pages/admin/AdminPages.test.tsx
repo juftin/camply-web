@@ -378,7 +378,7 @@ describe("AdminUsers", () => {
               pathname: "/admin/users",
               state: {
                 deletedMessage:
-                  "Deleted camper@example.com and all associated Camply data.",
+                  "Deleted camper@example.com and their Camply data.",
               },
             },
           ]}
@@ -390,7 +390,7 @@ describe("AdminUsers", () => {
 
     expect(
       await screen.findByText(
-        "Deleted camper@example.com and all associated Camply data.",
+        "Deleted camper@example.com and their Camply data.",
       ),
     ).toBeInTheDocument();
   });
