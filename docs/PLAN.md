@@ -130,7 +130,7 @@ PyPI publication remains separate work.
 - [ ] **Official iOS App**: Set up the official Camply iOS app and publish it through the App Store.
 - [ ] **Official Android App**: Finalize the Camply Android app and publish it through Google Play.
 - [x] **Switch Backend Type Checker to ty**: Replace mypy with ty in the backend type-checking workflow.
-- [x] **Switch to `juftin/release-drafter`**: Replace semantic-release with `juftin/release-drafter` for release drafting.
+- [x] **Switch to Release Drafter**: Replace semantic-release with the official Release Drafter actions for release drafting.
 - [x] **Capacitor Mobile Badge**: Add a Capacitor mobile badge to the project.
 - [ ] **Auth0 Deployment Integration**: Integrate Camply with Auth0 in the upstream `juftin/home-ops` deployment configuration.
 - [ ] **Delete Roadmap Before Repository Move**: Delete `docs/PLAN.md` before moving the project to `juftin/camply`.

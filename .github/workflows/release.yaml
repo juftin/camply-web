@@ -107,12 +107,11 @@ jobs:
           persist-credentials: false
       - name: release - resolve version with Release Drafter
         id: version
-        uses: juftin/release-drafter@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           commitish: ${{ github.sha }}
           publish: false
           dry-run: true
-          summary: false
       - name: backend - setup toolchain for distributions
         if: steps.version.outputs.resolved_version != ''
         uses: ./.github/actions/setup-backend
@@ -131,7 +130,7 @@ jobs:
       - name: release - draft next version
         id: draft
         if: steps.version.outputs.resolved_version != ''
-        uses: juftin/release-drafter@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           commitish: ${{ github.sha }}
           version: ${{ steps.version.outputs.resolved_version }}

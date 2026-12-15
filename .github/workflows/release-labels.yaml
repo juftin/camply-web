@@ -22,4 +22,4 @@ jobs:
       pull-requests: write
     steps:
       - name: release - apply Gitmoji labels
-        uses: juftin/release-drafter/autolabeler@abd0aab8cdc2853802f943040f57701cb8aa8d0f # v1.1.0
+        uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0

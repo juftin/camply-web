@@ -20,7 +20,7 @@
   <a href="https://github.com/vitejs/vite"><img src="https://img.shields.io/badge/vite---?message=vite&logo=vite&color=%23646CFF&labelColor=grey" alt="Vite"></a>
   <a href="https://github.com/go-task/task"><img src="https://img.shields.io/badge/task---?message=task&logo=task&color=teal&labelColor=grey" alt="task"></a>
   <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-lightgreen?logo=pre-commit" alt="pre-commit"></a>
-  <a href="https://github.com/juftin/release-drafter"><img src="https://img.shields.io/badge/release-drafter-orange" alt="Release Drafter"></a>
+  <a href="https://github.com/release-drafter/release-drafter"><img src="https://img.shields.io/badge/release-drafter-orange" alt="Release Drafter"></a>
   <a href="https://gitmoji.dev"><img src="https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg" alt="Gitmoji"></a>
 </p>
 

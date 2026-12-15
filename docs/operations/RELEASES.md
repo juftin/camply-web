@@ -4,7 +4,7 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 ## Flow
 
-Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/juftin/release-drafter) resolves the next version from its Gitmoji preset and updates the GitHub draft. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA images and charts. The publisher updates `latest` when the build is for the current `main` revision. Drafting and publication run in `juftin/camply-web`.
+Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/release-drafter/release-drafter) resolves the next version from Camply’s Gitmoji rules and updates the GitHub draft. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA images and charts. The publisher updates `latest` when the build is for the current `main` revision. Drafting and publication run in `juftin/camply-web`.
 
 The draft job builds the Python wheel and sdist before updating the draft, then attaches both for the verified commit. After that job succeeds, a maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, publishes versioned images and charts, and builds the mobile releases.
 
@@ -71,7 +71,7 @@ The mirror is available at <https://juftin.com/camply-web/>. Before its first de
 
 ## Version rules
 
-Camply extends Release Drafter’s [Gitmoji preset](https://github.com/juftin/release-drafter/blob/v1.1.0/configs/gitmoji.yaml) for PR labels, changelog categories, and version selection. The preset recognizes Gitmoji and their shortcodes. It proposes the highest matching bump and defaults to patch when no rule selects another bump. Drafting does not publish the release.
+Camply vendors its Gitmoji rules in `.github/release-drafter.yml` for PR labels, changelog categories, and version selection. The rules recognize Gitmoji and their shortcodes. Autolabeler can apply multiple matching labels. Release Drafter selects the highest matching version increment from merged PRs and defaults to patch when no rule selects another bump. A maintainer publishes the draft.
 
 The Autolabeler syncs its managed labels when PRs open, reopen, receive commits, or are edited. Same-repository PRs use the pinned Autolabeler action directly. Fork PRs can be labeled manually. Automated fork labeling depends on upstream Release Drafter support for GitHub’s default event policy.
 

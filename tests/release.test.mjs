@@ -808,7 +808,7 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
   assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
   assert.match(
     release,
-    /id: version\s+uses: juftin\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+commitish: \$\{\{ github\.sha \}\}\s+publish: false\s+dry-run: true/,
+    /id: version\s+uses: release-drafter\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+commitish: \$\{\{ github\.sha \}\}\s+publish: false\s+dry-run: true/,
   );
   assert.match(
     release,
@@ -986,8 +986,10 @@ test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
     "utf8",
   );
 
-  assert.match(config, /^_extends: presets:gitmoji$/m);
-  assert.doesNotMatch(config, /^(?:autolabeler|categories|version-resolver):/m);
+  assert.match(config, /^sync-labels: true$/m);
+  assert.match(config, /^autolabeler:$/m);
+  assert.match(config, /^categories:$/m);
+  assert.doesNotMatch(config, /^_extends:/m);
   assert.match(
     workflow,
     /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited\]/,
@@ -998,7 +1000,7 @@ test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
   );
   assert.match(
     workflow,
-    /uses: juftin\/release-drafter\/autolabeler@[a-f0-9]{40}/,
+    /uses: release-drafter\/release-drafter\/autolabeler@[a-f0-9]{40}/,
   );
   assert.doesNotMatch(
     workflow,
