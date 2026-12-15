@@ -1492,20 +1492,22 @@ test("GitHub Pages artifact wait polls Octokit and warns on timeout", async () =
   ]);
 });
 
-async function renderCiStatus(directory, stage, checkRuns) {
+async function renderCiStatus(directory, stage, checkRuns, releaseChecks = []) {
   const listForSuite = Symbol("checks.listForSuite");
+  const listRuns = Symbol("actions.listWorkflowRuns");
   const listComments = Symbol("issues.listComments");
   const created = [];
   const github = {
     rest: {
-      actions: {
-        async getWorkflowRun(params) {
-          assert.deepEqual(params, {
-            owner: "example",
-            repo: "camply",
-            run_id: 42,
-          });
-          return { data: { check_suite_id: 101 } };
+      actions: { listWorkflowRuns: listRuns },
+      pulls: {
+        async get() {
+          return {
+            data: {
+              head: { sha: "0123456789abcdef" },
+              labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+            },
+          };
         },
       },
       checks: { listForSuite },
@@ -1521,24 +1523,20 @@ async function renderCiStatus(directory, stage, checkRuns) {
       },
     },
     async paginate(endpoint, params) {
+      if (endpoint === listRuns) {
+        assert.equal(params.head_sha, "0123456789abcdef");
+        return [
+          {
+            id: 42,
+            check_suite_id: params.workflow_id === "ci.yaml" ? 101 : 102,
+            pull_requests: [{ number: 12 }],
+          },
+        ];
+      }
       if (endpoint === listForSuite) {
-        assert.deepEqual(params, {
-          owner: "example",
-          repo: "camply",
-          check_suite_id: 101,
-          per_page: 100,
-        });
-        return checkRuns;
+        return params.check_suite_id === 101 ? checkRuns : releaseChecks;
       }
-      if (endpoint === listComments) {
-        assert.deepEqual(params, {
-          owner: "example",
-          repo: "camply",
-          issue_number: 12,
-          per_page: 100,
-        });
-        return [];
-      }
+      if (endpoint === listComments) return [];
       throw new Error("unexpected paginate endpoint");
     },
   };
@@ -1549,7 +1547,11 @@ async function renderCiStatus(directory, stage, checkRuns) {
     serverUrl: "https://github.com",
     sha: "fedcba9876543210",
     payload: {
-      pull_request: { number: 12, head: { sha: "0123456789abcdef" } },
+      pull_request: {
+        number: 12,
+        head: { sha: "0123456789abcdef" },
+        labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+      },
     },
   };
   await renderCiStatusComment({
@@ -1581,13 +1583,21 @@ test("CI status renders the current workflow's check suite", async (t) => {
     started_at: "2026-01-01T00:00:00Z",
     completed_at: "2026-01-01T00:01:02Z",
   };
-  const comment = await renderCiStatus(directory, "complete", [
-    check,
-    { ...check, name: "ci - status (start) / update" },
-    { ...check, name: "full ci checks / ci - status (checks) / update" },
-    { ...check, name: "backend - test", conclusion: "failure" },
-  ]);
-  assert.match(comment, /1 failed, 1 passed/);
+  const comment = await renderCiStatus(
+    directory,
+    "complete",
+    [
+      check,
+      { ...check, name: "ci - status (start) / update" },
+      { ...check, name: "full ci checks / ci - status (checks) / update" },
+      { ...check, name: "backend - test", conclusion: "failure" },
+    ],
+    [
+      { ...check, name: "release - label pull request" },
+      { ...check, name: "release - check pull request" },
+    ],
+  );
+  assert.match(comment, /1 failed, 3 passed/);
   assert.ok(comment.includes("| Job | Description | Status | Duration |"));
   assert.ok(
     comment.includes(`[frontend - test](${log}) | — | ✅ success | 1m 2s`),
@@ -1596,6 +1606,26 @@ test("CI status renders the current workflow's check suite", async (t) => {
     comment.includes(`[backend - test](${log}) | — | ❌ failure | 1m 2s`),
   );
   assert.doesNotMatch(comment, /ci - status/);
+
+  const pendingComment = await renderCiStatus(
+    directory,
+    "complete",
+    [check],
+    [
+      { ...check, name: "release - label pull request", conclusion: "success" },
+      {
+        ...check,
+        name: "release - check pull request",
+        status: "in_progress",
+        conclusion: null,
+      },
+    ],
+  );
+  assert.match(pendingComment, /In progress/);
+  assert.match(pendingComment, /release - check pull request.*in progress/);
+  const missingComment = await renderCiStatus(directory, "complete", [check]);
+  assert.match(missingComment, /release - check pull request.*queued/);
+  assert.match(missingComment, /In progress/);
 });
 
 test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", async (t) => {
@@ -1617,7 +1647,10 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   );
   const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
   assert.ok(final);
-  assert.match(final, /needs: \[checks, pages, mobile, status-start\]/);
+  assert.match(
+    final,
+    /needs: \[checks, pages, mobile, status-start, verification\]/,
+  );
   assert.match(final, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
   assert.match(
     final,
@@ -1666,20 +1699,37 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   );
   const run = "https://github.com/example/camply/actions/runs/42";
   const pagesLog = `${run}/job/7`;
-  const comment = await renderCiStatus(directory, "skipped", [
+  const releaseChecks = [
     {
-      name: "frontend - cloudflare pages",
-      details_url: pagesLog,
+      name: "release - label pull request",
       status: "completed",
       conclusion: "success",
-      started_at: "2026-01-01T00:00:00Z",
-      completed_at: "2026-01-01T00:01:02Z",
     },
-    { name: "full ci checks", status: "completed", conclusion: "skipped" },
-  ]);
-  assert.match(comment, /### ⏭️ CI Status — 1 passed, 3 skipped/);
+    {
+      name: "release - check pull request",
+      status: "completed",
+      conclusion: "success",
+    },
+  ];
+  const comment = await renderCiStatus(
+    directory,
+    "skipped",
+    [
+      {
+        name: "frontend - cloudflare pages",
+        details_url: pagesLog,
+        status: "completed",
+        conclusion: "success",
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: "2026-01-01T00:01:02Z",
+      },
+      { name: "full ci checks", status: "completed", conclusion: "skipped" },
+    ],
+    releaseChecks,
+  );
+  assert.match(comment, /### ⏭️ CI Status — 3 passed, 3 skipped/);
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 4 jobs<\/summary>/);
+  assert.match(comment, /<summary>Show 6 jobs<\/summary>/);
   assert.ok(comment.includes("| Job | Description | Status | Duration |"));
   assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
     "| backend - lint | Lint Python code | ⏭️ skipped | — |",
@@ -1691,33 +1741,46 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
       `| [frontend - cloudflare pages](${pagesLog}) | Verify Pages bundle and deploy PR preview | ✅ success | 1m 2s |`,
     ),
   );
-  assert.ok(comment.includes(`[Workflow run #12](${run})`));
+  assert.ok(comment.includes(`[CI workflow run](${run})`));
 
-  const failedComment = await renderCiStatus(directory, "skipped", [
-    {
-      name: "frontend - cloudflare pages",
-      details_url: pagesLog,
-      status: "completed",
-      conclusion: "failure",
-      started_at: "2026-01-01T00:00:00Z",
-      completed_at: "2026-01-01T00:01:02Z",
-    },
-  ]);
-  assert.match(failedComment, /### ❌ CI Status — 1 failed, 3 skipped/);
+  const failedComment = await renderCiStatus(
+    directory,
+    "skipped",
+    [
+      {
+        name: "frontend - cloudflare pages",
+        details_url: pagesLog,
+        status: "completed",
+        conclusion: "failure",
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: "2026-01-01T00:01:02Z",
+      },
+    ],
+    releaseChecks,
+  );
+  assert.match(
+    failedComment,
+    /### ❌ CI Status — 1 failed, 2 passed, 3 skipped/,
+  );
 
-  const runningComment = await renderCiStatus(directory, "skipped", [
-    {
-      name: "frontend - cloudflare pages",
-      details_url: pagesLog,
-      status: "in_progress",
-      conclusion: null,
-      started_at: "2026-01-01T00:00:00Z",
-      completed_at: null,
-    },
-  ]);
+  const runningComment = await renderCiStatus(
+    directory,
+    "skipped",
+    [
+      {
+        name: "frontend - cloudflare pages",
+        details_url: pagesLog,
+        status: "in_progress",
+        conclusion: null,
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: null,
+      },
+    ],
+    releaseChecks,
+  );
   assert.match(
     runningComment,
-    /### ⏳ CI Status — 1 running\/queued, 3 skipped/,
+    /### ⏳ CI Status — 2 passed, 1 running\/queued, 3 skipped/,
   );
 });
 

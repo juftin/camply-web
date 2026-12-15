@@ -98,7 +98,7 @@ jobs:
 
   status-final:
     name: ci - status (final)
-    needs: [checks, pages, mobile, status-start]
+    needs: [checks, pages, mobile, status-start, verification]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     uses: ./.github/workflows/ci-status.yaml
     with:

@@ -104,7 +104,7 @@ jobs:
             coverage_title: Frontend
             coverage_path_prefix: src/frontend/
 
-          - name: pre-commit
+          - name: repository - pre-commit
             description: Run repository pre-commit hooks
             task: pre-commit
             install: all
