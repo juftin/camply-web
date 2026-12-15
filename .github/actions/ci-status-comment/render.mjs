@@ -27,7 +27,8 @@ function readJobCatalog(cwd) {
     const workflow = readWorkflow(cwd, filename);
     if (!workflow?.jobs) continue;
     for (const [id, job] of Object.entries(workflow.jobs)) {
-      if (id.startsWith("status-")) continue;
+      if (id.startsWith("status-") || job.name === "mobile - android release")
+        continue;
       const entries = job.strategy?.matrix?.include ?? [
         { name: job.name ?? id, description: job.env?.CI_DESCRIPTION },
       ];
@@ -177,6 +178,7 @@ export async function renderCiStatusComment({
           ? "ci - verification"
           : job.name.replace(/^(?:full ci checks|mobile) \/ /, ""),
     }))
+    .filter(({ name }) => name !== "mobile - android release")
     .filter(({ name }) =>
       stage === "skipped"
         ? name === "frontend - cloudflare pages"

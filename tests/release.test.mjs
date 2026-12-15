@@ -1588,6 +1588,11 @@ test("CI status renders the current workflow's check suite", async (t) => {
     "complete",
     [
       check,
+      {
+        ...check,
+        name: "mobile / mobile - android release",
+        conclusion: "skipped",
+      },
       { ...check, name: "ci - status (start) / update" },
       { ...check, name: "full ci checks / ci - status (checks) / update" },
       { ...check, name: "backend - test", conclusion: "failure" },
@@ -1605,7 +1610,7 @@ test("CI status renders the current workflow's check suite", async (t) => {
   assert.ok(
     comment.includes(`[backend - test](${log}) | — | ❌ failure | 1m 2s`),
   );
-  assert.doesNotMatch(comment, /ci - status/);
+  assert.doesNotMatch(comment, /ci - status|mobile - android release/);
 
   const pendingComment = await renderCiStatus(
     directory,
@@ -1697,6 +1702,15 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
       CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
 `,
   );
+  writeFileSync(
+    join(workflows, "mobile-build.yaml"),
+    `jobs:
+  release:
+    name: mobile - android release
+  debug:
+    name: mobile - android debug apk
+`,
+  );
   const run = "https://github.com/example/camply/actions/runs/42";
   const pagesLog = `${run}/job/7`;
   const releaseChecks = [
@@ -1727,13 +1741,14 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     ],
     releaseChecks,
   );
-  assert.match(comment, /### ⏭️ CI Status — 3 passed, 3 skipped/);
+  assert.match(comment, /### ⏭️ CI Status — 3 passed, 4 skipped/);
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 6 jobs<\/summary>/);
+  assert.match(comment, /<summary>Show 7 jobs<\/summary>/);
   assert.ok(comment.includes("| Job | Description | Status | Duration |"));
   assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
     "| backend - lint | Lint Python code | ⏭️ skipped | — |",
     "| backend - test - 3.15 | Run backend pytest suite on Python 3.15 | ⏭️ skipped | — |",
+    "| mobile - android debug apk | — | ⏭️ skipped | — |",
     "| smoke check | Run smoke verification | ⏭️ skipped | — |",
   ]);
   assert.ok(
@@ -1760,7 +1775,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   );
   assert.match(
     failedComment,
-    /### ❌ CI Status — 1 failed, 2 passed, 3 skipped/,
+    /### ❌ CI Status — 1 failed, 2 passed, 4 skipped/,
   );
 
   const runningComment = await renderCiStatus(
@@ -1780,7 +1795,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   );
   assert.match(
     runningComment,
-    /### ⏳ CI Status — 2 passed, 1 running\/queued, 3 skipped/,
+    /### ⏳ CI Status — 2 passed, 1 running\/queued, 4 skipped/,
   );
 });
 
