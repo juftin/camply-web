@@ -143,17 +143,6 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     "camply_web-2.3.4-py3-none-any.whl",
     "camply_web-2.3.4.tar.gz",
   ]);
-  const config = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).release;
-  const [, github] = config.plugins.find(
-    (plugin) =>
-      Array.isArray(plugin) && plugin[0] === "@semantic-release/github",
-  );
-  assert.deepEqual(
-    globSync(github.assets, { cwd: directory }).sort(),
-    artifacts.map((file) => `dist/${file}`).sort(),
-  );
   const archive = join(directory, "dist/camply_web-2.3.4.tar.gz");
   const metadata = spawnSync(
     "tar",
@@ -791,7 +780,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /publish-main:\s*\n\s+name: publish - main without release[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /publish-main:\s*\n\s+name: publish - main image and chart[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const publish = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -805,26 +794,293 @@ test("reusable workflow calls grant all required permissions", () => {
   assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
 });
 
-test("semantic release signals publication only after preparing source assets", (t) => {
+test("drafts target a CI-verified SHA and publication has independent entry points", () => {
+  const release = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
+  );
+
+  const publish = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+
+  assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
+  assert.match(
+    release,
+    /id: version\s+uses: release-drafter\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+commitish: \$\{\{ github\.sha \}\}\s+publish: false\s+dry-run: true/,
+  );
+  assert.match(
+    release,
+    /RELEASE_VERSION: \$\{\{ steps\.version\.outputs\.resolved_version \}\}\s+run: \|\s+task release:prepare\s+task dist\s+- name: release - draft next version[\s\S]*?version: \$\{\{ steps\.version\.outputs\.resolved_version \}\}\s+publish: false/,
+  );
+  assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
+  assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
+  assert.match(
+    release,
+    /attach Python distributions to draft[\s\S]*?RELEASE_ID: \$\{\{ steps\.draft\.outputs\.id \}\}/,
+  );
+  assert.doesNotMatch(publish, /task dist|attach Python distributions/);
+  assert.match(publish, /group: publish-artifacts\s+queue: max/);
+});
+
+test("an older release keeps versioned and SHA image tags and skips latest", (t) => {
   const directory = fixture(t);
-  const config = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).release;
-  const [, exec] = config.plugins.find(
-    (plugin) => Array.isArray(plugin) && plugin[0] === "@semantic-release/exec",
+  const env = {
+    CI: "true",
+    RELEASE_VERSION: "2.3.4",
+    GITHUB_SHA: "0123456789abcdef",
+    PUBLISH_LATEST: "false",
+  };
+  const release = task(directory, ["publish", "--", "--print"], env);
+  assert.equal(release.status, 0, release.stderr);
+  assert.deepEqual(JSON.parse(release.stdout).target.backend.tags, [
+    "ghcr.io/juftin/camply-web:v2",
+    "ghcr.io/juftin/camply-web:v2.3.4",
+    "ghcr.io/juftin/camply-web:0123456",
+  ]);
+  const main = task(directory, ["publish:latest", "--", "--print"], env);
+  assert.equal(main.status, 0, main.stderr);
+  assert.deepEqual(JSON.parse(main.stdout).target.backend.tags, [
+    "ghcr.io/juftin/camply-web:0123456",
+  ]);
+  const bridge = task(directory, ["release:push-bridge", "--", "--print"], env);
+  assert.equal(bridge.status, 0, bridge.stderr);
+  assert.deepEqual(
+    JSON.parse(bridge.stdout).target["backend-push-bridge"].tags,
+    ["ghcr.io/juftin/camply-web:v2.3.4-push-bridge"],
   );
+});
+
+test("the current main revision controls latest for every publisher", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /git - resolve latest tag eligibility[\s\S]*?script: \|\n((?: {12}.*\n)+)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "core",
+    "process",
+    "return (async () => {" + script + "})()",
+  );
+  const context = { repo: { owner: "example", repo: "camply-web" } };
+  const github = {
+    rest: {
+      git: {
+        async getRef(params) {
+          assert.deepEqual(params, { ...context.repo, ref: "heads/main" });
+          return { data: { object: { sha: "current-main" } } };
+        },
+      },
+    },
+  };
+  const outputs = {};
+  const core = {
+    setOutput: (name, value) => (outputs[name] = value),
+    info() {},
+  };
+
+  await run(github, context, core, { env: { SOURCE_SHA: "older-draft" } });
+  assert.equal(outputs.eligible, false);
+  await run(github, context, core, { env: { SOURCE_SHA: "current-main" } });
+  assert.equal(outputs.eligible, true);
   assert.equal(
-    exec.prepareCmd,
-    "task release:prepare RELEASE_VERSION=${nextRelease.version} && task dist",
+    workflow.match(/PUBLISH_LATEST: \$\{\{ steps.latest.outputs.eligible \}\}/g)
+      .length,
+    4,
   );
-  const marker = () => readdirSync(directory).includes(".release-published");
-  assert.equal(marker(), false);
-  const result = spawnSync("sh", ["-c", exec.successCmd], {
-    cwd: directory,
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(marker(), true);
+});
+
+test("draft uploads replace partial assets and preserve complete assets for the same commit", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /attach Python distributions to draft[\s\S]*?script: \|\n((?: {12}.*\n|\n)+)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "process",
+    "return (async () => {" + script + "})()",
+  );
+  const context = {
+    repo: { owner: "example", repo: "camply-web" },
+    sha: "a".repeat(40),
+  };
+  const process = { env: { RELEASE_ID: "42", RELEASE_VERSION: "2.3.4" } };
+  const wheel = "camply_web-2.3.4-py3-none-any.whl";
+  const sdist = "camply_web-2.3.4.tar.gz";
+  const files = new Map([
+    [wheel, Buffer.from("wheel")],
+    [sdist, Buffer.from("sdist")],
+  ]);
+  const assets = [
+    { id: 17, name: wheel, state: "uploaded", size: 5, label: context.sha },
+    { id: 18, name: sdist, state: "starter", size: 0 },
+  ];
+  const mutations = [];
+  let draft = true;
+  const github = {
+    rest: {
+      repos: {
+        async getRelease(params) {
+          assert.deepEqual(params, { ...context.repo, release_id: 42 });
+          return {
+            data: { draft, tag_name: "v2.3.4", target_commitish: context.sha },
+          };
+        },
+        listReleaseAssets() {},
+        async deleteReleaseAsset(params) {
+          assert.deepEqual(params, { ...context.repo, asset_id: 18 });
+          assets.pop();
+          mutations.push("delete");
+        },
+        async uploadReleaseAsset({ name, label, data, headers, ...target }) {
+          assert.deepEqual(target, { ...context.repo, release_id: 42 });
+          assert.equal(name, sdist);
+          assert.equal(label, context.sha);
+          assert.equal(data, files.get(sdist));
+          assert.equal(headers["content-length"], 5);
+          assets.push({ name, label, state: "uploaded", size: data.length });
+          mutations.push("upload");
+        },
+      },
+    },
+    async paginate() {
+      return [...assets];
+    },
+  };
+  const execute = () =>
+    run(
+      github,
+      context,
+      () => ({
+        readFileSync: (path) => files.get(path.slice(5)),
+      }),
+      process,
+    );
+
+  await execute();
+  assert.deepEqual(mutations, ["delete", "upload"]);
+  await execute();
+  assert.deepEqual(mutations, ["delete", "upload"]);
+  draft = false;
+  await assert.rejects(execute, /Draft no longer matches/);
+  assert.deepEqual(mutations, ["delete", "upload"]);
+});
+
+test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  const config = readFileSync(
+    join(root, ".github/release-drafter.yml"),
+    "utf8",
+  );
+
+  assert.match(config, /^sync-labels: true$/m);
+  assert.match(config, /^autolabeler:$/m);
+  assert.match(config, /^categories:$/m);
+  assert.doesNotMatch(config, /^_extends:/m);
+  assert.match(
+    workflow,
+    /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited, labeled, unlabeled\]/,
+  );
+  assert.match(
+    workflow,
+    /permissions: \{\}[\s\S]*?head.repo.full_name == github.repository[\s\S]*?pull-requests: write/,
+  );
+  assert.match(
+    workflow,
+    /uses: release-drafter\/release-drafter\/autolabeler@[a-f0-9]{40}/,
+  );
+  assert.doesNotMatch(
+    workflow,
+    /pull_request_target|workflow_run|actions\/checkout|download-artifact/,
+  );
+});
+
+test("Check PR sees current labels and uses the proposed config when the base has none", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  assert.match(workflow, /needs: labels/);
+  assert.match(
+    workflow,
+    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}/,
+  );
+  const script = workflow.match(
+    /load current labels and select config[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "process",
+    "core",
+    "return (async () => {" + script + "})()",
+  );
+  for (const baseConfigExists of [false, true]) {
+    const path = "/event.json";
+    const labels = [{ name: "minor" }];
+    const repo = { owner: "example", repo: "camply-web" };
+    const payload = {
+      number: 42,
+      pull_request: { base: { ref: "main" }, labels: [] },
+    };
+    const github = {
+      rest: {
+        pulls: {
+          async get(params) {
+            assert.deepEqual(params, { ...repo, pull_number: 42 });
+            return { data: { labels } };
+          },
+        },
+        repos: {
+          async getContent(params) {
+            assert.deepEqual(params, {
+              ...repo,
+              path: ".github/release-drafter.yml",
+              ref: "main",
+            });
+            if (!baseConfigExists)
+              throw Object.assign(new Error("Not found"), { status: 404 });
+          },
+        },
+      },
+    };
+    await run(
+      github,
+      { repo, payload },
+      () => ({
+        writeFileSync(file, contents) {
+          assert.equal(file, path);
+          assert.deepEqual(JSON.parse(contents).pull_request.labels, labels);
+        },
+      }),
+      { env: { GITHUB_EVENT_PATH: path } },
+      {
+        setOutput(name, value) {
+          assert.equal(name, "config-name");
+          assert.equal(
+            value,
+            baseConfigExists
+              ? "release-drafter.yml"
+              : "release-drafter.yml@refs/pull/42/head",
+          );
+        },
+      },
+    );
+  }
 });
 
 test("one Python and Nginx image serves every application role", () => {

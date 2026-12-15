@@ -17,6 +17,7 @@ import redis
 import structlog
 from celery.exceptions import Retry
 from celery.signals import task_postrun, task_prerun
+from redis.typing import EncodableT, FieldT
 
 from camply.worker.config import worker_config
 
@@ -218,7 +219,7 @@ def record_task_execution(
         kwargs_dict=kwargs_dict,
     )
 
-    record = {
+    record: dict[FieldT, EncodableT] = {
         "event_id": str(uuid.uuid4()),
         "attempt": attempt,
         "task_id": task_id,
@@ -241,7 +242,7 @@ def record_task_execution(
         # 1. Add to bounded stream with approximate trimming
         client.xadd(
             STREAM_KEY,
-            record,  # type: ignore[arg-type]
+            record,
             maxlen=MAX_STREAM_LEN,
             approximate=True,
         )

@@ -34,11 +34,8 @@ ENV/
 
 # Development Tools
 .wrangler/
-.mypy_cache/
 .ruff_cache/
 .import_linter_cache/
-.dmypy.json
-dmypy.json
 .pyre/
 .pytype/
 

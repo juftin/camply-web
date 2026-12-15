@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 from celery.beat import PersistentScheduler
 
@@ -12,9 +13,9 @@ from celery.beat import PersistentScheduler
 class HealthScheduler(PersistentScheduler):
     """Expose beat liveness without enqueueing tasks or depending on worker replies."""
 
-    def tick(self) -> float:
+    def tick(self, *args: Any, **kwargs: Any) -> float:
         """Publish a heartbeat atomically after the native scheduler completes a tick."""
-        delay = super().tick()
+        delay = super().tick(*args, **kwargs)
         path = Path(os.environ["CAMPLY_BEAT_HEALTH_FILE"])
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary: Path | None = None

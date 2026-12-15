@@ -73,7 +73,7 @@ tasks:
       - task: frontend:lint
 
   check:types:
-    desc: Run Type Checking (MyPy + TypeScript)
+    desc: Run Type Checking (ty + TypeScript)
     cmds:
       - task: backend:check
       - task: frontend:check

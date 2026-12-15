@@ -134,42 +134,33 @@ known-first-party = ["camply"]
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
 
-[tool.mypy]
-python_version = "3.11"
-ignore_missing_imports = false
+[tool.ty.environment]
+python-version = "3.11"
 
-[[tool.mypy.overrides]]
-module = [
-  "uvicorn_worker",
-  "celery.*",
-  "aiosqlite",
-  "fake_useragent",
-  "hatchling.*",
-  "firebase_admin.*",
-  "ijson",
-  "pywebpush"
-]
-ignore_missing_imports = true
+# The Pydantic search result variants narrow inherited fields for their discriminated union.
+[[tool.ty.overrides]]
+include = ["src/camply/providers/dto.py"]
+
+[tool.ty.overrides.rules]
+incompatible-mutable-override = "ignore"
 
 [tool.uv]
 exclude-newer = "7 days"
 no-build-package = [
-  "ast-serialize",
   "cffi",
   "coverage",
   "cryptography",
   "greenlet",
   "grimp",
   "jiter",
-  "librt",
   "markupsafe",
   "msgpack",
-  "mypy",
   "psycopg",
   "psycopg-binary",
   "pydantic-core",
   "ruff",
   "sqlalchemy",
+  "ty",
   "wcwidth",
   "wrapt"
 ]
@@ -345,7 +336,6 @@ dev = [
   "httpx2==2.17.2",
   "import-linter==2.17",
   "jsonschema==4.26.0",
-  "mypy==2.4.1",
   "pip==26.3",
   "pytest==9.2.0",
   "pytest-asyncio==1.5.0",
@@ -353,6 +343,7 @@ dev = [
   "pytest-vcr==1.0.2",
   "pytest-xdist==3.8.0",
   "ruff==0.17.6",
+  "ty==1.2.0",
   "types-pyyaml==6.0.12.20261122",
   "types-ujson==5.10.0.20250822"
 ]

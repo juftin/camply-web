@@ -7,7 +7,7 @@ import json
 import re
 import secrets
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Annotated, Literal
@@ -82,7 +82,7 @@ class RelaySubscription(BaseModel):
 @asynccontextmanager
 async def push_bridge_lifespan(
     app: FastAPI, config: BackendConfig
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None, None]:
     """Initialize Firebase and the existing hosted Valkey connection."""
     app.state.origin = config.push_bridge_origin
     app.state.app_ids = {

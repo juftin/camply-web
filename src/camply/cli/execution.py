@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 import signal
-from collections.abc import Awaitable, Callable, Iterator, MutableMapping
+from collections.abc import Awaitable, Callable, Generator, MutableMapping
 from typing import Any, NoReturn, TypeVar
 
 import click
@@ -23,7 +23,7 @@ def _discard_provider_log(
 
 
 @contextlib.contextmanager
-def _quiet_provider_logs() -> Iterator[None]:
+def _quiet_provider_logs() -> Generator[None, None, None]:
     """Scope provider logging suppression to this foreground command only.
 
     Public diagnostics are emitted explicitly without HTTP headers, settings or
