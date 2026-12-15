@@ -75,6 +75,20 @@ For recreation-area and selected-campground scans, worker round deadlines scale 
 
 ---
 
+## Provider rate limiting and pacing
+
+Every booking provider (`BaseProvider`) routes upstream HTTP traffic through a shared in-process transport configured by `ProviderTransportConfig` (`src/camply/providers/transport_config.py`). These settings apply uniformly in the base CLI, standalone runtime, and distributed Celery workers with zero extra infrastructure required.
+
+| Variable                               | Description                                                                                             | Default |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
+| `CAMPLY_PROVIDER_MAX_CONCURRENCY`      | Max concurrent in-flight HTTP requests per provider per process (`0` disables the cap)                  | `4`     |
+| `CAMPLY_PROVIDER_MIN_INTERVAL_SECONDS` | Optional minimum spacing in seconds between outgoing request starts to the same provider (`0.0`–`60.0`) | `0.0`   |
+| `CAMPLY_PROVIDER_MAX_COOLDOWN_SECONDS` | Upper cap in seconds for `Retry-After` waits and shared cooldowns                                       | `60.0`  |
+
+Receiving HTTP 429 from a provider sets a shared in-process cooldown deadline for that provider so concurrent and subsequent requests wait together instead of amplifying rate limits. Both numeric delta-seconds and RFC 9110 HTTP-date `Retry-After` headers are parsed and clamped to `CAMPLY_PROVIDER_MAX_COOLDOWN_SECONDS`; missing or non-positive headers fall back to the provider's exponential backoff strategy. Cooldown deadlines move forward monotonically and never affect unrelated providers. Concurrency slots cover open response bodies and are released before pacing, cooldown, or retry sleeps. Restart the process after changing these transport settings.
+
+---
+
 ## Runtime selection
 
 | Variable              | Description                                                    | Default                                                                       |

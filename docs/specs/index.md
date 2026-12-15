@@ -94,3 +94,5 @@ This catalog indexes all feature specifications, technical implementation plans,
   - [Plan](20261127-143403-openfreemap-production-tiles/plan.md) | [Tasks](20261127-143403-openfreemap-production-tiles/tasks.md) | [Data Model](20261127-143403-openfreemap-production-tiles/data-model.md) | [Research](20261127-143403-openfreemap-production-tiles/research.md) | [Basemap Config Contract](20261127-143403-openfreemap-production-tiles/contracts/map-basemap-config.md) | [Validation](20261127-143403-openfreemap-production-tiles/quickstart.md) | [Requirements Checklist](20261127-143403-openfreemap-production-tiles/checklists/requirements.md)
 - **[20261202-024400: PWA Web Push Notifications](20261202-024400-pwa-web-push/spec.md)**
   - [Plan](20261202-024400-pwa-web-push/plan.md) | [Tasks](20261202-024400-pwa-web-push/tasks.md)
+- **[20261214-034800: Shared Provider Cooldown and Pacing](20261214-034800-provider-cooldown/spec.md)**
+  - [Plan](20261214-034800-provider-cooldown/plan.md) | [Tasks](20261214-034800-provider-cooldown/tasks.md)
