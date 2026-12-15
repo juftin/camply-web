@@ -808,19 +808,15 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
   assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
   assert.match(
     release,
-    /id: version\s+uses: release-drafter\/release-drafter@[a-f0-9]{40}[^\n]*\n\s+with:\s+commitish: \$\{\{ github\.sha \}\}\s+publish: false\s+dry-run: true/,
+    /release - draft next version[\s\S]*?commitish: \$\{\{ github\.sha \}\}\s+publish: false/,
   );
-  assert.match(
-    release,
-    /RELEASE_VERSION: \$\{\{ steps\.version\.outputs\.resolved_version \}\}\s+run: \|\s+task release:prepare\s+task dist\s+- name: release - draft next version[\s\S]*?version: \$\{\{ steps\.version\.outputs\.resolved_version \}\}\s+publish: false/,
-  );
+  assert.doesNotMatch(release, /task dist|attach Python distributions/);
   assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
   assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
   assert.match(
-    release,
-    /attach Python distributions to draft[\s\S]*?RELEASE_ID: \$\{\{ steps\.draft\.outputs\.id \}\}/,
+    publish,
+    /release - build Python distributions[\s\S]*?task dist[\s\S]*?release - attach Python distributions/,
   );
-  assert.doesNotMatch(publish, /task dist|attach Python distributions/);
   assert.match(publish, /group: publish-artifacts\s+queue: max/);
 });
 
@@ -895,61 +891,42 @@ test("the current main revision controls latest for every publisher", async () =
   );
 });
 
-test("draft uploads replace partial assets and preserve complete assets for the same commit", async () => {
+test("published Python assets are uploaded once and reject a moved tag", async () => {
   const workflow = readFileSync(
-    join(root, ".github/workflows/release.yaml"),
+    join(root, ".github/workflows/publish.yaml"),
     "utf8",
   );
   const script = workflow.match(
-    /attach Python distributions to draft[\s\S]*?script: \|\n((?: {12}.*\n|\n)+)/,
+    /release - attach Python distributions[\s\S]*?script: \|\n((?: {12}.*\n|\n)+)/,
   )[1];
   const run = new Function(
     "github",
     "context",
     "require",
     "process",
+    "core",
     "return (async () => {" + script + "})()",
   );
+  const sha = "a".repeat(40);
   const context = {
-    repo: { owner: "example", repo: "camply-web" },
-    sha: "a".repeat(40),
+    repo: { owner: "example", repo: "camply" },
+    sha,
+    payload: { release: { id: 42 } },
   };
-  const process = { env: { RELEASE_ID: "42", RELEASE_VERSION: "2.3.4" } };
-  const wheel = "camply_web-2.3.4-py3-none-any.whl";
-  const sdist = "camply_web-2.3.4.tar.gz";
-  const files = new Map([
-    [wheel, Buffer.from("wheel")],
-    [sdist, Buffer.from("sdist")],
-  ]);
-  const assets = [
-    { id: 17, name: wheel, state: "uploaded", size: 5, label: context.sha },
-    { id: 18, name: sdist, state: "starter", size: 0 },
-  ];
-  const mutations = [];
-  let draft = true;
+  const assets = [];
+  let tagSha = sha;
   const github = {
     rest: {
       repos: {
-        async getRelease(params) {
-          assert.deepEqual(params, { ...context.repo, release_id: 42 });
-          return {
-            data: { draft, tag_name: "v2.3.4", target_commitish: context.sha },
-          };
+        async getRelease() {
+          return { data: { draft: false, tag_name: "v2.3.4" } };
+        },
+        async getCommit() {
+          return { data: { sha: tagSha } };
         },
         listReleaseAssets() {},
-        async deleteReleaseAsset(params) {
-          assert.deepEqual(params, { ...context.repo, asset_id: 18 });
-          assets.pop();
-          mutations.push("delete");
-        },
-        async uploadReleaseAsset({ name, label, data, headers, ...target }) {
-          assert.deepEqual(target, { ...context.repo, release_id: 42 });
-          assert.equal(name, sdist);
-          assert.equal(label, context.sha);
-          assert.equal(data, files.get(sdist));
-          assert.equal(headers["content-length"], 5);
+        async uploadReleaseAsset({ name, label, data }) {
           assets.push({ name, label, state: "uploaded", size: data.length });
-          mutations.push("upload");
         },
       },
     },
@@ -961,19 +938,16 @@ test("draft uploads replace partial assets and preserve complete assets for the 
     run(
       github,
       context,
-      () => ({
-        readFileSync: (path) => files.get(path.slice(5)),
-      }),
-      process,
+      () => ({ readFileSync: () => Buffer.from("asset") }),
+      { env: { RELEASE_VERSION: "2.3.4", SOURCE_SHA: sha } },
+      { info() {} },
     );
-
   await execute();
-  assert.deepEqual(mutations, ["delete", "upload"]);
   await execute();
-  assert.deepEqual(mutations, ["delete", "upload"]);
-  draft = false;
-  await assert.rejects(execute, /Draft no longer matches/);
-  assert.deepEqual(mutations, ["delete", "upload"]);
+  assert.equal(assets.length, 2);
+  tagSha = "b".repeat(40);
+  await assert.rejects(execute, /no longer points/);
+  assert.equal(assets.length, 2);
 });
 
 test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {

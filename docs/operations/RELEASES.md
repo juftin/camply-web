@@ -6,20 +6,20 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/release-drafter/release-drafter) resolves the next version from Camply’s Gitmoji rules and updates the GitHub draft. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA images and charts. The publisher updates `latest` when the build is for the current `main` revision. Drafting and publication run in `juftin/camply-web`.
 
-The draft job builds the Python wheel and sdist before updating the draft, then attaches both for the verified commit. After that job succeeds, a maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, publishes versioned images and charts, and builds the mobile releases.
+A maintainer reviews the draft and publishes it from GitHub. The publication workflow builds and attaches the Python wheel and sdist from the release tag. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, publishes versioned images and charts, and builds the mobile releases.
 
 Main runs are serialized without cancelling an active run. Artifact publication shares a queue across both entrypoints. Pending runs stay queued when another run arrives, up to GitHub’s queue limit.
 
 ```mermaid
 flowchart LR
     Push[Push to main] --> CI[Complete CI suite]
-    CI --> Draft[Build and attach Python artifacts to draft]
+    CI --> Draft[Update release draft]
     CI --> Docs[Publish docs to GitHub Pages]
     CI --> Pages[Publish verified frontend to Cloudflare Pages]
     CI --> Main[Publish SHA and eligible latest tags]
     Draft --> Review[Maintainer publishes release]
     Review --> Tagged[Check out exact release tag]
-    Tagged --> Assets[Attach mobile artifacts]
+    Tagged --> Assets[Build and attach Python and mobile artifacts]
     Tagged --> Versioned[Publish versioned images and charts]
 ```
 
@@ -35,7 +35,7 @@ With Cloudflare configured, the Pages check publishes a stable `pr-<number>.camp
 
 Add the `skip-ci` label to a pull request to run only the Cloudflare Pages preview build and deployment. The usual preview eligibility rules apply. Adding or removing a label starts a new CI run and cancels the older run for that pull request. Remove `skip-ci` to run the full suite again. Main-branch release runs and manual CI runs always use the full suite.
 
-The draft job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the verified revision. Preparation stamps the `camply-web` distribution, updates `uv.lock`, and sets the frontend package version in the runner. The wheel and sdist carry the commit SHA as their asset label. Retrying the draft job replaces incomplete or stale distributions.
+The publication job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the release tag. Preparation stamps the Python and frontend versions. The wheel and sdist carry the commit SHA as their asset label. Retries preserve complete existing assets and report incomplete or mismatched assets for investigation.
 
 PyPI publishing is intentionally disabled while v2 is developed under
 `camply-web` and will be cut back over when migrating to `juftin/camply`. The
@@ -154,7 +154,7 @@ to complete its tags. Do not create or delete release tags to retry an upload.
 
 - Enable GitHub Actions and allow the pinned actions used by these workflows.
 - Release Drafter uses the workflow token with Contents write and Pull requests read permissions. A maintainer publishes the draft to trigger the native release event.
-- The draft job and mobile publisher use their workflow tokens to upload release assets. The publisher uses its workflow token to publish GHCR images and Helm charts.
+- The publication and mobile jobs use their workflow tokens to upload release assets. The publisher uses its workflow token to publish GHCR images and Helm charts.
 - Keep the existing [Renovate GitHub App](https://github.com/juftin/renovate/blob/main/.github/workflows/renovate.yaml) installed with Contents and Workflows write permissions for moving Git major aliases. The published-release workflow uses `APP_ID` and `APP_PRIVATE_KEY` for this step.
 - For existing GHCR packages, grant `camply-web` write access under each package's **Manage Actions access** settings. Choose package visibility separately if anonymous pulls are desired.
 - If repository rules restrict version tags, allow maintainers to create full-version tags and the GitHub App to create or update major aliases.
@@ -173,4 +173,4 @@ CI=true GITHUB_SHA=$(git rev-parse HEAD) task publish:latest -- --print
 
 After merging, inspect the `release` workflow and draft. After a maintainer publishes the draft, inspect the `publish` workflow, the GitHub release's wheel/sdist pair, the GHCR image tags, the matching version at `ghcr.io/juftin/charts/camply-web`, and the matching Git major alias. The publisher also creates `latest-push-bridge` and, for a release, `v<version>-push-bridge`; these variants include Firebase Admin for the hosted relay. Confirm the OCI revision label and major alias match the released full Git tag. Publishing to GitHub and GHCR is exercised only by the hosted workflow; local checks do not create releases.
 
-If draft preparation or uploads fail, rerun the draft job before publishing. If artifact publication fails, rerun the affected **publish** jobs. They build from the same release tag. A published release can appear in GitHub while its artifacts are still building.
+If draft preparation fails, rerun the draft job. If artifact publication fails, rerun the affected **publish** jobs. They build from the same release tag. A published release can appear in GitHub while its artifacts are still building.
