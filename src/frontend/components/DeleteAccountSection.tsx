@@ -92,13 +92,12 @@ export function DeleteAccountSection() {
           Delete Account
         </h3>
         <p className="text-xs text-muted-foreground">
-          Permanently erase your Camply account, saved scans, notification
-          settings, device push registrations, active sessions, and invitation
-          requests immediately.{" "}
+          Deleting your account immediately and permanently purges your Camply
+          data.
           {authMode === "auth0"
             ? auth0IdentityDeletionEnabled
-              ? "Your associated Auth0 login will also be permanently deleted."
-              : "Your external Auth0 login remains managed by your identity provider."
+              ? " This also deletes your Auth0 login."
+              : " Your external Auth0 login remains managed by your identity provider."
             : null}
         </p>
       </div>
@@ -118,29 +117,31 @@ export function DeleteAccountSection() {
           <DialogHeader>
             <DialogTitle>Permanently delete your account?</DialogTitle>
             <DialogDescription>
-              This action takes effect immediately and cannot be undone.
+              This takes effect immediately and cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-muted-foreground space-y-1.5">
               <p className="font-medium text-foreground">
-                The following personal data will be erased immediately:
+                Camply deletes this data immediately:
               </p>
               <ul className="list-disc pl-4 space-y-1">
-                <li>Your account profile and authentication sessions</li>
+                <li>Your account and active sessions</li>
                 <li>Saved campground scans and alert preferences</li>
-                <li>Browser/mobile push registrations and pending alerts</li>
-                <li>Any invitation request associated with your email</li>
+                <li>
+                  Browser and mobile push subscriptions and pending alerts
+                </li>
+                <li>Invitation requests matching your email</li>
               </ul>
               <p>
-                Shared campground availability data and alerts already delivered
-                to third-party services remain unchanged.
+                Shared campground availability data and alerts already sent to
+                external services stay unchanged.
               </p>
               {authMode === "auth0" && (
                 <p>
                   {auth0IdentityDeletionEnabled
-                    ? "Your associated Auth0 login will also be deleted."
+                    ? "This also deletes your Auth0 login."
                     : "Your external Auth0 login remains managed by your identity provider."}
                 </p>
               )}

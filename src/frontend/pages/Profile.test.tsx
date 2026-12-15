@@ -319,6 +319,9 @@ describe("Profile account deletion", () => {
       auth0IdentityDeletionEnabled: false,
     });
     expect(
+      screen.getByText(/immediately and permanently purges your Camply data/i),
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(
         /external Auth0 login remains managed by your identity provider/i,
       ),
@@ -338,9 +341,7 @@ describe("Profile account deletion", () => {
       </QueryClientProvider>,
     );
     expect(
-      screen.getByText(
-        /associated Auth0 login will also be permanently deleted/i,
-      ),
+      screen.getByText(/This also deletes your Auth0 login/i),
     ).toBeInTheDocument();
   });
 
