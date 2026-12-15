@@ -992,7 +992,7 @@ test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
   assert.doesNotMatch(config, /^_extends:/m);
   assert.match(
     workflow,
-    /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited\]/,
+    /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited, labeled, unlabeled\]/,
   );
   assert.match(
     workflow,
@@ -1006,6 +1006,81 @@ test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
     workflow,
     /pull_request_target|workflow_run|actions\/checkout|download-artifact/,
   );
+});
+
+test("Check PR sees current labels and uses the proposed config when the base has none", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  assert.match(workflow, /needs: labels/);
+  assert.match(
+    workflow,
+    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}/,
+  );
+  const script = workflow.match(
+    /load current labels and select config[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "process",
+    "core",
+    "return (async () => {" + script + "})()",
+  );
+  for (const baseConfigExists of [false, true]) {
+    const path = "/event.json";
+    const labels = [{ name: "minor" }];
+    const repo = { owner: "example", repo: "camply-web" };
+    const payload = {
+      number: 42,
+      pull_request: { base: { ref: "main" }, labels: [] },
+    };
+    const github = {
+      rest: {
+        pulls: {
+          async get(params) {
+            assert.deepEqual(params, { ...repo, pull_number: 42 });
+            return { data: { labels } };
+          },
+        },
+        repos: {
+          async getContent(params) {
+            assert.deepEqual(params, {
+              ...repo,
+              path: ".github/release-drafter.yml",
+              ref: "main",
+            });
+            if (!baseConfigExists)
+              throw Object.assign(new Error("Not found"), { status: 404 });
+          },
+        },
+      },
+    };
+    await run(
+      github,
+      { repo, payload },
+      () => ({
+        writeFileSync(file, contents) {
+          assert.equal(file, path);
+          assert.deepEqual(JSON.parse(contents).pull_request.labels, labels);
+        },
+      }),
+      { env: { GITHUB_EVENT_PATH: path } },
+      {
+        setOutput(name, value) {
+          assert.equal(name, "config-name");
+          assert.equal(
+            value,
+            baseConfigExists
+              ? "release-drafter.yml"
+              : "release-drafter.yml@refs/pull/42/head",
+          );
+        },
+      },
+    );
+  }
 });
 
 test("one Python and Nginx image serves every application role", () => {

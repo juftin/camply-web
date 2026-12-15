@@ -75,6 +75,8 @@ Camply vendors its Gitmoji rules in `.github/release-drafter.yml` for PR labels,
 
 The Autolabeler syncs its managed labels when PRs open, reopen, receive commits, or are edited. Same-repository PRs use the pinned Autolabeler action directly. Fork PRs can be labeled manually. Automated fork labeling depends on upstream Release Drafter support for GitHub’s default event policy.
 
+Check PR uses the same release categories to validate PRs after labeling. It also reruns when labels are added or removed manually. On a fork PR, add a matching release label if the check fails.
+
 ## Images
 
 This repository publishes `ghcr.io/juftin/camply-web`. Reserve `ghcr.io/juftin/camply` for the future migration to `juftin/camply` and its new version series. This image rename retains the current repository's release history and version rules.

@@ -6,3 +6,4 @@
 - [x] Label pull requests and resolve release versions with the official Release Drafter actions and vendored Gitmoji rules.
 - [x] Queue published-release runs, guard latest tags, and attach Python distributions to the draft.
 - [x] Use Release Drafter directly for same-repository PR labels under GitHub's default event policy.
+- [x] Verify PR categories with Check PR after labeling and on manual label changes.
