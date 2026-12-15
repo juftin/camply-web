@@ -992,6 +992,8 @@ test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
     /^change-template: "- \$TITLE \(\$NUMBERS\) \$AUTHORS"$/m,
   );
   assert.match(config, /^autolabeler:$/m);
+  assert.doesNotMatch(config, /^    (?:branch|body|files):/m);
+  assert.doesNotMatch(config, /^include-commits:/m);
   assert.match(config, /^categories:$/m);
   assert.doesNotMatch(config, /^_extends:/m);
   assert.match(

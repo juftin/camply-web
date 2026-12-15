@@ -71,7 +71,7 @@ The mirror is available at <https://juftin.com/camply-web/>. Before its first de
 
 ## Version rules
 
-Camply vendors its Gitmoji rules in `.github/release-drafter.yml` for PR labels, changelog categories, and version selection. The rules recognize Gitmoji and their shortcodes. Autolabeler can apply multiple matching labels. Release Drafter selects the highest matching version increment from merged PRs and defaults to patch when no rule selects another bump. A maintainer publishes the draft.
+Camply vendors its Gitmoji rules in `.github/release-drafter.yml` for PR labels, changelog categories, and version selection. Autolabeler matches Gitmoji and their shortcodes from PR titles. Autolabeler can apply multiple matching labels. Release Drafter selects the highest matching version increment from merged PRs and defaults to patch when no rule selects another bump. A maintainer publishes the draft.
 
 The Autolabeler syncs its managed labels when PRs open, reopen, receive commits, or are edited. Same-repository PRs use the pinned Autolabeler action directly. Fork PRs can be labeled manually. Automated fork labeling depends on upstream Release Drafter support for GitHub’s default event policy.
 
