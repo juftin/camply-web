@@ -5,7 +5,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 ## Account and data deletion
 
 - [x] Specify, plan, task out, and implement immediate self-service and administrator account and personal-data deletion across the full stack: non-PII `deleted_identities` tombstone table with 24h worker pruning, nullable `admin_audit_events.actor_id` (`ON DELETE SET NULL`) and cascading user-owned relations with Alembic SQLite/PostgreSQL migrations, optional Auth0 Management API v2 M2M identity deletion (`CAMPLY_AUTH0_MANAGEMENT_*`), `POST /api/me/delete` (including uninvited users in invite-only mode), `DELETE /api/admin/users/{user_id}` with self/bootstrap/last-admin guardrails and `user.delete` audit events, `<DeleteAccountSection>` confirmation flow, one-shot `Layout` notice, `/invite-only` profile link, Admin User Detail deletion & Audit Log `"Deleted administrator"` rendering, updated Privacy Policy / FAQ / user & configuration guides, and full backend/migration/frontend verification. [Spec](specs/20261215-044335-account-data-deletion/spec.md) | [Plan](specs/20261215-044335-account-data-deletion/plan.md) | [Tasks](specs/20261215-044335-account-data-deletion/tasks.md).
-- [ ] Refresh Playwright visual snapshot baselines (`profile*`, `privacy*`, `faq*`, `early-access*`, `admin-user-detail*`, `admin-audit*`) in `tests/frontend/snapshots/baselines/` via `task frontend:snapshot:update -- --filter ...` in an environment with pinned Chromium system libraries.
+- [x] Refresh Playwright visual snapshot baselines (`admin-user-detail-*`, `early-access-*`, `faq-*`, `privacy-mobile-light`, `profile-*`) in `tests/frontend/snapshots/baselines/` using the pinned CI-rendered captures.
 
 ## Admin UI revamp
 

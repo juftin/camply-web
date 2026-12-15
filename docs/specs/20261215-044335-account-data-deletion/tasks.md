@@ -90,7 +90,7 @@ description: "Task list for Account and Data Deletion"
 
 ## Phase 7: Polish, Visual Snapshots, Convergence & Full Verification
 
-- [ ] T028 Update `auth-config` mock in `src/frontend/tooling/run-snapshots.ts` and verify/update affected visual snapshots (`profile*`, `privacy*`, `faq*`, `admin-user-detail*`, `admin-audit*`) cleanly (Note: `run-snapshots.ts` mock updated and Profile / AdminUserDetail captures visually verified; baseline PNG refresh deferred to an environment with pinned CI Chromium system libraries so subpixel font deltas are not introduced)
+- [x] T028 Update `auth-config` mock in `src/frontend/tooling/run-snapshots.ts` and refresh the 14 affected visual snapshot baselines (`admin-user-detail-*`, `early-access-*`, `faq-*`, `privacy-mobile-light`, `profile-*`) from pinned CI captures
 - [x] T029 Run OpenAPI schema drift check (`python -m camply.server.openapi` + `pnpm run codegen -- --check`)
 - [x] T030 Run backend formatting, ruff lint, import-linter, and `ty` static type checks
 - [x] T031 Run frontend formatting (`oxfmt`), `oxlint`, `tsc` typecheck, Vitest suite, Vite standalone build, and Pages proxy tests
