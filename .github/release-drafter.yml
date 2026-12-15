@@ -1,3 +1,2 @@
 _extends: presets:gitmoji
-tag-prefix: v
 sync-labels: true
