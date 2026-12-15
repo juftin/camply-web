@@ -23,10 +23,53 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      issues: write
       pull-requests: write
     steps:
       - name: release - apply Gitmoji labels
         uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+      - name: release - color new release labels
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const groups = [
+              ['B60205', ['major', ':boom:']],
+              ['1D76DB', [
+                'minor', ':sparkles:', ':tada:', ':rocket:', ':children_crossing:',
+                ':iphone:', ':dizzy:', ':globe_with_meridians:', ':bento:', ':wheelchair:',
+                ':egg:', ':alembic:', ':triangular_flag_on_post:', ':necktie:', ':t-rex:', ':airplane:',
+              ]],
+              ['D73A4A', [
+                ':bug:', ':ambulance:', ':adhesive_bandage:', ':lock:', ':closed_lock_with_key:',
+                ':passport_control:', ':safety_vest:', ':goal_net:', ':rotating_light:', ':pencil2:', ':alien:',
+              ]],
+              ['FBCA04', [':zap:', ':thread:', ':mag:']],
+              ['0075CA', [':memo:', ':bulb:', ':page_facing_up:', ':busts_in_silhouette:', ':speech_balloon:']],
+              ['7057FF', [
+                ':recycle:', ':art:', ':fire:', ':coffin:', ':building_construction:',
+                ':wastebasket:', ':truck:', ':label:', ':card_file_box:', ':lipstick:', ':poop:',
+              ]],
+              ['006B75', [':arrow_up:', ':arrow_down:', ':pushpin:', ':heavy_plus_sign:', ':heavy_minus_sign:', ':package:']],
+              ['5319E7', [
+                ':construction_worker:', ':green_heart:', ':wrench:', ':hammer:', ':bricks:',
+                ':technologist:', ':see_no_evil:', ':chart_with_upwards_trend:', ':stethoscope:',
+                ':money_with_wings:', ':bookmark:', ':construction:', ':loud_sound:', ':mute:',
+              ]],
+              ['0E8A16', ['patch', ':white_check_mark:', ':test_tube:', ':camera_flash:', ':clown_face:', ':seedling:', ':monocle_face:']],
+              ['D93F0B', [':rewind:', ':twisted_rightwards_arrows:', ':beers:']],
+            ];
+            const colors = new Map(groups.flatMap(([color, names]) => names.map(name => [name, color])));
+            const { data } = await github.rest.pulls.get({
+              ...context.repo, pull_number: context.payload.number,
+            });
+            for (const label of data.labels) {
+              if (label.color?.toLowerCase() !== 'ededed') continue;
+              const color = colors.get(label.name);
+              if (!color) continue;
+              await github.rest.issues.updateLabel({
+                ...context.repo, name: label.name, color,
+              });
+            }
 
   check:
     name: release - check pull request

@@ -1092,6 +1092,69 @@ test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
   );
 });
 
+test("newly created release-drafter labels are colored instead of default gray", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  const config = readFileSync(
+    join(root, ".github/release-drafter.yml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /release - color new release labels[\s\S]*?script: \|\n([\s\S]*?)(?=\n  check:)/,
+  )?.[1];
+  assert.ok(script, "label coloring script");
+  assert.match(workflow, /issues: write/);
+
+  const configuredLabels = [
+    ...config.matchAll(/^  - label: "?([^"\n]+)"?$/gm),
+  ].map((match) => match[1]);
+  assert.ok(configuredLabels.length > 0);
+  for (const label of configuredLabels) {
+    assert.ok(
+      script.includes(`'${label}'`),
+      `release-labels.yaml must define a color for ${label}`,
+    );
+  }
+
+  const updates = [];
+  const run = new Function(
+    "github",
+    "context",
+    `return (async () => {${script}})()`,
+  );
+  await run(
+    {
+      rest: {
+        pulls: {
+          async get() {
+            return {
+              data: {
+                labels: [
+                  { name: "patch", color: "ededed" },
+                  { name: ":memo:", color: "EDEDED" },
+                  { name: ":sparkles:", color: "1D76DB" },
+                ],
+              },
+            };
+          },
+        },
+        issues: {
+          async updateLabel(params) {
+            updates.push(params);
+          },
+        },
+      },
+    },
+    { repo: { owner: "example", repo: "camply-web" }, payload: { number: 42 } },
+  );
+  assert.deepEqual(updates, [
+    { owner: "example", repo: "camply-web", name: "patch", color: "0E8A16" },
+    { owner: "example", repo: "camply-web", name: ":memo:", color: "0075CA" },
+  ]);
+});
+
 test("Check PR sees current labels and uses the proposed config when the base has none", async () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/release-labels.yaml"),
