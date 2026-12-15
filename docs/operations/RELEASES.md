@@ -35,7 +35,7 @@ With Cloudflare configured, the Pages check publishes a stable `pr-<number>.camp
 
 Add the `skip-ci` label to a pull request to run only the Cloudflare Pages preview build and deployment. The usual preview eligibility rules apply. Adding or removing a label starts a new CI run and cancels the older run for that pull request. Remove `skip-ci` to run the full suite again. Main-branch release runs and manual CI runs always use the full suite.
 
-After the Python and mobile uploads succeed, the publisher attaches `SHA256SUMS.txt` with checksums for all five downloadable artifacts.
+After the Python and mobile uploads succeed, the publisher attaches `manifest.json` with SHA-256 checksums for all five downloadable artifacts.
 
 The publication job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the release tag. Preparation stamps the Python and frontend versions. The wheel and sdist carry the commit SHA as their asset label. Retries preserve complete existing assets and report incomplete or mismatched assets for investigation.
 

@@ -1025,8 +1025,10 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
       Buffer,
     );
   await execute();
-  for (const name of names)
-    assert.match(uploaded, new RegExp(name.replaceAll(".", "\\.")));
+  const manifest = JSON.parse(uploaded);
+  assert.deepEqual(Object.keys(manifest.sha256).sort(), names.sort());
+  for (const digest of Object.values(manifest.sha256))
+    assert.equal(digest, "a".repeat(64));
   const crypto = await import("node:crypto");
   await run(github, context, () => crypto, { info() {} }, Buffer);
   assert.equal(assets.length, 6);
