@@ -4,9 +4,9 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 ## Flow
 
-Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/release-drafter/release-drafter) resolves the next version from Camply’s Gitmoji rules and updates the GitHub draft. The draft targets the exact verified commit. The same CI run independently calls the publisher to update the SHA images and charts. The publisher updates `latest` when the build is for the current `main` revision. Drafting and publication run in `juftin/camply-web`.
+Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/release-drafter/release-drafter) resolves the next version from Camply’s Gitmoji rules and updates the GitHub draft targeting the exact verified commit, while `.github/workflows/publish.yaml` publishes main-branch assets: the verified frontend bundle to Cloudflare Pages, the documentation mirror to GitHub Pages, and the SHA and eligible `latest` container images and Helm charts.
 
-A maintainer reviews the draft and publishes it from GitHub. The publication workflow builds and attaches the Python wheel and sdist from the release tag. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, publishes versioned images and charts, and builds the mobile releases.
+A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, builds and publishes the mobile releases (including Google Play internal track), and attaches `manifest.json` checksums.
 
 Main runs are serialized without cancelling an active run. Artifact publication shares a queue across both entrypoints. Pending runs stay queued when another run arrives, up to GitHub’s queue limit.
 
@@ -37,7 +37,7 @@ Add the `skip-ci` label to a pull request to run only the Cloudflare Pages previ
 
 After the Python and mobile uploads succeed, the publisher attaches `manifest.json` with SHA-256 checksums for all five downloadable artifacts.
 
-The publication job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the release tag. Preparation stamps the Python and frontend versions. The wheel and sdist carry the commit SHA as their asset label. Retries preserve complete existing assets and report incomplete or mismatched assets for investigation.
+The publication job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the release tag. Preparation stamps the Python and frontend versions. Retries preserve complete existing assets and report incomplete assets for investigation.
 
 PyPI publishing is intentionally disabled while v2 is developed under
 `camply-web` and will be cut back over when migrating to `juftin/camply`. The
@@ -67,7 +67,7 @@ hosting, rollout, and database migrations remain separate operator tasks.
 
 Every frontend and Python distribution build includes the documentation in the static bundle under `/docs/`, linked from the app footer. VitePress generates the site during frontend compilation; deployed Python and Nginx instances serve the prepared HTML, search index, and assets without it. The primary documentation URL is <https://camply.rocks/docs/>.
 
-The main-branch workflow also publishes a GitHub Pages mirror after CI succeeds. It builds with `task docs:build` and publishes `build/docs` with the repository's `.github/actions/github-pages` action. Pull requests build and verify the site with `task docs:check`.
+The main-branch workflow also publishes a GitHub Pages mirror after CI succeeds via `.github/workflows/publish.yaml`. It builds with `task docs:build` and publishes `build/docs` with the repository's `.github/actions/github-pages` action. Pull requests build and verify the site with `task docs:check`.
 
 The mirror is available at <https://juftin.com/camply-web/>. Before its first deployment, a repository administrator must select **Settings → Pages → Build and deployment → Source: GitHub Actions**. Publishing uses the `github-pages` environment and job-scoped `pages: write` / `id-token: write` permissions with the standard `GITHUB_TOKEN`; no extra secret is needed. If setup is missing, enable Pages and rerun the failed documentation job. The app's bundled docs require no Pages configuration.
 

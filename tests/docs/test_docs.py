@@ -76,9 +76,19 @@ class DocumentationTests(unittest.TestCase):
         # YAML 1.1 interprets GitHub's unquoted `on` key as a boolean.
         triggers = release[True]
         self.assertEqual(triggers, {"push": {"branches": ["main"]}})
-        deploy = release["jobs"]["docs"]
-        self.assertIn("ci", deploy["needs"])
-        self.assertEqual(deploy["if"], "github.repository == 'juftin/camply-web'")
+        publish_main = release["jobs"]["publish-main"]
+        self.assertIn("ci", publish_main["needs"])
+        self.assertEqual(publish_main["uses"], "./.github/workflows/publish.yaml")
+        self.assertEqual(publish_main["permissions"]["actions"], "write")
+        self.assertEqual(publish_main["permissions"]["pages"], "write")
+        self.assertEqual(publish_main["permissions"]["id-token"], "write")
+
+        publish_workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/publish.yaml").read_text()
+        )
+        deploy = publish_workflow["jobs"]["docs"]
+        self.assertIn("github.event_name == 'push'", deploy["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", deploy["if"])
         self.assertEqual(deploy["permissions"]["actions"], "write")
         self.assertEqual(deploy["permissions"]["pages"], "write")
         self.assertEqual(deploy["permissions"]["id-token"], "write")
