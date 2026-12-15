@@ -90,10 +90,13 @@ class User(Base):
 
     user_scans: Mapped[list["UserScan"]] = relationship(
         back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
     audit_events: Mapped[list["AdminAuditEvent"]] = relationship(
         back_populates="actor",
         foreign_keys="AdminAuditEvent.actor_id",
+        passive_deletes=True,
     )
     sessions: Mapped[list["UserSession"]] = relationship(
         back_populates="user",

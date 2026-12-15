@@ -114,6 +114,31 @@ const faqs: FAQItem[] = [
     ),
   },
   {
+    id: "delete-account",
+    question: "How do I delete my account and data?",
+    answer: (
+      <>
+        Open{" "}
+        <Link
+          to="/profile"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
+        >
+          Profile
+        </Link>{" "}
+        and select <strong>Delete account</strong> to immediately and
+        permanently delete your Camply data. See{" "}
+        <Link
+          to="/privacy#account-deletion"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
+        >
+          Account and Data Deletion
+        </Link>{" "}
+        for details on what Camply deletes, how Auth0 logins work, and how to
+        request manual removal.
+      </>
+    ),
+  },
+  {
     id: "supported-platforms",
     question: "Which booking platforms do you support?",
     answer: (

@@ -141,6 +141,10 @@ export type WebPushSubscriptionListResponse =
 export type UserSessionItem = components["schemas"]["UserSessionItem"];
 export type UserSessionListResponse =
   components["schemas"]["UserSessionListResponse"];
+export type AccountDeleteRequest =
+  components["schemas"]["AccountDeleteRequest"];
+export type AccountDeleteResponse =
+  components["schemas"]["AccountDeleteResponse"];
 
 export interface MeUpdateRequest {
   ntfy_topic?: string;
@@ -269,6 +273,8 @@ export type AdminUserCreateRequest =
   components["schemas"]["AdminUserCreateRequest"];
 export type AdminUserUpdateRequest =
   components["schemas"]["AdminUserUpdateRequest"];
+export type AdminUserDeleteResponse =
+  components["schemas"]["AdminUserDeleteResponse"];
 export type AdminAccessRequestItem =
   components["schemas"]["AdminAccessRequestItem"];
 export type AdminAccessRequestListResponse =

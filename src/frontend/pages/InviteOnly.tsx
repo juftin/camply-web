@@ -24,7 +24,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage, submitAccessRequest } from "@/lib/api";
 
 export function InviteOnly() {
-  const { user, refresh } = useAuth();
+  const { user, refresh, autoLogin } = useAuth();
   const signedInEmail = user?.email.includes("@") ? user.email : null;
   const [email, setEmail] = useState("");
   const effectiveEmail = signedInEmail ?? email;
@@ -255,6 +255,18 @@ export function InviteOnly() {
               </Link>
               .
             </p>
+            {user && !autoLogin && (
+              <p className="text-xs text-muted-foreground text-center">
+                Open{" "}
+                <Link
+                  to="/profile"
+                  className="text-primary-ink hover:text-primary-ink/80 font-medium"
+                >
+                  your Profile
+                </Link>{" "}
+                to manage notifications or delete your account.
+              </p>
+            )}
             <Button
               variant="outline"
               className="min-h-11 w-full sm:min-h-0"

@@ -7,8 +7,10 @@ import datetime
 from typing import Any, Optional
 
 import structlog
+from sqlalchemy import delete
 
 from camply.db.config import db
+from camply.db.models import DeletedIdentity
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
@@ -28,12 +30,16 @@ AREA_OUTBOX_BATCH_SIZE = 100
 
 @celery_app.task(name="notifications.prune_native_push", ignore_result=True)
 def prune_native_push() -> None:
-    """Apply native device retention on distributed Camply servers."""
+    """Apply native device and deleted-identity retention on distributed Camply servers."""
 
     async def prune() -> None:
-        """Commit subscription cleanup in a single database session."""
+        """Commit subscription and tombstone cleanup in a single database session."""
+        now = datetime.datetime.now(datetime.timezone.utc)
         async with db.get_session() as session:
             await prune_stale_native_subscriptions(session)
+            await session.execute(
+                delete(DeletedIdentity).where(DeletedIdentity.expires_at < now)
+            )
             await session.commit()
 
     asyncio.run(prune())

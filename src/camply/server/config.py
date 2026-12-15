@@ -57,6 +57,12 @@ class BackendConfig(BaseSettings):
     auth0_mobile_client_id: Optional[str] = None
     auth0_mobile_callback_url: Optional[str] = None
     """Optional HTTPS App Link / Universal Link callback URL for native mobile Auth0 login."""
+    auth0_management_client_id: Optional[str] = None
+    """Optional Auth0 M2M client ID for deleting external Auth0 user identities."""
+    auth0_management_client_secret: Optional[str] = Field(default=None, repr=False)
+    """Optional Auth0 M2M client secret for Management API user deletion."""
+    auth0_management_audience: Optional[str] = None
+    """Optional Auth0 Management API audience override (defaults to https://<auth0_domain>/api/v2/)."""
     android_app_link_sha256: str = ""
     """Comma-separated SHA-256 signing certificate fingerprints for /.well-known/assetlinks.json."""
     android_app_link_package: str = "com.juftin.camply"
@@ -153,9 +159,28 @@ class BackendConfig(BaseSettings):
         """Offer account registration only when Auth0 handles login."""
         return self.auth_mode == AuthMode.AUTH0
 
+    @property
+    def auth0_management_enabled(self) -> bool:
+        """Return True when Auth0 Management API user deletion is configured."""
+        return self.auth_mode == AuthMode.AUTH0 and bool(
+            self.auth0_domain
+            and self.auth0_management_client_id
+            and self.auth0_management_client_secret
+        )
+
     @model_validator(mode="after")
     def validate_auth_config(self) -> "BackendConfig":
         """Reject incomplete configuration for the selected authentication mode."""
+        mgmt_id = (self.auth0_management_client_id or "").strip() or None
+        mgmt_secret = (self.auth0_management_client_secret or "").strip() or None
+        mgmt_audience = (self.auth0_management_audience or "").strip() or None
+        self.auth0_management_client_id = mgmt_id
+        self.auth0_management_client_secret = mgmt_secret
+        self.auth0_management_audience = mgmt_audience
+        if bool(mgmt_id) != bool(mgmt_secret):
+            raise ValueError(
+                "Auth0 Management API requires both client ID and client secret"
+            )
         if not self.auto_login and self.auth_mode == AuthMode.AUTH0:
             if not all((self.auth0_domain, self.auth0_audience, self.auth0_client_id)):
                 raise ValueError("Auth0 requires domain, audience, and client ID")

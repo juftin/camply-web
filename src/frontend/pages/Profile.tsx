@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ActiveSessions } from "@/components/ActiveSessions";
+import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 
@@ -131,6 +132,8 @@ export function Profile() {
               </p>
             )}
           </div>
+
+          <DeleteAccountSection />
         </CardContent>
       </Card>
     </div>

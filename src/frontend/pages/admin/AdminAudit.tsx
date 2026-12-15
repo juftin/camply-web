@@ -19,6 +19,7 @@ const ACTION_LABELS: Record<string, string> = {
   "scan.is_active": "Scan setting",
   "user.is_admin": "Administrator access",
   "user.is_invited": "Invitation access",
+  "user.delete": "Account deleted",
   "access_request.approve": "Invitation approved",
   "access_request.reject": "Invitation rejected",
 };
@@ -29,6 +30,7 @@ const ACTION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "scan.is_active", label: "Scan setting" },
   { value: "user.is_admin", label: "Administrator access" },
   { value: "user.is_invited", label: "Invitation access" },
+  { value: "user.delete", label: "Account deleted" },
   { value: "access_request.approve", label: "Invitation approved" },
   { value: "access_request.reject", label: "Invitation rejected" },
 ];
@@ -56,6 +58,13 @@ function changeLabel(
 }
 
 function renderSubjectLink(e: AdminAuditEventItem) {
+  if (e.action === "user.delete") {
+    return (
+      <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">
+        {e.subject_id.slice(0, 8)}...
+      </span>
+    );
+  }
   const to =
     e.subject_type === "user"
       ? `/admin/users/${e.subject_id}`
@@ -131,23 +140,28 @@ export function AdminAudit() {
     const subjectLabel =
       e.subject_type === "access_request" ? "Access request" : e.subject_type;
 
-    const changeBadges = (
-      <div className="inline-flex items-center gap-1.5 text-xs">
-        <Badge
-          variant={e.prev_value ? "success" : "secondary"}
-          className="text-[10px]"
-        >
-          {changeLabel(e.action, e.prev_value)}
+    const changeBadges =
+      e.action === "user.delete" ? (
+        <Badge variant="destructive" className="text-[10px]">
+          Deleted
         </Badge>
-        <ArrowRight className="h-3 w-3 text-muted-foreground" />
-        <Badge
-          variant={e.new_value ? "success" : "secondary"}
-          className="text-[10px]"
-        >
-          {changeLabel(e.action, e.new_value)}
-        </Badge>
-      </div>
-    );
+      ) : (
+        <div className="inline-flex items-center gap-1.5 text-xs">
+          <Badge
+            variant={e.prev_value ? "success" : "secondary"}
+            className="text-[10px]"
+          >
+            {changeLabel(e.action, e.prev_value)}
+          </Badge>
+          <ArrowRight className="h-3 w-3 text-muted-foreground" />
+          <Badge
+            variant={e.new_value ? "success" : "secondary"}
+            className="text-[10px]"
+          >
+            {changeLabel(e.action, e.new_value)}
+          </Badge>
+        </div>
+      );
 
     if (compact) {
       return (
@@ -170,9 +184,11 @@ export function AdminAudit() {
             <div className="font-medium text-sm text-foreground">
               {e.actor_email}
             </div>
-            <div className="font-mono text-[11px] text-muted-foreground break-all">
-              {e.actor_id}
-            </div>
+            {e.actor_id && (
+              <div className="font-mono text-[11px] text-muted-foreground break-all">
+                {e.actor_id}
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs">
@@ -192,9 +208,11 @@ export function AdminAudit() {
         </td>
         <td className="py-3 px-4">
           <span className="font-medium">{e.actor_email}</span>
-          <span className="block text-[10px] font-mono text-muted-foreground">
-            {e.actor_id}
-          </span>
+          {e.actor_id && (
+            <span className="block text-[10px] font-mono text-muted-foreground">
+              {e.actor_id}
+            </span>
+          )}
         </td>
         <td className="py-3 px-4">
           <Badge

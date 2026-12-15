@@ -2253,6 +2253,8 @@ async function setupPageMocks(
         invite_only: invitationRequired,
         auth0_domain: signup ? "auth.snapshot.test" : null,
         auth0_client_id: signup ? "synthetic-snapshot-client" : null,
+        account_deletion_enabled: true,
+        auth0_identity_deletion_enabled: false,
       }),
     });
   });

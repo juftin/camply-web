@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Loader2,
   Shield,
@@ -46,12 +46,26 @@ export function AdminUsers() {
   const { authMode, user: currentUser } = useAuth();
   const compact = useCompactAdminList();
   const { params, page, update, setPage } = useAdminLocation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const search = params.get("search") ?? "";
   const filter = params.get("status") ?? "all";
   const [message, setMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState(false);
   const pageSize = 50;
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const state = location.state as { deletedMessage?: string } | null;
+    if (state?.deletedMessage) {
+      setMessage(state.deletedMessage);
+      setActionError(false);
+      navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      });
+    }
+  }, [location.pathname, location.search, location.state, navigate]);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");

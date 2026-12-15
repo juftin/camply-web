@@ -59,11 +59,16 @@ function renderProfile(overrides: Partial<AuthState> = {}) {
     refresh: vi.fn(),
     updatePushoverToken: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn(),
+    deleteAccount: vi
+      .fn()
+      .mockResolvedValue({ status: "deleted", auth0_identity_deleted: false }),
     login: vi.fn(),
     authMode: "session",
     inviteOnly: false,
     autoLogin: false,
     signupEnabled: false,
+    accountDeletionEnabled: true,
+    auth0IdentityDeletionEnabled: false,
     accountPath: "/dashboard",
     ...overrides,
   };
@@ -72,6 +77,7 @@ function renderProfile(overrides: Partial<AuthState> = {}) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={["/profile"]}>
         <Routes>
+          <Route path="/" element={<div>Home Page</div>} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/auth" element={<div>Sign In Page</div>} />
         </Routes>
@@ -276,4 +282,167 @@ it("immediately switches provider fields and saves an editable user ID topic", a
       pushover_token: "new-key",
     }),
   );
+});
+
+describe("Profile account deletion", () => {
+  it("hides account deletion in auto-login mode or when disabled", () => {
+    const { rerender } = renderProfile({
+      autoLogin: true,
+      accountDeletionEnabled: false,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Delete account" }),
+    ).not.toBeInTheDocument();
+
+    mockAuthState = {
+      ...mockAuthState,
+      autoLogin: false,
+      accountDeletionEnabled: false,
+    };
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/profile"]}>
+          <Routes>
+            <Route path="/profile" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Delete account" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows accurate Auth0 identity disclosure based on auth0IdentityDeletionEnabled", async () => {
+    const { rerender } = renderProfile({
+      authMode: "auth0",
+      auth0IdentityDeletionEnabled: false,
+    });
+    expect(
+      screen.getByText(/immediately and permanently purges your Camply data/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your Auth0 login stays active\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        /Camply signs you out, but it does not delete your Auth0 login\. Signing in with Auth0 again creates a new empty account\./i,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    mockAuthState = {
+      ...mockAuthState,
+      auth0IdentityDeletionEnabled: true,
+    };
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/profile"]}>
+          <Routes>
+            <Route path="/profile" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByText(/This also deletes your Auth0 login/i),
+    ).toBeInTheDocument();
+  });
+
+  it("validates confirmation email and password, displays API errors inline, and navigates home on session deletion", async () => {
+    renderProfile({ authMode: "session" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const emailInput = within(dialog).getByLabelText(/Type test@example\.com/i);
+    const passwordInput = within(dialog).getByLabelText("Current password");
+    const submitBtn = within(dialog).getByRole("button", {
+      name: "Permanently delete account",
+    });
+
+    // Mismatched email aborted client-side
+    fireEvent.change(emailInput, { target: { value: "wrong@example.com" } });
+    fireEvent.change(passwordInput, { target: { value: "CampPass123!" } });
+    fireEvent.click(submitBtn);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      /That email does not match your account email\./i,
+    );
+    expect(mockAuthState.deleteAccount).not.toHaveBeenCalled();
+
+    // Missing password aborted client-side in session mode
+    fireEvent.change(emailInput, { target: { value: " TEST@example.com " } });
+    fireEvent.change(passwordInput, { target: { value: "" } });
+    fireEvent.click(submitBtn);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      /Enter your current password/i,
+    );
+    expect(mockAuthState.deleteAccount).not.toHaveBeenCalled();
+
+    // API rejection keeps dialog open with inline alert
+    vi.mocked(mockAuthState.deleteAccount).mockRejectedValueOnce(
+      new Error("Current password is incorrect"),
+    );
+    fireEvent.change(passwordInput, { target: { value: "WrongPassword!" } });
+    fireEvent.click(submitBtn);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Current password is incorrect",
+    );
+
+    // Valid submission calls deleteAccount and navigates home
+    vi.mocked(mockAuthState.deleteAccount).mockResolvedValueOnce({
+      status: "deleted",
+      auth0_identity_deleted: false,
+    });
+    fireEvent.change(passwordInput, { target: { value: "RightPassword!" } });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(mockAuthState.deleteAccount).toHaveBeenLastCalledWith({
+        confirm_email: "TEST@example.com",
+        current_password: "RightPassword!",
+      });
+      expect(screen.getByText("Home Page")).toBeInTheDocument();
+    });
+  });
+
+  it("allows uninvited Auth0 users to confirm deletion without a password input", async () => {
+    renderProfile({
+      authMode: "auth0",
+      inviteOnly: true,
+      isInvited: false,
+      user: {
+        id: "auth0-u1",
+        email: "uninvited@example.com",
+        is_invited: false,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).queryByLabelText("Current password"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(
+      within(dialog).getByLabelText(/Type uninvited@example\.com/i),
+      { target: { value: "uninvited@example.com" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "Permanently delete account",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(mockAuthState.deleteAccount).toHaveBeenCalledWith({
+        confirm_email: "uninvited@example.com",
+      });
+    });
+  });
 });

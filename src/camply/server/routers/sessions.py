@@ -21,6 +21,7 @@ from camply.server.auth import (
     NATIVE_SESSION_TOKEN_HEADER,
     CurrentUserDep,
     _get_or_create_admin_user,
+    clear_session_cookies,
     hash_password,
     require_password_not_expired,
     session_credential_version,
@@ -133,21 +134,6 @@ def _issue_password_session(
         key="camply_csrf",
         value=csrf,
         max_age=backend_config.session_max_age,
-        secure=backend_config.session_cookie_secure,
-        samesite="strict",
-    )
-
-
-def _clear_session_cookies(response: Response) -> None:
-    """Delete both session and CSRF cookies from the client."""
-    response.delete_cookie(
-        key="camply_session",
-        httponly=True,
-        secure=backend_config.session_cookie_secure,
-        samesite="strict",
-    )
-    response.delete_cookie(
-        key="camply_csrf",
         secure=backend_config.session_cookie_secure,
         samesite="strict",
     )
@@ -437,7 +423,7 @@ async def logout(current_user: CurrentUserDep, session: SessionDep) -> Response:
         await session.commit()
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
     if not current_user.native_session:
-        _clear_session_cookies(response)
+        clear_session_cookies(response)
     return response
 
 
@@ -507,5 +493,5 @@ async def revoke_my_session(
 
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
     if session_id == current_user.session_id:
-        _clear_session_cookies(response)
+        clear_session_cookies(response)
     return response
