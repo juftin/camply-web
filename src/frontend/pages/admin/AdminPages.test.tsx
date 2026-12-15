@@ -366,6 +366,34 @@ describe("AdminUsers", () => {
       }
     },
   );
+
+  it("displays deleted user confirmation banner passed via router location state", async () => {
+    vi.mocked(api.listAdminUsers).mockResolvedValue({ users: [], total: 0 });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: "/admin/users",
+              state: {
+                deletedMessage:
+                  "Deleted camper@example.com and all associated Camply data.",
+              },
+            },
+          ]}
+        >
+          <AdminUsers />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(
+        "Deleted camper@example.com and all associated Camply data.",
+      ),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("AdminScans", () => {
@@ -890,6 +918,53 @@ describe("AdminAudit", () => {
     expect(
       await screen.findByText("No audit events recorded yet."),
     ).toBeInTheDocument();
+  });
+
+  it("renders user.delete events and Deleted administrator actors without null subtitles", async () => {
+    vi.mocked(api.listAdminAudit).mockResolvedValue({
+      events: [
+        {
+          id: "audit-deleted-actor",
+          actor_id: null,
+          actor_email: "Deleted administrator",
+          action: "user.scanning_enabled",
+          subject_type: "user",
+          subject_id: "user-9",
+          prev_value: false,
+          new_value: true,
+          created_at: "2026-10-10T00:00:00Z",
+        },
+        {
+          id: "audit-user-delete",
+          actor_id: "admin-1",
+          actor_email: "admin@example.test",
+          action: "user.delete",
+          subject_type: "user",
+          subject_id: "deleted-user-1234",
+          prev_value: null,
+          new_value: null,
+          created_at: "2026-10-10T01:00:00Z",
+        },
+      ],
+      total: 2,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminAudit />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const table = await screen.findByRole("table");
+    expect(
+      within(table).getByText("Deleted administrator"),
+    ).toBeInTheDocument();
+    expect(within(table).getByText("Account deleted")).toBeInTheDocument();
+    expect(within(table).getByText("Deleted")).toBeInTheDocument();
+    const deletedSubject = within(table).getByText("deleted-...");
+    expect(deletedSubject.closest("a")).toBeNull();
   });
 });
 

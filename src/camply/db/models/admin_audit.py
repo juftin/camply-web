@@ -30,8 +30,11 @@ class AdminAuditEvent(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    actor_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     subject_type: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -46,7 +49,7 @@ class AdminAuditEvent(Base):
         index=True,
     )
 
-    actor: Mapped["User"] = relationship(
+    actor: Mapped["User | None"] = relationship(
         "User",
         back_populates="audit_events",
         foreign_keys=[actor_id],

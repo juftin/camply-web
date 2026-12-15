@@ -15,6 +15,8 @@ import type {
   WebPushSubscriptionItem,
   WebPushSubscriptionListResponse,
   UserSessionListResponse,
+  AccountDeleteRequest,
+  AccountDeleteResponse,
   ScanCreateRequest,
   ScanListResponse,
   ScanDetailResponse,
@@ -25,6 +27,7 @@ import type {
   AdminUserListResponse,
   AdminUserDetailResponse,
   AdminUserUpdateRequest,
+  AdminUserDeleteResponse,
   AdminAccessRequestItem,
   AdminAccessRequestListResponse,
   AdminAccessRequestUpdateRequest,
@@ -456,6 +459,8 @@ export interface AuthConfig {
   signup_enabled: boolean;
   native_password_sessions?: boolean;
   native_browser_login?: boolean;
+  account_deletion_enabled?: boolean;
+  auth0_identity_deletion_enabled?: boolean;
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
@@ -762,6 +767,14 @@ export async function revokeMySession(sessionId: string): Promise<void> {
   await api.delete(`/me/sessions/${sessionId}`);
 }
 
+export async function deleteMyAccount(
+  payload: AccountDeleteRequest,
+): Promise<AccountDeleteResponse> {
+  const response = await api.post<AccountDeleteResponse>("/me/delete", payload);
+  mobileSessionToken = null;
+  return response.data;
+}
+
 export async function getWebPushConfig(): Promise<WebPushConfigResponse> {
   const response = await api.get<WebPushConfigResponse>("/me/web-push/config");
   return response.data;
@@ -899,6 +912,15 @@ export async function updateAdminUser(
   const response = await api.patch<AdminUserDetailResponse>(
     `/admin/users/${userId}`,
     payload,
+  );
+  return response.data;
+}
+
+export async function deleteAdminUser(
+  userId: string,
+): Promise<AdminUserDeleteResponse> {
+  const response = await api.delete<AdminUserDeleteResponse>(
+    `/admin/users/${userId}`,
   );
   return response.data;
 }

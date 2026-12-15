@@ -84,12 +84,14 @@ from camply.server.schemas import (
     AdminTargetSubscriberItem,
     AdminTrendsResponse,
     AdminUserCreateRequest,
+    AdminUserDeleteResponse,
     AdminUserDetailResponse,
     AdminUserItem,
     AdminUserListResponse,
     AdminUserUpdateRequest,
     ScanResultItem,
 )
+from camply.server.services.account_deletion import delete_user_account
 from camply.server.services.operations import (
     DistributedUnavailableError,
     get_operations_overview,
@@ -825,6 +827,30 @@ async def update_user(
         active_scans=active_s or 0,
         created_at=user.created_at,
         updated_at=user.updated_at,
+    )
+
+
+# ===========================================================================
+# 5a-del. DELETE /api/admin/users/{id}
+# ===========================================================================
+
+
+@admin_router.delete("/users/{user_id}")
+async def delete_admin_user(
+    user_id: uuid.UUID,
+    admin: AdminUserDep,
+    session: SessionDep,
+) -> AdminUserDeleteResponse:
+    """Permanently delete a non-bootstrap, non-last-admin user account with audit logging."""
+    result = await delete_user_account(
+        session,
+        user_id=user_id,
+        actor_admin_id=admin.id,
+    )
+    return AdminUserDeleteResponse(
+        status="deleted",
+        user_id=result.user_id,
+        auth0_identity_deleted=result.auth0_identity_deleted,
     )
 
 
@@ -1660,7 +1686,15 @@ async def list_admin_audit(
         AdminAuditEventItem(
             id=e.id,
             actor_id=e.actor_id,
-            actor_email=e.actor.email if e.actor else "system@camply.local",
+            actor_email=(
+                e.actor.email
+                if e.actor
+                else (
+                    "Deleted administrator"
+                    if e.actor_id is None
+                    else "system@camply.local"
+                )
+            ),
             action=e.action,
             subject_type=e.subject_type,
             subject_id=e.subject_id,

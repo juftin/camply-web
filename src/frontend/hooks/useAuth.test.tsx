@@ -8,6 +8,17 @@ import { AuthConfigContext, AuthProvider, useAuth } from "./useAuth";
 import { useScans } from "./useScans";
 import { useAdminOverview } from "./useAdmin";
 import { createScan, type AuthConfig } from "@/lib/api";
+import { ACCOUNT_DELETED_STORAGE_KEY } from "@/lib/account-deletion-notice";
+import { clearNativePush } from "@/lib/native-web-push";
+import { unsubscribeCurrentBrowser } from "@/lib/web-push";
+
+vi.mock("@/lib/native-web-push", () => ({
+  clearNativePush: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/lib/web-push", () => ({
+  unsubscribeCurrentBrowser: vi.fn().mockResolvedValue(undefined),
+}));
 
 const mockAdapter = vi.hoisted(() => vi.fn());
 
@@ -673,6 +684,91 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
       spy.mockRestore();
     }
   });
+
+  it("deleteAccount aborts cleanly on failure and wipes caches, stores notice, tears down push, and calls logout with exact returnTo on success", async () => {
+    sessionStorage.clear();
+    auth0.isAuthenticated = true;
+    auth0.user = { sub: "auth0|del-user" };
+    auth0.error = undefined;
+    auth0.getAccessTokenSilently.mockResolvedValue("auth0-token");
+    auth0.logout.mockResolvedValue(undefined);
+
+    let failDelete = true;
+    mockAdapter.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url === "/me" && config.method === "get") {
+        return makeAxiosResponse(
+          {
+            id: "user-auth0-del",
+            email: "camper@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: null,
+          },
+          config,
+        );
+      }
+      if (config.url === "/me/delete" && config.method === "post") {
+        if (failDelete) {
+          throw makeAxiosError(503, config, {
+            detail: {
+              error: "ERR_AUTH0_DELETION_FAILED",
+              message: "Upstream unavailable",
+            },
+          });
+        }
+        return makeAxiosResponse(
+          { status: "deleted", auth0_identity_deleted: false },
+          config,
+        );
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    });
+
+    const { client, Wrapper } = createHarness();
+    client.setQueryData(["scans", "list"], { scans: [], total: 0 });
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("user-auth0-del"));
+    expect(result.current.accountDeletionEnabled).toBe(true);
+    expect(result.current.auth0IdentityDeletionEnabled).toBe(false);
+
+    // Failed deletion preserves user, scans cache, storage, and does not tear down push or logout
+    await expect(
+      result.current.deleteAccount({ confirm_email: "camper@example.test" }),
+    ).rejects.toThrow();
+    expect(result.current.user?.id).toBe("user-auth0-del");
+    expect(client.getQueryData(["scans", "list"])).toBeDefined();
+    expect(clearNativePush).not.toHaveBeenCalled();
+    expect(unsubscribeCurrentBrowser).not.toHaveBeenCalled();
+    expect(auth0.logout).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
+
+    // Even if local push teardown rejects, deletion still completes logout with exact returnTo
+    failDelete = false;
+    vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
+    vi.mocked(unsubscribeCurrentBrowser).mockRejectedValueOnce(
+      new Error("Unavailable"),
+    );
+
+    await act(async () => {
+      await result.current.deleteAccount({
+        confirm_email: "camper@example.test",
+      });
+    });
+
+    expect(clearNativePush).toHaveBeenCalledTimes(1);
+    expect(unsubscribeCurrentBrowser).toHaveBeenCalledTimes(1);
+    expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
+    expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBe(
+      JSON.stringify({ authMode: "auth0", auth0IdentityDeleted: false }),
+    );
+    expect(auth0.logout).toHaveBeenCalledWith({
+      logoutParams: {
+        returnTo: window.location.origin,
+      },
+    });
+  });
 });
 
 describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
@@ -866,5 +962,73 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
     });
     expect(result.current.user?.id).toBe("local-admin");
     expect(mockAdapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports deleteAccount in session mode (preserves state on error, clears caches & push on 200)", async () => {
+    sessionStorage.clear();
+    let failDelete = true;
+    mockAdapter.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url === "/me" && config.method === "get") {
+        return makeAxiosResponse(
+          {
+            id: "sess-del-1",
+            email: "sess@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: null,
+          },
+          config,
+        );
+      }
+      if (config.url === "/me/delete" && config.method === "post") {
+        if (failDelete) {
+          throw makeAxiosError(400, config, {
+            detail: "Current password is incorrect",
+          });
+        }
+        return makeAxiosResponse(
+          { status: "deleted", auth0_identity_deleted: false },
+          config,
+        );
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    });
+
+    const { client, Wrapper } = createHarness(sessionConfig);
+    client.setQueryData(["scans", "list"], { scans: [], total: 0 });
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("sess-del-1"));
+    expect(result.current.accountDeletionEnabled).toBe(true);
+
+    // Wrong password leaves session intact
+    await expect(
+      result.current.deleteAccount({
+        confirm_email: "sess@example.test",
+        current_password: "wrong",
+      }),
+    ).rejects.toThrow();
+    expect(result.current.user?.id).toBe("sess-del-1");
+    expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
+    expect(clearNativePush).not.toHaveBeenCalled();
+
+    // Valid deletion clears caches, records sessionStorage notice, and cleans push best-effort
+    failDelete = false;
+    await act(async () => {
+      const res = await result.current.deleteAccount({
+        confirm_email: "sess@example.test",
+        current_password: "correct",
+      });
+      expect(res).toEqual({ status: "deleted", auth0_identity_deleted: false });
+    });
+
+    expect(result.current.user).toBeNull();
+    expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
+    expect(clearNativePush).toHaveBeenCalledTimes(1);
+    expect(unsubscribeCurrentBrowser).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBe(
+      JSON.stringify({ authMode: "session", auth0IdentityDeleted: false }),
+    );
   });
 });

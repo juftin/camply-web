@@ -5,6 +5,7 @@ import {
   getAdminUser,
   createAdminUser,
   updateAdminUser,
+  deleteAdminUser,
   listAdminAccessRequests,
   updateAdminAccessRequest,
   listAdminScans,
@@ -112,6 +113,23 @@ export function useUpdateAdminUser() {
       queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "scans"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
+    },
+  });
+}
+
+export function useDeleteAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => deleteAdminUser(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "access-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "targets"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "scans"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      queryClient.invalidateQueries({ queryKey: ["scans"] });
     },
   });
 }

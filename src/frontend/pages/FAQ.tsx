@@ -114,6 +114,31 @@ const faqs: FAQItem[] = [
     ),
   },
   {
+    id: "delete-account",
+    question: "How do I delete my account and data?",
+    answer: (
+      <>
+        Open your{" "}
+        <Link
+          to="/profile"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
+        >
+          Profile
+        </Link>{" "}
+        page and choose <strong>Delete Account</strong> to permanently erase
+        your account, saved scans, notification preferences, push device
+        registrations, active sessions, and invitation requests immediately. See{" "}
+        <Link
+          to="/privacy#account-deletion"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
+        >
+          Account and Data Deletion
+        </Link>{" "}
+        for full details and manual request options.
+      </>
+    ),
+  },
+  {
     id: "supported-platforms",
     question: "Which booking platforms do you support?",
     answer: (

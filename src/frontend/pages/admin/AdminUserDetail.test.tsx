@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   getAdminUser: vi.fn(),
   updateAdminUser: vi.fn(),
+  deleteAdminUser: vi.fn(),
   listAdminScans: vi.fn(),
   updateAdminScan: vi.fn(),
   getMe: vi.fn(),
@@ -82,6 +83,10 @@ describe("AdminUserDetail Permissions", () => {
                 <Route
                   path="/admin/users/:userId"
                   element={<AdminUserDetail />}
+                />
+                <Route
+                  path="/admin/users"
+                  element={<div>Users List Page</div>}
                 />
               </Routes>
             </AuthProvider>
@@ -546,5 +551,91 @@ describe("AdminUserDetail Permissions", () => {
       }),
     );
     expect(await screen.findByText(/Scanning enabled/i)).toBeInTheDocument();
+  });
+
+  it("disables self-deletion in AdminUserDetail when viewing own account", async () => {
+    vi.mocked(api.getAdminUser).mockResolvedValue({
+      ...otherUser,
+      id: loggedInAdmin.id,
+      email: loggedInAdmin.email,
+      is_admin: true,
+    });
+    setup(loggedInAdmin.id);
+    expect(
+      await screen.findByRole("heading", { name: loggedInAdmin.email }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Use your Profile page to delete your own account\./i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Delete user account" }),
+    ).toBeDisabled();
+  });
+
+  it("confirms target email, handles API errors inline, and deletes another user then navigates back to /admin/users", async () => {
+    const user = setup();
+    expect(
+      await screen.findByRole("heading", { name: otherUser.email }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Delete user account" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const emailInput = within(dialog).getByLabelText(
+      /Type target_user@example\.com/i,
+    );
+    const submitBtn = within(dialog).getByRole("button", {
+      name: "Permanently delete user",
+    });
+
+    await user.type(emailInput, "wrong@example.com");
+    await user.click(submitBtn);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      /Entered email does not match this user's email\./i,
+    );
+    expect(api.deleteAdminUser).not.toHaveBeenCalled();
+
+    // Backend rejection displays inline error inside dialog
+    const protectedErr = new AxiosError(
+      "Bad Request",
+      "ERR_BAD_REQUEST",
+      undefined,
+      undefined,
+      {
+        status: 400,
+        statusText: "Bad Request",
+        headers: {},
+        config: {} as never,
+        data: {
+          detail: {
+            error: "ERR_LAST_ADMIN_PROTECTED",
+            message:
+              "The sole remaining administrator account cannot be deleted.",
+          },
+        },
+      },
+    );
+    vi.mocked(api.deleteAdminUser).mockRejectedValueOnce(protectedErr);
+
+    await user.clear(emailInput);
+    await user.type(emailInput, otherUser.email);
+    await user.click(submitBtn);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      /sole remaining administrator/i,
+    );
+
+    // Succeeding deletion redirects to /admin/users
+    vi.mocked(api.deleteAdminUser).mockResolvedValueOnce({
+      status: "deleted",
+      user_id: otherUser.id,
+      auth0_identity_deleted: false,
+    });
+    await user.click(submitBtn);
+
+    await waitFor(() => {
+      expect(api.deleteAdminUser).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Users List Page")).toBeInTheDocument();
+    });
   });
 });

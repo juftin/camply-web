@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Loader2,
   Shield,
@@ -9,6 +9,7 @@ import {
   Radio,
   ExternalLink,
   KeyRound,
+  Trash2,
 } from "lucide-react";
 import {
   Card,
@@ -19,6 +20,8 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
@@ -38,6 +41,7 @@ import { AdminPageHeader } from "@/components/admin/AdminShell";
 import {
   useAdminUser,
   useUpdateAdminUser,
+  useDeleteAdminUser,
   useAdminScans,
   useUpdateAdminScan,
 } from "@/hooks/useAdmin";
@@ -45,6 +49,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 export function AdminUserDetail() {
   const { page, setPage } = useAdminLocation();
+  const navigate = useNavigate();
   const pageSize = 50;
   const [message, setMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState(false);
@@ -56,6 +61,10 @@ export function AdminUserDetail() {
   const [resetPassword, setResetPassword] = useState("");
   const [resettingPassword, setResettingPassword] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
+
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const {
     data: user,
@@ -74,8 +83,13 @@ export function AdminUserDetail() {
     offset: page * pageSize,
   });
 
-  const { user: currentUser, authMode } = useAuth();
+  const {
+    user: currentUser,
+    authMode,
+    auth0IdentityDeletionEnabled,
+  } = useAuth();
   const updateUserMutation = useUpdateAdminUser();
+  const deleteUserMutation = useDeleteAdminUser();
   const updateScanMutation = useUpdateAdminScan();
 
   if (userLoading) {
@@ -362,6 +376,137 @@ export function AdminUserDetail() {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={isDeleteOpen}
+        onOpenChange={(open) => {
+          if (!open && deleteUserMutation.isPending) return;
+          setIsDeleteOpen(open);
+          if (!open) {
+            setDeleteConfirmEmail("");
+            setDeleteError(null);
+          }
+        }}
+      >
+        <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="shrink-0 px-6 pb-4 pt-6 max-sm:pr-12">
+            <DialogTitle>Delete user account?</DialogTitle>
+            <DialogDescription className="break-words">
+              This permanently erases {user.email} and all of their Camply data
+              immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setDeleteError(null);
+              if (
+                deleteConfirmEmail.trim().toLowerCase() !==
+                user.email.trim().toLowerCase()
+              ) {
+                setDeleteError(
+                  "Entered email does not match this user's email.",
+                );
+                return;
+              }
+              try {
+                const res = await deleteUserMutation.mutateAsync(user.id);
+                const deletedMessage =
+                  authMode === "auth0"
+                    ? res.auth0_identity_deleted
+                      ? `Deleted ${user.email}, all Camply data, and their external Auth0 login.`
+                      : `Deleted ${user.email} and all Camply data. Their external Auth0 login remains managed by Auth0.`
+                    : `Deleted ${user.email} and all associated Camply data.`;
+                setIsDeleteOpen(false);
+                navigate("/admin/users", {
+                  replace: true,
+                  state: { deletedMessage },
+                });
+              } catch (err) {
+                setDeleteError(getApiErrorMessage(err));
+              }
+            }}
+            className="flex min-h-0 flex-col"
+          >
+            <DialogBody className="space-y-4 break-words">
+              <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-muted-foreground space-y-1">
+                <p className="font-medium text-foreground">
+                  Permanent erasure scope:
+                </p>
+                <p>
+                  Deletes this account, all {user.total_scans} saved scans,
+                  active sessions, push registrations, outbound alerts, and
+                  matching invitation requests. Shared availability observations
+                  and audit history remain intact.
+                </p>
+                {authMode === "auth0" && (
+                  <p>
+                    {auth0IdentityDeletionEnabled
+                      ? "Their external Auth0 login will also be deleted."
+                      : "Their external Auth0 login remains managed by your Auth0 tenant."}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-delete-confirm-email">
+                  Type <span className="font-mono">{user.email}</span> to
+                  confirm
+                </Label>
+                <Input
+                  id="admin-delete-confirm-email"
+                  type="email"
+                  autoComplete="off"
+                  className="text-base sm:text-sm"
+                  placeholder={user.email}
+                  value={deleteConfirmEmail}
+                  onChange={(e) => setDeleteConfirmEmail(e.target.value)}
+                  disabled={deleteUserMutation.isPending}
+                  required
+                />
+              </div>
+
+              {deleteError && (
+                <div
+                  role="alert"
+                  className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+                >
+                  {deleteError}
+                </div>
+              )}
+            </DialogBody>
+            <DialogFooter className="shrink-0 border-t px-6 py-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsDeleteOpen(false);
+                  setDeleteConfirmEmail("");
+                  setDeleteError(null);
+                }}
+                disabled={deleteUserMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={deleteUserMutation.isPending}
+              >
+                {deleteUserMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Deleting…
+                  </>
+                ) : (
+                  "Permanently delete user"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <AdminFeedback message={message} error={actionError} />
       {/* User Information & Suspension Controls */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -555,6 +700,39 @@ export function AdminUserDetail() {
                   onCheckedChange={handleToggleInvited}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Delete Account Card */}
+          <Card className="border-2 border-destructive/30">
+            <CardHeader>
+              <CardTitle className="text-lg">Delete account</CardTitle>
+              <CardDescription>
+                Permanently erase this user and all associated personal records.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {currentUser?.id === user.id && (
+                <p className="text-xs text-muted-foreground">
+                  Use your Profile page to delete your own account.
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="destructive"
+                className="min-h-11 w-full sm:min-h-0"
+                disabled={
+                  currentUser?.id === user.id || deleteUserMutation.isPending
+                }
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeleteConfirmEmail("");
+                  setIsDeleteOpen(true);
+                }}
+              >
+                <Trash2 aria-hidden="true" className="h-4 w-4 mr-2" />
+                Delete user account
+              </Button>
             </CardContent>
           </Card>
         </div>

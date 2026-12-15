@@ -1,4 +1,5 @@
 import { clearNativePush } from "@/lib/native-web-push";
+import { unsubscribeCurrentBrowser } from "@/lib/web-push";
 import {
   createContext,
   useContext,
@@ -20,6 +21,7 @@ import {
   getMe,
   logoutSession,
   updateMe,
+  deleteMyAccount,
   getApiErrorMessage,
   setAccessTokenProvider,
   setApiAuthMode,
@@ -27,7 +29,12 @@ import {
   shouldRetryProtectedQuery,
   type AuthConfig,
 } from "@/lib/api";
-import type { MeResponse } from "@/lib/structs";
+import type {
+  AccountDeleteRequest,
+  AccountDeleteResponse,
+  MeResponse,
+} from "@/lib/structs";
+import { storeAccountDeletedNotice } from "@/lib/account-deletion-notice";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -46,12 +53,17 @@ export interface AuthState {
   refresh: () => Promise<void>;
   updatePushoverToken: (token: string | null) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (
+    payload: AccountDeleteRequest,
+  ) => Promise<AccountDeleteResponse>;
   login: (screenHint?: "login" | "signup") => void;
   authMode: AuthMode;
   inviteOnly: boolean;
   autoLogin: boolean;
   signupEnabled: boolean;
   nativeBrowserLogin?: boolean;
+  accountDeletionEnabled: boolean;
+  auth0IdentityDeletionEnabled: boolean;
   accountPath: string;
 }
 
@@ -173,9 +185,35 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(["me"], null);
     setHasError(null);
   }, [config.auto_login, queryClient]);
+  const deleteAccount = useCallback(
+    async (payload: AccountDeleteRequest): Promise<AccountDeleteResponse> => {
+      const result = await deleteMyAccount(payload);
+      storeAccountDeletedNotice({
+        authMode: config.auth_mode,
+        auth0IdentityDeleted: Boolean(result.auth0_identity_deleted),
+      });
+      await queryClient.cancelQueries();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          !(query.queryKey.length === 1 && query.queryKey[0] === "me"),
+      });
+      queryClient.setQueryData(["me"], null);
+      setHasError(null);
+      await Promise.allSettled([
+        clearNativePush(),
+        unsubscribeCurrentBrowser(),
+      ]);
+      return result;
+    },
+    [config.auth_mode, queryClient],
+  );
+
   const login = useCallback(() => {}, []);
 
   const currentUser = signedOut ? null : user;
+  const accountDeletionEnabled =
+    !config.auto_login &&
+    (config.account_deletion_enabled ?? config.auth_mode !== "none");
   const value: AuthState = {
     user: currentUser ?? null,
     isLoading: isLoading || initialLoading,
@@ -187,12 +225,15 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     refresh,
     updatePushoverToken,
     signOut,
+    deleteAccount,
     login,
     authMode: config.auth_mode,
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
     nativeBrowserLogin: Boolean(config.native_browser_login),
+    accountDeletionEnabled,
+    auth0IdentityDeletionEnabled: false,
     accountPath:
       currentUser || config.auto_login
         ? "/dashboard"
@@ -429,6 +470,59 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     config.auth0_mobile_callback_url,
   ]);
 
+  const deleteAccount = useCallback(
+    async (payload: AccountDeleteRequest): Promise<AccountDeleteResponse> => {
+      const result = await deleteMyAccount(payload);
+      storeAccountDeletedNotice({
+        authMode: config.auth_mode,
+        auth0IdentityDeleted: Boolean(result.auth0_identity_deleted),
+      });
+      setAccessTokenProvider(null);
+      lastSubRef.current = undefined;
+      setSessionError(null);
+      setSignedOut(true);
+      clearProtectedCaches("null", true);
+      await queryClient.cancelQueries();
+      await Promise.allSettled([
+        clearNativePush(),
+        unsubscribeCurrentBrowser(),
+      ]);
+      const native = Boolean(auth0BrowserOptions().openUrl);
+      setSigningOut(true);
+      try {
+        await logout({
+          ...(native && { openUrl: openLogoutBrowser }),
+          logoutParams: {
+            returnTo: native
+              ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
+              : window.location.origin,
+          },
+        });
+        if (native) {
+          setSigningOut(false);
+          window.history.replaceState(
+            {},
+            document.title,
+            import.meta.env.BASE_URL,
+          );
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }
+      } catch (err) {
+        setSigningOut(false);
+        throw err;
+      }
+      return result;
+    },
+    [
+      clearProtectedCaches,
+      config.auth0_mobile_callback_url,
+      config.auth_mode,
+      logout,
+      openLogoutBrowser,
+      queryClient,
+    ],
+  );
+
   const login = useCallback(
     (screenHint?: "login" | "signup") => {
       setSessionError(null);
@@ -461,6 +555,13 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     auth0ClassifiedError ??
     (error ? getApiErrorMessage(error) : null);
 
+  const accountDeletionEnabled =
+    !config.auto_login && (config.account_deletion_enabled ?? true);
+  const auth0IdentityDeletionEnabled =
+    !config.auto_login &&
+    config.auth_mode === "auth0" &&
+    Boolean(config.auth0_identity_deletion_enabled);
+
   const value: AuthState = {
     user: user ?? null,
     isLoading: effectiveLoading,
@@ -472,12 +573,15 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     refresh,
     updatePushoverToken,
     signOut,
+    deleteAccount,
     login,
     authMode: config.auth_mode,
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
     nativeBrowserLogin: Boolean(config.native_browser_login),
+    accountDeletionEnabled,
+    auth0IdentityDeletionEnabled,
     accountPath:
       user || config.auto_login
         ? "/dashboard"

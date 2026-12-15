@@ -52,11 +52,14 @@ let mockAuthState: AuthState = {
   refresh: vi.fn(),
   updatePushoverToken: vi.fn(),
   signOut: vi.fn(),
+  deleteAccount: vi.fn(),
   login: vi.fn(),
   authMode: "session",
   inviteOnly: false,
   autoLogin: false,
   signupEnabled: true,
+  accountDeletionEnabled: false,
+  auth0IdentityDeletionEnabled: false,
   accountPath: "/profile",
 };
 

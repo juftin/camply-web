@@ -629,6 +629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Me
+         * @description Permanently delete the authenticated user's account and associated data.
+         */
+        post: operations["delete_me_api_me_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/overview": {
         parameters: {
             query?: never;
@@ -687,7 +707,11 @@ export interface paths {
         get: operations["get_user_detail_api_admin_users__user_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Admin User
+         * @description Permanently delete a non-bootstrap, non-last-admin user account with audit logging.
+         */
+        delete: operations["delete_admin_user_api_admin_users__user_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -966,6 +990,33 @@ export interface components {
             message: string;
         };
         /**
+         * AccountDeleteRequest
+         * @description Confirmation payload for permanently deleting the current user's account.
+         */
+        AccountDeleteRequest: {
+            /** Confirm Email */
+            confirm_email: string;
+            /** Current Password */
+            current_password?: string | null;
+        };
+        /**
+         * AccountDeleteResponse
+         * @description Response confirming permanent self-service account deletion.
+         */
+        AccountDeleteResponse: {
+            /**
+             * Status
+             * @default deleted
+             * @constant
+             */
+            status: "deleted";
+            /**
+             * Auth0 Identity Deleted
+             * @default false
+             */
+            auth0_identity_deleted: boolean;
+        };
+        /**
          * AdminAccessRequestItem
          * @description Invitation request row in the admin access request list.
          */
@@ -1054,11 +1105,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Actor Id
-             * Format: uuid
-             */
-            actor_id: string;
+            /** Actor Id */
+            actor_id?: string | null;
             /** Actor Email */
             actor_email: string;
             /** Action */
@@ -1858,6 +1906,28 @@ export interface components {
             scanning_enabled: boolean;
         };
         /**
+         * AdminUserDeleteResponse
+         * @description Response confirming permanent administrator-initiated account deletion.
+         */
+        AdminUserDeleteResponse: {
+            /**
+             * Status
+             * @default deleted
+             * @constant
+             */
+            status: "deleted";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Auth0 Identity Deleted
+             * @default false
+             */
+            auth0_identity_deleted: boolean;
+        };
+        /**
          * AdminUserDetailResponse
          * @description Admin detailed user representation.
          */
@@ -2026,6 +2096,16 @@ export interface components {
              * @default false
              */
             native_browser_login: boolean;
+            /**
+             * Account Deletion Enabled
+             * @default false
+             */
+            account_deletion_enabled: boolean;
+            /**
+             * Auth0 Identity Deletion Enabled
+             * @default false
+             */
+            auth0_identity_deletion_enabled: boolean;
         };
         /**
          * AuthMode
@@ -4534,6 +4614,39 @@ export interface operations {
             };
         };
     };
+    delete_me_api_me_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_overview_api_admin_overview_get: {
         parameters: {
             query?: never;
@@ -4640,6 +4753,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_admin_user_api_admin_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDeleteResponse"];
                 };
             };
             /** @description Validation Error */

@@ -1,8 +1,14 @@
-import { BookOpen, CircleHelp, Mail } from "lucide-react";
+import { BookOpen, CheckCircle2, CircleHelp, Mail, X } from "lucide-react";
 import * as React from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
+import { Button } from "@/components/ui/button";
+import {
+  ACCOUNT_DELETED_EVENT,
+  consumeAccountDeletedNotice,
+  type AccountDeletedNotice,
+} from "@/lib/account-deletion-notice";
 import { getMobileServer } from "@/lib/mobile-server";
 
 interface LayoutProps {
@@ -10,9 +16,70 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
+  const location = useLocation();
+  const [deletedNotice, setDeletedNotice] =
+    React.useState<AccountDeletedNotice | null>(() =>
+      consumeAccountDeletedNotice(),
+    );
+
+  React.useEffect(() => {
+    const next = consumeAccountDeletedNotice();
+    if (next) {
+      setDeletedNotice(next);
+    }
+  }, [location.key]);
+
+  React.useEffect(() => {
+    const handleDeletedEvent = () => {
+      const next = consumeAccountDeletedNotice();
+      if (next) {
+        setDeletedNotice(next);
+      }
+    };
+    window.addEventListener(ACCOUNT_DELETED_EVENT, handleDeletedEvent);
+    return () => {
+      window.removeEventListener(ACCOUNT_DELETED_EVENT, handleDeletedEvent);
+    };
+  }, []);
+
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <Header />
+
+      {deletedNotice && (
+        <div
+          role="status"
+          className="border-b border-emerald-500/30 bg-emerald-500/10"
+        >
+          <div className="container mx-auto flex items-center justify-between gap-3 px-4 py-3 sm:px-6 text-sm">
+            <div className="flex items-start gap-2.5 text-foreground">
+              <CheckCircle2
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              />
+              <p>
+                {deletedNotice.authMode === "auth0" &&
+                !deletedNotice.auth0IdentityDeleted
+                  ? "Your Camply account and all Camply data have been permanently deleted. Your external Auth0 login remains managed by your identity provider."
+                  : deletedNotice.authMode === "auth0" &&
+                      deletedNotice.auth0IdentityDeleted
+                    ? "Your Camply account, associated data, and external Auth0 login have been permanently deleted."
+                    : "Your Camply account and associated data have been permanently deleted."}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11 shrink-0 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+              aria-label="Dismiss notice"
+              onClick={() => setDeletedNotice(null)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="flex-1">{children}</main>

@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 export function PrivacyPolicy() {
   return (
     <div className="container mx-auto py-12 px-4 max-w-4xl">
@@ -128,7 +130,15 @@ export function PrivacyPolicy() {
           <ul className="list-disc list-inside mb-4 space-y-2">
             <li>Access your personal data</li>
             <li>Correct inaccurate or incomplete data</li>
-            <li>Delete your personal data</li>
+            <li>
+              <a
+                href="#account-deletion"
+                className="text-primary-ink hover:text-primary-ink/80 underline"
+              >
+                Delete your personal data
+              </a>{" "}
+              (see Account and Data Deletion below)
+            </li>
             <li>Object to processing of your data</li>
             <li>Data portability</li>
             <li>Withdraw consent at any time</li>
@@ -144,12 +154,88 @@ export function PrivacyPolicy() {
           </p>
         </section>
 
+        <section id="account-deletion" className="mb-8">
+          <h2 className="text-2xl font-semibold mb-4">
+            Account and Data Deletion
+          </h2>
+          <p className="mb-4">
+            You can permanently delete your Camply account and associated
+            personal data at any time from your{" "}
+            <Link
+              to="/profile"
+              className="text-primary-ink hover:text-primary-ink/80 underline"
+            >
+              Profile
+            </Link>{" "}
+            page (including if you signed in on an invite-only instance while
+            awaiting approval). Self-service deletion is unavailable when an
+            instance uses automatic single-user login with authentication
+            disabled.
+          </p>
+          <p className="mb-4">
+            To delete your account yourself, open <strong>Profile</strong>,
+            select <strong>Delete Account</strong>, enter your email address
+            (and your current password when using in-app password login), and
+            confirm permanent deletion. Deletion takes effect immediately:
+          </p>
+          <ul className="list-disc list-inside mb-4 space-y-2">
+            <li>
+              <strong>Erased immediately:</strong> your user account record,
+              saved scans and target subscriptions, notification preferences and
+              tokens, browser/mobile push subscriptions, active sessions,
+              pending outbound alerts, and matching invitation requests.
+            </li>
+            <li>
+              <strong>What remains:</strong> shared campground availability
+              observations used for other campers, anonymized aggregate
+              telemetry counters, alerts already delivered to third-party
+              services (such as Pushover, ntfy, or device notification centers),
+              and administrative governance audit records (where a deleted
+              administrator appears as <em>Deleted administrator</em>).
+            </li>
+            <li>
+              <strong>Auth0 accounts:</strong> when a deployment configures
+              automated identity deletion, deleting your Camply account also
+              deletes your external Auth0 user login; otherwise your Auth0 login
+              remains managed by the Auth0 tenant and can be removed on request.
+            </li>
+          </ul>
+          <p className="mb-4">
+            If you cannot access self-service deletion—or submitted a standalone{" "}
+            <Link
+              to="/invite-only"
+              className="text-primary-ink hover:text-primary-ink/80 underline"
+            >
+              invitation request
+            </Link>{" "}
+            without ever creating an account—email{" "}
+            <a
+              href="mailto:camply@juftin.com"
+              className="text-primary-ink hover:text-primary-ink/80 underline"
+            >
+              camply@juftin.com
+            </a>{" "}
+            or reach out through our{" "}
+            <Link
+              to="/contact"
+              className="text-primary-ink hover:text-primary-ink/80 underline"
+            >
+              Contact page
+            </Link>{" "}
+            and an administrator can permanently erase your records.
+          </p>
+        </section>
+
         <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">Data Retention</h2>
           <p className="mb-4">
             We retain your personal data only as long as necessary to provide
             our services and fulfill the purposes outlined in this policy,
-            unless a longer retention period is required by law.
+            unless a longer retention period is required by law. Deleting your
+            account immediately erases personal records; for Auth0 logins, a
+            one-way cryptographic subject hash is retained for up to 24 hours
+            solely to prevent already-issued access tokens from recreating your
+            account.
           </p>
         </section>
 

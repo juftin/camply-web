@@ -46,11 +46,14 @@ describe("Header", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "auth0",
       inviteOnly: false,
       autoLogin: false,
       signupEnabled: true,
+      accountDeletionEnabled: true,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/profile",
     };
   });

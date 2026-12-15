@@ -4,7 +4,7 @@ Unit tests for BackendConfig timing and interval settings.
 
 import pytest
 
-from camply.server.config import BackendConfig
+from camply.server.config import AuthMode, BackendConfig
 
 
 class TestBackendConfigTiming:
@@ -57,3 +57,70 @@ class TestBackendConfigTiming:
         """
         config_heartbeat = BackendConfig(heartbeat_interval=150)
         assert config_heartbeat.heartbeat_interval == 150
+
+
+class TestBackendConfigAuth0Management:
+    """Tests for optional Auth0 Management API configuration validation."""
+
+    def test_empty_strings_normalized_without_error(self) -> None:
+        """Empty Compose placeholders do not trigger partial-credential errors."""
+        config = BackendConfig(
+            auth_mode=AuthMode.AUTH0,
+            auth0_domain="tenant.example.test",
+            auth0_audience="https://api.example.test",
+            auth0_client_id="spa-client",
+            auth0_management_client_id="",
+            auth0_management_client_secret="",
+            auth0_management_audience="   ",
+        )
+        assert config.auth0_management_client_id is None
+        assert config.auth0_management_client_secret is None
+        assert config.auth0_management_audience is None
+        assert config.auth0_management_enabled is False
+
+    def test_partial_management_credentials_rejected(self) -> None:
+        """Setting only one of client ID or client secret fails validation."""
+        with pytest.raises(ValueError, match="both client ID and client secret"):
+            BackendConfig(
+                auth_mode=AuthMode.AUTH0,
+                auth0_domain="tenant.example.test",
+                auth0_audience="https://api.example.test",
+                auth0_client_id="spa-client",
+                auth0_management_client_id="mgmt-client",
+            )
+        with pytest.raises(ValueError, match="both client ID and client secret"):
+            BackendConfig(
+                auth_mode=AuthMode.AUTH0,
+                auth0_domain="tenant.example.test",
+                auth0_audience="https://api.example.test",
+                auth0_client_id="spa-client",
+                auth0_management_client_secret="mgmt-secret",
+            )
+
+    def test_management_enabled_only_in_auth0_mode_with_both_credentials(self) -> None:
+        """Management API deletion is active only in auth0 mode with complete M2M credentials."""
+        enabled = BackendConfig(
+            auth_mode=AuthMode.AUTH0,
+            auth0_domain="tenant.example.test",
+            auth0_audience="https://api.example.test",
+            auth0_client_id="spa-client",
+            auth0_management_client_id="mgmt-client",
+            auth0_management_client_secret="mgmt-secret",
+            auth0_management_audience="https://canonical.example.test/api/v2/",
+        )
+        assert enabled.auth0_management_enabled is True
+        assert (
+            enabled.auth0_management_audience
+            == "https://canonical.example.test/api/v2/"
+        )
+
+        disabled_session = BackendConfig(
+            auth_mode=AuthMode.SESSION,
+            login_username="admin",
+            login_password="secret",
+            session_secret="x" * 32,
+            auth0_domain="tenant.example.test",
+            auth0_management_client_id="mgmt-client",
+            auth0_management_client_secret="mgmt-secret",
+        )
+        assert disabled_session.auth0_management_enabled is False

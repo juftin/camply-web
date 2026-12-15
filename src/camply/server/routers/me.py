@@ -32,11 +32,15 @@ from camply.notifications.web_push import (
 from camply.server.auth import (
     CurrentUser,
     CurrentUserDep,
+    clear_session_cookies,
     require_invitation,
     require_password_not_expired,
 )
+from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.schemas import (
+    AccountDeleteRequest,
+    AccountDeleteResponse,
     MeResponse,
     MeUpdateRequest,
     NotificationTestResponse,
@@ -45,6 +49,7 @@ from camply.server.schemas import (
     WebPushSubscriptionItem,
     WebPushSubscriptionListResponse,
 )
+from camply.server.services.account_deletion import delete_user_account
 
 logger = structlog.getLogger(__name__)
 
@@ -578,3 +583,41 @@ async def delete_web_push_subscription(
         )
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# POST /me/delete
+# ---------------------------------------------------------------------------
+
+
+@me_router.post(
+    "/me/delete",
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def delete_me(
+    body: AccountDeleteRequest,
+    request: Request,
+    response: Response,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> AccountDeleteResponse:
+    """Permanently delete the authenticated user's account and associated data."""
+    auth_header = request.headers.get("Authorization", "")
+    scheme, _, raw_token = auth_header.partition(" ")
+    bearer_token = (
+        raw_token.strip() if scheme.lower() == "bearer" and raw_token.strip() else None
+    )
+    result = await delete_user_account(
+        session,
+        user_id=current_user.id,
+        verify_confirm_email=body.confirm_email,
+        verify_password_value=body.current_password,
+        bearer_token=bearer_token,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    if backend_config.auth_mode == AuthMode.SESSION and not current_user.native_session:
+        clear_session_cookies(response)
+    return AccountDeleteResponse(
+        status="deleted",
+        auth0_identity_deleted=result.auth0_identity_deleted,
+    )

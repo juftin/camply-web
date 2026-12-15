@@ -21,18 +21,18 @@ from typing import Annotated, Any, Literal, Optional
 import httpx2
 import jwt
 import structlog
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import (
     HTTPAuthorizationCredentials,
     HTTPBearer,
 )
 from jwt import PyJWKClient
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AccessRequest, User, UserSession
+from camply.db.models import AccessRequest, DeletedIdentity, User, UserSession
 from camply.db.models.access_request import AccessRequestStatus
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
@@ -173,6 +173,17 @@ def _cache_userinfo(token_hash: str, claims: dict[str, Any]) -> None:
     _userinfo_cache[token_hash] = _UserInfoCacheEntry(
         claims=claims, expires_at=now + _USERINFO_CACHE_TTL
     )
+
+
+def evict_userinfo_cache(token: str) -> None:
+    """Remove any cached Auth0 ``/userinfo`` claims for ``token``."""
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    _userinfo_cache.pop(token_hash, None)
+
+
+def hash_auth0_subject(auth0_id: str) -> str:
+    """Return a non-PII SHA-256 hex digest for an Auth0 subject identifier."""
+    return hashlib.sha256(auth0_id.encode("utf-8")).hexdigest()
 
 
 def _get_cached_userinfo(token_hash: str) -> dict[str, Any] | None:
@@ -457,6 +468,21 @@ def _as_utc(value: datetime.datetime) -> datetime.datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=datetime.timezone.utc)
     return value.astimezone(datetime.timezone.utc)
+
+
+def clear_session_cookies(response: Response) -> None:
+    """Delete both session and CSRF cookies from the client."""
+    response.delete_cookie(
+        key="camply_session",
+        httponly=True,
+        secure=backend_config.session_cookie_secure,
+        samesite="strict",
+    )
+    response.delete_cookie(
+        key="camply_csrf",
+        secure=backend_config.session_cookie_secure,
+        samesite="strict",
+    )
 
 
 def verify_session(request: Request, bearer: str | None = None) -> dict:
@@ -770,6 +796,49 @@ async def _provision_auth0_user(
         return auth0_user
 
 
+async def _check_deleted_identity_tombstone(
+    *,
+    session: AsyncSession,
+    auth0_id: str,
+    payload: dict[str, Any],
+) -> None:
+    """Block stale pre-deletion Auth0 tokens while permitting fresh signups."""
+    subject_hash = hash_auth0_subject(auth0_id)
+    tombstone = await session.get(DeletedIdentity, subject_hash)
+    if tombstone is None:
+        return
+
+    now = datetime.datetime.now(tz=datetime.timezone.utc)
+    if _as_utc(tombstone.expires_at) <= now:
+        await session.execute(
+            delete(DeletedIdentity).where(DeletedIdentity.subject_hash == subject_hash)
+        )
+        await session.commit()
+        return
+
+    raw_iat = payload.get("iat")
+    if isinstance(raw_iat, (int, float)) and not isinstance(raw_iat, bool):
+        issued_at = datetime.datetime.fromtimestamp(
+            float(raw_iat), tz=datetime.timezone.utc
+        )
+        if issued_at > _as_utc(tombstone.deleted_at):
+            await session.execute(
+                delete(DeletedIdentity).where(
+                    DeletedIdentity.subject_hash == subject_hash
+                )
+            )
+            await session.commit()
+            return
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail={
+            "error": "ERR_ACCOUNT_DELETED",
+            "message": "This account has been deleted.",
+        },
+    )
+
+
 async def _resolve_auth0_user(
     credentials: Optional[HTTPAuthorizationCredentials],
     session: AsyncSession,
@@ -792,7 +861,7 @@ async def _resolve_auth0_user(
     Raises
     ------
     HTTPException
-        401 if missing credentials or invalid token;
+        401 if missing credentials, invalid token, or deleted-account token;
         403 if verified email is required for provisioning;
         409 on duplicate email conflict;
         503 if identity provider services are unreachable.
@@ -810,15 +879,21 @@ async def _resolve_auth0_user(
     result = await session.execute(select(User).where(User.auth0_id == auth0_id))
     auth0_user: User | None = result.scalar_one_or_none()
 
-    verified_email = await _resolve_verified_email(payload=payload, token=token)
-
     if auth0_user is not None:
+        verified_email = await _resolve_verified_email(payload=payload, token=token)
         return await _sync_existing_auth0_user_email(
             session=session,
             auth0_user=auth0_user,
             verified_email=verified_email,
         )
 
+    await _check_deleted_identity_tombstone(
+        session=session,
+        auth0_id=auth0_id,
+        payload=payload,
+    )
+
+    verified_email = await _resolve_verified_email(payload=payload, token=token)
     return await _provision_auth0_user(
         session=session,
         auth0_id=auth0_id,

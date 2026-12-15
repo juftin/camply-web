@@ -746,6 +746,28 @@ class AdminUserCreateRequest(BaseModel):
     scanning_enabled: bool = Field(default=True, description="Enable campsite scanning")
 
 
+class AccountDeleteRequest(BaseModel):
+    """Confirmation payload for permanently deleting the current user's account."""
+
+    confirm_email: str = Field(min_length=1, max_length=255)
+    current_password: Optional[str] = Field(default=None, max_length=1024, repr=False)
+
+
+class AccountDeleteResponse(BaseModel):
+    """Response confirming permanent self-service account deletion."""
+
+    status: Literal["deleted"] = "deleted"
+    auth0_identity_deleted: bool = False
+
+
+class AdminUserDeleteResponse(BaseModel):
+    """Response confirming permanent administrator-initiated account deletion."""
+
+    status: Literal["deleted"] = "deleted"
+    user_id: uuid.UUID
+    auth0_identity_deleted: bool = False
+
+
 class AdminUserUpdateRequest(BaseModel):
     """Payload to update an existing user."""
 
@@ -881,7 +903,7 @@ class AdminAuditEventItem(BaseModel):
     """Admin audit event log record."""
 
     id: uuid.UUID
-    actor_id: uuid.UUID
+    actor_id: Optional[uuid.UUID] = None
     actor_email: str
     action: str
     subject_type: str

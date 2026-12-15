@@ -230,4 +230,42 @@ describe("InviteOnly", () => {
       "Request service unavailable",
     );
   });
+
+  it("links signed-in uninvited users to Profile and omits link when autoLogin is true", () => {
+    mockAuthState = {
+      user: {
+        id: "u-1",
+        email: "camper@example.test",
+        is_invited: false,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+        invitation_status: "pending",
+      },
+      autoLogin: false,
+      refresh: refreshMock,
+    };
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <InviteOnly />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole("link", { name: "Visit your Profile" }),
+    ).toHaveAttribute("href", "/profile");
+
+    mockAuthState = {
+      ...mockAuthState,
+      autoLogin: true,
+    };
+    rerender(
+      <MemoryRouter>
+        <InviteOnly />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.queryByRole("link", { name: "Visit your Profile" }),
+    ).not.toBeInTheDocument();
+  });
 });

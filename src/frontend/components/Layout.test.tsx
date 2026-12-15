@@ -1,8 +1,12 @@
 import userEvent from "@testing-library/user-event";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 import { Layout } from "./Layout";
+import {
+  ACCOUNT_DELETED_STORAGE_KEY,
+  storeAccountDeletedNotice,
+} from "@/lib/account-deletion-notice";
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: null, signupEnabled: true, autoLogin: false }),
@@ -21,6 +25,10 @@ vi.mock("@/components/CamplyLogo", () => ({
 }));
 
 describe("Layout", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
   it("links the footer to the bundled docs with full browser navigation", () => {
     render(
       <MemoryRouter>
@@ -32,6 +40,50 @@ describe("Layout", () => {
     });
     expect(link).toHaveAttribute("href", `${import.meta.env.BASE_URL}docs/`);
     expect(link).not.toHaveAttribute("data-discover");
+  });
+
+  it("renders, consumes once, and dismisses the session deletion confirmation notice", async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem(
+      ACCOUNT_DELETED_STORAGE_KEY,
+      JSON.stringify({ authMode: "session", auth0IdentityDeleted: false }),
+    );
+    render(
+      <MemoryRouter>
+        <Layout>Content</Layout>
+      </MemoryRouter>,
+    );
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(
+      /Camply account and associated data have been permanently deleted\./i,
+    );
+    expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss notice" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("renders Auth0-retained notice on event when Auth0 login remains managed externally", () => {
+    render(
+      <MemoryRouter>
+        <Layout>Content</Layout>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    act(() => {
+      storeAccountDeletedNotice({
+        authMode: "auth0",
+        auth0IdentityDeleted: false,
+      });
+    });
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(
+      /external Auth0 login remains managed by your identity provider/i,
+    );
+    expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
   });
 });
 

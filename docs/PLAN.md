@@ -96,7 +96,7 @@ PyPI publication remains separate work.
 - [ ] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
 - [ ] **User Config**: Secure storage for user-specific Pushover keys and notification preferences.
 - [ ] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
-- [ ] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
+- [x] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
 - [ ] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
 
 ### Phase 3: Provider Coverage & Advanced Filtering

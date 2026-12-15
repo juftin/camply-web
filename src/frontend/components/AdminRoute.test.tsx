@@ -39,11 +39,14 @@ describe("AdminRoute", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "session",
       inviteOnly: false,
       autoLogin: false,
       signupEnabled: false,
+      accountDeletionEnabled: false,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/dashboard",
     };
 
@@ -70,11 +73,14 @@ describe("AdminRoute", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "session",
       inviteOnly: false,
       autoLogin: false,
       signupEnabled: false,
+      accountDeletionEnabled: false,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/dashboard",
     };
 
@@ -105,11 +111,14 @@ describe("AdminRoute", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "session",
       inviteOnly: false,
       autoLogin: false,
       signupEnabled: false,
+      accountDeletionEnabled: false,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/dashboard",
     };
 
@@ -138,11 +147,14 @@ describe("AdminRoute", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "session",
       inviteOnly: false,
       autoLogin: false,
       signupEnabled: false,
+      accountDeletionEnabled: false,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/dashboard",
     };
 
@@ -163,11 +175,14 @@ describe("AdminRoute", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "session",
       inviteOnly: false,
       autoLogin: false,
       signupEnabled: false,
+      accountDeletionEnabled: false,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/auth",
     };
 
@@ -191,11 +206,14 @@ describe("AdminRoute", () => {
       refresh: vi.fn(),
       updatePushoverToken: vi.fn(),
       signOut: vi.fn(),
+      deleteAccount: vi.fn(),
       login: vi.fn(),
       authMode: "none",
       inviteOnly: false,
       autoLogin: true,
       signupEnabled: false,
+      accountDeletionEnabled: false,
+      auth0IdentityDeletionEnabled: false,
       accountPath: "/dashboard",
     };
 
