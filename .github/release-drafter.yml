@@ -19,7 +19,7 @@
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
 sync-labels: true
-change-template: "- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS"
+change-template: "- $TITLE ($NUMBERS) $AUTHORS"
 
 template: |
   ## What's Changed
@@ -102,7 +102,6 @@ categories:
     semver-increment: patch
     when:
       labels:
-        - "patch"
         - "🐛"
         - ":bug:"
         - "bug"
@@ -334,6 +333,11 @@ categories:
 
   - type: "version-resolver"
     semver-increment: patch
+    when:
+      labels: ["patch"]
+
+  - type: "version-resolver"
+    semver-increment: patch
 
 autolabeler:
   # Semver: Major
@@ -342,10 +346,6 @@ autolabeler:
       - "/^(:boom:|💥)/"
       - '/^([a-z]+(\([^\)]+\))?!:|.*BREAKING CHANGE:?)/i'
       - "/BREAKING[ -]CHANGE/i"
-    branch:
-      - "/.*breaking.*/i"
-    body:
-      - "/BREAKING[ -]CHANGE:/i"
 
   # Semver: Minor
   - label: "minor"
@@ -366,9 +366,6 @@ autolabeler:
       - "/^(:t-rex:|🦖)/"
       - '/^(:airplane:|✈\ufe0f?)/'
       - '/^feat(ure)?(\([^\)]+\))?:/i'
-    branch:
-      - '/^feat(\/|-)/i'
-      - '/^feature(\/|-)/i'
 
   # Semver: Patch
   - label: "patch"
@@ -443,39 +440,16 @@ autolabeler:
       - '/^chore(\([^\)]+\))?:/i'
       - '/^tests?(\([^\)]+\))?:/i'
       - '/^revert(\([^\)]+\))?:/i'
-    branch:
-      - '/^fix(\/|-)/i'
-      - '/^bugfix(\/|-)/i'
-      - '/^hotfix(\/|-)/i'
-      - '/^sec(urity)?(\/|-)/i'
-      - '/^perf(\/|-)/i'
-      - '/^docs?(\/|-)/i'
-      - '/^refactor(\/|-)/i'
-      - '/^dependabot\//i'
-      - '/^renovate\//i'
-      - '/^deps?(\/|-)/i'
-      - '/^ci(\/|-)/i'
-      - '/^build(\/|-)/i'
-      - '/^chore(\/|-)/i'
-      - '/^tests?(\/|-)/i'
-      - '/^revert(\/|-)/i'
 
   - label: ":boom:"
     title:
       - "/^(:boom:|💥)/"
       - '/^([a-z]+(\([^\)]+\))?!:|.*BREAKING CHANGE:?)/i'
       - "/BREAKING[ -]CHANGE/i"
-    branch:
-      - "/.*breaking.*/i"
-    body:
-      - "/BREAKING[ -]CHANGE:/i"
 
   - label: ":sparkles:"
     title:
       - "/^(:sparkles:|✨)/"
-    branch:
-      - '/^feat(\/|-)/i'
-      - '/^feature(\/|-)/i'
 
   - label: ":tada:"
     title:
@@ -536,11 +510,6 @@ autolabeler:
   - label: ":bug:"
     title:
       - "/^(:bug:|🐛)/"
-    branch:
-      - '/^fix(\/|-)/i'
-      - '/^bugfix(\/|-)/i'
-      - '/^hotfix(\/|-)/i'
-      - '/^sec(urity)?(\/|-)/i'
 
   - label: ":ambulance:"
     title:
@@ -585,8 +554,6 @@ autolabeler:
   - label: ":zap:"
     title:
       - '/^(:zap:|⚡\ufe0f?)/'
-    branch:
-      - '/^perf(\/|-)/i'
 
   - label: ":thread:"
     title:
@@ -600,8 +567,6 @@ autolabeler:
     title:
       - "/^(:memo:|📝)/"
       - '/^docs?(\([^\)]+\))?:/i'
-    branch:
-      - '/^docs?(\/|-)/i'
 
   - label: ":bulb:"
     title:
@@ -622,9 +587,6 @@ autolabeler:
   - label: ":recycle:"
     title:
       - '/^(:recycle:|♻\ufe0f?)/'
-    branch:
-      - '/^refactor(\/|-)/i'
-      - '/^style(\/|-)/i'
 
   - label: ":art:"
     title:
@@ -669,10 +631,6 @@ autolabeler:
   - label: ":arrow_up:"
     title:
       - '/^(:arrow_up:|⬆\ufe0f?)/'
-    branch:
-      - '/^dependabot\//i'
-      - '/^renovate\//i'
-      - '/^deps?(\/|-)/i'
 
   - label: ":arrow_down:"
     title:
@@ -698,10 +656,6 @@ autolabeler:
     title:
       - "/^(:construction_worker:|👷)/"
       - '/^(ci|build)(\([^\)]+\))?:/i'
-    branch:
-      - '/^ci(\/|-)/i'
-      - '/^build(\/|-)/i'
-      - '/^chore(\/|-)/i'
 
   - label: ":green_heart:"
     title:
@@ -758,8 +712,6 @@ autolabeler:
   - label: ":white_check_mark:"
     title:
       - "/^(:white_check_mark:|✅)/"
-    branch:
-      - '/^tests?(\/|-)/i'
 
   - label: ":test_tube:"
     title:
@@ -784,8 +736,6 @@ autolabeler:
   - label: ":rewind:"
     title:
       - '/^(:rewind:|⏪\ufe0f?)/'
-    branch:
-      - '/^revert(\/|-)/i'
 
   - label: ":twisted_rightwards_arrows:"
     title:
