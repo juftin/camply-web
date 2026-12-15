@@ -299,3 +299,63 @@ jobs:
                 headers: { 'content-type': contentType, 'content-length': data.length },
               });
             }
+
+  checksums:
+    name: release - attach checksums
+    needs: [publish, mobile-publish]
+    if: >-
+      github.repository == 'juftin/camply-web' &&
+      github.event_name == 'release' &&
+      !github.event.release.prerelease &&
+      !github.event.release.draft
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: release - generate SHA-256 checksums
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { id, tag_name: tag } = context.payload.release;
+            const target = { ...context.repo, release_id: id };
+            const { data: release } = await github.rest.repos.getRelease(target);
+            if (release.draft || release.tag_name !== tag) {
+              throw new Error(`Release ${id} is no longer published for ${tag}`);
+            }
+            const { data: commit } = await github.rest.repos.getCommit({
+              ...context.repo, ref: `refs/tags/${tag}`,
+            });
+            if (commit.sha !== context.sha) {
+              throw new Error(`Release tag ${tag} no longer points to ${context.sha}`);
+            }
+            const version = tag.slice(1);
+            const names = [
+              `camply_web-${version}-py3-none-any.whl`,
+              `camply_web-${version}.tar.gz`,
+              'camply-android-release.apk',
+              'camply-android-release.aab',
+              'camply-ios-simulator.zip',
+            ].sort();
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
+            const lines = names.map(name => {
+              const asset = assets.find(item => item.name === name);
+              if (asset?.state !== 'uploaded' || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || '')) {
+                throw new Error(`Release asset ${name} is missing a SHA-256 digest`);
+              }
+              return `${asset.digest.slice(7)}  ${name}`;
+            });
+            const data = Buffer.from(lines.join('\n') + '\n');
+            const existing = assets.find(asset => asset.name === 'SHA256SUMS.txt');
+            if (existing) {
+              const digest = 'sha256:' + require('node:crypto').createHash('sha256').update(data).digest('hex');
+              if (existing.state !== 'uploaded' || existing.digest !== digest) {
+                throw new Error('Existing checksum file does not match release assets');
+              }
+              core.info('Preserving existing checksum file');
+              return;
+            }
+            await github.rest.repos.uploadReleaseAsset({
+              ...target, name: 'SHA256SUMS.txt', data,
+              headers: { 'content-type': 'text/plain', 'content-length': data.length },
+            });

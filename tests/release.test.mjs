@@ -687,7 +687,7 @@ test("mobile release retries keep existing uploads and use the original release 
     "utf8",
   );
   const script = workflow.match(
-    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]+)$/,
+    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]*?)(?=\n  checksums:)/,
   )?.[1];
   assert.ok(script, "mobile release upload script");
   const execute = new Function(
@@ -948,6 +948,91 @@ test("published Python assets are uploaded once and reject a moved tag", async (
   tagSha = "b".repeat(40);
   await assert.rejects(execute, /no longer points/);
   assert.equal(assets.length, 2);
+});
+
+test("checksum manifest covers uploaded release assets and is retry-safe", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /release - generate SHA-256 checksums[\s\S]*?script: \|\n([\s\S]+)$/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "core",
+    "Buffer",
+    "return (async () => {" + script + "})()",
+  );
+  const sha = "a".repeat(40);
+  const names = [
+    "camply_web-2.3.4-py3-none-any.whl",
+    "camply_web-2.3.4.tar.gz",
+    "camply-android-release.apk",
+    "camply-android-release.aab",
+    "camply-ios-simulator.zip",
+  ];
+  const assets = names.map((name) => ({
+    name,
+    state: "uploaded",
+    digest: "sha256:" + sha.padEnd(64, "a"),
+  }));
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    sha,
+    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+  };
+  let uploaded;
+  const github = {
+    rest: {
+      repos: {
+        async getRelease() {
+          return { data: { draft: false, tag_name: "v2.3.4" } };
+        },
+        async getCommit() {
+          return { data: { sha } };
+        },
+        listReleaseAssets() {},
+        async uploadReleaseAsset({ name, data }) {
+          uploaded = data.toString();
+          assets.push({
+            name,
+            state: "uploaded",
+            digest:
+              "sha256:" +
+              (await import("node:crypto"))
+                .createHash("sha256")
+                .update(data)
+                .digest("hex"),
+          });
+        },
+      },
+    },
+    async paginate() {
+      return [...assets];
+    },
+  };
+  const execute = () =>
+    run(
+      github,
+      context,
+      () => {
+        throw new Error("unexpected require");
+      },
+      { info() {} },
+      Buffer,
+    );
+  await execute();
+  for (const name of names)
+    assert.match(uploaded, new RegExp(name.replaceAll(".", "\\.")));
+  const crypto = await import("node:crypto");
+  await run(github, context, () => crypto, { info() {} }, Buffer);
+  assert.equal(assets.length, 6);
+  assets.pop();
+  assets[0].digest = null;
+  await assert.rejects(execute, /missing a SHA-256 digest/);
 });
 
 test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
