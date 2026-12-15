@@ -19,7 +19,7 @@
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
 sync-labels: true
-change-template: "- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS"
+change-template: "- $TITLE ($NUMBERS) $AUTHORS"
 
 template: |
   ## What's Changed
@@ -102,7 +102,6 @@ categories:
     semver-increment: patch
     when:
       labels:
-        - "patch"
         - "🐛"
         - ":bug:"
         - "bug"
@@ -331,6 +330,11 @@ categories:
         - "🍻"
         - ":beers:"
         - "beers"
+
+  - type: "version-resolver"
+    semver-increment: patch
+    when:
+      labels: ["patch"]
 
   - type: "version-resolver"
     semver-increment: patch
