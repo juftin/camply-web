@@ -92,46 +92,28 @@ jobs:
           path: build/docs
 
   release:
-    name: release - semantic release
+    name: release - update draft
     needs: [ci]
     if: github.repository == 'juftin/camply-web'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
-      contents: read
-    outputs:
-      published: ${{ steps.semantic-release.outputs.published }}
+      contents: write
+      pull-requests: read
     steps:
-      - name: checkout - release source and history
+      - name: checkout - verified source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: backend - setup toolchain
-        uses: ./.github/actions/setup-backend
-      - name: frontend - setup toolchain
-        uses: ./.github/actions/setup-frontend
+      - name: release - draft next version
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
-          install-task: "false"
-      - name: auth - generate release token with renovate app
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
-          # Moving major tags across workflow changes requires this permission.
-          permission-workflows: write
-      - name: release - execute semantic release
-        id: semantic-release
-        uses: ./.github/actions/semantic-release
-        with:
-          github_token: ${{ steps.app-token.outputs.token }}
+          commitish: ${{ github.sha }}
+          publish: false
 
   publish-main:
-    name: publish - main without release
-    needs: [release]
-    if: needs.release.outputs.published == 'false'
+    name: publish - main image and chart
+    needs: [ci]
     permissions:
       contents: write
       packages: write

@@ -17,12 +17,12 @@ Copy one of the examples into your own values file, replacing the example
 domain, secret references, and storage class. Charts are published to
 `oci://ghcr.io/juftin/charts/camply-web`, with image defaults matching each OCI tag:
 
-| Chart tag                   | Default upstream image tag  | Updated by                          |
-| --------------------------- | --------------------------- | ----------------------------------- |
-| `v1`                        | `v1`                        | Stable releases in major 1          |
-| `v1.2.3`                    | `v1.2.3`                    | Release 1.2.3                       |
-| `<seven-character-git-sha>` | `<seven-character-git-sha>` | Releases and successful main builds |
-| `latest`                    | `latest`                    | Releases and successful main builds |
+| Chart tag                   | Default upstream image tag  | Updated by                                                  |
+| --------------------------- | --------------------------- | ----------------------------------------------------------- |
+| `v1`                        | `v1`                        | Stable releases in major 1                                  |
+| `v1.2.3`                    | `v1.2.3`                    | Release 1.2.3                                               |
+| `<seven-character-git-sha>` | `<seven-character-git-sha>` | Successful builds or releases for the current main revision |
+| `latest`                    | `latest`                    | Releases and successful main builds                         |
 
 The original `1.2.3` chart tag remains available and selects `v1.2.3`.
 Install a specific release with:

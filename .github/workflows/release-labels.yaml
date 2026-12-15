@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: release labels
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  labels:
+    name: release - label pull request
+    env:
+      CI_DESCRIPTION: Apply release labels from the pull request title
+    if: >-
+      github.repository == 'juftin/camply-web' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.action != 'labeled' &&
+      github.event.action != 'unlabeled'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: release - apply Gitmoji labels
+        uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+
+  check:
+    name: release - check pull request
+    env:
+      CI_DESCRIPTION: Validate release categories for the pull request
+    needs: labels
+    if: >-
+      !cancelled() && github.repository == 'juftin/camply-web' &&
+      (needs.labels.result == 'success' || needs.labels.result == 'skipped')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: release - load current labels and select config
+        id: context
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { writeFileSync } = require('node:fs');
+            const { number, pull_request: pullRequest } = context.payload;
+            const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
+            // Check PR reads the event snapshot, which predates this run's label updates.
+            pullRequest.labels = data.labels;
+            writeFileSync(process.env.GITHUB_EVENT_PATH, JSON.stringify(context.payload));
+
+            let configName = 'release-drafter.yml';
+            try {
+              await github.rest.repos.getContent({
+                ...context.repo, path: '.github/release-drafter.yml', ref: pullRequest.base.ref,
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              // The PR that introduces the config can only validate the proposed rules.
+              configName += `@refs/pull/${number}/head`;
+            }
+            core.setOutput('config-name', configName);
+      - name: release - validate category
+        uses: release-drafter/release-drafter/check-pr@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        with:
+          config-name: ${{ steps.context.outputs.config-name }}
+
+  status:
+    name: ci - status (release labels)
+    needs: [labels, check]
+    if: >-
+      always() && github.repository == 'juftin/camply-web' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ci-status.yaml
+    with:
+      stage: checks

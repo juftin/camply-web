@@ -27,7 +27,7 @@ Because v2 is a major version, we are not aiming for strict backwards compatibil
 - **API Strategy**: OpenAPI/Swagger with automated TypeScript client generation for the frontend.
 - **Standards**:
   - **Testing**: `pytest` (Backend) and `vitest` (Frontend) with VCR recordings for external APIs.
-  - **Typing**: Strict static analysis with `mypy` and `tsc`.
+  - **Typing**: Strict static analysis with `ty` and `tsc`.
   - **Local Dev**: Unified orchestration via `Docker Compose` and `Taskfile.yaml`.
 
 ---
@@ -129,9 +129,9 @@ PyPI publication remains separate work.
 - [ ] **Mobile Releases with Fastlane**: Integrate Fastlane into the mobile app release workflow.
 - [ ] **Official iOS App**: Set up the official Camply iOS app and publish it through the App Store.
 - [ ] **Official Android App**: Finalize the Camply Android app and publish it through Google Play.
-- [ ] **Switch Backend Type Checker to ty**: Replace mypy with ty in the backend type-checking workflow.
-- [ ] **Switch to `juftin/release-drafter`**: Replace semantic-release with `juftin/release-drafter` for release drafting.
-- [ ] **Capacitor Mobile Badge**: Add a Capacitor mobile badge to the project.
+- [x] **Switch Backend Type Checker to ty**: Replace mypy with ty in the backend type-checking workflow.
+- [x] **Switch to Release Drafter**: Replace semantic-release with the official Release Drafter actions for release drafting.
+- [x] **Capacitor Mobile Badge**: Add a Capacitor mobile badge to the project.
 - [ ] **Auth0 Deployment Integration**: Integrate Camply with Auth0 in the upstream `juftin/home-ops` deployment configuration.
 - [ ] **Delete Roadmap Before Repository Move**: Delete `docs/PLAN.md` before moving the project to `juftin/camply`.
 - [ ] **Migration to `juftin/camply` & PyPI Cutover**: Before the final stable v2 move back to `github.com/juftin/camply`, rename `camply-web` to `camply`, re-enable PyPI Trusted Publishing in `.github/workflows/publish.yaml`, and switch installation instructions from `git+https://github.com/juftin/camply-web` back to PyPI (`camply` / `camply[server]`).

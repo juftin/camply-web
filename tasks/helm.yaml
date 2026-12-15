@@ -36,3 +36,4 @@ tasks:
     env:
       RELEASE_VERSION: '{{.RELEASE_VERSION | default ""}}'
       GITHUB_SHA: "{{.GITHUB_SHA}}"
+      PUBLISH_LATEST: '{{.PUBLISH_LATEST | default "true"}}'

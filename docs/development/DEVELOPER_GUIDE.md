@@ -44,7 +44,7 @@ Run these checks before opening a pull request:
 
 ```bash
 task fix              # Auto-format and auto-fix Ruff + Oxlint/Oxfmt
-task check            # Format, lint (Ruff, Oxlint, Import Linter), and type check (MyPy, native tsc)
+task check            # Format, lint (Ruff, Oxlint, Import Linter), and type check (ty, native tsc)
 task test             # Full backend, packaging, frontend, and Pages checks
 ```
 

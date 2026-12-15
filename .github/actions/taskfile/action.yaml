@@ -20,7 +20,7 @@ inputs:
     description: Emit GitHub annotations for Ruff diagnostics
     default: "false"
   problem-matcher:
-    description: Problem matcher to register (mypy or pytest)
+    description: Problem matcher to register (ty or pytest)
     default: ""
   coverage-comment:
     description: Post the Cobertura coverage and JUnit test summary comment on the pull request

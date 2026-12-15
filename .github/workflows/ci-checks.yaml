@@ -33,10 +33,10 @@ jobs:
             annotations_ruff: true
 
           - name: backend - type check
-            description: Run static type checks with MyPy
+            description: Run static type checks with ty
             task: backend:check
             install: backend
-            problem_matcher: mypy
+            problem_matcher: ty
 
           - name: backend - test - 3.11
             description: Run backend pytest suite on Python 3.11
@@ -104,7 +104,7 @@ jobs:
             coverage_title: Frontend
             coverage_path_prefix: src/frontend/
 
-          - name: pre-commit
+          - name: repository - pre-commit
             description: Run repository pre-commit hooks
             task: pre-commit
             install: all

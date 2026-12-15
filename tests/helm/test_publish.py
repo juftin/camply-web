@@ -85,16 +85,18 @@ def publish(directory: Path, env: dict[str, str]) -> subprocess.CompletedProcess
 
 
 @pytest.mark.parametrize(
-    "release,version,expected",
+    "release,publish_latest,version,expected",
     [
-        ("1.2.3", "1.2.3", ["1.2.3,v1.2.3", "0123456", "v1", "latest"]),
-        ("2.0.0", "2.0.0", ["2.0.0,v2.0.0", "0123456", "v2", "latest"]),
-        ("", "0.0.0-sha-0123456", ["0123456", "latest"]),
+        ("1.2.3", "true", "1.2.3", ["1.2.3,v1.2.3", "0123456", "v1", "latest"]),
+        ("2.0.0", "false", "2.0.0", ["2.0.0,v2.0.0", "0123456", "v2"]),
+        ("", "true", "0.0.0-sha-0123456", ["0123456", "latest"]),
+        ("", "false", "0.0.0-sha-0123456", ["0123456"]),
     ],
 )
 def test_publish_matching_chart_images(
     publisher: tuple[Path, dict[str, str]],
     release: str,
+    publish_latest: str,
     version: str,
     expected: list[str],
 ) -> None:
@@ -104,7 +106,9 @@ def test_publish_matching_chart_images(
         name: (directory / "deploy/helm" / name).read_text()
         for name in ("Chart.yaml", "values.yaml")
     }
-    result = publish(directory, {**env, "RELEASE_VERSION": release})
+    result = publish(
+        directory, {**env, "RELEASE_VERSION": release, "PUBLISH_LATEST": publish_latest}
+    )
     assert result.returncode == 0, result.stderr
     calls = [
         json.loads(line) for line in (directory / "push-args").read_text().splitlines()

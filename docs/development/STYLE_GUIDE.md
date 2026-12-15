@@ -4,7 +4,7 @@ All code and documentation in `camply` must follow these engineering standards.
 
 ## Python (backend)
 
-- **Type hints:** Annotate every function and method signature, including tests and fixtures. Verify with `task backend:check` (`mypy`).
+- **Type hints:** Annotate every function and method signature, including tests and fixtures. Verify with `task backend:check` (`ty`).
 - **Validation:** Use Pydantic v2 `BaseModel` schemas and `pydantic-settings` for configuration instead of raw dicts.
 - **Async I/O:** Keep database queries and upstream HTTP calls `async`.
 - **Logging:** Use `structlog` for structured logging; never leave `print()` calls in application code.

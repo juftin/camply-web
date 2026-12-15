@@ -30,6 +30,13 @@
                 <data android:scheme="${applicationId}" android:host="auth" android:path="/callback" />
             </intent-filter>
 
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="camply.rocks" android:path="/auth/callback" />
+            </intent-filter>
+
         </activity>
 
         <service android:name=".WebPushService" android:exported="false">

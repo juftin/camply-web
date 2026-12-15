@@ -22,7 +22,7 @@ Campsite availability is time-sensitive and competitive. The system MUST provide
 
 ### II. Type Safety & Static Analysis
 
-To prevent runtime errors in a complex multi-provider system, strict typing and static analysis are non-negotiable. No PR shall be merged with `mypy` errors (backend) or `tsc` errors (frontend). `ruff` (backend) and `eslint` (frontend) linting violations MUST be resolved before implementation is considered complete.
+To prevent runtime errors in a complex multi-provider system, strict typing and static analysis are non-negotiable. No PR shall be merged with `ty` errors (backend) or `tsc` errors (frontend). `ruff` (backend) and `eslint` (frontend) linting violations MUST be resolved before implementation is considered complete.
 
 ### III. Modern Workflow & Automation
 

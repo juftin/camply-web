@@ -143,17 +143,6 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     "camply_web-2.3.4-py3-none-any.whl",
     "camply_web-2.3.4.tar.gz",
   ]);
-  const config = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).release;
-  const [, github] = config.plugins.find(
-    (plugin) =>
-      Array.isArray(plugin) && plugin[0] === "@semantic-release/github",
-  );
-  assert.deepEqual(
-    globSync(github.assets, { cwd: directory }).sort(),
-    artifacts.map((file) => `dist/${file}`).sort(),
-  );
   const archive = join(directory, "dist/camply_web-2.3.4.tar.gz");
   const metadata = spawnSync(
     "tar",
@@ -698,7 +687,7 @@ test("mobile release retries keep existing uploads and use the original release 
     "utf8",
   );
   const script = workflow.match(
-    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]+)$/,
+    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]*?)(?=\n  checksums:)/,
   )?.[1];
   assert.ok(script, "mobile release upload script");
   const execute = new Function(
@@ -791,7 +780,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /publish-main:\s*\n\s+name: publish - main without release[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /publish-main:\s*\n\s+name: publish - main image and chart[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
   );
   const publish = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -805,26 +794,360 @@ test("reusable workflow calls grant all required permissions", () => {
   assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
 });
 
-test("semantic release signals publication only after preparing source assets", (t) => {
+test("drafts target a CI-verified SHA and publication has independent entry points", () => {
+  const release = readFileSync(
+    join(root, ".github/workflows/release.yaml"),
+    "utf8",
+  );
+
+  const publish = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+
+  assert.match(release, /name: release - update draft\s+needs: \[ci\]/);
+  assert.match(
+    release,
+    /release - draft next version[\s\S]*?commitish: \$\{\{ github\.sha \}\}\s+publish: false/,
+  );
+  assert.doesNotMatch(release, /task dist|attach Python distributions/);
+  assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
+  assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
+  assert.match(
+    publish,
+    /release - build Python distributions[\s\S]*?task dist[\s\S]*?release - attach Python distributions/,
+  );
+  assert.match(publish, /group: publish-artifacts\s+queue: max/);
+});
+
+test("an older release keeps versioned and SHA image tags and skips latest", (t) => {
   const directory = fixture(t);
-  const config = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).release;
-  const [, exec] = config.plugins.find(
-    (plugin) => Array.isArray(plugin) && plugin[0] === "@semantic-release/exec",
+  const env = {
+    CI: "true",
+    RELEASE_VERSION: "2.3.4",
+    GITHUB_SHA: "0123456789abcdef",
+    PUBLISH_LATEST: "false",
+  };
+  const release = task(directory, ["publish", "--", "--print"], env);
+  assert.equal(release.status, 0, release.stderr);
+  assert.deepEqual(JSON.parse(release.stdout).target.backend.tags, [
+    "ghcr.io/juftin/camply-web:v2",
+    "ghcr.io/juftin/camply-web:v2.3.4",
+    "ghcr.io/juftin/camply-web:0123456",
+  ]);
+  const main = task(directory, ["publish:latest", "--", "--print"], env);
+  assert.equal(main.status, 0, main.stderr);
+  assert.deepEqual(JSON.parse(main.stdout).target.backend.tags, [
+    "ghcr.io/juftin/camply-web:0123456",
+  ]);
+  const bridge = task(directory, ["release:push-bridge", "--", "--print"], env);
+  assert.equal(bridge.status, 0, bridge.stderr);
+  assert.deepEqual(
+    JSON.parse(bridge.stdout).target["backend-push-bridge"].tags,
+    ["ghcr.io/juftin/camply-web:v2.3.4-push-bridge"],
   );
+});
+
+test("the current main revision controls latest for every publisher", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /git - resolve latest tag eligibility[\s\S]*?script: \|\n((?: {12}.*\n)+)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "core",
+    "process",
+    "return (async () => {" + script + "})()",
+  );
+  const context = { repo: { owner: "example", repo: "camply-web" } };
+  const github = {
+    rest: {
+      git: {
+        async getRef(params) {
+          assert.deepEqual(params, { ...context.repo, ref: "heads/main" });
+          return { data: { object: { sha: "current-main" } } };
+        },
+      },
+    },
+  };
+  const outputs = {};
+  const core = {
+    setOutput: (name, value) => (outputs[name] = value),
+    info() {},
+  };
+
+  await run(github, context, core, { env: { SOURCE_SHA: "older-draft" } });
+  assert.equal(outputs.eligible, false);
+  await run(github, context, core, { env: { SOURCE_SHA: "current-main" } });
+  assert.equal(outputs.eligible, true);
   assert.equal(
-    exec.prepareCmd,
-    "task release:prepare RELEASE_VERSION=${nextRelease.version} && task dist",
+    workflow.match(/PUBLISH_LATEST: \$\{\{ steps.latest.outputs.eligible \}\}/g)
+      .length,
+    4,
   );
-  const marker = () => readdirSync(directory).includes(".release-published");
-  assert.equal(marker(), false);
-  const result = spawnSync("sh", ["-c", exec.successCmd], {
-    cwd: directory,
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(marker(), true);
+});
+
+test("published Python assets are uploaded once and reject a moved tag", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /release - attach Python distributions[\s\S]*?script: \|\n((?: {12}.*\n|\n)+)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "process",
+    "core",
+    "return (async () => {" + script + "})()",
+  );
+  const sha = "a".repeat(40);
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    sha,
+    payload: { release: { id: 42 } },
+  };
+  const assets = [];
+  let tagSha = sha;
+  const github = {
+    rest: {
+      repos: {
+        async getRelease() {
+          return { data: { draft: false, tag_name: "v2.3.4" } };
+        },
+        async getCommit() {
+          return { data: { sha: tagSha } };
+        },
+        listReleaseAssets() {},
+        async uploadReleaseAsset({ name, label, data }) {
+          assets.push({ name, label, state: "uploaded", size: data.length });
+        },
+      },
+    },
+    async paginate() {
+      return [...assets];
+    },
+  };
+  const execute = () =>
+    run(
+      github,
+      context,
+      () => ({ readFileSync: () => Buffer.from("asset") }),
+      { env: { RELEASE_VERSION: "2.3.4", SOURCE_SHA: sha } },
+      { info() {} },
+    );
+  await execute();
+  await execute();
+  assert.equal(assets.length, 2);
+  tagSha = "b".repeat(40);
+  await assert.rejects(execute, /no longer points/);
+  assert.equal(assets.length, 2);
+});
+
+test("checksum manifest covers uploaded release assets and is retry-safe", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const script = workflow.match(
+    /release - generate SHA-256 checksums[\s\S]*?script: \|\n([\s\S]+)$/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "core",
+    "Buffer",
+    "return (async () => {" + script + "})()",
+  );
+  const sha = "a".repeat(40);
+  const names = [
+    "camply_web-2.3.4-py3-none-any.whl",
+    "camply_web-2.3.4.tar.gz",
+    "camply-android-release.apk",
+    "camply-android-release.aab",
+    "camply-ios-simulator.zip",
+  ];
+  const assets = names.map((name) => ({
+    name,
+    state: "uploaded",
+    digest: "sha256:" + sha.padEnd(64, "a"),
+  }));
+  const context = {
+    repo: { owner: "example", repo: "camply" },
+    sha,
+    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+  };
+  let uploaded;
+  const github = {
+    rest: {
+      repos: {
+        async getRelease() {
+          return { data: { draft: false, tag_name: "v2.3.4" } };
+        },
+        async getCommit() {
+          return { data: { sha } };
+        },
+        listReleaseAssets() {},
+        async uploadReleaseAsset({ name, data }) {
+          uploaded = data.toString();
+          assets.push({
+            name,
+            state: "uploaded",
+            digest:
+              "sha256:" +
+              (await import("node:crypto"))
+                .createHash("sha256")
+                .update(data)
+                .digest("hex"),
+          });
+        },
+      },
+    },
+    async paginate() {
+      return [...assets];
+    },
+  };
+  const execute = () =>
+    run(
+      github,
+      context,
+      () => {
+        throw new Error("unexpected require");
+      },
+      { info() {} },
+      Buffer,
+    );
+  await execute();
+  const manifest = JSON.parse(uploaded);
+  assert.deepEqual(Object.keys(manifest.sha256).sort(), names.sort());
+  for (const digest of Object.values(manifest.sha256))
+    assert.equal(digest, "a".repeat(64));
+  const crypto = await import("node:crypto");
+  await run(github, context, () => crypto, { info() {} }, Buffer);
+  assert.equal(assets.length, 6);
+  assets.pop();
+  assets[0].digest = null;
+  await assert.rejects(execute, /missing a SHA-256 digest/);
+});
+
+test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  const config = readFileSync(
+    join(root, ".github/release-drafter.yml"),
+    "utf8",
+  );
+
+  assert.match(config, /^sync-labels: true$/m);
+  assert.match(
+    config,
+    /^change-template: "- \$TITLE \(\$NUMBERS\) \$AUTHORS"$/m,
+  );
+  assert.match(config, /^autolabeler:$/m);
+  assert.doesNotMatch(config, /^    (?:branch|body|files):/m);
+  assert.doesNotMatch(config, /^include-commits:/m);
+  assert.match(config, /^categories:$/m);
+  assert.doesNotMatch(config, /^_extends:/m);
+  assert.match(
+    workflow,
+    /pull_request:\s+branches: \[main\]\s+types: \[opened, reopened, synchronize, edited, labeled, unlabeled\]/,
+  );
+  assert.match(
+    workflow,
+    /permissions: \{\}[\s\S]*?head.repo.full_name == github.repository[\s\S]*?pull-requests: write/,
+  );
+  assert.match(
+    workflow,
+    /uses: release-drafter\/release-drafter\/autolabeler@[a-f0-9]{40}/,
+  );
+  assert.doesNotMatch(
+    workflow,
+    /pull_request_target|workflow_run|actions\/checkout|download-artifact/,
+  );
+});
+
+test("Check PR sees current labels and uses the proposed config when the base has none", async () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/release-labels.yaml"),
+    "utf8",
+  );
+  assert.match(workflow, /needs: labels/);
+  assert.match(
+    workflow,
+    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}/,
+  );
+  const script = workflow.match(
+    /load current labels and select config[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
+  )[1];
+  const run = new Function(
+    "github",
+    "context",
+    "require",
+    "process",
+    "core",
+    "return (async () => {" + script + "})()",
+  );
+  for (const baseConfigExists of [false, true]) {
+    const path = "/event.json";
+    const labels = [{ name: "minor" }];
+    const repo = { owner: "example", repo: "camply-web" };
+    const payload = {
+      number: 42,
+      pull_request: { base: { ref: "main" }, labels: [] },
+    };
+    const github = {
+      rest: {
+        pulls: {
+          async get(params) {
+            assert.deepEqual(params, { ...repo, pull_number: 42 });
+            return { data: { labels } };
+          },
+        },
+        repos: {
+          async getContent(params) {
+            assert.deepEqual(params, {
+              ...repo,
+              path: ".github/release-drafter.yml",
+              ref: "main",
+            });
+            if (!baseConfigExists)
+              throw Object.assign(new Error("Not found"), { status: 404 });
+          },
+        },
+      },
+    };
+    await run(
+      github,
+      { repo, payload },
+      () => ({
+        writeFileSync(file, contents) {
+          assert.equal(file, path);
+          assert.deepEqual(JSON.parse(contents).pull_request.labels, labels);
+        },
+      }),
+      { env: { GITHUB_EVENT_PATH: path } },
+      {
+        setOutput(name, value) {
+          assert.equal(name, "config-name");
+          assert.equal(
+            value,
+            baseConfigExists
+              ? "release-drafter.yml"
+              : "release-drafter.yml@refs/pull/42/head",
+          );
+        },
+      },
+    );
+  }
 });
 
 test("one Python and Nginx image serves every application role", () => {
@@ -1169,20 +1492,22 @@ test("GitHub Pages artifact wait polls Octokit and warns on timeout", async () =
   ]);
 });
 
-async function renderCiStatus(directory, stage, checkRuns) {
+async function renderCiStatus(directory, stage, checkRuns, releaseChecks = []) {
   const listForSuite = Symbol("checks.listForSuite");
+  const listRuns = Symbol("actions.listWorkflowRuns");
   const listComments = Symbol("issues.listComments");
   const created = [];
   const github = {
     rest: {
-      actions: {
-        async getWorkflowRun(params) {
-          assert.deepEqual(params, {
-            owner: "example",
-            repo: "camply",
-            run_id: 42,
-          });
-          return { data: { check_suite_id: 101 } };
+      actions: { listWorkflowRuns: listRuns },
+      pulls: {
+        async get() {
+          return {
+            data: {
+              head: { sha: "0123456789abcdef" },
+              labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+            },
+          };
         },
       },
       checks: { listForSuite },
@@ -1198,24 +1523,20 @@ async function renderCiStatus(directory, stage, checkRuns) {
       },
     },
     async paginate(endpoint, params) {
+      if (endpoint === listRuns) {
+        assert.equal(params.head_sha, "0123456789abcdef");
+        return [
+          {
+            id: 42,
+            check_suite_id: params.workflow_id === "ci.yaml" ? 101 : 102,
+            pull_requests: [{ number: 12 }],
+          },
+        ];
+      }
       if (endpoint === listForSuite) {
-        assert.deepEqual(params, {
-          owner: "example",
-          repo: "camply",
-          check_suite_id: 101,
-          per_page: 100,
-        });
-        return checkRuns;
+        return params.check_suite_id === 101 ? checkRuns : releaseChecks;
       }
-      if (endpoint === listComments) {
-        assert.deepEqual(params, {
-          owner: "example",
-          repo: "camply",
-          issue_number: 12,
-          per_page: 100,
-        });
-        return [];
-      }
+      if (endpoint === listComments) return [];
       throw new Error("unexpected paginate endpoint");
     },
   };
@@ -1226,7 +1547,11 @@ async function renderCiStatus(directory, stage, checkRuns) {
     serverUrl: "https://github.com",
     sha: "fedcba9876543210",
     payload: {
-      pull_request: { number: 12, head: { sha: "0123456789abcdef" } },
+      pull_request: {
+        number: 12,
+        head: { sha: "0123456789abcdef" },
+        labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+      },
     },
   };
   await renderCiStatusComment({
@@ -1258,13 +1583,26 @@ test("CI status renders the current workflow's check suite", async (t) => {
     started_at: "2026-01-01T00:00:00Z",
     completed_at: "2026-01-01T00:01:02Z",
   };
-  const comment = await renderCiStatus(directory, "complete", [
-    check,
-    { ...check, name: "ci - status (start) / update" },
-    { ...check, name: "full ci checks / ci - status (checks) / update" },
-    { ...check, name: "backend - test", conclusion: "failure" },
-  ]);
-  assert.match(comment, /1 failed, 1 passed/);
+  const comment = await renderCiStatus(
+    directory,
+    "complete",
+    [
+      check,
+      {
+        ...check,
+        name: "mobile / mobile - android release",
+        conclusion: "skipped",
+      },
+      { ...check, name: "ci - status (start) / update" },
+      { ...check, name: "full ci checks / ci - status (checks) / update" },
+      { ...check, name: "backend - test", conclusion: "failure" },
+    ],
+    [
+      { ...check, name: "release - label pull request" },
+      { ...check, name: "release - check pull request" },
+    ],
+  );
+  assert.match(comment, /1 failed, 3 passed/);
   assert.ok(comment.includes("| Job | Description | Status | Duration |"));
   assert.ok(
     comment.includes(`[frontend - test](${log}) | — | ✅ success | 1m 2s`),
@@ -1272,7 +1610,27 @@ test("CI status renders the current workflow's check suite", async (t) => {
   assert.ok(
     comment.includes(`[backend - test](${log}) | — | ❌ failure | 1m 2s`),
   );
-  assert.doesNotMatch(comment, /ci - status/);
+  assert.doesNotMatch(comment, /ci - status|mobile - android release/);
+
+  const pendingComment = await renderCiStatus(
+    directory,
+    "complete",
+    [check],
+    [
+      { ...check, name: "release - label pull request", conclusion: "success" },
+      {
+        ...check,
+        name: "release - check pull request",
+        status: "in_progress",
+        conclusion: null,
+      },
+    ],
+  );
+  assert.match(pendingComment, /In progress/);
+  assert.match(pendingComment, /release - check pull request.*in progress/);
+  const missingComment = await renderCiStatus(directory, "complete", [check]);
+  assert.match(missingComment, /release - check pull request.*queued/);
+  assert.match(missingComment, /In progress/);
 });
 
 test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", async (t) => {
@@ -1294,7 +1652,10 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   );
   const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
   assert.ok(final);
-  assert.match(final, /needs: \[checks, pages, mobile, status-start\]/);
+  assert.match(
+    final,
+    /needs: \[checks, pages, mobile, status-start, verification\]/,
+  );
   assert.match(final, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
   assert.match(
     final,
@@ -1341,26 +1702,53 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
       CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
 `,
   );
+  writeFileSync(
+    join(workflows, "mobile-build.yaml"),
+    `jobs:
+  release:
+    name: mobile - android release
+  debug:
+    name: mobile - android debug apk
+`,
+  );
   const run = "https://github.com/example/camply/actions/runs/42";
   const pagesLog = `${run}/job/7`;
-  const comment = await renderCiStatus(directory, "skipped", [
+  const releaseChecks = [
     {
-      name: "frontend - cloudflare pages",
-      details_url: pagesLog,
+      name: "release - label pull request",
       status: "completed",
       conclusion: "success",
-      started_at: "2026-01-01T00:00:00Z",
-      completed_at: "2026-01-01T00:01:02Z",
     },
-    { name: "full ci checks", status: "completed", conclusion: "skipped" },
-  ]);
-  assert.match(comment, /### ⏭️ CI Status — 1 passed, 3 skipped/);
+    {
+      name: "release - check pull request",
+      status: "completed",
+      conclusion: "success",
+    },
+  ];
+  const comment = await renderCiStatus(
+    directory,
+    "skipped",
+    [
+      {
+        name: "frontend - cloudflare pages",
+        details_url: pagesLog,
+        status: "completed",
+        conclusion: "success",
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: "2026-01-01T00:01:02Z",
+      },
+      { name: "full ci checks", status: "completed", conclusion: "skipped" },
+    ],
+    releaseChecks,
+  );
+  assert.match(comment, /### ⏭️ CI Status — 3 passed, 4 skipped/);
   assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 4 jobs<\/summary>/);
+  assert.match(comment, /<summary>Show 7 jobs<\/summary>/);
   assert.ok(comment.includes("| Job | Description | Status | Duration |"));
   assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
     "| backend - lint | Lint Python code | ⏭️ skipped | — |",
     "| backend - test - 3.15 | Run backend pytest suite on Python 3.15 | ⏭️ skipped | — |",
+    "| mobile - android debug apk | — | ⏭️ skipped | — |",
     "| smoke check | Run smoke verification | ⏭️ skipped | — |",
   ]);
   assert.ok(
@@ -1368,33 +1756,46 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
       `| [frontend - cloudflare pages](${pagesLog}) | Verify Pages bundle and deploy PR preview | ✅ success | 1m 2s |`,
     ),
   );
-  assert.ok(comment.includes(`[Workflow run #12](${run})`));
+  assert.ok(comment.includes(`[CI workflow run](${run})`));
 
-  const failedComment = await renderCiStatus(directory, "skipped", [
-    {
-      name: "frontend - cloudflare pages",
-      details_url: pagesLog,
-      status: "completed",
-      conclusion: "failure",
-      started_at: "2026-01-01T00:00:00Z",
-      completed_at: "2026-01-01T00:01:02Z",
-    },
-  ]);
-  assert.match(failedComment, /### ❌ CI Status — 1 failed, 3 skipped/);
+  const failedComment = await renderCiStatus(
+    directory,
+    "skipped",
+    [
+      {
+        name: "frontend - cloudflare pages",
+        details_url: pagesLog,
+        status: "completed",
+        conclusion: "failure",
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: "2026-01-01T00:01:02Z",
+      },
+    ],
+    releaseChecks,
+  );
+  assert.match(
+    failedComment,
+    /### ❌ CI Status — 1 failed, 2 passed, 4 skipped/,
+  );
 
-  const runningComment = await renderCiStatus(directory, "skipped", [
-    {
-      name: "frontend - cloudflare pages",
-      details_url: pagesLog,
-      status: "in_progress",
-      conclusion: null,
-      started_at: "2026-01-01T00:00:00Z",
-      completed_at: null,
-    },
-  ]);
+  const runningComment = await renderCiStatus(
+    directory,
+    "skipped",
+    [
+      {
+        name: "frontend - cloudflare pages",
+        details_url: pagesLog,
+        status: "in_progress",
+        conclusion: null,
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: null,
+      },
+    ],
+    releaseChecks,
+  );
   assert.match(
     runningComment,
-    /### ⏳ CI Status — 1 running\/queued, 3 skipped/,
+    /### ⏳ CI Status — 2 passed, 1 running\/queued, 4 skipped/,
   );
 });
 

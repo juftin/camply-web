@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
 import click
@@ -234,7 +234,7 @@ def resolve_notification_config(
         if key not in SUPPORTED_CHANNELS:
             choices = ", ".join(f"'{name}'" for name in SUPPORTED_CHANNELS)
             raise ValueError(f"Unsupported notification channel; choose {choices}.")
-        channel = cast(ChannelName, key)
+        channel: ChannelName = key
         if channel not in normalized:
             normalized.append(channel)
 

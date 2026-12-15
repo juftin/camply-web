@@ -25,6 +25,7 @@ import { authReturnTo } from "@/lib/authRedirect";
 import {
   auth0BrowserOptions,
   buildNativeLoginCallbackUrl,
+  hasPendingMobileAuth,
   parseNativeBrowserLoginParams,
   startMobileSessionLogin,
 } from "@/lib/mobile-auth";
@@ -33,11 +34,12 @@ function Auth0Content() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { loginWithRedirect } = useAuth0();
-  const { isReady, user, signupEnabled, error } = useAuth();
+  const { isReady, isLoading, user, signupEnabled, error } = useAuth();
   const isSignUp = signupEnabled && searchParams.get("mode") === "signup";
   const returnTo = authReturnTo(searchParams.get("returnTo"));
   const [browserError, setBrowserError] = React.useState<string | null>(null);
   const [openingBrowser, setOpeningBrowser] = React.useState(false);
+  const autoLaunchedRef = React.useRef(false);
 
   // Restore the destination from the notification after signing in.
   React.useEffect(() => {
@@ -46,7 +48,7 @@ function Auth0Content() {
     }
   }, [isReady, user, navigate, returnTo]);
 
-  const handleLogin = async () => {
+  const handleLogin = React.useCallback(async () => {
     setBrowserError(null);
     setOpeningBrowser(true);
     try {
@@ -62,7 +64,40 @@ function Auth0Content() {
     } finally {
       setOpeningBrowser(false);
     }
-  };
+  }, [loginWithRedirect, returnTo, isSignUp]);
+
+  const mobileServer = getMobileServer();
+
+  // Immediately redirect to Auth0 Universal Login on web unless recovering from
+  // an error. Native mobile launches Auth0 directly from Header Sign In / Sign Up
+  // so /auth never auto-pops stacked system browser sheets.
+  React.useEffect(() => {
+    if (
+      mobileServer !== null ||
+      isLoading ||
+      user ||
+      error ||
+      browserError ||
+      autoLaunchedRef.current ||
+      hasPendingMobileAuth() ||
+      !window.location.pathname.endsWith("/auth")
+    ) {
+      return;
+    }
+    autoLaunchedRef.current = true;
+    void handleLogin();
+  }, [mobileServer, isLoading, user, error, browserError, handleLogin]);
+
+  if (mobileServer === null && !error && !browserError) {
+    return (
+      <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4 gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        <p className="text-sm text-muted-foreground">
+          {isSignUp ? "Redirecting to sign up…" : "Redirecting to sign in…"}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-background flex flex-col">
@@ -103,41 +138,8 @@ function Auth0Content() {
               >
                 {isSignUp ? "Create Account" : "Sign In"}
               </Button>
-
-              {signupEnabled && (
-                <div className="mt-6 text-center">
-                  <span className="text-muted-foreground">
-                    {isSignUp
-                      ? "Already have an account?"
-                      : "Don't have an account?"}
-                  </span>{" "}
-                  <Link
-                    to={`/auth?${new URLSearchParams({ ...(isSignUp ? {} : { mode: "signup" }), returnTo })}`}
-                    className="text-primary-ink hover:text-primary-ink/80 font-medium"
-                  >
-                    {isSignUp ? "Sign in" : "Sign up"}
-                  </Link>
-                </div>
-              )}
             </CardContent>
           </Card>
-
-          <div className="mt-4 text-center text-xs text-muted-foreground">
-            By continuing, you agree to our{" "}
-            <Link
-              to="/terms"
-              className="text-primary-ink hover:text-primary-ink/80"
-            >
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link
-              to="/privacy"
-              className="text-primary-ink hover:text-primary-ink/80"
-            >
-              Privacy Policy
-            </Link>
-          </div>
         </div>
       </div>
     </div>

@@ -23,25 +23,28 @@ needs `postgres`. See [Runtime & Packaging](RUNNING.md#build-and-install-the-com
 All backend environment variables are prefixed with `CAMPLY_` to avoid conflicts.
 They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 
-| Variable                           | Description                                                   | Default                                                            |
-| ---------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `CAMPLY_ENVIRONMENT`               | Deployment stage (`local`, `development`, `production`)       | `local`                                                            |
-| `CAMPLY_DEBUG`                     | Enable debug logs and FastAPI docs                            | `true`                                                             |
-| `CAMPLY_SENTRY_DSN`                | Sentry DSN for error tracking                                 | `None` (disabled)                                                  |
-| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Sentry traces sample rate                                     | `0.0`                                                              |
-| `CAMPLY_AUTH_MODE`                 | Owner-selected authentication (`none`, `session`, or `auth0`) | `none`                                                             |
-| `CAMPLY_INVITE_ONLY`               | Require invited status for scan operations                    | `false`                                                            |
-| `CAMPLY_LOGIN_USERNAME`            | Shared username for in-app password login                     | `None`                                                             |
-| `CAMPLY_LOGIN_PASSWORD`            | Shared password for in-app password login                     | `None`                                                             |
-| `CAMPLY_SESSION_SECRET`            | Cookie signing secret (at least 32 characters)                | `None`                                                             |
-| `CAMPLY_SESSION_MAX_AGE`           | Absolute session lifetime in seconds                          | `2592000`                                                          |
-| `CAMPLY_SESSION_COOKIE_SECURE`     | Require HTTPS for session cookies                             | `true`                                                             |
-| `CAMPLY_CORS_ORIGINS`              | JSON list of trusted frontend origins for CORS and login      | localhost:5173 and camply.rocks                                    |
-| `CAMPLY_CORS_ORIGIN_REGEX`         | Regex of additional trusted origins for CORS and login        | Local/Tailscale origins and HTTPS camply-81r.pages.dev deployments |
-| `CAMPLY_ADMIN_EMAIL`               | Shared identity for automatic login and password sessions     | `admin@camply.local`                                               |
-| `CAMPLY_AUTH0_DOMAIN`              | Auth0 tenant domain (e.g., `dev-xyz.us.auth0.com`)            | `None`                                                             |
-| `CAMPLY_AUTH0_AUDIENCE`            | Auth0 API Audience/Identifier                                 | `None`                                                             |
-| `CAMPLY_AUTH0_CLIENT_ID`           | Auth0 frontend Client ID                                      | `None`                                                             |
+| Variable                           | Description                                                                                                       | Default                                                            |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `CAMPLY_ENVIRONMENT`               | Deployment stage (`local`, `development`, `production`)                                                           | `local`                                                            |
+| `CAMPLY_DEBUG`                     | Enable debug logs and FastAPI docs                                                                                | `true`                                                             |
+| `CAMPLY_SENTRY_DSN`                | Sentry DSN for error tracking                                                                                     | `None` (disabled)                                                  |
+| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Sentry traces sample rate                                                                                         | `0.0`                                                              |
+| `CAMPLY_AUTH_MODE`                 | Owner-selected authentication (`none`, `session`, or `auth0`)                                                     | `none`                                                             |
+| `CAMPLY_INVITE_ONLY`               | Require invited status for scan operations                                                                        | `false`                                                            |
+| `CAMPLY_LOGIN_USERNAME`            | Shared username for in-app password login                                                                         | `None`                                                             |
+| `CAMPLY_LOGIN_PASSWORD`            | Shared password for in-app password login                                                                         | `None`                                                             |
+| `CAMPLY_SESSION_SECRET`            | Cookie signing secret (at least 32 characters)                                                                    | `None`                                                             |
+| `CAMPLY_SESSION_MAX_AGE`           | Absolute session lifetime in seconds                                                                              | `2592000`                                                          |
+| `CAMPLY_SESSION_COOKIE_SECURE`     | Require HTTPS for session cookies                                                                                 | `true`                                                             |
+| `CAMPLY_CORS_ORIGINS`              | JSON list of trusted frontend origins for CORS and login                                                          | localhost:5173 and camply.rocks                                    |
+| `CAMPLY_CORS_ORIGIN_REGEX`         | Regex of additional trusted origins for CORS and login                                                            | Local/Tailscale origins and HTTPS camply-81r.pages.dev deployments |
+| `CAMPLY_ADMIN_EMAIL`               | Shared identity for automatic login and password sessions                                                         | `admin@camply.local`                                               |
+| `CAMPLY_AUTH0_DOMAIN`              | Auth0 tenant domain (e.g., `dev-xyz.us.auth0.com`)                                                                | `None`                                                             |
+| `CAMPLY_AUTH0_AUDIENCE`            | Auth0 API Audience/Identifier                                                                                     | `None`                                                             |
+| `CAMPLY_AUTH0_CLIENT_ID`           | Auth0 frontend Client ID                                                                                          | `None`                                                             |
+| `CAMPLY_AUTH0_MOBILE_CLIENT_ID`    | Optional Auth0 Native mobile Client ID advertised by `/api/auth-config`                                           | `None`                                                             |
+| `CAMPLY_AUTH0_MOBILE_CALLBACK_URL` | Optional HTTPS App Link callback URL (e.g. `https://camply.rocks/auth/callback`) advertised by `/api/auth-config` | `None`                                                             |
+| `CAMPLY_ANDROID_APP_LINK_SHA256`   | Comma-separated Android signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`                     | `""` (returns 404)                                                 |
 
 Database config uses `CAMPLY_DB_` prefix (defined in `src/camply/db/config.py`):
 
@@ -188,13 +191,15 @@ Sessions expire after `CAMPLY_SESSION_MAX_AGE` seconds. A scan query returning 4
 
 Set `CAMPLY_AUTH_MODE=auth0`. All three of `CAMPLY_AUTH0_DOMAIN`, `CAMPLY_AUTH0_AUDIENCE`, and `CAMPLY_AUTH0_CLIENT_ID` are required, including when the environment is local. The frontend obtains these public settings from `/api/auth-config` and requests access tokens for the configured API audience using `cacheLocation="memory"`, `useRefreshTokens={true}`, and `useRefreshTokensFallback={true}`. Configure Auth0 callback/logout URLs and **Allowed Web Origins** for the frontend origin and base path. Enable **Allow Offline Access** on the Auth0 API and **Refresh Token Rotation** (with reuse detection) on the SPA application so in-memory sessions renew seamlessly without storing tokens in `localStorage`. Because in-memory refresh falls back to silent Auth0 cookies across full page reloads, browsers that block third-party cookies (such as Safari ITP) require users to sign in again on reload unless an Auth0 **Custom Domain** sharing the application's parent domain is configured. Signup is available only in Auth0 mode.
 
-Auth0 should be configured (via custom Actions or standard scopes) to emit `email` and `email_verified` claims (or namespaced `https://camply/email` and `https://camply/email_verified`). If omitted from access tokens, the backend automatically calls Auth0's `GET /userinfo` endpoint with the bearer token to retrieve the verified email, caching the result in memory for 10 minutes. Only verified emails are trusted for provisioning and synchronization.
+Auth0 should be configured (via custom Actions or standard scopes) to emit `email` and `email_verified` claims (or namespaced `https://camply/email` and `https://camply/email_verified`). If omitted from access tokens, the backend automatically calls Auth0's `GET /userinfo` endpoint with the bearer token to retrieve the verified email, caching the result in memory for 10 minutes. Only verified emails are trusted for provisioning and synchronization. Setting `CAMPLY_ADMIN_EMAIL` to a non-default email address automatically grants administrator and invited status when a matching verified Auth0 account signs in.
 
 ### Cloudflare Pages frontend
 
 `src/frontend/wrangler.jsonc` defines Pages project `camply`, which serves `camply-81r.pages.dev`, compatibility date `2024-11-11`, and output `dist` relative to that configuration. Functions remain at `src/frontend/functions/api/[[path]].ts`. Root `task frontend:pages:check` validates an isolated local build/Function without credentials, and `task frontend:pages:dev` serves the built UI through Wrangler with `--cwd src/frontend`. The Vite development server retains its own `/api` proxy.
 
 The production and branch-preview bundles include documentation at `/docs/`, linked from the app footer on the same Pages origin. The frontend build runs VitePress directly via Node. The deployed Pages runtime needs neither Python nor documentation generators. The local Pages check verifies the docs index, nested page, search index, asset routing, and documentation 404s alongside the API Function.
+
+The main Pages site and PR previews set `CAMPLY_API_ORIGIN` to `https://camply.juftin.dev` and use the Camply Dev session login and database.
 
 GitHub Actions builds the frontend and uploads it using Wrangler from `src/frontend` so the deploy includes the Pages Function. The build uses `/` for assets and `/api` for browser requests. The build copies `src/frontend/public/_routes.json` into output to invoke the Function only for `/api` and `/api/*`. The checked-in compatibility date supports standard Fetch `cache: "no-store"`. [Cloudflare compatibility change](https://developers.cloudflare.com/changelog/post/2024-11-11-cache-no-store/)
 

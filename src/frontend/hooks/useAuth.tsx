@@ -12,7 +12,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
-import { auth0BrowserOptions, mobileAuthCallback } from "@/lib/mobile-auth";
+import {
+  auth0BrowserOptions,
+  resolveMobileAuthCallback,
+} from "@/lib/mobile-auth";
 import {
   getMe,
   logoutSession,
@@ -221,6 +224,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   const [initialLoading, setInitialLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [logoutBrowserUrl, setLogoutBrowserUrl] = useState<string | null>(null);
   const lastSubRef = useRef<string | undefined>(auth0User?.sub);
   const wasAuthenticatedRef = useRef<boolean>(isAuthenticated);
@@ -283,6 +287,10 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       lastSubRef.current = currentSub;
       wasAuthenticatedRef.current = isAuthenticated;
       return;
+    }
+
+    if (isAuthenticated && !auth0Loading) {
+      setSignedOut(false);
     }
 
     if (wasAuthenticatedRef.current && !isAuthenticated && !auth0Loading) {
@@ -383,21 +391,43 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const native = Boolean(auth0BrowserOptions().openUrl);
-    await clearNativePush();
-    await logout({
-      ...(native && { openUrl: openLogoutBrowser }),
-      logoutParams: {
-        returnTo: native ? mobileAuthCallback : window.location.origin,
-      },
-    });
-    lastSubRef.current = undefined;
-    setSessionError(null);
-    setSignedOut(true);
-    await queryClient.cancelQueries();
-    queryClient.setQueryData(["me"], null);
-    queryClient.removeQueries({ queryKey: ["scans"] });
-    queryClient.removeQueries({ queryKey: ["admin"] });
-  }, [queryClient, logout, openLogoutBrowser]);
+    setSigningOut(true);
+    try {
+      await clearNativePush();
+      await logout({
+        ...(native && { openUrl: openLogoutBrowser }),
+        logoutParams: {
+          returnTo: native
+            ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
+            : window.location.origin,
+        },
+      });
+      lastSubRef.current = undefined;
+      setSessionError(null);
+      setSignedOut(true);
+      await queryClient.cancelQueries();
+      queryClient.setQueryData(["me"], null);
+      queryClient.removeQueries({ queryKey: ["scans"] });
+      queryClient.removeQueries({ queryKey: ["admin"] });
+      if (native) {
+        setSigningOut(false);
+        window.history.replaceState(
+          {},
+          document.title,
+          import.meta.env.BASE_URL,
+        );
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+    } catch (err) {
+      setSigningOut(false);
+      throw err;
+    }
+  }, [
+    queryClient,
+    logout,
+    openLogoutBrowser,
+    config.auth0_mobile_callback_url,
+  ]);
 
   const login = useCallback(
     (screenHint?: "login" | "signup") => {
@@ -418,7 +448,11 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
   const effectiveLoading =
     initialLoading ||
     auth0Loading ||
-    (isAuthenticated && !sessionError && !signedOut && meLoading);
+    signingOut ||
+    (isAuthenticated &&
+      !sessionError &&
+      !signedOut &&
+      (meLoading || (user === undefined && !error)));
   const auth0ClassifiedError = auth0Error
     ? classifyTokenAcquisitionError(auth0Error).message
     : null;

@@ -45,7 +45,10 @@ import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
-import { mobileAuthCallback } from "@/lib/mobile-auth";
+import {
+  mobileAuthCallback,
+  resolveMobileAuthCallback,
+} from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
 import { MobileSessionCallback } from "@/components/MobileSessionCallback";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
@@ -195,6 +198,7 @@ function App() {
   const isAuth0 = config?.auth_mode === "auth0" && !config.auto_login;
   const clientId = mobileServer
     ? mobileServer.auth0ClientId ||
+      config?.auth0_mobile_client_id ||
       (mobileServer.url === defaultMobileServerUrl
         ? import.meta.env.VITE_MOBILE_AUTH0_CLIENT_ID
         : undefined)
@@ -252,7 +256,7 @@ function App() {
   if (isAuth0 && clientId) {
     const native = mobileServer !== null;
     const redirectUri = native
-      ? mobileAuthCallback
+      ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
       : new URL(import.meta.env.BASE_URL, window.location.origin).href;
 
     return (

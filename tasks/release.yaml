@@ -74,6 +74,7 @@ tasks:
     summary: Publish the Firebase-enabled hosted push bridge image
     cmd: >-
       RELEASE_VERSION='{{.RELEASE_VERSION}}'
+      PUBLISH_LATEST='{{.PUBLISH_LATEST | default "true"}}'
       docker buildx bake --file docker-compose.yaml --file deploy/docker-bake.release.hcl --push
       --set 'backend-push-bridge.labels.org.opencontainers.image.version={{.RELEASE_VERSION}}'
       --set 'backend-push-bridge.labels.org.opencontainers.image.revision={{.GITHUB_SHA}}'
@@ -96,6 +97,7 @@ tasks:
     internal: true
     cmd: >-
       RELEASE_VERSION='{{.RELEASE_VERSION}}'
+      PUBLISH_LATEST='{{.PUBLISH_LATEST | default "true"}}'
       docker buildx bake --file docker-compose.yaml --file deploy/docker-bake.release.hcl --push
       --set '*.labels.org.opencontainers.image.version={{.IMAGE_VERSION}}'
       --set '*.labels.org.opencontainers.image.revision={{.GITHUB_SHA}}'

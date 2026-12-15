@@ -1,0 +1,746 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/release-drafter/release-drafter/d1a19e60e81a7e650d00a7de9277f87e439117ea/schema.json
+# Adapted from https://github.com/juftin/release-drafter/blob/e07ca2c5b4be3d01a14db80794683b7a39b51720/configs/gitmoji.yaml
+# ISC License
+#
+# Copyright (c) 2018, Tim Lucas
+#
+# Permission to use, copy, modify, and/or distribute this software for any
+# purpose with or without fee is hereby granted, provided that the above
+# copyright notice and this permission notice appear in all copies.
+#
+# THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+# WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+# MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+# ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+# WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+# ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+# OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+name-template: "v$RESOLVED_VERSION"
+tag-template: "v$RESOLVED_VERSION"
+sync-labels: true
+change-template: "- $TITLE ($NUMBERS) $AUTHORS"
+
+template: |
+  ## What's Changed
+
+  $CHANGES
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
+
+categories:
+  - type: "pre-exclude"
+    when:
+      labels:
+        - "skip-changelog"
+        - "skip-release"
+
+  - title: "💥 Breaking Changes"
+    semver-increment: major
+    when:
+      labels:
+        - "major"
+        - "💥"
+        - ":boom:"
+        - "boom"
+
+  - title: "✨ Features & Improvements"
+    semver-increment: minor
+    when:
+      labels:
+        - "minor"
+        - "✨"
+        - ":sparkles:"
+        - "sparkles"
+        - "🎉"
+        - ":tada:"
+        - "tada"
+        - "🚀"
+        - ":rocket:"
+        - "rocket"
+        - "🚸"
+        - ":children_crossing:"
+        - "children-crossing"
+        - "📱"
+        - ":iphone:"
+        - "iphone"
+        - "💫"
+        - ":dizzy:"
+        - "dizzy"
+        - "🌐"
+        - ":globe_with_meridians:"
+        - "globe-with-meridians"
+        - "🍱"
+        - ":bento:"
+        - "bento"
+        - "♿️"
+        - "♿"
+        - ":wheelchair:"
+        - "wheelchair"
+        - "🥚"
+        - ":egg:"
+        - "egg"
+        - "⚗️"
+        - "⚗"
+        - ":alembic:"
+        - "alembic"
+        - "🚩"
+        - ":triangular_flag_on_post:"
+        - "triangular-flag-on-post"
+        - "👔"
+        - ":necktie:"
+        - "necktie"
+        - "🦖"
+        - ":t-rex:"
+        - "t-rex"
+        - "✈️"
+        - "✈"
+        - ":airplane:"
+        - "airplane"
+
+  - title: "🐛 Bug Fixes & Security"
+    semver-increment: patch
+    when:
+      labels:
+        - "🐛"
+        - ":bug:"
+        - "bug"
+        - "🚑️"
+        - "🚑"
+        - ":ambulance:"
+        - "ambulance"
+        - "🩹"
+        - ":adhesive_bandage:"
+        - "adhesive-bandage"
+        - "🔒️"
+        - "🔒"
+        - ":lock:"
+        - "lock"
+        - "🔐"
+        - ":closed_lock_with_key:"
+        - "closed-lock-with-key"
+        - "🛂"
+        - ":passport_control:"
+        - "passport-control"
+        - "🦺"
+        - ":safety_vest:"
+        - "safety-vest"
+        - "🥅"
+        - ":goal_net:"
+        - "goal-net"
+        - "🚨"
+        - ":rotating_light:"
+        - "rotating-light"
+        - "✏️"
+        - "✏"
+        - ":pencil2:"
+        - "pencil2"
+        - "👽️"
+        - "👽"
+        - ":alien:"
+        - "alien"
+
+  - title: "⚡ Performance"
+    semver-increment: patch
+    when:
+      labels:
+        - "⚡️"
+        - "⚡"
+        - ":zap:"
+        - "zap"
+        - "🧵"
+        - ":thread:"
+        - "thread"
+        - "🔍️"
+        - "🔍"
+        - ":mag:"
+        - "mag"
+
+  - title: "📝 Documentation"
+    semver-increment: patch
+    when:
+      labels:
+        - "📝"
+        - ":memo:"
+        - "memo"
+        - "💡"
+        - ":bulb:"
+        - "bulb"
+        - "📄"
+        - ":page_facing_up:"
+        - "page-facing-up"
+        - "👥"
+        - ":busts_in_silhouette:"
+        - "busts-in-silhouette"
+        - "💬"
+        - ":speech_balloon:"
+        - "speech-balloon"
+
+  - title: "♻️ Code Refactoring & Style"
+    semver-increment: patch
+    when:
+      labels:
+        - "♻️"
+        - "♻"
+        - ":recycle:"
+        - "recycle"
+        - "🎨"
+        - ":art:"
+        - "art"
+        - "🔥"
+        - ":fire:"
+        - "fire"
+        - "⚰️"
+        - "⚰"
+        - ":coffin:"
+        - "coffin"
+        - "🏗️"
+        - "🏗"
+        - ":building_construction:"
+        - "building-construction"
+        - "🗑️"
+        - "🗑"
+        - ":wastebasket:"
+        - "wastebasket"
+        - "🚚"
+        - ":truck:"
+        - "truck"
+        - "🏷️"
+        - "🏷"
+        - ":label:"
+        - "label"
+        - "🗃️"
+        - "🗃"
+        - ":card_file_box:"
+        - "card-file-box"
+        - "💄"
+        - ":lipstick:"
+        - "lipstick"
+        - "💩"
+        - ":poop:"
+        - "poop"
+
+  - title: "📦 Dependency Updates"
+    semver-increment: patch
+    when:
+      labels:
+        - "⬆️"
+        - "⬆"
+        - ":arrow_up:"
+        - "arrow-up"
+        - "⬇️"
+        - "⬇"
+        - ":arrow_down:"
+        - "arrow-down"
+        - "📌"
+        - ":pushpin:"
+        - "pushpin"
+        - "➕"
+        - ":heavy_plus_sign:"
+        - "heavy-plus-sign"
+        - "➖"
+        - ":heavy_minus_sign:"
+        - "heavy-minus-sign"
+        - "📦️"
+        - "📦"
+        - ":package:"
+        - "package"
+
+  - title: "👷 CI/CD"
+    semver-increment: patch
+    when:
+      labels:
+        - "👷"
+        - ":construction_worker:"
+        - "construction-worker"
+        - "💚"
+        - ":green_heart:"
+        - "green-heart"
+        - "🔧"
+        - ":wrench:"
+        - "wrench"
+        - "🔨"
+        - ":hammer:"
+        - "hammer"
+        - "🧱"
+        - ":bricks:"
+        - "bricks"
+        - "🧑‍💻"
+        - ":technologist:"
+        - "technologist"
+        - "🙈"
+        - ":see_no_evil:"
+        - "see-no-evil"
+        - "📈"
+        - ":chart_with_upwards_trend:"
+        - "chart-with-upwards-trend"
+        - "🩺"
+        - ":stethoscope:"
+        - "stethoscope"
+        - "💸"
+        - ":money_with_wings:"
+        - "money-with-wings"
+        - "🔖"
+        - ":bookmark:"
+        - "bookmark"
+        - "🚧"
+        - ":construction:"
+        - "construction"
+        - "🔊"
+        - ":loud_sound:"
+        - "loud-sound"
+        - "🔇"
+        - ":mute:"
+        - "mute"
+
+  - title: "🧪 Tests"
+    semver-increment: patch
+    when:
+      labels:
+        - "✅"
+        - ":white_check_mark:"
+        - "white-check-mark"
+        - "🧪"
+        - ":test_tube:"
+        - "test-tube"
+        - "📸"
+        - ":camera_flash:"
+        - "camera-flash"
+        - "🤡"
+        - ":clown_face:"
+        - "clown-face"
+        - "🌱"
+        - ":seedling:"
+        - "seedling"
+        - "🧐"
+        - ":monocle_face:"
+        - "monocle-face"
+
+  - title: "⏪️ Reverts & Branches"
+    semver-increment: patch
+    when:
+      labels:
+        - "⏪️"
+        - "⏪"
+        - ":rewind:"
+        - "rewind"
+        - "🔀"
+        - ":twisted_rightwards_arrows:"
+        - "twisted-rightwards-arrows"
+        - "🍻"
+        - ":beers:"
+        - "beers"
+
+  - type: "version-resolver"
+    semver-increment: patch
+    when:
+      labels: ["patch"]
+
+  - type: "version-resolver"
+    semver-increment: patch
+
+autolabeler:
+  # Semver: Major
+  - label: "major"
+    title:
+      - "/^(:boom:|💥)/"
+      - '/^([a-z]+(\([^\)]+\))?!:|.*BREAKING CHANGE:?)/i'
+      - "/BREAKING[ -]CHANGE/i"
+
+  # Semver: Minor
+  - label: "minor"
+    title:
+      - "/^(:sparkles:|✨)/"
+      - "/^(:tada:|🎉)/"
+      - "/^(:rocket:|🚀)/"
+      - "/^(:children_crossing:|🚸)/"
+      - "/^(:iphone:|📱)/"
+      - "/^(:dizzy:|💫)/"
+      - "/^(:globe_with_meridians:|🌐)/"
+      - "/^(:bento:|🍱)/"
+      - '/^(:wheelchair:|♿\ufe0f?)/'
+      - "/^(:egg:|🥚)/"
+      - '/^(:alembic:|⚗\ufe0f?)/'
+      - "/^(:triangular_flag_on_post:|🚩)/"
+      - "/^(:necktie:|👔)/"
+      - "/^(:t-rex:|🦖)/"
+      - '/^(:airplane:|✈\ufe0f?)/'
+      - '/^feat(ure)?(\([^\)]+\))?:/i'
+
+  # Semver: Patch
+  - label: "patch"
+    title:
+      - "/^(:bug:|🐛)/"
+      - '/^(:ambulance:|🚑\ufe0f?)/'
+      - "/^(:adhesive_bandage:|🩹)/"
+      - '/^(:lock:|🔒\ufe0f?)/'
+      - "/^(:closed_lock_with_key:|🔐)/"
+      - "/^(:passport_control:|🛂)/"
+      - "/^(:safety_vest:|🦺)/"
+      - "/^(:goal_net:|🥅)/"
+      - "/^(:rotating_light:|🚨)/"
+      - '/^(:pencil2:|✏\ufe0f?)/'
+      - '/^(:alien:|👽\ufe0f?)/'
+      - '/^(:zap:|⚡\ufe0f?)/'
+      - "/^(:thread:|🧵)/"
+      - '/^(:mag:|🔍\ufe0f?)/'
+      - "/^(:memo:|📝)/"
+      - "/^(:bulb:|💡)/"
+      - "/^(:page_facing_up:|📄)/"
+      - "/^(:busts_in_silhouette:|👥)/"
+      - "/^(:speech_balloon:|💬)/"
+      - '/^(:recycle:|♻\ufe0f?)/'
+      - "/^(:art:|🎨)/"
+      - "/^(:fire:|🔥)/"
+      - '/^(:coffin:|⚰\ufe0f?)/'
+      - '/^(:building_construction:|🏗\ufe0f?)/'
+      - '/^(:wastebasket:|🗑\ufe0f?)/'
+      - "/^(:truck:|🚚)/"
+      - '/^(:label:|🏷\ufe0f?)/'
+      - '/^(:card_file_box:|🗃\ufe0f?)/'
+      - "/^(:lipstick:|💄)/"
+      - "/^(:poop:|💩)/"
+      - '/^(:arrow_up:|⬆\ufe0f?)/'
+      - '/^(:arrow_down:|⬇\ufe0f?)/'
+      - "/^(:pushpin:|📌)/"
+      - "/^(:heavy_plus_sign:|➕)/"
+      - "/^(:heavy_minus_sign:|➖)/"
+      - '/^(:package:|📦\ufe0f?)/'
+      - "/^(:construction_worker:|👷)/"
+      - "/^(:green_heart:|💚)/"
+      - "/^(:wrench:|🔧)/"
+      - "/^(:hammer:|🔨)/"
+      - "/^(:bricks:|🧱)/"
+      - "/^(:technologist:|🧑‍💻)/"
+      - "/^(:see_no_evil:|🙈)/"
+      - "/^(:chart_with_upwards_trend:|📈)/"
+      - "/^(:stethoscope:|🩺)/"
+      - "/^(:money_with_wings:|💸)/"
+      - "/^(:bookmark:|🔖)/"
+      - "/^(:construction:|🚧)/"
+      - "/^(:loud_sound:|🔊)/"
+      - "/^(:mute:|🔇)/"
+      - "/^(:white_check_mark:|✅)/"
+      - "/^(:test_tube:|🧪)/"
+      - "/^(:camera_flash:|📸)/"
+      - "/^(:clown_face:|🤡)/"
+      - "/^(:seedling:|🌱)/"
+      - "/^(:monocle_face:|🧐)/"
+      - '/^(:rewind:|⏪\ufe0f?)/'
+      - "/^(:twisted_rightwards_arrows:|🔀)/"
+      - "/^(:beers:|🍻)/"
+      - '/^(fix|bugfix|hotfix)(\([^\)]+\))?:/i'
+      - '/^sec(urity)?(\([^\)]+\))?:/i'
+      - '/^perf(ormance)?(\([^\)]+\))?:/i'
+      - '/^docs?(\([^\)]+\))?:/i'
+      - '/^refactor(\([^\)]+\))?:/i'
+      - '/^(deps?|dependencies)(\([^\)]+\))?:/i'
+      - '/^chore\(deps(-[a-z0-9]+)?\):/i'
+      - '/^(ci|build)(\([^\)]+\))?:/i'
+      - '/^chore(\([^\)]+\))?:/i'
+      - '/^tests?(\([^\)]+\))?:/i'
+      - '/^revert(\([^\)]+\))?:/i'
+
+  - label: ":boom:"
+    title:
+      - "/^(:boom:|💥)/"
+      - '/^([a-z]+(\([^\)]+\))?!:|.*BREAKING CHANGE:?)/i'
+      - "/BREAKING[ -]CHANGE/i"
+
+  - label: ":sparkles:"
+    title:
+      - "/^(:sparkles:|✨)/"
+
+  - label: ":tada:"
+    title:
+      - "/^(:tada:|🎉)/"
+
+  - label: ":rocket:"
+    title:
+      - "/^(:rocket:|🚀)/"
+
+  - label: ":children_crossing:"
+    title:
+      - "/^(:children_crossing:|🚸)/"
+
+  - label: ":iphone:"
+    title:
+      - "/^(:iphone:|📱)/"
+
+  - label: ":dizzy:"
+    title:
+      - "/^(:dizzy:|💫)/"
+
+  - label: ":globe_with_meridians:"
+    title:
+      - "/^(:globe_with_meridians:|🌐)/"
+
+  - label: ":bento:"
+    title:
+      - "/^(:bento:|🍱)/"
+
+  - label: ":wheelchair:"
+    title:
+      - '/^(:wheelchair:|♿\ufe0f?)/'
+
+  - label: ":egg:"
+    title:
+      - "/^(:egg:|🥚)/"
+
+  - label: ":alembic:"
+    title:
+      - '/^(:alembic:|⚗\ufe0f?)/'
+
+  - label: ":triangular_flag_on_post:"
+    title:
+      - "/^(:triangular_flag_on_post:|🚩)/"
+
+  - label: ":necktie:"
+    title:
+      - "/^(:necktie:|👔)/"
+
+  - label: ":t-rex:"
+    title:
+      - "/^(:t-rex:|🦖)/"
+
+  - label: ":airplane:"
+    title:
+      - '/^(:airplane:|✈\ufe0f?)/'
+
+  - label: ":bug:"
+    title:
+      - "/^(:bug:|🐛)/"
+
+  - label: ":ambulance:"
+    title:
+      - '/^(:ambulance:|🚑\ufe0f?)/'
+
+  - label: ":adhesive_bandage:"
+    title:
+      - "/^(:adhesive_bandage:|🩹)/"
+
+  - label: ":lock:"
+    title:
+      - '/^(:lock:|🔒\ufe0f?)/'
+
+  - label: ":closed_lock_with_key:"
+    title:
+      - "/^(:closed_lock_with_key:|🔐)/"
+
+  - label: ":passport_control:"
+    title:
+      - "/^(:passport_control:|🛂)/"
+
+  - label: ":safety_vest:"
+    title:
+      - "/^(:safety_vest:|🦺)/"
+
+  - label: ":goal_net:"
+    title:
+      - "/^(:goal_net:|🥅)/"
+
+  - label: ":rotating_light:"
+    title:
+      - "/^(:rotating_light:|🚨)/"
+
+  - label: ":pencil2:"
+    title:
+      - '/^(:pencil2:|✏\ufe0f?)/'
+
+  - label: ":alien:"
+    title:
+      - '/^(:alien:|👽\ufe0f?)/'
+
+  - label: ":zap:"
+    title:
+      - '/^(:zap:|⚡\ufe0f?)/'
+
+  - label: ":thread:"
+    title:
+      - "/^(:thread:|🧵)/"
+
+  - label: ":mag:"
+    title:
+      - '/^(:mag:|🔍\ufe0f?)/'
+
+  - label: ":memo:"
+    title:
+      - "/^(:memo:|📝)/"
+      - '/^docs?(\([^\)]+\))?:/i'
+
+  - label: ":bulb:"
+    title:
+      - "/^(:bulb:|💡)/"
+
+  - label: ":page_facing_up:"
+    title:
+      - "/^(:page_facing_up:|📄)/"
+
+  - label: ":busts_in_silhouette:"
+    title:
+      - "/^(:busts_in_silhouette:|👥)/"
+
+  - label: ":speech_balloon:"
+    title:
+      - "/^(:speech_balloon:|💬)/"
+
+  - label: ":recycle:"
+    title:
+      - '/^(:recycle:|♻\ufe0f?)/'
+
+  - label: ":art:"
+    title:
+      - "/^(:art:|🎨)/"
+
+  - label: ":fire:"
+    title:
+      - "/^(:fire:|🔥)/"
+
+  - label: ":coffin:"
+    title:
+      - '/^(:coffin:|⚰\ufe0f?)/'
+
+  - label: ":building_construction:"
+    title:
+      - '/^(:building_construction:|🏗\ufe0f?)/'
+
+  - label: ":wastebasket:"
+    title:
+      - '/^(:wastebasket:|🗑\ufe0f?)/'
+
+  - label: ":truck:"
+    title:
+      - "/^(:truck:|🚚)/"
+
+  - label: ":label:"
+    title:
+      - '/^(:label:|🏷\ufe0f?)/'
+
+  - label: ":card_file_box:"
+    title:
+      - '/^(:card_file_box:|🗃\ufe0f?)/'
+
+  - label: ":lipstick:"
+    title:
+      - "/^(:lipstick:|💄)/"
+
+  - label: ":poop:"
+    title:
+      - "/^(:poop:|💩)/"
+
+  - label: ":arrow_up:"
+    title:
+      - '/^(:arrow_up:|⬆\ufe0f?)/'
+
+  - label: ":arrow_down:"
+    title:
+      - '/^(:arrow_down:|⬇\ufe0f?)/'
+
+  - label: ":pushpin:"
+    title:
+      - "/^(:pushpin:|📌)/"
+
+  - label: ":heavy_plus_sign:"
+    title:
+      - "/^(:heavy_plus_sign:|➕)/"
+
+  - label: ":heavy_minus_sign:"
+    title:
+      - "/^(:heavy_minus_sign:|➖)/"
+
+  - label: ":package:"
+    title:
+      - '/^(:package:|📦\ufe0f?)/'
+
+  - label: ":construction_worker:"
+    title:
+      - "/^(:construction_worker:|👷)/"
+      - '/^(ci|build)(\([^\)]+\))?:/i'
+
+  - label: ":green_heart:"
+    title:
+      - "/^(:green_heart:|💚)/"
+
+  - label: ":wrench:"
+    title:
+      - "/^(:wrench:|🔧)/"
+
+  - label: ":hammer:"
+    title:
+      - "/^(:hammer:|🔨)/"
+
+  - label: ":bricks:"
+    title:
+      - "/^(:bricks:|🧱)/"
+
+  - label: ":technologist:"
+    title:
+      - "/^(:technologist:|🧑‍💻)/"
+
+  - label: ":see_no_evil:"
+    title:
+      - "/^(:see_no_evil:|🙈)/"
+
+  - label: ":chart_with_upwards_trend:"
+    title:
+      - "/^(:chart_with_upwards_trend:|📈)/"
+
+  - label: ":stethoscope:"
+    title:
+      - "/^(:stethoscope:|🩺)/"
+
+  - label: ":money_with_wings:"
+    title:
+      - "/^(:money_with_wings:|💸)/"
+
+  - label: ":bookmark:"
+    title:
+      - "/^(:bookmark:|🔖)/"
+
+  - label: ":construction:"
+    title:
+      - "/^(:construction:|🚧)/"
+
+  - label: ":loud_sound:"
+    title:
+      - "/^(:loud_sound:|🔊)/"
+
+  - label: ":mute:"
+    title:
+      - "/^(:mute:|🔇)/"
+
+  - label: ":white_check_mark:"
+    title:
+      - "/^(:white_check_mark:|✅)/"
+
+  - label: ":test_tube:"
+    title:
+      - "/^(:test_tube:|🧪)/"
+
+  - label: ":camera_flash:"
+    title:
+      - "/^(:camera_flash:|📸)/"
+
+  - label: ":clown_face:"
+    title:
+      - "/^(:clown_face:|🤡)/"
+
+  - label: ":seedling:"
+    title:
+      - "/^(:seedling:|🌱)/"
+
+  - label: ":monocle_face:"
+    title:
+      - "/^(:monocle_face:|🧐)/"
+
+  - label: ":rewind:"
+    title:
+      - '/^(:rewind:|⏪\ufe0f?)/'
+
+  - label: ":twisted_rightwards_arrows:"
+    title:
+      - "/^(:twisted_rightwards_arrows:|🔀)/"
+
+  - label: ":beers:"
+    title:
+      - "/^(:beers:|🍻)/"

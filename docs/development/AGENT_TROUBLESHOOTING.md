@@ -78,4 +78,4 @@ Common local infrastructure, backend, frontend, and worktree issues during devel
 - **Cause**: Linting or formatting errors detected on commit.
 - **Solution**:
   - Run `task fix` to automatically resolve most issues.
-  - Review manual fixes for type errors (`mypy`/`tsc`).
+  - Review manual fixes for type errors (`ty`/`tsc`).

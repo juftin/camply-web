@@ -64,9 +64,9 @@ tasks:
     deps: [sync]
 
   check:
-    summary: Run Static Type Checkers (MyPy)
+    summary: Run Static Type Checking (ty)
     cmds:
-      - uv run --all-extras -- mypy {{.CLI_ARGS | default .SOURCE_CODE}}
+      - uv run --all-extras -- ty check --output-format concise {{.CLI_ARGS | default .SOURCE_CODE}}
     deps: [sync]
 
   fmt:

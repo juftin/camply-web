@@ -399,13 +399,52 @@ def test_auth_config_includes_api_audience(
     monkeypatch.setattr(backend_config, "auth_mode", AuthMode.AUTH0)
     monkeypatch.setattr(backend_config, "auth0_domain", "test.example.com")
     monkeypatch.setattr(backend_config, "auth0_client_id", "test-client")
+    monkeypatch.setattr(backend_config, "auth0_mobile_client_id", "test-mobile-client")
+    monkeypatch.setattr(
+        backend_config,
+        "auth0_mobile_callback_url",
+        "https://camply.rocks/auth/callback",
+    )
     monkeypatch.setattr(backend_config, "auth0_audience", "https://api.example.com")
     monkeypatch.setattr(backend_config, "invite_only", True)
     response = test_client.get("/api/auth-config")
     assert response.status_code == 200
     assert response.json()["auth0_audience"] == "https://api.example.com"
+    assert response.json()["auth0_mobile_client_id"] == "test-mobile-client"
+    assert (
+        response.json()["auth0_mobile_callback_url"]
+        == "https://camply.rocks/auth/callback"
+    )
     assert response.json()["invite_only"] is True
     assert response.json()["signup_enabled"] is True
+
+
+def test_android_assetlinks_well_known(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """/.well-known/assetlinks.json returns 404 when unconfigured and valid JSON when set."""
+    from camply.server.config import backend_config
+
+    monkeypatch.setattr(backend_config, "android_app_link_sha256", "")
+    assert test_client.get("/.well-known/assetlinks.json").status_code == 404
+
+    monkeypatch.setattr(
+        backend_config,
+        "android_app_link_sha256",
+        "AA:BB:CC, DD:EE:FF",
+    )
+    response = test_client.get("/.well-known/assetlinks.json")
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "com.juftin.camply",
+                "sha256_cert_fingerprints": ["AA:BB:CC", "DD:EE:FF"],
+            },
+        }
+    ]
 
 
 def test_local_environment_auto_login(
@@ -857,3 +896,75 @@ class TestAuthSecurityEdgeCases:
         assert exc_info.value.status_code == 409
         assert exc_info.value.detail["error"] == "ERR_EMAIL_CONFLICT"
         fake_session.rollback.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_auth0_provision_bootstraps_configured_admin_email(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """First-time Auth0 login matching CAMPLY_ADMIN_EMAIL gets admin and invited access."""
+        from camply.server import auth
+        from tests.server.conftest import maker
+
+        owner_email = f"owner-{uuid.uuid4().hex[:8]}@example.test"
+        other_email = f"camper-{uuid.uuid4().hex[:8]}@example.test"
+        monkeypatch.setattr(auth.backend_config, "admin_email", owner_email.upper())
+
+        async with maker() as session:
+            owner = await auth._provision_auth0_user(
+                session=session,
+                auth0_id=f"auth0|owner-{uuid.uuid4().hex[:8]}",
+                verified_email=owner_email,
+            )
+            assert owner.is_admin is True
+            assert owner.is_invited is True
+
+            other = await auth._provision_auth0_user(
+                session=session,
+                auth0_id=f"auth0|other-{uuid.uuid4().hex[:8]}",
+                verified_email=other_email,
+            )
+            assert other.is_admin is False
+            assert other.is_invited is False
+
+    @pytest.mark.asyncio
+    async def test_auth0_existing_user_promoted_for_configured_admin_email(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An existing non-admin Auth0 user is promoted when CAMPLY_ADMIN_EMAIL matches."""
+        from camply.db.models import User
+        from camply.server import auth
+        from tests.server.conftest import maker
+
+        owner_email = f"existing-owner-{uuid.uuid4().hex[:8]}@example.test"
+        auth0_id = f"auth0|existing-{uuid.uuid4().hex[:8]}"
+        monkeypatch.setattr(auth.backend_config, "admin_email", owner_email)
+
+        async with maker() as session:
+            existing = User(
+                auth0_id=auth0_id,
+                email=owner_email,
+                is_invited=False,
+                is_admin=False,
+            )
+            session.add(existing)
+            await session.commit()
+            await session.refresh(existing)
+
+            promoted = await auth._sync_existing_auth0_user_email(
+                session=session,
+                auth0_user=existing,
+                verified_email=owner_email,
+            )
+            assert promoted.is_admin is True
+            assert promoted.is_invited is True
+
+    @pytest.mark.asyncio
+    async def test_auth0_default_admin_email_never_bootstraps_admin(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The placeholder default admin@camply.local does not grant Auth0 admin access."""
+        from camply.server import auth
+
+        monkeypatch.setattr(auth.backend_config, "admin_email", "admin@camply.local")
+        assert auth._is_configured_auth0_admin_email("admin@camply.local") is False
+        assert auth._is_configured_auth0_admin_email(None) is False

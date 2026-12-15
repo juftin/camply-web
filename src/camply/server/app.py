@@ -2,7 +2,7 @@
 camply-backend FastAPI Application
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 
@@ -30,7 +30,7 @@ from camply.server.push_telemetry import (
 )
 from camply.server.routers.access import access_router
 from camply.server.routers.admin import admin_router
-from camply.server.routers.auth_config import auth_config_router
+from camply.server.routers.auth_config import auth_config_router, well_known_router
 from camply.server.routers.campgrounds import campground_router
 from camply.server.routers.health import health_router
 from camply.server.routers.me import me_router
@@ -79,7 +79,7 @@ if backend_config.sentry_dsn:
 
 
 @asynccontextmanager
-async def runtime_lifespan(application: FastAPI) -> AsyncIterator[None]:
+async def runtime_lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     """Own standalone resources and supervised tasks only while the app is serving."""
     if backend_config.runtime_mode != RuntimeMode.STANDALONE:
         yield
@@ -108,7 +108,7 @@ async def runtime_lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 @asynccontextmanager
-async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     """Run hosted push resources alongside the regular Camply runtime."""
     async with AsyncExitStack() as stack:
         if backend_config.push_bridge_origin:
@@ -173,6 +173,8 @@ API_ROUTERS: list[APIRouter] = [
 
 for router in API_ROUTERS:
     app.include_router(router, prefix="/api")
+
+app.include_router(well_known_router)
 
 
 if backend_config.push_bridge_origin:

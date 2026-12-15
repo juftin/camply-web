@@ -1345,26 +1345,6 @@ async function openTaskDetails(page: Page) {
 
 SCENARIOS.push(
   {
-    name: "auth-signup-mobile-dark",
-    route: "/auth?mode=signup",
-    viewport: phone,
-    theme: "dark",
-    authState: "signup",
-    description: "App signup handoff to Auth0",
-    action: async (page) => {
-      const authorize = page.waitForRequest(
-        "https://auth.snapshot.test/authorize?*",
-      );
-      await page
-        .getByRole("button", { name: "Create Account", exact: true })
-        .click();
-      const request = await authorize;
-      if (new URL(request.url()).searchParams.get("screen_hint") !== "signup") {
-        throw new Error("Signup did not send the Auth0 signup hint");
-      }
-    },
-  },
-  {
     name: "auth-forced-password-mobile-light",
     route: "/dashboard",
     viewport: compactPhone,
