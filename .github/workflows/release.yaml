@@ -105,79 +105,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: release - resolve version with Release Drafter
-        id: version
-        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
-        with:
-          commitish: ${{ github.sha }}
-          publish: false
-          dry-run: true
-      - name: backend - setup toolchain for distributions
-        if: steps.version.outputs.resolved_version != ''
-        uses: ./.github/actions/setup-backend
-      - name: frontend - setup toolchain for distributions
-        if: steps.version.outputs.resolved_version != ''
-        uses: ./.github/actions/setup-frontend
-        with:
-          install-task: "false"
-      - name: release - build Python distributions before drafting
-        if: steps.version.outputs.resolved_version != ''
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.resolved_version }}
-        run: |
-          task release:prepare
-          task dist
       - name: release - draft next version
-        id: draft
-        if: steps.version.outputs.resolved_version != ''
         uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           commitish: ${{ github.sha }}
-          version: ${{ steps.version.outputs.resolved_version }}
           publish: false
-      - name: release - attach Python distributions to draft
-        if: steps.draft.outputs.id != ''
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          RELEASE_ID: ${{ steps.draft.outputs.id }}
-          RELEASE_VERSION: ${{ steps.version.outputs.resolved_version }}
-        with:
-          script: |
-            const { readFileSync } = require('node:fs');
-            const version = process.env.RELEASE_VERSION;
-            const target = { ...context.repo, release_id: Number(process.env.RELEASE_ID) };
-            const artifacts = [
-              [`camply_web-${version}-py3-none-any.whl`, 'application/zip'],
-              [`camply_web-${version}.tar.gz`, 'application/gzip'],
-            ].map(([name, contentType]) => {
-              const data = readFileSync(`dist/${name}`);
-              if (!data.length) throw new Error(`Build asset ${name} is empty`);
-              return { name, contentType, data };
-            });
-            const requireDraft = async () => {
-              const { data } = await github.rest.repos.getRelease(target);
-              if (!data.draft || data.tag_name !== `v${version}` || data.target_commitish !== context.sha) {
-                throw new Error('Draft no longer matches this release version and CI revision');
-              }
-            };
-            await requireDraft();
-            const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
-
-            for (const { name, contentType, data } of artifacts) {
-              const asset = assets.find(asset => asset.name === name);
-              if (asset?.state === 'uploaded' && asset.size === data.length && asset.label === context.sha) {
-                continue;
-              }
-              if (asset) {
-                await requireDraft();
-                await github.rest.repos.deleteReleaseAsset({ ...context.repo, asset_id: asset.id });
-              }
-              await requireDraft();
-              await github.rest.repos.uploadReleaseAsset({
-                ...target, name, label: context.sha, data,
-                headers: { 'content-type': contentType, 'content-length': data.length },
-              });
-            }
 
   publish-main:
     name: publish - main image and chart

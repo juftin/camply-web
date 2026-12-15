@@ -12,6 +12,8 @@ permissions: {}
 jobs:
   labels:
     name: release - label pull request
+    env:
+      CI_DESCRIPTION: Apply release labels from the pull request title
     if: >-
       github.repository == 'juftin/camply-web' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -28,6 +30,8 @@ jobs:
 
   check:
     name: release - check pull request
+    env:
+      CI_DESCRIPTION: Validate release categories for the pull request
     needs: labels
     if: >-
       !cancelled() && github.repository == 'juftin/camply-web' &&
@@ -65,3 +69,18 @@ jobs:
         uses: release-drafter/release-drafter/check-pr@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           config-name: ${{ steps.context.outputs.config-name }}
+
+  status:
+    name: ci - status (release labels)
+    needs: [labels, check]
+    if: >-
+      always() && github.repository == 'juftin/camply-web' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ci-status.yaml
+    with:
+      stage: checks

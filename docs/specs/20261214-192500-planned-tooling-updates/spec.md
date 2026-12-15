@@ -6,6 +6,6 @@
 
 Release Drafter labels pull requests from their Gitmoji, including title edits on same-repository pull requests. Camply’s vendored Gitmoji rules determine labels, notes, and the proposed version, including its default patch bump. A maintainer publishes the draft, which triggers the existing stable-release artifact workflow.
 
-A published release keeps its place in the artifact queue. Only the current main revision can advance floating latest tags. Each draft has its versioned wheel and sdist attached before it is ready for a maintainer to publish.
+A published release keeps its place in the artifact queue. Only the current main revision can advance floating latest tags. The publication workflow builds and attaches the versioned wheel and sdist from the release tag.
 
 PR labeling works under GitHub's default Actions policy for public repositories. Automated fork labeling belongs upstream in Release Drafter.

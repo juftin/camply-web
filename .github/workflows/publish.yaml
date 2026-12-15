@@ -71,6 +71,52 @@ jobs:
       - name: git - record source revision
         id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: release - build Python distributions
+        if: steps.source.outputs.version != ''
+        run: task dist
+      - name: release - attach Python distributions
+        if: steps.source.outputs.version != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RELEASE_VERSION: ${{ steps.source.outputs.version }}
+          SOURCE_SHA: ${{ steps.revision.outputs.sha }}
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const version = process.env.RELEASE_VERSION;
+            const tag = `v${version}`;
+            const target = { ...context.repo, release_id: context.payload.release.id };
+            const { data: release } = await github.rest.repos.getRelease(target);
+            if (release.draft || release.tag_name !== tag) {
+              throw new Error(`Release is no longer published for ${tag}`);
+            }
+            const { data: commit } = await github.rest.repos.getCommit({
+              ...context.repo, ref: `refs/tags/${tag}`,
+            });
+            if (commit.sha !== process.env.SOURCE_SHA || commit.sha !== context.sha) {
+              throw new Error(`Release tag ${tag} no longer points to the built commit`);
+            }
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
+            for (const [name, contentType] of [
+              [`camply_web-${version}-py3-none-any.whl`, 'application/zip'],
+              [`camply_web-${version}.tar.gz`, 'application/gzip'],
+            ]) {
+              const data = readFileSync(`dist/${name}`);
+              if (!data.length) throw new Error(`Build asset ${name} is empty`);
+              const existing = assets.find(asset => asset.name === name);
+              if (existing) {
+                if (existing.state !== 'uploaded' || existing.size === 0 ||
+                    (existing.label && existing.label !== commit.sha)) {
+                  throw new Error(`Release asset ${name} is incomplete or targets a different commit`);
+                }
+                core.info(`Preserving existing release asset ${name}`);
+                continue;
+              }
+              await github.rest.repos.uploadReleaseAsset({
+                ...target, name, label: commit.sha, data,
+                headers: { 'content-type': contentType, 'content-length': data.length },
+              });
+            }
       - name: docker - login to ghcr
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -253,3 +299,63 @@ jobs:
                 headers: { 'content-type': contentType, 'content-length': data.length },
               });
             }
+
+  checksums:
+    name: release - attach checksums
+    needs: [publish, mobile-publish]
+    if: >-
+      github.repository == 'juftin/camply-web' &&
+      github.event_name == 'release' &&
+      !github.event.release.prerelease &&
+      !github.event.release.draft
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: release - generate SHA-256 checksums
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { id, tag_name: tag } = context.payload.release;
+            const target = { ...context.repo, release_id: id };
+            const { data: release } = await github.rest.repos.getRelease(target);
+            if (release.draft || release.tag_name !== tag) {
+              throw new Error(`Release ${id} is no longer published for ${tag}`);
+            }
+            const { data: commit } = await github.rest.repos.getCommit({
+              ...context.repo, ref: `refs/tags/${tag}`,
+            });
+            if (commit.sha !== context.sha) {
+              throw new Error(`Release tag ${tag} no longer points to ${context.sha}`);
+            }
+            const version = tag.slice(1);
+            const names = [
+              `camply_web-${version}-py3-none-any.whl`,
+              `camply_web-${version}.tar.gz`,
+              'camply-android-release.apk',
+              'camply-android-release.aab',
+              'camply-ios-simulator.zip',
+            ].sort();
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
+            const checksums = Object.fromEntries(names.map(name => {
+              const asset = assets.find(item => item.name === name);
+              if (asset?.state !== 'uploaded' || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || '')) {
+                throw new Error(`Release asset ${name} is missing a SHA-256 digest`);
+              }
+              return [name, asset.digest.slice(7)];
+            }));
+            const data = Buffer.from(JSON.stringify({ sha256: checksums }, null, 2) + '\n');
+            const existing = assets.find(asset => asset.name === 'manifest.json');
+            if (existing) {
+              const digest = 'sha256:' + require('node:crypto').createHash('sha256').update(data).digest('hex');
+              if (existing.state !== 'uploaded' || existing.digest !== digest) {
+                throw new Error('Existing checksum file does not match release assets');
+              }
+              core.info('Preserving existing checksum file');
+              return;
+            }
+            await github.rest.repos.uploadReleaseAsset({
+              ...target, name: 'manifest.json', data,
+              headers: { 'content-type': 'application/json', 'content-length': data.length },
+            });

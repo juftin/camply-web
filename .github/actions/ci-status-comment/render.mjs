@@ -18,11 +18,17 @@ function readWorkflow(cwd, filename) {
 function readJobCatalog(cwd) {
   const descriptions = new Map();
   const skippedJobs = [];
-  for (const filename of ["ci-checks.yaml", "mobile-build.yaml", "ci.yaml"]) {
+  for (const filename of [
+    "ci-checks.yaml",
+    "mobile-build.yaml",
+    "ci.yaml",
+    "release-labels.yaml",
+  ]) {
     const workflow = readWorkflow(cwd, filename);
     if (!workflow?.jobs) continue;
     for (const [id, job] of Object.entries(workflow.jobs)) {
-      if (id.startsWith("status-")) continue;
+      if (id.startsWith("status-") || job.name === "mobile - android release")
+        continue;
       const entries = job.strategy?.matrix?.include ?? [
         { name: job.name ?? id, description: job.env?.CI_DESCRIPTION },
       ];
@@ -70,7 +76,7 @@ function formatHeading(jobs, stage) {
       "Full CI checks skipped because this pull request has the `skip-ci` label.",
     ];
   }
-  if (stage === "complete") {
+  if (stage === "complete" && pending === 0) {
     if (failed)
       return [`### ❌ CI Status — ${failed} failed, ${passed} passed`];
     if (cancelled) {
@@ -118,36 +124,84 @@ export async function renderCiStatusComment({
   cwd = process.cwd(),
 }) {
   const { owner, repo } = context.repo;
-  const stage = env.STAGE;
-  const { data: run } = await github.rest.actions.getWorkflowRun({
+  const pullRequest = context.payload?.pull_request;
+  if (!pullRequest) return null;
+  const commitSha = pullRequest.head.sha;
+  const { data: currentPr } = await github.rest.pulls.get({
     owner,
     repo,
-    run_id: context.runId,
+    pull_number: pullRequest.number,
   });
-  const checkRuns = await github.paginate(github.rest.checks.listForSuite, {
-    owner,
-    repo,
-    check_suite_id: run.check_suite_id,
-    per_page: 100,
-  });
+  if (currentPr.head.sha !== commitSha) return null;
+
+  const findRun = async (workflow_id) => {
+    const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+      owner,
+      repo,
+      workflow_id,
+      head_sha: commitSha,
+      event: "pull_request",
+      per_page: 100,
+    });
+    return runs
+      .filter((run) =>
+        run.pull_requests.some((pr) => pr.number === pullRequest.number),
+      )
+      .sort((left, right) => right.id - left.id)[0];
+  };
+  const [ciRun, releaseRun] = await Promise.all([
+    findRun("ci.yaml"),
+    findRun("release-labels.yaml"),
+  ]);
+  const getChecks = (run) =>
+    run
+      ? github.paginate(github.rest.checks.listForSuite, {
+          owner,
+          repo,
+          check_suite_id: run.check_suite_id,
+          per_page: 100,
+        })
+      : Promise.resolve([]);
+  const [ciChecks, releaseChecks] = await Promise.all([
+    getChecks(ciRun),
+    getChecks(releaseRun),
+  ]);
   const { descriptions, skippedJobs } = readJobCatalog(cwd);
-  const jobs = checkRuns
+  const stage = currentPr.labels?.some(({ name }) => name === "skip-ci")
+    ? "skipped"
+    : env.STAGE;
+  const jobs = ciChecks
     .map((job) => ({
       ...job,
-      name: job.name.replace(/^(?:full ci checks|mobile) \/ /, ""),
+      name:
+        job.name === "verification"
+          ? "ci - verification"
+          : job.name.replace(/^(?:full ci checks|mobile) \/ /, ""),
     }))
+    .filter(({ name }) => name !== "mobile - android release")
     .filter(({ name }) =>
       stage === "skipped"
         ? name === "frontend - cloudflare pages"
-        : !name.startsWith("ci - status") && name !== "verification",
+        : !name.startsWith("ci - status"),
     );
   if (stage === "skipped") jobs.push(...skippedJobs);
+  for (const name of [
+    "release - label pull request",
+    "release - check pull request",
+  ]) {
+    const check = releaseChecks.find((job) => job.name === name);
+    jobs.push(check ?? { name, status: "queued", conclusion: null });
+  }
+  if (!ciRun)
+    jobs.push({ name: "ci - workflow", status: "queued", conclusion: null });
+  const pending = jobs.some(({ status }) => status !== "completed");
+  const displayStage =
+    stage === "skipped" ? stage : pending ? "running" : "complete";
   jobs.sort((left, right) => left.name.localeCompare(right.name));
 
-  const commitSha = context.payload?.pull_request?.head?.sha || context.sha;
-  const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+  const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${ciRun?.id ?? context.runId}`;
   const body = [
-    ...formatHeading(jobs, stage),
+    ...formatHeading(jobs, displayStage),
     "",
     "<details>",
     `<summary>Show ${jobs.length} jobs</summary>`,
@@ -158,7 +212,7 @@ export async function renderCiStatusComment({
     "",
     "</details>",
     "",
-    `_Commit \`${commitSha.slice(0, 7)}\` · [Workflow run #${context.runNumber}](${runUrl})_`,
+    `_Commit \`${commitSha.slice(0, 7)}\` · [CI workflow run](${runUrl})_`,
     "",
   ].join("\n");
   await upsertStickyComment({
