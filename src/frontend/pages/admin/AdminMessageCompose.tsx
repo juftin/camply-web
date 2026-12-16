@@ -76,10 +76,9 @@ export function AdminMessageCompose() {
         <CardContent className="space-y-5 p-5">
           <form onSubmit={searchRecipients} className="flex items-end gap-2">
             <label className="min-w-0 flex-1 space-y-1 text-sm font-medium">
-              <span>Find a recipient</span>
+              <span>Recipient email</span>
               <Input
                 type="search"
-                placeholder="Search by email"
                 value={email}
                 maxLength={255}
                 onChange={(event) => setEmail(event.target.value)}
@@ -97,16 +96,16 @@ export function AdminMessageCompose() {
             </Button>
           </form>
           {lookup && recipients.isFetching && (
-            <p role="status">Looking up users…</p>
+            <p role="status">Searching accounts…</p>
           )}
           {recipients.isError && (
-            <p role="alert">Couldn’t find recipients. Try searching again.</p>
+            <p role="alert">Couldn’t search accounts. Try again.</p>
           )}
-          {recipients.data?.total === 0 && <p>No matching users.</p>}
+          {recipients.data?.total === 0 && <p>No matching accounts.</p>}
           {recipients.data && recipients.data.total > 10 && (
             <p className="text-sm text-muted-foreground">
-              Showing the first 10 matches. Enter more of the email to narrow
-              the results.
+              Showing 10 matches. Enter more of the email address to narrow the
+              search.
             </p>
           )}
           <form onSubmit={handleSubmit} className="space-y-4">

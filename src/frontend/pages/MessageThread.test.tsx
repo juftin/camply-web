@@ -71,7 +71,7 @@ it.each([false, true])(
       await screen.findByRole("heading", { name: "Scans or alerts" }),
     ).toBeVisible();
     expect(screen.getByText("Please check the dates.")).toBeVisible();
-    expect(screen.getAllByText("Camply admin")).toHaveLength(isAdmin ? 1 : 2);
+    expect(screen.getAllByText("Admin")).toHaveLength(isAdmin ? 1 : 2);
     expect(getMessageThread).toHaveBeenLastCalledWith(scope, "thread-1", {
       limit: 25,
       offset: 0,
@@ -83,9 +83,7 @@ it.each([false, true])(
     expect(send).toBeDisabled();
     await user.type(draft, " Dates confirmed. ");
     await user.click(send);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Please try again",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
     expect(draft).toHaveValue(" Dates confirmed. ");
 
     await user.click(send);

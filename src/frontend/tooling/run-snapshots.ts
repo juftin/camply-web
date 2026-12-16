@@ -78,7 +78,7 @@ interface Scenario {
   enrichment?: boolean;
   overflowOnly?: boolean;
   readyContent?: SnapshotReadyContent;
-  authState?: "signup" | "forced-password";
+  authState?: "signup" | "forced-password" | "signed-out";
   longValues?: boolean;
   reducedMotion?: boolean;
   touch?: boolean;
@@ -129,6 +129,19 @@ async function scrollToTop(page: Page): Promise<void> {
  * Standard scenarios covering pages, themes, viewports, and components.
  */
 const SCENARIOS: Scenario[] = [
+  {
+    name: "contact-signed-out-desktop-dark",
+    route: "/contact",
+    viewport: { width: 1280, height: 800 },
+    theme: "dark",
+    authState: "signed-out",
+    description: "Contact page with sign-in and public contact options",
+    action: async (page: Page) => {
+      await page
+        .getByRole("link", { name: "Sign in to send a message" })
+        .waitFor();
+    },
+  },
   {
     name: "profile-inbox-mobile-light",
     route: "/profile/messages",
@@ -2254,7 +2267,9 @@ async function setupPageMocks(
   const invitationRequired =
     scenario.name.startsWith("early-access-") ||
     scenario.route === "/invite-only";
-  const signedOut = scenario.route.split("?")[0] === "/auth";
+  const signedOut =
+    scenario.authState === "signed-out" ||
+    scenario.route.split("?")[0] === "/auth";
   const signup = scenario.authState === "signup";
   if (signup) {
     await page.route("https://auth.snapshot.test/authorize?*", (route) =>

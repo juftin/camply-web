@@ -65,9 +65,6 @@ export function Contact() {
         <h1 className="text-3xl font-bold sm:text-4xl mb-4">
           Get in <span className="text-brand-heading">Touch</span>
         </h1>
-        <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-          Get help with camply, report a bug, or suggest a feature.
-        </p>
       </div>
 
       {/* Contact Form */}
@@ -76,11 +73,8 @@ export function Contact() {
           <CardHeader className="text-center">
             <CardTitle className="flex items-center justify-center gap-2 text-2xl">
               <MessageSquare className="h-6 w-6" />
-              Send a message
+              Message the admins
             </CardTitle>
-            <CardDescription>
-              If you're asking about a scan, include the campground and dates.
-            </CardDescription>
           </CardHeader>
           <CardContent className="text-center">
             {error ? (
@@ -102,7 +96,7 @@ export function Contact() {
                 </Link>
               </Button>
             ) : inviteOnly && !isInvited ? (
-              <p>An invitation is required to message the administrators.</p>
+              <p>You need an invitation to message the admins.</p>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4 text-left">
                 <div className="space-y-2">
@@ -157,8 +151,21 @@ export function Contact() {
                   >
                     Message
                   </label>
+                  {selectedSubject === "Scans or alerts" && (
+                    <p
+                      id="scan-message-help"
+                      className="text-sm text-muted-foreground"
+                    >
+                      Include the campground and dates.
+                    </p>
+                  )}
                   <textarea
                     id="message"
+                    aria-describedby={
+                      selectedSubject === "Scans or alerts"
+                        ? "scan-message-help"
+                        : undefined
+                    }
                     rows={6}
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
@@ -171,7 +178,7 @@ export function Contact() {
 
                 {send.isSuccess && (
                   <p role="status">
-                    Message sent to the administrators.{" "}
+                    Message sent.{" "}
                     {send.data && (
                       <Link
                         to={`/profile/messages/${send.data.id}`}
@@ -184,7 +191,7 @@ export function Contact() {
                 )}
                 {send.isError && (
                   <p role="alert" className="text-destructive">
-                    Couldn’t send your message. Please try again.
+                    Couldn’t send your message. Try again.
                   </p>
                 )}
 
@@ -225,7 +232,7 @@ export function Contact() {
               <Mail className="h-12 w-12 text-primary mx-auto mb-4" />
               <CardTitle className="text-lg">Email</CardTitle>
               <CardDescription>
-                Ask about your account, scans, or alerts.
+                Get help with your account, even if you can’t sign in.
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto text-center">

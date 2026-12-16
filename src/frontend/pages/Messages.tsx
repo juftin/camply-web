@@ -76,7 +76,6 @@ function MessageInbox({ isAdmin = false }: { isAdmin?: boolean }) {
       {isAdmin ? (
         <AdminPageHeader
           title="Messages"
-          description="Conversations with users."
           actions={
             <>
               {refresh}
@@ -146,8 +145,8 @@ function MessageInbox({ isAdmin = false }: { isAdmin?: boolean }) {
               className="min-h-11 rounded-md border border-input bg-background px-2 sm:min-h-10"
             >
               <option value="">Recent activity</option>
-              <option value="newest">Newest started</option>
-              <option value="oldest">Oldest started</option>
+              <option value="newest">Newest conversations</option>
+              <option value="oldest">Oldest conversations</option>
             </select>
           </label>
           {(search || initiator || sort) && (
@@ -165,7 +164,7 @@ function MessageInbox({ isAdmin = false }: { isAdmin?: boolean }) {
           {data.total === 0 && (
             <p>
               {search || initiator
-                ? "No conversations match your filters."
+                ? "No matching messages."
                 : "No messages yet."}
             </p>
           )}
@@ -201,7 +200,14 @@ function MessageInbox({ isAdmin = false }: { isAdmin?: boolean }) {
                         : "you"}
                   </span>
                   <time dateTime={message.last_activity_at}>
-                    {new Date(message.last_activity_at).toLocaleString()}
+                    Last activity{" "}
+                    {new Date(message.last_activity_at).toLocaleString(
+                      undefined,
+                      {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      },
+                    )}
                   </time>
                 </div>
               </CardHeader>

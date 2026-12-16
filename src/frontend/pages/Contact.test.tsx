@@ -41,6 +41,9 @@ it("lets signed-out visitors sign in and return to Contact", () => {
     screen.getByRole("link", { name: "Sign in to send a message" }),
   ).toHaveAttribute("href", "/auth?returnTo=%2Fcontact");
   expect(screen.queryByLabelText("Message")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Include the campground and dates."),
+  ).not.toBeInTheDocument();
   const otherMethods = screen.getByRole("region", {
     name: "Other Ways to Get In Touch",
   });
@@ -64,6 +67,10 @@ it("retains a failed draft and clears it after successful delivery", async () =>
 
   const user = userEvent.setup();
   const picker = screen.getByRole("combobox", { name: "Subject" });
+  await user.selectOptions(picker, "Scans or alerts");
+  expect(screen.getByLabelText("Message")).toHaveAccessibleDescription(
+    "Include the campground and dates.",
+  );
   await user.selectOptions(picker, "Other");
   const subjectField = screen.getByRole("textbox", { name: "Custom subject" });
   const messageField = screen.getByLabelText("Message");
@@ -73,9 +80,7 @@ it("retains a failed draft and clears it after successful delivery", async () =>
   await user.type(subjectField, " Scan question ");
   await user.click(sendButton);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Please try again",
-  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
   expect(messageField).toHaveValue(" Where are my alerts? ");
   await user.click(sendButton);
 

@@ -84,13 +84,14 @@ function Conversation({
       </div>
 
       {thread.isLoading && <p role="status">Loading conversation…</p>}
-      {thread.isError && <p role="alert">Couldn’t load this conversation.</p>}
+      {thread.isError && (
+        <p role="alert">Couldn’t load this conversation. Try refreshing.</p>
+      )}
       {!thread.isError && thread.data && original && (
         <>
           <h1 className="break-words text-3xl font-bold">{original.subject}</h1>
           <MessagePost
-            author={original.initiated_by_admin ? "Camply admin" : sender}
-            highlight={original.initiated_by_admin}
+            author={original.initiated_by_admin ? "Admin" : sender}
             date={original.created_at}
             message={original.message}
           />
@@ -99,10 +100,9 @@ function Conversation({
             {[...thread.data.replies].reverse().map((item) => (
               <MessagePost
                 key={item.id}
-                author={item.author_is_admin ? "Camply admin" : sender}
+                author={item.author_is_admin ? "Admin" : sender}
                 date={item.created_at}
                 message={item.message}
-                highlight={item.author_is_admin}
               />
             ))}
             {(page > 0 || thread.data.total > PAGE_SIZE) && (
@@ -130,7 +130,7 @@ function Conversation({
               className="w-full rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             {reply.isError && (
-              <p role="alert">Couldn’t send your reply. Please try again.</p>
+              <p role="alert">Couldn’t send your reply. Try again.</p>
             )}
             {reply.isSuccess && <p role="status">Reply sent.</p>}
             <Button type="submit" disabled={!canSend} className="min-h-11">
@@ -147,19 +147,20 @@ function MessagePost({
   author,
   date,
   message,
-  highlight = false,
 }: {
   author: string;
   date: string;
   message: string;
-  highlight?: boolean;
 }) {
   return (
-    <Card className={highlight ? "border-l-4 border-l-primary" : undefined}>
+    <Card>
       <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2 space-y-0 break-all">
         <p className="font-semibold">{author}</p>
         <time className="text-sm text-muted-foreground" dateTime={date}>
-          {new Date(date).toLocaleString()}
+          {new Date(date).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
         </time>
       </CardHeader>
       <CardContent>

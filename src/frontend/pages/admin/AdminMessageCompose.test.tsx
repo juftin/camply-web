@@ -47,7 +47,7 @@ it("starts a new conversation with the selected recipient", async () => {
   );
   const user = userEvent.setup();
   await user.type(
-    screen.getByRole("searchbox", { name: "Find a recipient" }),
+    screen.getByRole("searchbox", { name: "Recipient email" }),
     "camper",
   );
   await user.click(screen.getByRole("button", { name: "Search" }));
