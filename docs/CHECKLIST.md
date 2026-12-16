@@ -4,7 +4,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 ## Custom error pages
 
-- [x] Add Trailhead Field Guide custom error pages (`ErrorPage`, `ErrorBoundary`, `NotFound`) with bespoke geometric SVG illustrations for 404, 403, 500, 503/offline, and missing-destination states across app routes, `AdminRoute`, `Campground`, `RecreationArea`, and `ScanDetail`, with full unit test coverage.
+- [x] Add Trailhead Field Guide custom error pages (`ErrorPage`, `ErrorBoundary`, `NotFound`) for 404, 403, 500, 503/offline, and missing-destination states across app routes, `AdminRoute`, `Campground`, `RecreationArea`, and `ScanDetail`, with full unit test coverage.
 
 ## Account and data deletion
 
