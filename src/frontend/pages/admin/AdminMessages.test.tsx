@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { listAdminMessages } from "@/lib/api";
-import { AdminMessages } from "./AdminMessages";
+import { AdminMessages } from "../Messages";
 
 vi.mock("@/lib/api", () => ({ listAdminMessages: vi.fn() }));
 

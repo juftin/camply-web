@@ -59,7 +59,7 @@ it("lets signed-out visitors sign in and return to Contact", () => {
 it("retains a failed draft and clears it after successful delivery", async () => {
   vi.mocked(sendAdminMessage)
     .mockRejectedValueOnce(new Error("offline"))
-    .mockResolvedValueOnce(undefined);
+    .mockResolvedValueOnce({ id: "thread-1" });
   renderContact(signedInUser);
 
   const user = userEvent.setup();
@@ -84,13 +84,16 @@ it("retains a failed draft and clears it after successful delivery", async () =>
     message: "Where are my alerts?",
   });
   expect(await screen.findByRole("status")).toHaveTextContent("Message sent");
+  expect(
+    screen.getByRole("link", { name: "View conversation" }),
+  ).toHaveAttribute("href", "/messages/thread-1");
   expect(picker).toHaveValue("");
   expect(screen.queryByLabelText("Custom subject")).not.toBeInTheDocument();
   expect(messageField).toHaveValue("");
 });
 
 it("uses the selected preset as the subject", async () => {
-  vi.mocked(sendAdminMessage).mockResolvedValueOnce(undefined);
+  vi.mocked(sendAdminMessage).mockResolvedValueOnce({ id: "thread-1" });
   renderContact(signedInUser);
 
   const user = userEvent.setup();

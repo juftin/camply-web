@@ -9,7 +9,7 @@ import uuid
 from typing import Any, Literal, cast
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,6 +43,10 @@ from camply.server.schemas import (
     AccountDeleteResponse,
     AdminMessageCreateRequest,
     AdminMessageCreateResponse,
+    AdminMessageListResponse,
+    AdminMessageReplyItem,
+    AdminMessageReplyRequest,
+    AdminMessageThreadResponse,
     MeResponse,
     MeUpdateRequest,
     NotificationTestResponse,
@@ -51,6 +55,7 @@ from camply.server.schemas import (
     WebPushSubscriptionItem,
     WebPushSubscriptionListResponse,
 )
+from camply.server.services import messages
 from camply.server.services.account_deletion import delete_user_account
 
 logger = structlog.getLogger(__name__)
@@ -192,6 +197,60 @@ async def send_admin_message(
     )
     await session.commit()
     return AdminMessageCreateResponse(id=message_id)
+
+
+@me_router.get(
+    "/me/messages",
+    dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
+)
+async def list_my_messages(
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> AdminMessageListResponse:
+    """List conversations opened by the signed-in user."""
+    return await messages.list_messages(
+        session, sender_id=current_user.id, limit=limit, offset=offset
+    )
+
+
+@me_router.get(
+    "/me/messages/{message_id}",
+    dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
+)
+async def get_my_message_thread(
+    message_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> AdminMessageThreadResponse:
+    """Read a conversation opened by the signed-in user."""
+    return await messages.get_thread(
+        session, message_id, sender_id=current_user.id, limit=limit, offset=offset
+    )
+
+
+@me_router.post(
+    "/me/messages/{message_id}/replies",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
+)
+async def reply_to_my_message_thread(
+    message_id: uuid.UUID,
+    body: AdminMessageReplyRequest,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> AdminMessageReplyItem:
+    """Reply to a conversation opened by the signed-in user."""
+    return await messages.reply_to_thread(
+        session,
+        message_id,
+        author_id=current_user.id,
+        author_is_admin=False,
+        message=body.message,
+    )
 
 
 @me_router.get("/me")

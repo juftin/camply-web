@@ -6,6 +6,10 @@ import type { components } from "./api/generated/schema";
 
 export type AdminMessageCreateRequest =
   components["schemas"]["AdminMessageCreateRequest"];
+export type AdminMessageCreateResponse =
+  components["schemas"]["AdminMessageCreateResponse"];
+export type AdminMessageThreadResponse =
+  components["schemas"]["AdminMessageThreadResponse"];
 export type AdminMessageListResponse =
   components["schemas"]["AdminMessageListResponse"];
 

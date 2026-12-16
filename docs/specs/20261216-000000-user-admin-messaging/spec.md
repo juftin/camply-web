@@ -4,4 +4,4 @@ Signed-in users eligible to use the instance can send a subject and message from
 
 Administrators can see the sender, timestamp, subject, and plain-text message in a newest-first inbox. The inbox paginates and can be refreshed. Deleting an account removes its messages.
 
-Acceptance requires server-side access checks, rejection of blank and oversized input, and recovery from a failed submission. This feature supports one-way delivery within the instance.
+Acceptance requires server-side access checks, rejection of blank and oversized input, and recovery from a failed submission. See the [conversation spec](../20261216-063000-message-threads/spec.md) for replies and thread history.

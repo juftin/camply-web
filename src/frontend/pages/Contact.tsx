@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { sendAdminMessage } from "@/lib/api";
@@ -32,6 +32,7 @@ const SUBJECT_OPTIONS = [
 
 export function Contact() {
   const { user, isLoading, isReady, error, inviteOnly, isInvited } = useAuth();
+  const queryClient = useQueryClient();
   const [selectedSubject, setSelectedSubject] = useState("");
   const [customSubject, setCustomSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -41,6 +42,7 @@ export function Contact() {
       setSelectedSubject("");
       setCustomSubject("");
       setMessage("");
+      void queryClient.invalidateQueries({ queryKey: ["messages"] });
     },
   });
 
@@ -168,7 +170,17 @@ export function Contact() {
                 </div>
 
                 {send.isSuccess && (
-                  <p role="status">Message sent to the administrators.</p>
+                  <p role="status">
+                    Message sent to the administrators.{" "}
+                    {send.data && (
+                      <Link
+                        to={`/messages/${send.data.id}`}
+                        className="text-primary-ink underline"
+                      >
+                        View conversation
+                      </Link>
+                    )}
+                  </p>
                 )}
                 {send.isError && (
                   <p role="alert" className="text-destructive">
@@ -184,6 +196,13 @@ export function Contact() {
                 >
                   <Send className="h-4 w-4 mr-2" />
                   {send.isPending ? "Sending…" : "Send message"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full sm:min-h-0"
+                  asChild
+                >
+                  <Link to="/messages">My messages</Link>
                 </Button>
               </form>
             )}

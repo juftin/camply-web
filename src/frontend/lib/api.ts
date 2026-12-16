@@ -8,6 +8,8 @@ import type {
   Campground,
   CampgroundDetail,
   AdminMessageCreateRequest,
+  AdminMessageCreateResponse,
+  AdminMessageThreadResponse,
   AdminMessageListResponse,
   MeResponse,
   MeUpdateRequest,
@@ -729,8 +731,12 @@ export async function changePassword(
 
 export async function sendAdminMessage(
   payload: AdminMessageCreateRequest,
-): Promise<void> {
-  await api.post("/me/messages", payload);
+): Promise<AdminMessageCreateResponse> {
+  const { data } = await api.post<AdminMessageCreateResponse>(
+    "/me/messages",
+    payload,
+  );
+  return data;
 }
 
 export async function listAdminMessages(params: {
@@ -741,6 +747,41 @@ export async function listAdminMessages(params: {
     params,
   });
   return data;
+}
+
+export async function listMyMessages(params: {
+  limit: number;
+  offset: number;
+}): Promise<AdminMessageListResponse> {
+  const { data } = await api.get<AdminMessageListResponse>("/me/messages", {
+    params,
+  });
+  return data;
+}
+
+export async function getMessageThread(
+  scope: "admin" | "me",
+  messageId: string,
+  params: { limit: number; offset: number },
+): Promise<AdminMessageThreadResponse> {
+  const { data } = await api.get<AdminMessageThreadResponse>(
+    `/${scope}/messages/${encodeURIComponent(messageId)}`,
+    { params },
+  );
+  return data;
+}
+
+export async function sendMessageReply(
+  scope: "admin" | "me",
+  messageId: string,
+  message: string,
+): Promise<void> {
+  await api.post(
+    `/${scope}/messages/${encodeURIComponent(messageId)}/replies`,
+    {
+      message,
+    },
+  );
 }
 
 export async function getMe(): Promise<MeResponse> {

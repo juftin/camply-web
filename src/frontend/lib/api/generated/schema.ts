@@ -528,13 +528,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List My Messages
+         * @description List conversations opened by the signed-in user.
+         */
+        get: operations["list_my_messages_api_me_messages_get"];
         put?: never;
         /**
          * Send Admin Message
          * @description Save a message to the instance administrator inbox.
          */
         post: operations["send_admin_message_api_me_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Message Thread
+         * @description Read a conversation opened by the signed-in user.
+         */
+        get: operations["get_my_message_thread_api_me_messages__message_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/messages/{message_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To My Message Thread
+         * @description Reply to a conversation opened by the signed-in user.
+         */
+        post: operations["reply_to_my_message_thread_api_me_messages__message_id__replies_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -750,11 +794,51 @@ export interface paths {
         };
         /**
          * List Admin Messages
-         * @description List messages from users, newest first.
+         * @description List conversations by latest activity.
          */
         get: operations["list_admin_messages_api_admin_messages_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Message Thread
+         * @description Read a conversation from the administrator inbox.
+         */
+        get: operations["get_admin_message_thread_api_admin_messages__message_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/messages/{message_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To Admin Message Thread
+         * @description Send an administrator reply to a user's conversation.
+         */
+        post: operations["reply_to_admin_message_thread_api_admin_messages__message_id__replies_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1245,11 +1329,50 @@ export interface components {
         };
         /**
          * AdminMessageListResponse
-         * @description Page of messages available to administrators.
+         * @description Page of conversations available to the signed-in account.
          */
         AdminMessageListResponse: {
             /** Messages */
             messages: components["schemas"]["AdminMessageItem"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * AdminMessageReplyItem
+         * @description Reply and the role of the participant who sent it.
+         */
+        AdminMessageReplyItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string;
+            /** Author Is Admin */
+            author_is_admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AdminMessageReplyRequest
+         * @description Plain-text reply from an authorized participant.
+         */
+        AdminMessageReplyRequest: {
+            /** Message */
+            message: string;
+        };
+        /**
+         * AdminMessageThreadResponse
+         * @description Opening message and a newest-first page of replies.
+         */
+        AdminMessageThreadResponse: {
+            message: components["schemas"]["AdminMessageItem"];
+            /** Replies */
+            replies: components["schemas"]["AdminMessageReplyItem"][];
             /** Total */
             total: number;
         };
@@ -4524,6 +4647,38 @@ export interface operations {
             };
         };
     };
+    list_my_messages_api_me_messages_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_admin_message_api_me_messages_post: {
         parameters: {
             query?: never;
@@ -4544,6 +4699,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminMessageCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_message_thread_api_me_messages__message_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_to_my_message_thread_api_me_messages__message_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageReplyItem"];
                 };
             };
             /** @description Validation Error */
@@ -4982,6 +5206,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminMessageListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_message_thread_api_admin_messages__message_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_to_admin_message_thread_api_admin_messages__message_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageReplyItem"];
                 };
             };
             /** @description Validation Error */

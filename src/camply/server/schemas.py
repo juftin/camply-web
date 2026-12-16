@@ -43,20 +43,28 @@ def _ensure_utc(v: datetime.datetime) -> datetime.datetime:
 UtcDateTime = Annotated[datetime.datetime, AfterValidator(_ensure_utc)]
 
 
+def _validate_message_text(value: str) -> str:
+    """Trim text and reject blank values and null characters."""
+    value = value.strip()
+    if not value or "\x00" in value:
+        raise ValueError("Enter text without null characters.")
+    return value
+
+
+MessageText = Annotated[str, AfterValidator(_validate_message_text)]
+
+
 class AdminMessageCreateRequest(BaseModel):
     """Subject and plain-text body submitted by an authenticated user."""
 
-    subject: str = Field(min_length=1, max_length=120)
-    message: str = Field(min_length=1, max_length=5000)
+    subject: MessageText = Field(min_length=1, max_length=120)
+    message: MessageText = Field(min_length=1, max_length=5000)
 
-    @field_validator("subject", "message")
-    @classmethod
-    def validate_text(cls, value: str) -> str:
-        """Trim text and reject blank values and null characters."""
-        value = value.strip()
-        if not value or "\x00" in value:
-            raise ValueError("Enter text without null characters.")
-        return value
+
+class AdminMessageReplyRequest(BaseModel):
+    """Plain-text reply from an authorized participant."""
+
+    message: MessageText = Field(min_length=1, max_length=5000)
 
 
 class AdminMessageCreateResponse(BaseModel):
@@ -77,9 +85,26 @@ class AdminMessageItem(BaseModel):
 
 
 class AdminMessageListResponse(BaseModel):
-    """Page of messages available to administrators."""
+    """Page of conversations available to the signed-in account."""
 
     messages: list[AdminMessageItem]
+    total: int
+
+
+class AdminMessageReplyItem(BaseModel):
+    """Reply and the role of the participant who sent it."""
+
+    id: uuid.UUID
+    message: str
+    author_is_admin: bool
+    created_at: UtcDateTime
+
+
+class AdminMessageThreadResponse(BaseModel):
+    """Opening message and a newest-first page of replies."""
+
+    message: AdminMessageItem
+    replies: list[AdminMessageReplyItem]
     total: int
 
 

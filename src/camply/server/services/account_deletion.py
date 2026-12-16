@@ -16,6 +16,7 @@ from camply.db.models import (
     AccessRequest,
     AdminAuditEvent,
     AdminMessage,
+    AdminMessageReply,
     DeletedIdentity,
     NotificationOutbox,
     ScanTarget,
@@ -199,6 +200,15 @@ async def _erase_user_records(
             delete(ScanTarget).where(ScanTarget.scan_id.in_(scan_ids))
         )
     await session.execute(delete(UserScan).where(UserScan.user_id == user_id))
+    owned_messages = select(AdminMessage.id).where(AdminMessage.sender_id == user_id)
+    await session.execute(
+        delete(AdminMessageReply).where(
+            or_(
+                AdminMessageReply.author_id == user_id,
+                AdminMessageReply.message_id.in_(owned_messages),
+            )
+        )
+    )
     await session.execute(delete(AdminMessage).where(AdminMessage.sender_id == user_id))
     await session.execute(delete(UserSession).where(UserSession.user_id == user_id))
     await session.execute(

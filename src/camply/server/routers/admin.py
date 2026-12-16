@@ -46,7 +46,6 @@ from camply.db.eligibility import (
 from camply.db.models import (
     AccessRequest,
     AdminAuditEvent,
-    AdminMessage,
     Campground,
     Provider,
     RecreationArea,
@@ -70,8 +69,10 @@ from camply.server.schemas import (
     AdminActivityHighlights,
     AdminAuditEventItem,
     AdminAuditListResponse,
-    AdminMessageItem,
     AdminMessageListResponse,
+    AdminMessageReplyItem,
+    AdminMessageReplyRequest,
+    AdminMessageThreadResponse,
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
     AdminOperationsTasksResponse,
@@ -94,6 +95,7 @@ from camply.server.schemas import (
     AdminUserUpdateRequest,
     ScanResultItem,
 )
+from camply.server.services import messages
 from camply.server.services.account_deletion import delete_user_account
 from camply.server.services.operations import (
     DistributedUnavailableError,
@@ -1022,28 +1024,42 @@ async def list_admin_messages(
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> AdminMessageListResponse:
-    """List messages from users, newest first."""
-    total = await session.scalar(select(func.count(AdminMessage.id))) or 0
-    rows = await session.execute(
-        select(AdminMessage, User.email)
-        .join(User, User.id == AdminMessage.sender_id)
-        .order_by(AdminMessage.created_at.desc(), AdminMessage.id.desc())
-        .offset(offset)
-        .limit(limit)
+    """List conversations by latest activity."""
+    return await messages.list_messages(
+        session, sender_id=None, limit=limit, offset=offset
     )
-    return AdminMessageListResponse(
-        messages=[
-            AdminMessageItem(
-                id=message.id,
-                sender_id=message.sender_id,
-                sender_email=email,
-                subject=message.subject,
-                message=message.message,
-                created_at=message.created_at,
-            )
-            for message, email in rows
-        ],
-        total=total,
+
+
+@admin_router.get("/messages/{message_id}")
+async def get_admin_message_thread(
+    message_id: uuid.UUID,
+    admin: AdminUserDep,
+    session: SessionDep,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> AdminMessageThreadResponse:
+    """Read a conversation from the administrator inbox."""
+    return await messages.get_thread(
+        session, message_id, sender_id=None, limit=limit, offset=offset
+    )
+
+
+@admin_router.post(
+    "/messages/{message_id}/replies", status_code=status.HTTP_201_CREATED
+)
+async def reply_to_admin_message_thread(
+    message_id: uuid.UUID,
+    body: AdminMessageReplyRequest,
+    admin: AdminUserDep,
+    session: SessionDep,
+) -> AdminMessageReplyItem:
+    """Send an administrator reply to a user's conversation."""
+    return await messages.reply_to_thread(
+        session,
+        message_id,
+        author_id=admin.id,
+        author_is_admin=True,
+        message=body.message,
     )
 
 

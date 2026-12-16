@@ -108,3 +108,83 @@ def test_cookie_session_message_requires_csrf(
         headers={"X-CSRF-Token": login.cookies["camply_csrf"]},
     )
     assert response.status_code == 201
+    reply_url = f"/api/me/messages/{response.json()['id']}/replies"
+    response = test_client.post(reply_url, json={"message": "Follow-up"})
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Invalid CSRF token"
+
+
+def test_thread_replies_and_visibility(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """Keep threads private, attribute replies by route, and sort by activity."""
+    sender = _act_as(monkeypatch)
+    payload = {"subject": "Scan help", "message": "Why did my scan stop?"}
+    first_id = test_client.post("/api/me/messages", json=payload).json()["id"]
+    second_id = test_client.post("/api/me/messages", json=payload).json()["id"]
+    thread = f"/messages/{first_id}"
+
+    assert test_client.get("/api/me" + thread).json()["replies"] == []
+    _act_as(monkeypatch)
+    assert test_client.get("/api/me/messages").json()["total"] == 0
+    assert test_client.get("/api/me" + thread).status_code == 404
+    assert (
+        test_client.post(
+            "/api/me" + thread + "/replies", json={"message": "Attempt"}
+        ).status_code
+        == 404
+    )
+    assert test_client.get("/api/admin" + thread).status_code == 403
+    assert (
+        test_client.post(
+            "/api/admin" + thread + "/replies", json={"message": "Attempt"}
+        ).status_code
+        == 403
+    )
+
+    admin = _act_as(monkeypatch, is_admin=True)
+    response = test_client.post(
+        "/api/admin" + thread + "/replies",
+        json={"message": " Please check the dates. "},
+    )
+    assert response.status_code == 201
+    assert response.json()["author_is_admin"] is True
+    response = test_client.get("/api/admin/messages", params={"limit": 1})
+    assert response.json()["messages"][0]["id"] == first_id
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        resolve_current_user,
+        lambda: CurrentUser(id=sender.id, email=sender.email, is_invited=False),
+    )
+    page = test_client.get("/api/me/messages").json()
+    assert [item["id"] for item in page["messages"]] == [first_id, second_id]
+    detail = test_client.get("/api/me" + thread).json()
+    assert detail["message"]["id"] == first_id
+    assert detail["replies"][0]["message"] == "Please check the dates."
+    assert detail["replies"][0]["author_is_admin"] is True
+
+    reply_url = "/api/me" + thread + "/replies"
+    assert test_client.post(reply_url, json={"message": " "}).status_code == 422
+    response = test_client.post(
+        reply_url, json={"message": "The dates look right.", "author_is_admin": True}
+    )
+    assert response.status_code == 201
+    assert response.json()["author_is_admin"] is False
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        resolve_current_user,
+        lambda: CurrentUser(
+            id=admin.id, email=admin.email, is_admin=True, is_invited=False
+        ),
+    )
+    detail = test_client.get("/api/admin" + thread, params={"limit": 1}).json()
+    assert detail["total"] == 2
+    assert detail["replies"][0]["message"] == "The dates look right."
+    detail = test_client.get(
+        "/api/admin" + thread, params={"limit": 1, "offset": 1}
+    ).json()
+    assert detail["replies"][0]["message"] == "Please check the dates."
+    assert test_client.delete(f"/api/admin/users/{sender.id}").status_code == 200
+    assert test_client.get("/api/admin" + thread).status_code == 404

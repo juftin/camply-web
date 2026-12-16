@@ -130,6 +130,16 @@ async function scrollToTop(page: Page): Promise<void> {
  */
 const SCENARIOS: Scenario[] = [
   {
+    name: "message-thread-mobile-dark",
+    route: "/messages/snapshot-thread",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    description: "Private conversation with an administrator reply",
+    action: async (page) => {
+      await page.getByRole("heading", { name: "Scans or alerts" }).waitFor();
+    },
+  },
+  {
     name: "admin-create-user-password-desktop-light",
     route: "/admin/users",
     viewport: { width: 1280, height: 800 },
@@ -2258,6 +2268,33 @@ async function setupPageMocks(
       }),
     });
   });
+
+  if (scenario.route === "/messages/snapshot-thread") {
+    await page.route("**/api/me/messages/snapshot-thread?*", (route) =>
+      route.fulfill({
+        json: {
+          message: {
+            id: "snapshot-thread",
+            sender_id: MOCK_USER.id,
+            sender_email: MOCK_USER.email,
+            subject: "Scans or alerts",
+            message: "Can you help me check why my scan stopped?",
+            created_at: "2026-12-16T17:00:00Z",
+          },
+          replies: [
+            {
+              id: "snapshot-reply",
+              message:
+                "Your scan ended after checkout. You can start a new scan with updated dates.",
+              author_is_admin: true,
+              created_at: "2026-12-16T17:30:00Z",
+            },
+          ],
+          total: 1,
+        },
+      }),
+    );
+  }
 
   await page.route("**/api/me", (route) => {
     route.fulfill({

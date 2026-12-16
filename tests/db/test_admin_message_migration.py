@@ -43,7 +43,64 @@ def test_message_migration_compiles_for_postgresql() -> None:
     config = get_alembic_config(DatabaseConfig(DRIVERNAME=DatabaseDrivers.POSTGRES))
     output = io.StringIO()
     config.output_buffer = output
-    command.upgrade(config, revision="e4f8a9c1b2d3:be51f5ec66dc", sql=True)
+    command.upgrade(config, revision="e4f8a9c1b2d3:1ddb87f5175b", sql=True)
     sql = output.getvalue()
     assert "CREATE TABLE admin_messages" in sql
     assert "FOREIGN KEY(sender_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    assert "CREATE TABLE admin_message_replies" in sql
+    assert (
+        "FOREIGN KEY(message_id) REFERENCES admin_messages (id) ON DELETE CASCADE"
+        in sql
+    )
+    assert "FOREIGN KEY(author_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+
+
+def test_reply_migration_preserves_existing_messages(tmp_path: Path) -> None:
+    """Verify an existing message across upgrade, cascade, and downgrade."""
+    database = tmp_path / "threads.sqlite"
+    config = get_alembic_config(
+        DatabaseConfig(DRIVERNAME=DatabaseDrivers.SQLITE, HOST=f"/{database}")
+    )
+    command.upgrade(config, revision="be51f5ec66dc")
+    engine = sa.create_engine(f"sqlite:///{database}")
+    owner, thread, reply = "a" * 32, "b" * 32, "c" * 32
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO users (id, email, is_early_access_user, ntfy_topic) "
+                "VALUES (?, ?, ?, ?)",
+                (owner, "camper@example.test", True, "thread-migration-test"),
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO admin_messages (id, sender_id, subject, message) "
+                "VALUES (?, ?, ?, ?)",
+                (thread, owner, "Scan help", "Why did my scan stop?"),
+            )
+
+        command.upgrade(config, revision="head")
+        with engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            connection.exec_driver_sql(
+                "INSERT INTO admin_message_replies "
+                "(id, message_id, author_id, author_is_admin, message) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (reply, thread, owner, False, "I checked the dates."),
+            )
+            connection.exec_driver_sql(
+                "DELETE FROM admin_messages WHERE id = ?", (thread,)
+            )
+            assert (
+                connection.scalar(sa.text("SELECT COUNT(*) FROM admin_message_replies"))
+                == 0
+            )
+            connection.rollback()
+
+        command.downgrade(config, revision="be51f5ec66dc")
+        with engine.connect() as connection:
+            assert not sa.inspect(connection).has_table("admin_message_replies")
+            assert (
+                connection.scalar(sa.text("SELECT subject FROM admin_messages"))
+                == "Scan help"
+            )
+    finally:
+        engine.dispose()
