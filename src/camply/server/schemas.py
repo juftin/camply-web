@@ -43,6 +43,46 @@ def _ensure_utc(v: datetime.datetime) -> datetime.datetime:
 UtcDateTime = Annotated[datetime.datetime, AfterValidator(_ensure_utc)]
 
 
+class AdminMessageCreateRequest(BaseModel):
+    """Subject and plain-text body submitted by an authenticated user."""
+
+    subject: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=5000)
+
+    @field_validator("subject", "message")
+    @classmethod
+    def validate_text(cls, value: str) -> str:
+        """Trim text and reject blank values and null characters."""
+        value = value.strip()
+        if not value or "\x00" in value:
+            raise ValueError("Enter text without null characters.")
+        return value
+
+
+class AdminMessageCreateResponse(BaseModel):
+    """Receipt for a stored message."""
+
+    id: uuid.UUID
+
+
+class AdminMessageItem(BaseModel):
+    """Message with the sender's current account details."""
+
+    id: uuid.UUID
+    sender_id: uuid.UUID
+    sender_email: str
+    subject: str
+    message: str
+    created_at: UtcDateTime
+
+
+class AdminMessageListResponse(BaseModel):
+    """Page of messages available to administrators."""
+
+    messages: list[AdminMessageItem]
+    total: int
+
+
 # ===========================================================================
 # Providers
 # ===========================================================================

@@ -4,6 +4,11 @@ import type { components } from "./api/generated/schema";
 // Shared type definitions matching the backend API.
 // =========================================================================
 
+export type AdminMessageCreateRequest =
+  components["schemas"]["AdminMessageCreateRequest"];
+export type AdminMessageListResponse =
+  components["schemas"]["AdminMessageListResponse"];
+
 export interface SearchResult {
   id: string;
   entity_type: string;

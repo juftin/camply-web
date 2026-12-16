@@ -46,6 +46,7 @@ from camply.db.eligibility import (
 from camply.db.models import (
     AccessRequest,
     AdminAuditEvent,
+    AdminMessage,
     Campground,
     Provider,
     RecreationArea,
@@ -69,6 +70,8 @@ from camply.server.schemas import (
     AdminActivityHighlights,
     AdminAuditEventItem,
     AdminAuditListResponse,
+    AdminMessageItem,
+    AdminMessageListResponse,
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
     AdminOperationsTasksResponse,
@@ -1005,6 +1008,43 @@ async def _set_user_invited(
 def _access_request_item(access_request: AccessRequest) -> AdminAccessRequestItem:
     """Build the admin response row for an access request."""
     return AdminAccessRequestItem.model_validate(access_request, from_attributes=True)
+
+
+# ===========================================================================
+# Administrator messages
+# ===========================================================================
+
+
+@admin_router.get("/messages")
+async def list_admin_messages(
+    admin: AdminUserDep,
+    session: SessionDep,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> AdminMessageListResponse:
+    """List messages from users, newest first."""
+    total = await session.scalar(select(func.count(AdminMessage.id))) or 0
+    rows = await session.execute(
+        select(AdminMessage, User.email)
+        .join(User, User.id == AdminMessage.sender_id)
+        .order_by(AdminMessage.created_at.desc(), AdminMessage.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    return AdminMessageListResponse(
+        messages=[
+            AdminMessageItem(
+                id=message.id,
+                sender_id=message.sender_id,
+                sender_email=email,
+                subject=message.subject,
+                message=message.message,
+                created_at=message.created_at,
+            )
+            for message, email in rows
+        ],
+        total=total,
+    )
 
 
 # ===========================================================================

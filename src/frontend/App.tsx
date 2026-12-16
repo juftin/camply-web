@@ -42,6 +42,7 @@ import { AdminScans } from "@/pages/admin/AdminScans";
 import { AdminScanDetail } from "@/pages/admin/AdminScanDetail";
 import { AdminTargetDetail } from "@/pages/admin/AdminTargetDetail";
 import { AdminOperations } from "@/pages/admin/AdminOperations";
+import { AdminMessages } from "@/pages/admin/AdminMessages";
 import { AdminAudit } from "@/pages/admin/AdminAudit";
 import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
@@ -97,6 +98,7 @@ function AppRoutes() {
           <Route path="scans/:scanId" element={<AdminScanDetail />} />
           <Route path="targets/:targetId" element={<AdminTargetDetail />} />
           <Route path="operations" element={<AdminOperations />} />
+          <Route path="messages" element={<AdminMessages />} />
           <Route path="audit" element={<AdminAudit />} />
           <Route path="*" element={<NotFound />} />
         </Route>

@@ -241,10 +241,13 @@ describe("Community pages feature flag", () => {
   });
 
   it("keeps the Contact page focused on the form and contact methods", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
     renderApp(localConfig, "/contact");
     await screen.findByRole("heading", { name: "Get in Touch" });
     const main = within(screen.getByRole("main"));
-    expect(main.getByRole("button", { name: "Send message" })).toBeVisible();
+    expect(
+      await main.findByRole("button", { name: "Send message" }),
+    ).toBeVisible();
     expect(main.getByRole("link", { name: "Send email" })).toBeVisible();
     expect(
       main.queryByRole("heading", { name: "Quick Links" }),
@@ -1171,6 +1174,27 @@ it("routes password-session visitors to sign-in and hides mobile signup", async 
   expect(
     screen.queryByRole("button", { name: "Sign Up" }),
   ).not.toBeInTheDocument();
+});
+
+it("returns visitors to the Contact form after signing in", async () => {
+  renderApp(sessionConfig, "/contact");
+  fireEvent.click(
+    await screen.findByRole("link", { name: "Sign in to send a message" }),
+  );
+
+  const username = await screen.findByLabelText<HTMLInputElement>("Username");
+  const form = username.form;
+  if (!form) throw new Error("Expected a sign-in form");
+  fireEvent.change(username, { target: { value: "camper" } });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "test-password" },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Sign In" }));
+
+  expect(
+    await screen.findByRole("combobox", { name: "Subject" }),
+  ).toBeVisible();
+  expect(window.location.pathname).toBe(appPath("/contact"));
 });
 
 it("clears a password session when signing out from the profile", async () => {

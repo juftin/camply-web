@@ -521,6 +521,26 @@ export interface paths {
         patch: operations["update_scan_api_scans__scan_id__patch"];
         trace?: never;
     };
+    "/api/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Admin Message
+         * @description Save a message to the instance administrator inbox.
+         */
+        post: operations["send_admin_message_api_me_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -719,6 +739,26 @@ export interface paths {
          * @description Update a user's scanning access, invitation, role, or credentials and audit changes.
          */
         patch: operations["update_user_api_admin_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Admin Messages
+         * @description List messages from users, newest first.
+         */
+        get: operations["list_admin_messages_api_admin_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/access-requests": {
@@ -1154,6 +1194,64 @@ export interface components {
             targets_enqueued: number;
             /** Status */
             status: string;
+        };
+        /**
+         * AdminMessageCreateRequest
+         * @description Subject and plain-text body submitted by an authenticated user.
+         */
+        AdminMessageCreateRequest: {
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * AdminMessageCreateResponse
+         * @description Receipt for a stored message.
+         */
+        AdminMessageCreateResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * AdminMessageItem
+         * @description Message with the sender's current account details.
+         */
+        AdminMessageItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sender Id
+             * Format: uuid
+             */
+            sender_id: string;
+            /** Sender Email */
+            sender_email: string;
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AdminMessageListResponse
+         * @description Page of messages available to administrators.
+         */
+        AdminMessageListResponse: {
+            /** Messages */
+            messages: components["schemas"]["AdminMessageItem"][];
+            /** Total */
+            total: number;
         };
         /**
          * AdminOperationsResponse
@@ -4426,6 +4524,39 @@ export interface operations {
             };
         };
     };
+    send_admin_message_api_me_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_me_api_me_get: {
         parameters: {
             query?: never;
@@ -4819,6 +4950,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admin_messages_api_admin_messages_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageListResponse"];
                 };
             };
             /** @description Validation Error */

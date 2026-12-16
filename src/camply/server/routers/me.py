@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AccessRequest, WebPushSubscription
+from camply.db.models import AccessRequest, AdminMessage, WebPushSubscription
 from camply.db.models import User as UserDB
 from camply.db.models.access_request import AccessRequestStatus
 from camply.db.notification_config import ntfy_config
@@ -41,6 +41,8 @@ from camply.server.dependencies import SessionDep
 from camply.server.schemas import (
     AccountDeleteRequest,
     AccountDeleteResponse,
+    AdminMessageCreateRequest,
+    AdminMessageCreateResponse,
     MeResponse,
     MeUpdateRequest,
     NotificationTestResponse,
@@ -166,6 +168,30 @@ def _profile_updates(
 # ---------------------------------------------------------------------------
 # GET /me
 # ---------------------------------------------------------------------------
+
+
+@me_router.post(
+    "/me/messages",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
+)
+async def send_admin_message(
+    body: AdminMessageCreateRequest,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> AdminMessageCreateResponse:
+    """Save a message to the instance administrator inbox."""
+    message_id = uuid.uuid4()
+    session.add(
+        AdminMessage(
+            id=message_id,
+            sender_id=current_user.id,
+            subject=body.subject,
+            message=body.message,
+        )
+    )
+    await session.commit()
+    return AdminMessageCreateResponse(id=message_id)
 
 
 @me_router.get("/me")

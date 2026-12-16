@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   LineChart,
   Mail,
+  MessageSquare,
   Radio,
   Users,
   type LucideIcon,
@@ -49,6 +50,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: "Manage",
     items: [
       { label: "Users", path: "/admin/users", icon: Users, exact: false },
+      {
+        label: "Messages",
+        path: "/admin/messages",
+        icon: MessageSquare,
+        exact: false,
+      },
       {
         label: "Invitations",
         path: "/admin/invitations",

@@ -7,6 +7,8 @@ import type {
   Provider,
   Campground,
   CampgroundDetail,
+  AdminMessageCreateRequest,
+  AdminMessageListResponse,
   MeResponse,
   MeUpdateRequest,
   NotificationTestResponse,
@@ -723,6 +725,22 @@ export async function changePassword(
   const response = await api.post<MeResponse>("/change-password", payload);
   if (isMobileApi) rememberMobileSession(response.headers);
   return response.data;
+}
+
+export async function sendAdminMessage(
+  payload: AdminMessageCreateRequest,
+): Promise<void> {
+  await api.post("/me/messages", payload);
+}
+
+export async function listAdminMessages(params: {
+  limit: number;
+  offset: number;
+}): Promise<AdminMessageListResponse> {
+  const { data } = await api.get<AdminMessageListResponse>("/admin/messages", {
+    params,
+  });
+  return data;
 }
 
 export async function getMe(): Promise<MeResponse> {
