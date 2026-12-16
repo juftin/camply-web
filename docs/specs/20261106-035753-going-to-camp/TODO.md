@@ -25,9 +25,9 @@ Live verification against `/api/transactionlocation`, `/api/resourceLocation`, `
 - [x] **Algonquin Highlands** (`https://algonquinhighlands.goingtocamp.com`): Host unreachable (`ConnectError`); bookings moved to `https://www.algonquinhighlands.ca`.
 - [x] **Saugeen Valley Conservation Authority** (`https://saugeen.goingtocamp.com`): Host unreachable (`ConnectError`); bookings moved to `https://www.saugeenconservation.ca`.
 
-## Platform follow-ups
+## Platform follow-ups (converged into `docs/PLAN.md`)
 
 - [ ] Support backcountry non-specific zone/access-point permits (`BookingModel = 5`, `ResourceModel in (1, 2, 3, 4)`) once backcountry permit scanning is added to the shared worker (`PLAN.md` Phase 3 Permits).
-- [ ] Enforce provider `maxStay` / per-night minimum-stay restrictions and RV length (`max_vehicle_length`) filters in the shared worker poller.
-- [ ] Persist site-level amenity and RV length facets into `search` discovery rows (`T3.2.1b`) and future `campsites` catalog tables.
+- [ ] Enforce provider `maxStay` / per-night minimum-stay restrictions in the shared worker poller (`max_vehicle_length` RV length filtering is complete via `T3.2.2`).
+- [ ] Persist site-level amenity and RV length facets into future `campsites` catalog tables (`campgrounds` -> `search` population is complete via `T3.2.1b`).
 - [ ] Coordinate rate limiting and cached catalog filter lookups across distributed worker processes.

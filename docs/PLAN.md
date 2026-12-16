@@ -91,13 +91,16 @@ PyPI publication remains separate work.
 
 - [x] **Auth0**: Implement login/signup, API audience configuration, and optional invite-only enforcement.
 - [x] **Invitations**: Implement approval/revocation (`/admin/invitations` and user `is_invited` toggle), verified Auth0 identity matching, admin ntfy/Pushover alerts, and in-app `/invite-only` status updates (zero-email delivery).
-- [ ] **Scan Management**: Build a dashboard to create, pause, and delete user-specific scans.
+- [x] **Scan Management**: Build a dashboard to create, pause, and delete user-specific scans.
 - [x] **Frontend Refactor**: Update `package.json` scripts and dependency management with pnpm, Oxlint, Oxfmt, Vite 8, Vitest 5, and native TypeScript 7.
-- [ ] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
-- [ ] **User Config**: Secure storage for user-specific Pushover keys and notification preferences.
-- [ ] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
+- [x] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
+- [ ] **Encrypt User Notification Tokens**: Encrypt stored `pushover_token` and `ntfy_access_token` at rest and mask them in `GET /me` responses (preferences UI and endpoints are complete).
+- [x] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
 - [x] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
-- [ ] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
+- [x] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
+- [ ] **Login Notice & Redirect on Scan Creation**: Give users advance notice that they need to log in to create a scan, and redirect them back to their intended destination after logging in.
+- [ ] **Simplify User-Facing Auth0 Messaging**: Reduce the amount of internal Auth0 context exposed to users (especially when M2M is enabled), keeping behind-the-scenes authentication details out of user-facing copy.
+- [ ] **User-to-Admin Messaging**: Implement a user messaging feature allowing users to send messages to admins.
 
 ### Phase 3: Provider Coverage & Advanced Filtering
 
@@ -107,31 +110,39 @@ PyPI publication remains separate work.
 - [x] **ReserveCalifornia**: Port California State Parks availability and metadata to the current Tyler RDR API; preserve modern booking routes on the shared UseDirect ABC.
 - [x] **Shared UseDirect providers**: Implement independent metadata sync and availability for Florida, Virginia, Minnesota, Ohio, Arizona, Missouri, Fairfax County, Oregon Metro, and Northern Territory (all 10 UseDirect providers verified live). Alabama State Parks (`reserve.alapark.com`, Itinio) and Maricopa County Parks (`exploremaricopacountyparks.org`, Cedar) moved off UseDirect; see [provider TODOs](specs/20261013-133646-usedirect-providers/TODO.md).
 - [x] **GoingToCamp**: Re-engineer `GoingToCampProvider` on async catalog/map endpoints and register all 14 live GoingToCamp deployments (Washington, Wisconsin, Michigan, Tacoma Power, Parks Canada, BC Parks, Ontario Parks, Nova Scotia, Manitoba, Newfoundland & Labrador, Gatineau Park, Long Point, Maitland Valley, and St. Clair). Maryland DNR (ReserveAmerica/Aspira), New Brunswick (custom), Algonquin Highlands (`algonquinhighlands.ca`), and Saugeen Valley (`saugeenconservation.ca`) no longer use GoingToCamp; see [GoingToCamp TODOs](specs/20261106-035753-going-to-camp/TODO.md).
-- [ ] **Provider Metadata Enrichment**: Improve provider data enrichment and integrate it more closely with provider metadata syncing.
+- [x] **Provider Metadata Enrichment**: Improve provider data enrichment and integrate it more closely with provider metadata syncing.
+- [ ] **Campsite Catalog & Metadata Ingestion**: Persist individual campsite metadata and site-level amenity/RV facets in a `campsites` schema, plus a worker-startup or explicit initial-ingestion bootstrap (currently relies on daily Celery Beat).
+- [ ] **Provider-Specific Booking Rules & Classification**: Enforce provider booking restrictions in the shared worker (GoingToCamp `maxStay`/per-night minimums, Florida residency advance window), improve Florida electrical hookup classification, and verify UseDirect deep links for Fairfax County, Oregon Metro, and Northern Territory.
 - [ ] **Direct Recreation.gov Campsite Links**: Link Recreation.gov campsites directly to their campsite pages, including the selected start and end dates.
 - [x] **Advanced Filters**: Implement RV length, electric hookup, and ADA accessibility filters across discovery, saved scans, poller, alerts, and UI.
 - [ ] **Stale Availability Notifications**: When a user opens a campsite from a notification and the availability is gone, show a brief message such as “Dang, that site isn’t available anymore.”
 - [ ] **CLI Saved-Scan & Catalog Management**: Add optional database/server-backed CLI commands for persistent saved scan CRUD (`camply scans`) and catalog-backed cross-provider amenity/geographic search once stateless CLI parity ([CLI full-stack parity spec](specs/20261117-193928-cli-fullstack-parity/spec.md)) is complete.
 - [x] **CLI YAML Configuration (Multi-Search & Multi-Provider)**: Support a declarative YAML configuration file in the CLI for running multiple concurrent searches, spanning multiple providers, target definitions, equipment/site filters, and notification channels in a single command. [CLI YAML configuration spec](specs/20261121-153915-cli-yaml-config/spec.md).
-- [ ] **Permits**: Add support for scanning wilderness permit and tour availability.
+- [ ] **Permits**: Add support for scanning wilderness permit and tour availability (including GoingToCamp `BookingModel = 5` backcountry permits).
+- [ ] **Seasonal Provider Availability Cassettes**: Record the 12 remaining searches across the 6 deferred GoingToCamp providers (Maitland Valley, St. Clair, Long Point, Manitoba, Newfoundland & Labrador, Nova Scotia) once bookable inventory opens, and enable strict coverage for all 26 providers. See [seasonal recording TODOs](specs/20261125-220553-provider-availability-cassettes/tasks.md#seasonal-recording-todos).
+- [ ] **Recreation.gov Model Cleanup**: Resolve `TODO(@juftin)` in `src/camply/providers/recreation_gov/models/recreation_area.py` once Recreation.gov fixes their API.
 
 ### Phase 4: Production & Scale
 
 **Goal**: Finalize for deployment and community use.
 
-- [ ] **Rate Limiting**: Implement proxy rotation and intelligent backoff strategies.
+- [ ] **Rate Limiting & Distributed Pacing**: Implement proxy rotation (`T4.1.1`), cross-worker distributed pacing, and cached catalog filter lookups across distributed worker processes (in-process shared cooldown and pacing completed in #523).
 - [x] **Observability**: Native Admin UI monitoring backed by Prometheus for usage trends, API/worker performance, scan outcomes, and queue visibility; replaced legacy Grafana deployment as part of the [Admin UI plan](specs/20261013-032156-admin-ui/plan.md).
 - [x] **Polish**: Full mobile-responsive UI/UX with Shadcn/UI refinements. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
+- [ ] **Playwright Visual Snapshot Baselines**: Refresh `scan-detail-*` baselines in `tests/frontend/snapshots/baselines/` on an environment with Chromium system libraries.
 - [ ] **Documentation Review and Improvement**: Ruthlessly review and improve user documentation so it covers what users need, is easy to navigate and understand, and is free of filler and AI-generated slop.
 - [ ] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
+- [ ] **Internationalization & Translations**: Plan and implement translations for the app into other popular languages.
 - [ ] **Security Sweep**: Perform an extensive security review of the application, dependencies, and deployment configuration, and address findings. Account for the increased risk of exposing the source code publicly.
 - [ ] **Abuse Prevention and Resilience**: Review and plan anti-spam, anti-DDoS, and sensible rate-limiting protections across the application and deployment stack to help keep the service online.
+- [ ] **Hosted Mobile API & Physical Device Verification**: Deploy the mobile-compatible API for `camply.rocks`, validate native sign-in on both platforms, and verify signed iOS/Android builds and push notification taps on physical devices.
 - [ ] **Mobile Releases with Fastlane**: Integrate Fastlane into the mobile app release workflow.
 - [ ] **Official iOS App**: Set up the official Camply iOS app and publish it through the App Store.
 - [ ] **Official Android App**: Finalize the Camply Android app and publish it through Google Play.
 - [x] **Switch Backend Type Checker to ty**: Replace mypy with ty in the backend type-checking workflow.
 - [x] **Switch to Release Drafter**: Replace semantic-release with the official Release Drafter actions for release drafting.
 - [x] **Capacitor Mobile Badge**: Add a Capacitor mobile badge to the project.
+- [ ] **Relink Capacitor Badge to GitHub**: Update the Capacitor mobile badge to link to GitHub.
 - [ ] **Auth0 Deployment Integration**: Integrate Camply with Auth0 in the upstream `juftin/home-ops` deployment configuration.
 - [ ] **Delete Roadmap Before Repository Move**: Delete `docs/PLAN.md` before moving the project to `juftin/camply`.
 - [ ] **Migration to `juftin/camply` & PyPI Cutover**: Before the final stable v2 move back to `github.com/juftin/camply`, rename `camply-web` to `camply`, re-enable PyPI Trusted Publishing in `.github/workflows/publish.yaml`, and switch installation instructions from `git+https://github.com/juftin/camply-web` back to PyPI (`camply` / `camply[server]`).

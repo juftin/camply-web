@@ -1,6 +1,6 @@
 # Feature Implementation Checklist
 
-This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR.
+This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
 ## Account and data deletion
 
@@ -262,7 +262,7 @@ Implementation specification and tasks: [Admin UI plan](specs/20261013-032156-ad
 - [x] T3.2.1a Keep discovery in PostgreSQL with indexed weighted full-text and per-token typo matching, exact-name ranking, deterministic pagination, lightweight autocomplete, and live Explore typing/filtering with URL navigation and cancellation. Verify migrations and real PostgreSQL query plans in CI; see [search plan](specs/20261014-044613-live-search/plan.md).
 - [x] T3.2.1b Populate discovery amenity and RV metadata from provider catalogs (`campgrounds` -> `search`, including Explore ADA filter parity); see [equipment filtering spec](specs/20261116-052724-equipment-metadata-filtering/spec.md) and [plan](specs/20261116-052724-equipment-metadata-filtering/plan.md).
 - [x] T3.2.2 Implement equipment length (RV/Trailer) and ADA accessibility validation across providers, saved scans, worker/alerts, API, and UI; see [equipment filtering tasks](specs/20261116-052724-equipment-metadata-filtering/tasks.md).
-- [ ] T3.2.3 Implement minimum stay requirement (X nights) in poller logic.
+- [x] T3.2.3 Implement minimum stay requirement (X nights) in poller logic (provider-specific booking rules tracked in [the roadmap](PLAN.md)).
 - [x] T3.2.4 Specify recurring nights-of-the-week selection for saved web scans with existing CLI day/weekend parity, stay-length semantics, validation, and consistent results/alerts; see the [night-selection specification](specs/20261115-104517-weekday-night-filter/spec.md).
 - [x] T3.2.5 Plan, implement and verify saved night preferences, accessible web selection/editing, consistent results and notification delivery in both runtimes, and CLI parity; see the [night-selection plan](specs/20261115-104517-weekday-night-filter/plan.md) and [completed tasks](specs/20261115-104517-weekday-night-filter/tasks.md).
 - [x] T3.2.5a Review and align affected scan and design-preview visual baselines with CI captures, including the scan-card night preference badge.
@@ -420,7 +420,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] Include the Android and iOS build results in the final PR CI status comment.
 - [x] Preserve completed release assets on retry, verify the release tag against the build, and match native Auth0 callbacks to the pending browser flow.
 - [ ] Deploy the mobile-compatible API for `camply.rocks` and validate native sign-in on both platforms.
-- [ ] Add server-sent push and verify signed builds and notification taps on physical Android and iOS devices.
+- [x] Add server-sent push (physical-device tap verification tracked above and in [the roadmap](PLAN.md)).
 
 ### Dependency Maintenance
 
