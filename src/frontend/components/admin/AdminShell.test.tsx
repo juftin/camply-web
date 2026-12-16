@@ -75,6 +75,7 @@ function renderShell(initialEntry = "/admin") {
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[initialEntry]}>
           <Routes>
+            <Route path="/search" element={<h1>Search page</h1>} />
             <Route path="/admin" element={<AdminShell />}>
               <Route
                 index
@@ -115,6 +116,35 @@ describe("AdminShell", () => {
       removeEventListener: vi.fn(),
     }));
     vi.mocked(api.getAdminOverview).mockResolvedValue(sampleOverview);
+  });
+
+  it("provides the shared application navigation alongside the admin sidebar", async () => {
+    const user = userEvent.setup();
+    renderShell("/admin/users/user-42");
+
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute(
+      "href",
+      "/search",
+    );
+    expect(screen.getByRole("link", { name: "Providers" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "My Scans" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Profile" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("complementary", { name: "Admin sidebar" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    const menu = await screen.findByRole("dialog", { name: "Navigation" });
+    await user.click(within(menu).getByRole("link", { name: "Explore" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Search page" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("renders grouped navigation, live attention badges, Back to Camply link, and persists sidebar collapse", async () => {

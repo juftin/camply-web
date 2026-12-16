@@ -19,9 +19,13 @@ import { getMobileServer } from "@/lib/mobile-server";
 
 interface HeaderProps {
   showLogo?: boolean;
+  scrollOnNavigation?: boolean;
 }
 
-export function Header({ showLogo = true }: HeaderProps) {
+export function Header({
+  showLogo = true,
+  scrollOnNavigation = true,
+}: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {
@@ -77,6 +81,8 @@ export function Header({ showLogo = true }: HeaderProps) {
   };
 
   React.useEffect(() => {
+    if (!scrollOnNavigation) return;
+
     const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")
       ?.matches
       ? "instant"
@@ -91,7 +97,7 @@ export function Header({ showLogo = true }: HeaderProps) {
     } else {
       window.scrollTo({ top: 0, behavior });
     }
-  }, [location]);
+  }, [location, scrollOnNavigation]);
 
   React.useEffect(() => {
     setIsMobileMenuOpen(false);

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { AdminNav } from "@/components/AdminNav";
 import { CamplyLogo } from "@/components/CamplyLogo";
+import { Header } from "@/components/Header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -161,92 +162,11 @@ export function AdminShell({ children }: AdminShellProps) {
   };
 
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
-      {/* Persistent Desktop Sidebar */}
-      <aside
-        aria-label="Admin sidebar"
-        data-collapsed={collapsed ? "true" : "false"}
-        className={cn(
-          "hidden lg:flex lg:flex-col shrink-0 border-r bg-muted/30 transition-[width] duration-200",
-          collapsed ? "w-16" : "w-60",
-        )}
-      >
-        <div
-          className={cn(
-            "flex h-14 items-center border-b px-3",
-            collapsed ? "justify-center" : "justify-between gap-2",
-          )}
-        >
-          {!collapsed && (
-            <Link
-              to="/admin"
-              aria-label="Camply Admin home"
-              className="flex min-w-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
-            >
-              <CamplyLogo className="h-7 w-auto" />
-              <span className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
-                <Shield className="h-3 w-3 text-brand" aria-hidden="true" />
-                Admin
-              </span>
-            </Link>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={toggleCollapsed}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="h-9 w-9 shrink-0"
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            )}
-          </Button>
-        </div>
-
-        <AdminNav collapsed={collapsed} overview={overview} />
-
-        <div className="border-t p-2 space-y-2">
-          <div
-            className={cn(
-              "flex items-center",
-              collapsed ? "flex-col gap-2" : "justify-between gap-2 px-1",
-            )}
-          >
-            <Link
-              to="/dashboard"
-              title={collapsed ? "Back to Camply" : undefined}
-              className={cn(
-                "inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                collapsed && "w-9 justify-center px-0",
-              )}
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="truncate">Back to Camply</span>}
-            </Link>
-            <ThemeToggle />
-          </div>
-          {!collapsed && user?.email && (
-            <div className="truncate rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
-              {user.email}
-            </div>
-          )}
-          {!collapsed && overview?.version && (
-            <div className="px-2.5 text-[11px] font-mono text-muted-foreground">
-              camply v{overview.version}
-            </div>
-          )}
-        </div>
-      </aside>
-
-      {/* Main Workspace Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <div className="sticky top-0 z-50">
+        <Header scrollOnNavigation={false} />
         {/* Mobile & Tablet Top Bar */}
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur lg:hidden">
+        <div className="flex h-14 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur lg:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -319,11 +239,97 @@ export function AdminShell({ children }: AdminShellProps) {
               <span className="text-sm font-semibold">Admin</span>
             </Link>
           </div>
-        </header>
+        </div>
+      </div>
 
-        <main className="flex-1 w-full max-w-[1520px] mx-auto px-4 py-6 sm:px-6 lg:px-8">
-          {children ?? <Outlet />}
-        </main>
+      <div className="flex flex-1">
+        {/* Persistent Desktop Sidebar */}
+        <aside
+          aria-label="Admin sidebar"
+          data-collapsed={collapsed ? "true" : "false"}
+          className={cn(
+            "hidden lg:flex lg:flex-col shrink-0 border-r bg-muted/30 transition-[width] duration-200",
+            collapsed ? "w-16" : "w-60",
+          )}
+        >
+          <div
+            className={cn(
+              "flex h-14 items-center border-b px-3",
+              collapsed ? "justify-center" : "justify-between gap-2",
+            )}
+          >
+            {!collapsed && (
+              <Link
+                to="/admin"
+                aria-label="Camply Admin home"
+                className="flex min-w-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              >
+                <CamplyLogo className="h-7 w-auto" />
+                <span className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
+                  <Shield className="h-3 w-3 text-brand" aria-hidden="true" />
+                  Admin
+                </span>
+              </Link>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleCollapsed}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="h-9 w-9 shrink-0"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
+
+          <AdminNav collapsed={collapsed} overview={overview} />
+
+          <div className="border-t p-2 space-y-2">
+            <div
+              className={cn(
+                "flex items-center",
+                collapsed ? "flex-col gap-2" : "justify-between gap-2 px-1",
+              )}
+            >
+              <Link
+                to="/dashboard"
+                title={collapsed ? "Back to Camply" : undefined}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  collapsed && "w-9 justify-center px-0",
+                )}
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!collapsed && <span className="truncate">Back to Camply</span>}
+              </Link>
+              <ThemeToggle />
+            </div>
+            {!collapsed && user?.email && (
+              <div className="truncate rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
+                {user.email}
+              </div>
+            )}
+            {!collapsed && overview?.version && (
+              <div className="px-2.5 text-[11px] font-mono text-muted-foreground">
+                camply v{overview.version}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* Main Workspace Column */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="flex-1 w-full max-w-[1520px] mx-auto px-4 py-6 sm:px-6 lg:px-8">
+            {children ?? <Outlet />}
+          </main>
+        </div>
       </div>
     </div>
   );
