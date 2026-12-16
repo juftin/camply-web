@@ -530,13 +530,13 @@ export interface paths {
         };
         /**
          * List My Messages
-         * @description List conversations opened by the signed-in user.
+         * @description List conversations belonging to the signed-in user.
          */
         get: operations["list_my_messages_api_me_messages_get"];
         put?: never;
         /**
          * Send Admin Message
-         * @description Save a message to the instance administrator inbox.
+         * @description Start a conversation with the instance administrators.
          */
         post: operations["send_admin_message_api_me_messages_post"];
         delete?: never;
@@ -554,7 +554,7 @@ export interface paths {
         };
         /**
          * Get My Message Thread
-         * @description Read a conversation opened by the signed-in user.
+         * @description Read a conversation belonging to the signed-in user.
          */
         get: operations["get_my_message_thread_api_me_messages__message_id__get"];
         put?: never;
@@ -576,7 +576,7 @@ export interface paths {
         put?: never;
         /**
          * Reply To My Message Thread
-         * @description Reply to a conversation opened by the signed-in user.
+         * @description Reply to a conversation belonging to the signed-in user.
          */
         post: operations["reply_to_my_message_thread_api_me_messages__message_id__replies_post"];
         delete?: never;
@@ -798,7 +798,11 @@ export interface paths {
          */
         get: operations["list_admin_messages_api_admin_messages_get"];
         put?: never;
-        post?: never;
+        /**
+         * Start Admin Message Thread
+         * @description Start a conversation with a selected user.
+         */
+        post: operations["start_admin_message_thread_api_admin_messages_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1302,7 +1306,7 @@ export interface components {
         };
         /**
          * AdminMessageItem
-         * @description Message with the sender's current account details.
+         * @description Opening message with the conversation participant's current account details.
          */
         AdminMessageItem: {
             /**
@@ -1321,6 +1325,8 @@ export interface components {
             subject: string;
             /** Message */
             message: string;
+            /** Initiated By Admin */
+            initiated_by_admin: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1328,12 +1334,46 @@ export interface components {
             created_at: string;
         };
         /**
+         * AdminMessageListItem
+         * @description Inbox entry with the most recent post timestamp.
+         */
+        AdminMessageListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sender Id
+             * Format: uuid
+             */
+            sender_id: string;
+            /** Sender Email */
+            sender_email: string;
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+            /** Initiated By Admin */
+            initiated_by_admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Activity At
+             * Format: date-time
+             */
+            last_activity_at: string;
+        };
+        /**
          * AdminMessageListResponse
          * @description Page of conversations available to the signed-in account.
          */
         AdminMessageListResponse: {
             /** Messages */
-            messages: components["schemas"]["AdminMessageItem"][];
+            messages: components["schemas"]["AdminMessageListItem"][];
             /** Total */
             total: number;
         };
@@ -1364,6 +1404,21 @@ export interface components {
         AdminMessageReplyRequest: {
             /** Message */
             message: string;
+        };
+        /**
+         * AdminMessageStartRequest
+         * @description An administrator's opening message to a user account.
+         */
+        AdminMessageStartRequest: {
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
         };
         /**
          * AdminMessageThreadResponse
@@ -4652,6 +4707,9 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                search?: string | null;
+                initiator?: ("user" | "admin") | null;
+                sort?: "activity" | "newest" | "oldest";
             };
             header?: never;
             path?: never;
@@ -5192,6 +5250,9 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                search?: string | null;
+                initiator?: ("user" | "admin") | null;
+                sort?: "activity" | "newest" | "oldest";
             };
             header?: never;
             path?: never;
@@ -5206,6 +5267,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminMessageListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_admin_message_thread_api_admin_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageCreateResponse"];
                 };
             };
             /** @description Validation Error */

@@ -174,7 +174,7 @@ export function Contact() {
                     Message sent to the administrators.{" "}
                     {send.data && (
                       <Link
-                        to={`/messages/${send.data.id}`}
+                        to={`/profile/messages/${send.data.id}`}
                         className="text-primary-ink underline"
                       >
                         View conversation
@@ -202,7 +202,7 @@ export function Contact() {
                   className="min-h-11 w-full sm:min-h-0"
                   asChild
                 >
-                  <Link to="/messages">My messages</Link>
+                  <Link to="/profile/messages">My messages</Link>
                 </Button>
               </form>
             )}

@@ -130,13 +130,23 @@ async function scrollToTop(page: Page): Promise<void> {
  */
 const SCENARIOS: Scenario[] = [
   {
+    name: "profile-inbox-mobile-light",
+    route: "/profile/messages",
+    viewport: { width: 390, height: 844 },
+    theme: "light",
+    description: "Profile inbox with a new conversation from an administrator",
+    action: async (page) => {
+      await page.getByRole("link", { name: "Scan update" }).waitFor();
+    },
+  },
+  {
     name: "message-thread-mobile-dark",
-    route: "/messages/snapshot-thread",
+    route: "/profile/messages/snapshot-thread",
     viewport: { width: 390, height: 844 },
     theme: "dark",
-    description: "Private conversation with an administrator reply",
+    description: "Private conversation started by an administrator",
     action: async (page) => {
-      await page.getByRole("heading", { name: "Scans or alerts" }).waitFor();
+      await page.getByRole("heading", { name: "Scan update" }).waitFor();
     },
   },
   {
@@ -2269,24 +2279,34 @@ async function setupPageMocks(
     });
   });
 
-  if (scenario.route === "/messages/snapshot-thread") {
+  if (scenario.route.startsWith("/profile/messages")) {
+    const message = {
+      id: "snapshot-thread",
+      sender_id: MOCK_USER.id,
+      sender_email: MOCK_USER.email,
+      initiated_by_admin: true,
+      subject: "Scan update",
+      message:
+        "Your scan ended after checkout. You can start a new scan with updated dates.",
+      created_at: "2026-12-16T17:00:00Z",
+    };
+    await page.route("**/api/me/messages?*", (route) =>
+      route.fulfill({
+        json: {
+          messages: [{ ...message, last_activity_at: "2026-12-16T17:30:00Z" }],
+          total: 1,
+        },
+      }),
+    );
     await page.route("**/api/me/messages/snapshot-thread?*", (route) =>
       route.fulfill({
         json: {
-          message: {
-            id: "snapshot-thread",
-            sender_id: MOCK_USER.id,
-            sender_email: MOCK_USER.email,
-            subject: "Scans or alerts",
-            message: "Can you help me check why my scan stopped?",
-            created_at: "2026-12-16T17:00:00Z",
-          },
+          message,
           replies: [
             {
               id: "snapshot-reply",
-              message:
-                "Your scan ended after checkout. You can start a new scan with updated dates.",
-              author_is_admin: true,
+              message: "Thanks! I’ll try it with the new dates.",
+              author_is_admin: false,
               created_at: "2026-12-16T17:30:00Z",
             },
           ],

@@ -11,6 +11,8 @@ import type {
   AdminMessageCreateResponse,
   AdminMessageThreadResponse,
   AdminMessageListResponse,
+  AdminMessageStartRequest,
+  MessageInboxParams,
   MeResponse,
   MeUpdateRequest,
   NotificationTestResponse,
@@ -739,23 +741,31 @@ export async function sendAdminMessage(
   return data;
 }
 
-export async function listAdminMessages(params: {
-  limit: number;
-  offset: number;
-}): Promise<AdminMessageListResponse> {
+export async function listAdminMessages(
+  params: MessageInboxParams,
+): Promise<AdminMessageListResponse> {
   const { data } = await api.get<AdminMessageListResponse>("/admin/messages", {
     params,
   });
   return data;
 }
 
-export async function listMyMessages(params: {
-  limit: number;
-  offset: number;
-}): Promise<AdminMessageListResponse> {
+export async function listMyMessages(
+  params: MessageInboxParams,
+): Promise<AdminMessageListResponse> {
   const { data } = await api.get<AdminMessageListResponse>("/me/messages", {
     params,
   });
+  return data;
+}
+
+export async function startAdminMessage(
+  payload: AdminMessageStartRequest,
+): Promise<AdminMessageCreateResponse> {
+  const { data } = await api.post<AdminMessageCreateResponse>(
+    "/admin/messages",
+    payload,
+  );
   return data;
 }
 

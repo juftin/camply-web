@@ -15,7 +15,7 @@ vi.mock("@/lib/api", () => ({
 it.each([false, true])(
   "loads and replies to the conversation as admin=%s",
   async (isAdmin) => {
-    const path = isAdmin ? "/admin/messages" : "/messages";
+    const path = isAdmin ? "/admin/messages" : "/profile/messages";
     const scope = isAdmin ? "admin" : "me";
     let data: AdminMessageThreadResponse = {
       message: {
@@ -23,6 +23,7 @@ it.each([false, true])(
         sender_id: "user-1",
         sender_email: "camper@example.test",
         subject: "Scans or alerts",
+        initiated_by_admin: !isAdmin,
         message: "Why did my scan stop?",
         created_at: "2026-12-16T01:00:00Z",
       },
@@ -70,7 +71,7 @@ it.each([false, true])(
       await screen.findByRole("heading", { name: "Scans or alerts" }),
     ).toBeVisible();
     expect(screen.getByText("Please check the dates.")).toBeVisible();
-    expect(screen.getByText("Camply admin")).toBeVisible();
+    expect(screen.getAllByText("Camply admin")).toHaveLength(isAdmin ? 1 : 2);
     expect(getMessageThread).toHaveBeenLastCalledWith(scope, "thread-1", {
       limit: 25,
       offset: 0,

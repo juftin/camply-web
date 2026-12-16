@@ -86,7 +86,7 @@ it("retains a failed draft and clears it after successful delivery", async () =>
   expect(await screen.findByRole("status")).toHaveTextContent("Message sent");
   expect(
     screen.getByRole("link", { name: "View conversation" }),
-  ).toHaveAttribute("href", "/messages/thread-1");
+  ).toHaveAttribute("href", "/profile/messages/thread-1");
   expect(picker).toHaveValue("");
   expect(screen.queryByLabelText("Custom subject")).not.toBeInTheDocument();
   expect(messageField).toHaveValue("");

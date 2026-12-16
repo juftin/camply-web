@@ -3,6 +3,7 @@
 import io
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 from alembic import command
 
@@ -24,10 +25,16 @@ def test_message_migration_round_trip(tmp_path: Path) -> None:
         with engine.connect() as connection:
             inspector = sa.inspect(connection)
             assert inspector.has_table("admin_messages")
-            (fk,) = inspector.get_foreign_keys("admin_messages")
-            assert fk["constrained_columns"] == ["sender_id"]
-            assert fk["referred_table"] == "users"
-            assert fk["options"]["ondelete"] == "CASCADE"
+            foreign_keys = inspector.get_foreign_keys("admin_messages")
+            assert {fk["constrained_columns"][0] for fk in foreign_keys} == {
+                "sender_id",
+                "initiator_admin_id",
+            }
+            assert all(
+                fk["referred_table"] == "users"
+                and fk["options"]["ondelete"] == "CASCADE"
+                for fk in foreign_keys
+            )
 
         command.downgrade(config, revision="e4f8a9c1b2d3")
         with engine.connect() as connection:
@@ -43,7 +50,7 @@ def test_message_migration_compiles_for_postgresql() -> None:
     config = get_alembic_config(DatabaseConfig(DRIVERNAME=DatabaseDrivers.POSTGRES))
     output = io.StringIO()
     config.output_buffer = output
-    command.upgrade(config, revision="e4f8a9c1b2d3:1ddb87f5175b", sql=True)
+    command.upgrade(config, revision="e4f8a9c1b2d3:63cedbbf58cf", sql=True)
     sql = output.getvalue()
     assert "CREATE TABLE admin_messages" in sql
     assert "FOREIGN KEY(sender_id) REFERENCES users (id) ON DELETE CASCADE" in sql
@@ -53,6 +60,9 @@ def test_message_migration_compiles_for_postgresql() -> None:
         in sql
     )
     assert "FOREIGN KEY(author_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    assert (
+        "FOREIGN KEY(initiator_admin_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    )
 
 
 def test_reply_migration_preserves_existing_messages(tmp_path: Path) -> None:
@@ -77,14 +87,28 @@ def test_reply_migration_preserves_existing_messages(tmp_path: Path) -> None:
                 (thread, owner, "Scan help", "Why did my scan stop?"),
             )
 
-        command.upgrade(config, revision="head")
-        with engine.connect() as connection:
+        command.upgrade(config, revision="1ddb87f5175b")
+        with engine.begin() as connection:
             connection.exec_driver_sql("PRAGMA foreign_keys=ON")
             connection.exec_driver_sql(
                 "INSERT INTO admin_message_replies "
                 "(id, message_id, author_id, author_is_admin, message) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (reply, thread, owner, False, "I checked the dates."),
+            )
+
+        command.upgrade(config, revision="head")
+        with engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            assert (
+                connection.scalar(sa.text("SELECT message FROM admin_message_replies"))
+                == "I checked the dates."
+            )
+            assert (
+                connection.scalar(
+                    sa.text("SELECT initiator_admin_id FROM admin_messages")
+                )
+                is None
             )
             connection.exec_driver_sql(
                 "DELETE FROM admin_messages WHERE id = ?", (thread,)
@@ -94,6 +118,18 @@ def test_reply_migration_preserves_existing_messages(tmp_path: Path) -> None:
                 == 0
             )
             connection.rollback()
+
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "UPDATE admin_messages SET initiator_admin_id = ? WHERE id = ?",
+                (owner, thread),
+            )
+        with pytest.raises(RuntimeError, match="Administrator-started conversations"):
+            command.downgrade(config, revision="1ddb87f5175b")
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "UPDATE admin_messages SET initiator_admin_id = NULL"
+            )
 
         command.downgrade(config, revision="be51f5ec66dc")
         with engine.connect() as connection:

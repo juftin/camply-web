@@ -1,4 +1,4 @@
-"""Messages sent by users to instance administrators."""
+"""Private conversations between users and instance administrators."""
 
 import datetime
 import uuid
@@ -12,15 +12,25 @@ from camply.db.models.base import Base
 
 
 class AdminMessage(Base):
-    """A private message linked to the account that sent it."""
+    """The opening message in a conversation linked to the participant account."""
 
     __tablename__ = "admin_messages"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    # The original sender column identifies the participant on the user side.
     sender_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    initiator_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_admin_messages_initiator_admin_id_users",
+        ),
+        index=True,
     )
     subject: Mapped[str] = mapped_column(String(120))
     message: Mapped[str] = mapped_column(Text)

@@ -3,15 +3,21 @@
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AdminMessage, AdminMessageReply, User
+from camply.db.models import AdminAuditEvent, AdminMessage, AdminMessageReply, User
+from camply.server.config import backend_config
 from camply.server.schemas import (
+    AdminMessageCreateRequest,
+    AdminMessageCreateResponse,
     AdminMessageItem,
+    AdminMessageListItem,
     AdminMessageListResponse,
     AdminMessageReplyItem,
     AdminMessageThreadResponse,
+    MessageInboxSort,
+    MessageInitiator,
 )
 
 
@@ -22,9 +28,50 @@ def _message_item(message: AdminMessage, email: str) -> AdminMessageItem:
         sender_id=message.sender_id,
         sender_email=email,
         subject=message.subject,
+        initiated_by_admin=message.initiator_admin_id is not None,
         message=message.message,
         created_at=message.created_at,
     )
+
+
+async def start_message(
+    session: AsyncSession,
+    *,
+    participant_id: uuid.UUID,
+    body: AdminMessageCreateRequest,
+    initiator_admin_id: uuid.UUID | None = None,
+) -> AdminMessageCreateResponse:
+    """Start a thread and audit administrator outreach in the same transaction."""
+    if initiator_admin_id is not None:
+        user = await session.get(User, participant_id)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Recipient not found")
+        if backend_config.invite_only and not user.is_invited:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The recipient needs an invitation before they can receive messages.",
+            )
+
+    message = AdminMessage(
+        id=uuid.uuid4(),
+        sender_id=participant_id,
+        initiator_admin_id=initiator_admin_id,
+        subject=body.subject,
+        message=body.message,
+    )
+    session.add(message)
+    if initiator_admin_id is not None:
+        session.add(
+            AdminAuditEvent(
+                actor_id=initiator_admin_id,
+                action="message.start",
+                subject_type="user",
+                subject_id=participant_id,
+                new_value=True,
+            )
+        )
+    await session.commit()
+    return AdminMessageCreateResponse(id=message.id)
 
 
 async def list_messages(
@@ -33,15 +80,36 @@ async def list_messages(
     sender_id: uuid.UUID | None,
     limit: int,
     offset: int,
+    search: str | None = None,
+    initiator: MessageInitiator | None = None,
+    sort: MessageInboxSort = "activity",
 ) -> AdminMessageListResponse:
-    """List conversations by latest activity, restricted to a sender when supplied."""
-    stmt = select(AdminMessage, User.email).join(
-        User, User.id == AdminMessage.sender_id
-    )
-    count_stmt = select(func.count(AdminMessage.id))
+    """Apply inbox controls only to conversations visible to the caller."""
+    conditions = []
     if sender_id is not None:
-        stmt = stmt.where(AdminMessage.sender_id == sender_id)
-        count_stmt = count_stmt.where(AdminMessage.sender_id == sender_id)
+        conditions.append(AdminMessage.sender_id == sender_id)
+    if initiator is not None:
+        conditions.append(
+            AdminMessage.initiator_admin_id.is_not(None)
+            if initiator == "admin"
+            else AdminMessage.initiator_admin_id.is_(None)
+        )
+
+    term = (search or "").strip().lower()
+    if term:
+        matches = [
+            func.lower(AdminMessage.subject).contains(term, autoescape=True),
+            func.lower(AdminMessage.message).contains(term, autoescape=True),
+            select(AdminMessageReply.id)
+            .where(
+                AdminMessageReply.message_id == AdminMessage.id,
+                func.lower(AdminMessageReply.message).contains(term, autoescape=True),
+            )
+            .exists(),
+        ]
+        if sender_id is None:
+            matches.append(func.lower(User.email).contains(term, autoescape=True))
+        conditions.append(or_(*matches))
 
     latest_reply = (
         select(func.max(AdminMessageReply.created_at))
@@ -49,14 +117,38 @@ async def list_messages(
         .scalar_subquery()
     )
     activity = func.coalesce(latest_reply, AdminMessage.created_at)
-    total = await session.scalar(count_stmt) or 0
+    join_condition = User.id == AdminMessage.sender_id
+    total = (
+        await session.scalar(
+            select(func.count(AdminMessage.id))
+            .select_from(AdminMessage)
+            .join(User, join_condition)
+            .where(*conditions)
+        )
+        or 0
+    )
+    order_column = activity if sort == "activity" else AdminMessage.created_at
+    order = (
+        (order_column.asc(), AdminMessage.id.asc())
+        if sort == "oldest"
+        else (order_column.desc(), AdminMessage.id.desc())
+    )
     rows = await session.execute(
-        stmt.order_by(activity.desc(), AdminMessage.id.desc())
+        select(AdminMessage, User.email, activity)
+        .join(User, join_condition)
+        .where(*conditions)
+        .order_by(*order)
         .offset(offset)
         .limit(limit)
     )
     return AdminMessageListResponse(
-        messages=[_message_item(message, email) for message, email in rows],
+        messages=[
+            AdminMessageListItem(
+                **_message_item(message, email).model_dump(),
+                last_activity_at=last_activity,
+            )
+            for message, email, last_activity in rows
+        ],
         total=total,
     )
 

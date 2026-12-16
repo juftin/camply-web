@@ -1,4 +1,4 @@
-import type { components } from "./api/generated/schema";
+import type { components, paths } from "./api/generated/schema";
 
 // =========================================================================
 // Shared type definitions matching the backend API.
@@ -6,6 +6,11 @@ import type { components } from "./api/generated/schema";
 
 export type AdminMessageCreateRequest =
   components["schemas"]["AdminMessageCreateRequest"];
+export type AdminMessageStartRequest =
+  components["schemas"]["AdminMessageStartRequest"];
+export type MessageInboxParams = NonNullable<
+  paths["/api/me/messages"]["get"]["parameters"]["query"]
+>;
 export type AdminMessageCreateResponse =
   components["schemas"]["AdminMessageCreateResponse"];
 export type AdminMessageThreadResponse =

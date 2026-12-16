@@ -61,6 +61,16 @@ class AdminMessageCreateRequest(BaseModel):
     message: MessageText = Field(min_length=1, max_length=5000)
 
 
+class AdminMessageStartRequest(AdminMessageCreateRequest):
+    """An administrator's opening message to a user account."""
+
+    participant_id: uuid.UUID
+
+
+MessageInitiator = Literal["user", "admin"]
+MessageInboxSort = Literal["activity", "newest", "oldest"]
+
+
 class AdminMessageReplyRequest(BaseModel):
     """Plain-text reply from an authorized participant."""
 
@@ -74,20 +84,27 @@ class AdminMessageCreateResponse(BaseModel):
 
 
 class AdminMessageItem(BaseModel):
-    """Message with the sender's current account details."""
+    """Opening message with the conversation participant's current account details."""
 
     id: uuid.UUID
     sender_id: uuid.UUID
     sender_email: str
     subject: str
     message: str
+    initiated_by_admin: bool
     created_at: UtcDateTime
+
+
+class AdminMessageListItem(AdminMessageItem):
+    """Inbox entry with the most recent post timestamp."""
+
+    last_activity_at: UtcDateTime
 
 
 class AdminMessageListResponse(BaseModel):
     """Page of conversations available to the signed-in account."""
 
-    messages: list[AdminMessageItem]
+    messages: list[AdminMessageListItem]
     total: int
 
 

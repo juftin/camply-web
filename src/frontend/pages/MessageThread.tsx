@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -24,6 +24,7 @@ function Conversation({
   isAdmin: boolean;
 }) {
   const scope = isAdmin ? "admin" : "me";
+  const { search } = useLocation();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [draft, setDraft] = useState("");
@@ -64,7 +65,12 @@ function Conversation({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="outline">
-          <Link to={isAdmin ? "/admin/messages" : "/messages"}>
+          <Link
+            to={{
+              pathname: isAdmin ? "/admin/messages" : "/profile/messages",
+              search,
+            }}
+          >
             Back to messages
           </Link>
         </Button>
@@ -83,7 +89,8 @@ function Conversation({
         <>
           <h1 className="break-words text-3xl font-bold">{original.subject}</h1>
           <MessagePost
-            author={sender}
+            author={original.initiated_by_admin ? "Camply admin" : sender}
+            highlight={original.initiated_by_admin}
             date={original.created_at}
             message={original.message}
           />

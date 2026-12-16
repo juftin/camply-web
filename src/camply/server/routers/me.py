@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.models import AccessRequest, AdminMessage, WebPushSubscription
+from camply.db.models import AccessRequest, WebPushSubscription
 from camply.db.models import User as UserDB
 from camply.db.models.access_request import AccessRequestStatus
 from camply.db.notification_config import ntfy_config
@@ -48,6 +48,8 @@ from camply.server.schemas import (
     AdminMessageReplyRequest,
     AdminMessageThreadResponse,
     MeResponse,
+    MessageInboxSort,
+    MessageInitiator,
     MeUpdateRequest,
     NotificationTestResponse,
     WebPushConfigResponse,
@@ -185,18 +187,10 @@ async def send_admin_message(
     current_user: CurrentUserDep,
     session: SessionDep,
 ) -> AdminMessageCreateResponse:
-    """Save a message to the instance administrator inbox."""
-    message_id = uuid.uuid4()
-    session.add(
-        AdminMessage(
-            id=message_id,
-            sender_id=current_user.id,
-            subject=body.subject,
-            message=body.message,
-        )
+    """Start a conversation with the instance administrators."""
+    return await messages.start_message(
+        session, participant_id=current_user.id, body=body
     )
-    await session.commit()
-    return AdminMessageCreateResponse(id=message_id)
 
 
 @me_router.get(
@@ -208,10 +202,19 @@ async def list_my_messages(
     session: SessionDep,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, max_length=200),
+    initiator: MessageInitiator | None = Query(default=None),
+    sort: MessageInboxSort = Query(default="activity"),
 ) -> AdminMessageListResponse:
-    """List conversations opened by the signed-in user."""
+    """List conversations belonging to the signed-in user."""
     return await messages.list_messages(
-        session, sender_id=current_user.id, limit=limit, offset=offset
+        session,
+        sender_id=current_user.id,
+        limit=limit,
+        offset=offset,
+        search=search,
+        initiator=initiator,
+        sort=sort,
     )
 
 
@@ -226,7 +229,7 @@ async def get_my_message_thread(
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> AdminMessageThreadResponse:
-    """Read a conversation opened by the signed-in user."""
+    """Read a conversation belonging to the signed-in user."""
     return await messages.get_thread(
         session, message_id, sender_id=current_user.id, limit=limit, offset=offset
     )
@@ -243,7 +246,7 @@ async def reply_to_my_message_thread(
     current_user: CurrentUserDep,
     session: SessionDep,
 ) -> AdminMessageReplyItem:
-    """Reply to a conversation opened by the signed-in user."""
+    """Reply to a conversation belonging to the signed-in user."""
     return await messages.reply_to_thread(
         session,
         message_id,

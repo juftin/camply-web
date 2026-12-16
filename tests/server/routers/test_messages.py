@@ -188,3 +188,87 @@ def test_thread_replies_and_visibility(
     assert detail["replies"][0]["message"] == "Please check the dates."
     assert test_client.delete(f"/api/admin/users/{sender.id}").status_code == 200
     assert test_client.get("/api/admin" + thread).status_code == 404
+
+
+def test_admin_starts_conversation_and_inbox_filters(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """Allow both initiators and apply inbox controls after checking ownership."""
+    participant = _act_as(monkeypatch)
+    user_message = test_client.post(
+        "/api/me/messages", json={"subject": "Scan settings", "message": "Question"}
+    )
+    user_id = user_message.json()["id"]
+    admin_payload = {
+        "participant_id": str(participant.id),
+        "subject": "Scan follow-up",
+        "message": "Your scan is ready.",
+    }
+    assert (
+        test_client.post("/api/admin/messages", json=admin_payload).status_code == 403
+    )
+
+    outsider = _act_as(monkeypatch)
+    admin = _act_as(monkeypatch, is_admin=True)
+    monkeypatch.setattr(backend_config, "invite_only", True)
+    assert (
+        test_client.post("/api/admin/messages", json=admin_payload).status_code == 409
+    )
+    monkeypatch.setattr(backend_config, "invite_only", False)
+    response = test_client.post("/api/admin/messages", json=admin_payload)
+    assert response.status_code == 201
+    admin_id = response.json()["id"]
+    audit = test_client.get("/api/admin/audit").json()
+    assert any(event["action"] == "message.start" for event in audit["events"])
+    assert (
+        test_client.post(
+            f"/api/admin/messages/{user_id}/replies",
+            json={"message": "About your dates"},
+        ).status_code
+        == 201
+    )
+
+    def inbox(path: str = "/api/me/messages", **params: str) -> list[str]:
+        response = test_client.get(path, params=params)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == len(data["messages"])
+        return [item["id"] for item in data["messages"]]
+
+    assert inbox(
+        "/api/admin/messages", search=participant.email, initiator="admin"
+    ) == [admin_id]
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        resolve_current_user,
+        lambda: CurrentUser(
+            id=participant.id, email=participant.email, is_invited=False
+        ),
+    )
+    assert inbox() == [user_id, admin_id]
+    assert inbox(sort="newest") == [admin_id, user_id]
+    assert inbox(sort="oldest") == [user_id, admin_id]
+    assert inbox(search="ABOUT YOUR DATES") == [user_id]
+    assert inbox(search="ready", initiator="admin") == [admin_id]
+    assert inbox(search="%", initiator="admin") == []
+    thread_url = f"/api/me/messages/{admin_id}"
+    assert test_client.get(thread_url).json()["message"]["initiated_by_admin"] is True
+    assert (
+        test_client.post(
+            thread_url + "/replies", json={"message": "Thanks"}
+        ).status_code
+        == 201
+    )
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        resolve_current_user,
+        lambda: CurrentUser(id=outsider.id, email=outsider.email, is_invited=False),
+    )
+    assert inbox(search="scan", initiator="admin") == []
+    assert test_client.get(thread_url).status_code == 404
+
+    _act_as(monkeypatch, is_admin=True)
+    assert test_client.delete(f"/api/admin/users/{admin.id}").status_code == 200
+    assert test_client.get(f"/api/admin/messages/{admin_id}").status_code == 404
+    assert test_client.get(f"/api/admin/messages/{user_id}").status_code == 200

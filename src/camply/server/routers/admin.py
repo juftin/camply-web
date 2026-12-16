@@ -69,9 +69,11 @@ from camply.server.schemas import (
     AdminActivityHighlights,
     AdminAuditEventItem,
     AdminAuditListResponse,
+    AdminMessageCreateResponse,
     AdminMessageListResponse,
     AdminMessageReplyItem,
     AdminMessageReplyRequest,
+    AdminMessageStartRequest,
     AdminMessageThreadResponse,
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
@@ -93,6 +95,8 @@ from camply.server.schemas import (
     AdminUserItem,
     AdminUserListResponse,
     AdminUserUpdateRequest,
+    MessageInboxSort,
+    MessageInitiator,
     ScanResultItem,
 )
 from camply.server.services import messages
@@ -1017,16 +1021,40 @@ def _access_request_item(access_request: AccessRequest) -> AdminAccessRequestIte
 # ===========================================================================
 
 
+@admin_router.post("/messages", status_code=status.HTTP_201_CREATED)
+async def start_admin_message_thread(
+    body: AdminMessageStartRequest,
+    admin: AdminUserDep,
+    session: SessionDep,
+) -> AdminMessageCreateResponse:
+    """Start a conversation with a selected user."""
+    return await messages.start_message(
+        session,
+        participant_id=body.participant_id,
+        body=body,
+        initiator_admin_id=admin.id,
+    )
+
+
 @admin_router.get("/messages")
 async def list_admin_messages(
     admin: AdminUserDep,
     session: SessionDep,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, max_length=200),
+    initiator: MessageInitiator | None = Query(default=None),
+    sort: MessageInboxSort = Query(default="activity"),
 ) -> AdminMessageListResponse:
     """List conversations by latest activity."""
     return await messages.list_messages(
-        session, sender_id=None, limit=limit, offset=offset
+        session,
+        sender_id=None,
+        limit=limit,
+        offset=offset,
+        search=search,
+        initiator=initiator,
+        sort=sort,
     )
 
 
