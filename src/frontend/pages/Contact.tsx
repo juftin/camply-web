@@ -80,7 +80,7 @@ export function Contact() {
               If you're asking about a scan, include the campground and dates.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="text-center">
             {error ? (
               <p role="alert">
                 Couldn’t load your account. Refresh the page to try again.
@@ -102,7 +102,7 @@ export function Contact() {
             ) : inviteOnly && !isInvited ? (
               <p>An invitation is required to message the administrators.</p>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4 text-left">
                 <div className="space-y-2">
                   <label
                     htmlFor="subject"
@@ -192,13 +192,36 @@ export function Contact() {
       </section>
 
       {/* Contact Methods */}
-      <section>
-        <h2 className="text-3xl font-bold text-center mb-8">
-          Ways to Reach Us
+      <section aria-labelledby="other-contact-methods">
+        <h2
+          id="other-contact-methods"
+          className="text-3xl font-bold text-center mb-8"
+        >
+          Other Ways to Get In Touch
         </h2>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Email */}
+          <Card className="flex flex-col">
+            <CardHeader className="text-center">
+              <Mail className="h-12 w-12 text-primary mx-auto mb-4" />
+              <CardTitle className="text-lg">Email</CardTitle>
+              <CardDescription>
+                Ask about your account, scans, or alerts.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="mt-auto text-center">
+              <Button
+                variant="outline"
+                className="h-auto min-h-11 w-full whitespace-normal py-2"
+                asChild
+              >
+                <a href="mailto:camply@juftin.com">Send email</a>
+              </Button>
+            </CardContent>
+          </Card>
+
           {/* GitHub Issues */}
-          <Card>
+          <Card className="flex flex-col">
             <CardHeader className="text-center">
               <GitHubIcon className="h-12 w-12 text-primary-ink mx-auto mb-4" />
               <CardTitle className="text-lg">GitHub Issues</CardTitle>
@@ -206,10 +229,10 @@ export function Contact() {
                 Browse open reports and feature requests.
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-center">
+            <CardContent className="mt-auto text-center">
               <Button
                 variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
+                className="h-auto min-h-11 w-full whitespace-normal py-2"
                 asChild
               >
                 <a
@@ -223,28 +246,8 @@ export function Contact() {
             </CardContent>
           </Card>
 
-          {/* Email */}
-          <Card>
-            <CardHeader className="text-center">
-              <Mail className="h-12 w-12 text-primary mx-auto mb-4" />
-              <CardTitle className="text-lg">Email</CardTitle>
-              <CardDescription>
-                Ask about your account, scans, or alerts.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-center">
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
-                asChild
-              >
-                <a href="mailto:camply@juftin.com">Send email</a>
-              </Button>
-            </CardContent>
-          </Card>
-
           {/* Report Bug */}
-          <Card>
+          <Card className="flex flex-col">
             <CardHeader className="text-center">
               <Bug className="h-12 w-12 text-primary mx-auto mb-4" />
               <CardTitle className="text-lg">Report a bug</CardTitle>
@@ -252,10 +255,10 @@ export function Contact() {
                 Tell us what you tried and what happened.
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-center">
+            <CardContent className="mt-auto text-center">
               <Button
                 variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
+                className="h-auto min-h-11 w-full whitespace-normal py-2"
                 asChild
               >
                 <a
@@ -263,14 +266,14 @@ export function Contact() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Report a bug
+                  Report a bug on GitHub
                 </a>
               </Button>
             </CardContent>
           </Card>
 
           {/* Feature Request */}
-          <Card>
+          <Card className="flex flex-col">
             <CardHeader className="text-center">
               <Lightbulb className="h-12 w-12 text-primary mx-auto mb-4" />
               <CardTitle className="text-lg">Feature request</CardTitle>
@@ -278,10 +281,10 @@ export function Contact() {
                 Tell us what you'd like camply to do.
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-center">
+            <CardContent className="mt-auto text-center">
               <Button
                 variant="outline"
-                className="min-h-11 w-full sm:min-h-0"
+                className="h-auto min-h-11 w-full whitespace-normal py-2"
                 asChild
               >
                 <a
@@ -289,7 +292,7 @@ export function Contact() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Suggest a feature
+                  Suggest a feature on GitHub
                 </a>
               </Button>
             </CardContent>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
@@ -41,8 +41,19 @@ it("lets signed-out visitors sign in and return to Contact", () => {
     screen.getByRole("link", { name: "Sign in to send a message" }),
   ).toHaveAttribute("href", "/auth?returnTo=%2Fcontact");
   expect(screen.queryByLabelText("Message")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Send email" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "View issues" })).toBeVisible();
+  const otherMethods = screen.getByRole("region", {
+    name: "Other Ways to Get In Touch",
+  });
+  expect(
+    within(otherMethods)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([
+    "Send email",
+    "View issues",
+    "Report a bug on GitHub",
+    "Suggest a feature on GitHub",
+  ]);
 });
 
 it("retains a failed draft and clears it after successful delivery", async () => {
