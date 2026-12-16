@@ -19,12 +19,12 @@ class _FakeRedis:
 
     def __init__(self) -> None:
         self.store: dict[str, bytes] = {}
-        self.get_calls: list[str] = []
+        self.get_calls: list[tuple[str, int | None]] = []
         self.set_calls: list[tuple[str, bytes, int | None]] = []
         self.closed = False
 
-    async def get(self, key: str) -> bytes | None:
-        self.get_calls.append(key)
+    async def getex(self, key: str, ex: int | None = None) -> bytes | None:
+        self.get_calls.append((key, ex))
         return self.store.get(key)
 
     async def set(self, key: str, value: bytes, ex: int | None = None) -> bool:
@@ -78,12 +78,13 @@ def test_search_uses_valkey_cache_on_repeat_requests(
     assert algo_mock.await_count == 1
     assert len(fake_redis.set_calls) == 1
 
-    # Alias `query` should hit the same normalized cache key as `q`.
+    # Alias `query` should hit the same normalized cache key as `q` and refresh TTL.
     second = test_client.get("/api/search", params={"query": "yosemite"})
     assert second.status_code == 200
     assert second.json() == []
     assert algo_mock.await_count == 1
     assert len(fake_redis.get_calls) == 2
+    assert fake_redis.get_calls[1][1] == search_cache.SEARCH_CACHE_TTL_SECONDS
 
 
 def test_search_explore_and_map_endpoints_cache_responses(
@@ -183,7 +184,7 @@ def test_valkey_error_falls_back_and_backs_off(
 ) -> None:
     """A Valkey connection/command error falls back to DB and triggers backoff."""
     failing_client = MagicMock()
-    failing_client.get = AsyncMock(side_effect=OSError("connection refused"))
+    failing_client.getex = AsyncMock(side_effect=OSError("connection refused"))
     failing_client.set = AsyncMock(side_effect=OSError("connection refused"))
 
     monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
@@ -193,11 +194,11 @@ def test_valkey_error_falls_back_and_backs_off(
 
     first = test_client.get("/api/search", params={"q": "pines"})
     assert first.status_code == 200
-    assert failing_client.get.await_count == 1
-    # Because get() failed and triggered backoff, set() was skipped as well.
+    assert failing_client.getex.await_count == 1
+    # Because getex() failed and triggered backoff, set() was skipped as well.
     assert failing_client.set.await_count == 0
 
     # Subsequent request during backoff window does not call Valkey at all.
     second = test_client.get("/api/search", params={"q": "pines"})
     assert second.status_code == 200
-    assert failing_client.get.await_count == 1
+    assert failing_client.getex.await_count == 1
