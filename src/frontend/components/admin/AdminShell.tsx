@@ -3,7 +3,6 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
   ChevronRight,
-  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
@@ -163,84 +162,70 @@ export function AdminShell({ children }: AdminShellProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="sticky top-0 z-50">
-        <Header scrollOnNavigation={false} />
-        {/* Mobile & Tablet Top Bar */}
-        <div className="flex h-14 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur lg:hidden">
-          <div className="flex min-w-0 items-center gap-2">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Open admin navigation"
-                  className="h-11 w-11 shrink-0"
-                >
-                  <Menu className="h-5 w-5" aria-hidden="true" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                side="left"
-                className="flex flex-col p-0 bg-background"
+      <Header
+        scrollOnNavigation={false}
+        compactAdminNavigation={
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label="Open admin navigation"
+                className="min-h-11 gap-1.5 px-2 text-muted-foreground lg:hidden"
               >
-                <SheetHeader className="border-b px-4 py-3">
-                  <SheetTitle className="flex items-center gap-2 text-base">
-                    <CamplyLogo className="h-7 w-auto" />
-                    <span className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-semibold">
-                      <Shield
-                        className="h-3 w-3 text-brand"
-                        aria-hidden="true"
-                      />
-                      Admin
-                    </span>
-                  </SheetTitle>
-                  <SheetDescription className="sr-only">
-                    Camply administration workspace navigation
-                  </SheetDescription>
-                </SheetHeader>
-
-                <AdminNav
-                  overview={overview}
-                  onNavigate={() => setMobileOpen(false)}
-                />
-
-                <div className="border-t p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <Link
-                      to="/dashboard"
-                      onClick={() => setMobileOpen(false)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                      Back to Camply
-                    </Link>
-                    <ThemeToggle />
-                  </div>
-                  {user?.email && (
-                    <div className="truncate rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
-                      {user.email}
-                    </div>
-                  )}
-                  {overview?.version && (
-                    <div className="px-2.5 text-[11px] font-mono text-muted-foreground">
-                      camply v{overview.version}
-                    </div>
-                  )}
-                </div>
-              </SheetContent>
-            </Sheet>
-            <Link
-              to="/admin"
-              aria-label="Camply Admin home"
-              className="flex min-w-0 items-center gap-2"
+                <PanelLeftOpen className="size-4 shrink-0" aria-hidden="true" />
+                Admin
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              className="flex flex-col p-0 bg-background"
             >
-              <CamplyLogo className="h-6 w-auto" />
-              <span className="text-sm font-semibold">Admin</span>
-            </Link>
-          </div>
-        </div>
-      </div>
+              <SheetHeader className="border-b px-4 py-3">
+                <SheetTitle className="flex items-center gap-2 text-base">
+                  <CamplyLogo className="h-7 w-auto" />
+                  <span className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-semibold">
+                    <Shield className="h-3 w-3 text-brand" aria-hidden="true" />
+                    Admin
+                  </span>
+                </SheetTitle>
+                <SheetDescription className="sr-only">
+                  Camply administration workspace navigation
+                </SheetDescription>
+              </SheetHeader>
+
+              <AdminNav
+                overview={overview}
+                onNavigate={() => setMobileOpen(false)}
+              />
+
+              <div className="border-t p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Back to Camply
+                  </Link>
+                  <ThemeToggle />
+                </div>
+                {user?.email && (
+                  <div className="truncate rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
+                    {user.email}
+                  </div>
+                )}
+                {overview?.version && (
+                  <div className="px-2.5 text-[11px] font-mono text-muted-foreground">
+                    camply v{overview.version}
+                  </div>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
+        }
+      />
 
       <div className="flex flex-1">
         {/* Persistent Desktop Sidebar */}

@@ -194,14 +194,21 @@ describe("AdminShell", () => {
     const user = userEvent.setup();
     renderShell("/admin");
 
-    await user.click(
-      screen.getByRole("button", { name: "Open admin navigation" }),
-    );
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    const trigger = screen.getByRole("button", {
+      name: "Open admin navigation",
+    });
+    const appMenu = screen.getByRole("button", { name: "Toggle mobile menu" });
+    expect(trigger.closest("header")).toContainElement(appMenu);
+
+    await user.click(trigger);
+    expect(
+      await screen.findByRole("dialog", { name: /Admin/ }),
+    ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
     });
   });
 });
