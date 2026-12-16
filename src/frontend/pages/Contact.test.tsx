@@ -35,11 +35,12 @@ function renderContact(user: ReturnType<typeof useAuth>["user"]) {
   );
 }
 
-it("lets signed-out visitors sign in and return to Contact", () => {
+it("hides messaging from signed-out visitors while retaining contact methods", () => {
   renderContact(null);
+  expect(screen.queryByText("Message the admins")).not.toBeInTheDocument();
   expect(
-    screen.getByRole("link", { name: "Sign in to send a message" }),
-  ).toHaveAttribute("href", "/auth?returnTo=%2Fcontact");
+    screen.queryByText("Sign in to send a message"),
+  ).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Message")).not.toBeInTheDocument();
   expect(
     screen.queryByText("Include the campground and dates."),

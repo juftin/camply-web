@@ -1177,10 +1177,7 @@ it("routes password-session visitors to sign-in and hides mobile signup", async 
 });
 
 it("returns visitors to the Contact form after signing in", async () => {
-  renderApp(sessionConfig, "/contact");
-  fireEvent.click(
-    await screen.findByRole("link", { name: "Sign in to send a message" }),
-  );
+  renderApp(sessionConfig, "/auth?returnTo=%2Fcontact");
 
   const username = await screen.findByLabelText<HTMLInputElement>("Username");
   const form = username.form;
