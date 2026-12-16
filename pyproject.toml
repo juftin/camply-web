@@ -48,7 +48,7 @@ distributed = [
   "redis==8.2.0"
 ]
 postgres = [
-  "psycopg[binary]==3.3.9"
+  "psycopg[binary]==3.3.10"
 ]
 sentry = [
   "sentry-sdk==3.0.2"
