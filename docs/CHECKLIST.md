@@ -27,6 +27,9 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
 - [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Demonstrate the provider handoff from sample results. Use the logo’s tent gold for the hero controls and “Sold-Out” text. Label the footer’s GitHub link “Built in Public.”
 - [x] Show How It Works and Ethos in the desktop and mobile menus. Link to the collapsible FAQ from the compact footer. Bring the Ethos page from PR #412 in line with the other public pages and explain how reservation timing affects campers.
+- [x] Deliver signed-in Contact submissions to a private, paginated admin inbox. See the [messaging spec](specs/20261216-000000-user-admin-messaging/spec.md).
+- [x] Support private threaded conversations between users and administrators. See the [conversation spec](specs/20261216-063000-message-threads/spec.md).
+- [x] Let admins initiate private conversations and add searchable, sortable, filterable Profile and admin inboxes. See the [inbox spec](specs/20261216-073000-admin-started-conversations/spec.md).
 - [x] Tighten the Contact page copy while keeping its form and contact options. Remove the extra link sections beneath the main content on public pages.
 - [x] Share the app's light and dark palette and fonts with the documentation site.
 - [x] Center the Providers introduction and restore Common Questions to How It Works.

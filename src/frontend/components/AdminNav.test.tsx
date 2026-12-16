@@ -57,6 +57,10 @@ describe("AdminNav", () => {
     expect(screen.getByText("Monitor")).toBeInTheDocument();
     expect(screen.getByText("Manage")).toBeInTheDocument();
     expect(screen.getByText("Governance")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Messages" })).toHaveAttribute(
+      "href",
+      "/admin/messages",
+    );
     expect(
       screen.getByRole("link", { name: "Scans", current: "page" }),
     ).toBeInTheDocument();

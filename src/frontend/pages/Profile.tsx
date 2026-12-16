@@ -4,6 +4,7 @@ import {
   Loader2,
   LogOut,
   Mail,
+  MessageSquare,
   ArrowLeft,
   LayoutDashboard,
 } from "lucide-react";
@@ -24,7 +25,16 @@ import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 
 export function Profile() {
-  const { user, isLoading, refresh, signOut, authMode, autoLogin } = useAuth();
+  const {
+    user,
+    isLoading,
+    refresh,
+    signOut,
+    authMode,
+    autoLogin,
+    inviteOnly,
+    isInvited,
+  } = useAuth();
   const navigate = useNavigate();
   const { hash } = useLocation();
   const userId = user?.id;
@@ -74,6 +84,18 @@ export function Profile() {
             Home
           </Link>
         </Button>
+        {(!inviteOnly || isInvited) && (
+          <Button
+            variant="outline"
+            asChild
+            className="ml-auto min-h-11 sm:min-h-0"
+          >
+            <Link to="/profile/messages">
+              <MessageSquare className="mr-2 h-4 w-4" />
+              My messages
+            </Link>
+          </Button>
+        )}
       </div>
 
       <Card>

@@ -37,6 +37,7 @@ export function PrivacyPolicy() {
             <li>Name (to personalize your experience)</li>
             <li>Phone number (optional, for SMS notifications)</li>
             <li>Campground preferences and search criteria</li>
+            <li>Support messages and replies linked to your account</li>
           </ul>
 
           <h3 className="text-xl font-medium mb-3">
@@ -62,6 +63,12 @@ export function PrivacyPolicy() {
             <li>Send important updates about our service</li>
             <li>Ensure the security and integrity of our platform</li>
           </ul>
+
+          <p className="mb-4">
+            Your selected Camply server stores your support threads. You and the
+            server administrators can read them. Deleting your account removes
+            your threads and replies from the server.
+          </p>
         </section>
 
         <section className="mb-8">

@@ -42,6 +42,9 @@ import { AdminScans } from "@/pages/admin/AdminScans";
 import { AdminScanDetail } from "@/pages/admin/AdminScanDetail";
 import { AdminTargetDetail } from "@/pages/admin/AdminTargetDetail";
 import { AdminOperations } from "@/pages/admin/AdminOperations";
+import { AdminMessageCompose } from "@/pages/admin/AdminMessageCompose";
+import { AdminMessages, MyMessages } from "@/pages/Messages";
+import { MessageThread } from "@/pages/MessageThread";
 import { AdminAudit } from "@/pages/admin/AdminAudit";
 import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
@@ -97,6 +100,12 @@ function AppRoutes() {
           <Route path="scans/:scanId" element={<AdminScanDetail />} />
           <Route path="targets/:targetId" element={<AdminTargetDetail />} />
           <Route path="operations" element={<AdminOperations />} />
+          <Route path="messages" element={<AdminMessages />} />
+          <Route path="messages/new" element={<AdminMessageCompose />} />
+          <Route
+            path="messages/:messageId"
+            element={<MessageThread isAdmin />}
+          />
           <Route path="audit" element={<AdminAudit />} />
           <Route path="*" element={<NotFound />} />
         </Route>
@@ -126,6 +135,34 @@ function AppRoutes() {
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/contact" element={<Contact />} />
+                <Route
+                  path="/profile/messages"
+                  element={
+                    <ProtectedRoute requireInvite>
+                      <MyMessages />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/messages"
+                  element={<Navigate to="/profile/messages" replace />}
+                />
+                <Route
+                  path="/profile/messages/:messageId"
+                  element={
+                    <ProtectedRoute requireInvite>
+                      <MessageThread />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/messages/:messageId"
+                  element={
+                    <ProtectedRoute requireInvite>
+                      <MessageThread />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/dashboard"
                   element={
