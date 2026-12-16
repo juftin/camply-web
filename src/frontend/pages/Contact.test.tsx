@@ -46,8 +46,9 @@ it("hides messaging from signed-out visitors while retaining contact methods", (
     screen.queryByText("Include the campground and dates."),
   ).not.toBeInTheDocument();
   const otherMethods = screen.getByRole("region", {
-    name: "Other Ways to Get In Touch",
+    name: "Contact Options",
   });
+  expect(within(otherMethods).getByText("camply@juftin.com")).toBeVisible();
   expect(
     within(otherMethods)
       .getAllByRole("link")

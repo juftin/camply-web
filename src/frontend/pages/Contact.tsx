@@ -217,7 +217,7 @@ export function Contact() {
           id="other-contact-methods"
           className="text-3xl font-bold text-center mb-8"
         >
-          Other Ways to Get In Touch
+          Contact Options
         </h2>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Email */}
@@ -228,6 +228,7 @@ export function Contact() {
               <CardDescription>
                 Get help with your account, even if you can’t sign in.
               </CardDescription>
+              <p className="text-sm text-muted-foreground">camply@juftin.com</p>
             </CardHeader>
             <CardContent className="mt-auto text-center">
               <Button
