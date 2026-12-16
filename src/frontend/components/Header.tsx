@@ -19,9 +19,15 @@ import { getMobileServer } from "@/lib/mobile-server";
 
 interface HeaderProps {
   showLogo?: boolean;
+  scrollOnNavigation?: boolean;
+  compactAdminNavigation?: React.ReactNode;
 }
 
-export function Header({ showLogo = true }: HeaderProps) {
+export function Header({
+  showLogo = true,
+  scrollOnNavigation = true,
+  compactAdminNavigation,
+}: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {
@@ -77,6 +83,8 @@ export function Header({ showLogo = true }: HeaderProps) {
   };
 
   React.useEffect(() => {
+    if (!scrollOnNavigation) return;
+
     const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")
       ?.matches
       ? "instant"
@@ -91,7 +99,7 @@ export function Header({ showLogo = true }: HeaderProps) {
     } else {
       window.scrollTo({ top: 0, behavior });
     }
-  }, [location]);
+  }, [location, scrollOnNavigation]);
 
   React.useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -110,7 +118,7 @@ export function Header({ showLogo = true }: HeaderProps) {
     <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div
-          className={`container mx-auto px-4 py-4 flex items-center ${showLogo ? "justify-between" : "justify-center relative"}`}
+          className={`container mx-auto px-4 flex items-center ${compactAdminNavigation ? "py-2.5 md:py-4" : "py-4"} ${showLogo ? "justify-between" : "justify-center relative"}`}
         >
           <div className="flex shrink-0 items-center h-10">
             {showLogo && (
@@ -163,62 +171,65 @@ export function Header({ showLogo = true }: HeaderProps) {
             )}
           </nav>
 
-          <SheetTrigger
-            className={`md:hidden grid min-h-11 min-w-11 place-items-center ${!showLogo ? "absolute right-4" : ""}`}
-            aria-label="Toggle mobile menu"
-          >
-            <Menu className="h-6 w-6" />
-          </SheetTrigger>
           <div
-            className={`hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 ${!showLogo ? "absolute right-4" : ""}`}
+            className={`flex shrink-0 items-center gap-1 ${!showLogo ? "absolute right-4" : ""}`}
           >
-            <ThemeToggle />
-            {mobileServer && (
-              <MobileServerSettings server={mobileServer} compact />
-            )}
-            {isAuthenticated ? (
-              <>
-                {user?.is_admin && (
+            {compactAdminNavigation}
+            <SheetTrigger
+              className="md:hidden grid min-h-11 min-w-11 place-items-center"
+              aria-label="Toggle mobile menu"
+            >
+              <Menu className="h-6 w-6" />
+            </SheetTrigger>
+            <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2">
+              <ThemeToggle />
+              {mobileServer && (
+                <MobileServerSettings server={mobileServer} compact />
+              )}
+              {isAuthenticated ? (
+                <>
+                  {user?.is_admin && (
+                    <Button
+                      variant="outline"
+                      onClick={() => navigate("/admin")}
+                      className={`border-primary/50 text-primary-ink hover:bg-primary/10 ${compactAdminNavigation ? "hidden lg:inline-flex" : ""}`}
+                    >
+                      <Shield className="hidden h-4 w-4 mr-1 lg:block" />
+                      Admin
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
-                    onClick={() => navigate("/admin")}
-                    className="border-primary/50 text-primary-ink hover:bg-primary/10"
+                    onClick={() => navigate("/dashboard")}
                   >
-                    <Shield className="hidden h-4 w-4 mr-1 lg:block" />
-                    Admin
+                    <LayoutDashboard className="hidden h-4 w-4 mr-1 lg:block" />
+                    My Scans
                   </Button>
-                )}
-                <Button
-                  variant="outline"
-                  onClick={() => navigate("/dashboard")}
-                >
-                  <LayoutDashboard className="hidden h-4 w-4 mr-1 lg:block" />
-                  My Scans
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => navigate("/profile")}
-                  aria-label="Profile"
-                >
-                  <User className="h-4 w-4" />
-                </Button>
-              </>
-            ) : !autoLogin ? (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={() => handleAuthNavigation()}
-                >
-                  Sign In
-                </Button>
-                {signupEnabled && (
-                  <Button onClick={() => handleAuthNavigation("signup")}>
-                    Sign Up
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => navigate("/profile")}
+                    aria-label="Profile"
+                  >
+                    <User className="h-4 w-4" />
                   </Button>
-                )}
-              </>
-            ) : null}
+                </>
+              ) : !autoLogin ? (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleAuthNavigation()}
+                  >
+                    Sign In
+                  </Button>
+                  {signupEnabled && (
+                    <Button onClick={() => handleAuthNavigation("signup")}>
+                      Sign Up
+                    </Button>
+                  )}
+                </>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
