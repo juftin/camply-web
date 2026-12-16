@@ -1228,3 +1228,13 @@ it("transitions cleanly to /auth when revoking the current session from the prof
   expect(logoutSession).not.toHaveBeenCalled();
   await waitFor(() => expect(window.location.pathname).toBe(appPath("/auth")));
 });
+
+it("renders the custom 404 page for unknown routes", async () => {
+  renderApp(localConfig, "/unknown-trail");
+  expect(
+    await screen.findByRole("heading", { name: /Off the beaten trail/i }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: /Back to Trailhead/i }),
+  ).toBeInTheDocument();
+});
