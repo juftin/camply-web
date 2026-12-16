@@ -1,8 +1,8 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Loader2 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ErrorPage } from "@/components/ErrorPage";
 import { ScanForm } from "@/components/ScanForm";
 import { ScanDetailContent } from "@/components/ScanDetailContent";
 import { useScanDetail } from "@/hooks/useScans";
@@ -44,26 +44,23 @@ export function ScanDetail() {
 
   if (!scan) {
     return (
-      <div className="container mx-auto max-w-5xl px-4 py-8">
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <h2 className="mb-2 text-xl font-semibold">Scan Not Found</h2>
-            <p className="mb-4 text-muted-foreground">
-              The scan you're looking for could not be found.
-            </p>
+      <ErrorPage
+        variant="empty-clearing"
+        code="404"
+        headingLevel="h2"
+        title="Scan Not Found"
+        description="The scan you're looking for could not be found."
+        actions={
+          <>
             <Button variant="outline" onClick={() => navigate("/dashboard")}>
               Back to Dashboard
             </Button>
-            <Button
-              className="mt-3"
-              disabled={isFetching}
-              onClick={() => refetch()}
-            >
+            <Button disabled={isFetching} onClick={() => refetch()}>
               Try again
             </Button>
-          </CardContent>
-        </Card>
-      </div>
+          </>
+        }
+      />
     );
   }
 

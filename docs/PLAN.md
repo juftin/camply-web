@@ -123,7 +123,7 @@ PyPI publication remains separate work.
 - [x] **Observability**: Native Admin UI monitoring backed by Prometheus for usage trends, API/worker performance, scan outcomes, and queue visibility; replaced legacy Grafana deployment as part of the [Admin UI plan](specs/20261013-032156-admin-ui/plan.md).
 - [x] **Polish**: Full mobile-responsive UI/UX with Shadcn/UI refinements. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
 - [ ] **Documentation Review and Improvement**: Ruthlessly review and improve user documentation so it covers what users need, is easy to navigate and understand, and is free of filler and AI-generated slop.
-- [ ] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
+- [x] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
 - [ ] **Security Sweep**: Perform an extensive security review of the application, dependencies, and deployment configuration, and address findings. Account for the increased risk of exposing the source code publicly.
 - [ ] **Abuse Prevention and Resilience**: Review and plan anti-spam, anti-DDoS, and sensible rate-limiting protections across the application and deployment stack to help keep the service online.
 - [ ] **Mobile Releases with Fastlane**: Integrate Fastlane into the mobile app release workflow.

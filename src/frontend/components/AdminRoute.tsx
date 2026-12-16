@@ -1,14 +1,8 @@
 import { type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { ErrorPage } from "@/components/ErrorPage";
 import { useAuth } from "@/hooks/useAuth";
 import { ChangePasswordRequired } from "@/components/ChangePasswordRequired";
 
@@ -51,33 +45,32 @@ export function AdminRoute({ children }: AdminRouteProps) {
 
   if (!user || !user.is_admin) {
     return (
-      <div className="container mx-auto px-4 py-16 max-w-lg">
-        <Card className="border-destructive/50 text-center">
-          <CardHeader>
-            <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <ShieldAlert className="h-6 w-6" />
-            </div>
-            <CardTitle className="text-xl">Access Denied</CardTitle>
-            <CardDescription>
+      <ErrorPage
+        variant="ranger-gate"
+        code="403"
+        title="Access Denied"
+        description={
+          <>
+            <span>
               Administrator privileges are required to view this area.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
+            </span>
+            <span className="mt-2 block text-sm">
               Your account ({user?.email ?? "unauthenticated"}) is not
               provisioned as an administrator.
-            </p>
-            <div className="flex justify-center gap-2">
-              <Button asChild variant="outline">
-                <Link to="/">Return Home</Link>
-              </Button>
-              <Button asChild>
-                <Link to="/dashboard">Go to Dashboard</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link to="/">Return Home</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/dashboard">Go to Dashboard</Link>
+            </Button>
+          </>
+        }
+      />
     );
   }
 
