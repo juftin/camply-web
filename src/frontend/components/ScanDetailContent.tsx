@@ -23,6 +23,7 @@ interface ScanDetailContentProps {
   campgroundUrl?: string | null;
   editAction?: ReactNode;
   notice?: ReactNode;
+  notifiedCampsiteId?: string | null;
   example?: boolean;
   exampleProviderUrl?: string;
 }
@@ -32,6 +33,7 @@ export const ScanDetailContent = ({
   campgroundUrl,
   editAction,
   notice,
+  notifiedCampsiteId,
   example = false,
   exampleProviderUrl,
 }: ScanDetailContentProps) => {
@@ -157,6 +159,7 @@ export const ScanDetailContent = ({
         key={scan.id}
         scan={scan}
         exampleProviderUrl={exampleProviderUrl}
+        notifiedCampsiteId={notifiedCampsiteId}
       />
     </>
   );

@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import { getCampground, getRecreationArea } from "@/lib/api";
 
 export function ScanDetail() {
   const { scanId } = useParams<{ scanId: string }>();
+  const [searchParams] = useSearchParams();
+  const notifiedCampsiteId = searchParams.get("campsite_id");
   const navigate = useNavigate();
   const {
     data: scan,
@@ -80,6 +82,7 @@ export function ScanDetail() {
         scan={scan}
         campgroundUrl={campground?.url}
         editAction={<ScanForm scan={scan} />}
+        notifiedCampsiteId={notifiedCampsiteId}
         notice={
           error && (
             <div

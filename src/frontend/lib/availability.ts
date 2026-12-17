@@ -98,6 +98,32 @@ export function stayKey(stay: Pick<AvailableStay, "start" | "end">): string {
   return `${stay.start}/${stay.end}`;
 }
 
+/** Append the selected stay dates to Recreation.gov direct campsite links. */
+export function providerBookingUrl(
+  site: NormalizedFoundSite,
+  stay?: AvailableStay,
+): string {
+  const base = site.bookingUrl;
+  if (!base) return "";
+  const selectedStay = stay ?? site.stays[0];
+  if (!selectedStay) return base;
+  let parsed: URL;
+  try {
+    parsed = new URL(base);
+  } catch {
+    return base;
+  }
+  const isRecreationGov =
+    parsed.hostname === "www.recreation.gov" ||
+    parsed.hostname === "recreation.gov";
+  if (!isRecreationGov || !parsed.pathname.startsWith("/camping/campsites/")) {
+    return base;
+  }
+  parsed.searchParams.set("startDate", selectedStay.start);
+  parsed.searchParams.set("endDate", selectedStay.end);
+  return parsed.toString();
+}
+
 /** Turn available occupied nights into maximal consecutive stays meeting minStayLength. */
 export function availableStays(
   dates: string[],

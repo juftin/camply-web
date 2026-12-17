@@ -284,6 +284,13 @@ def test_resolve_notification_route_rejects_unsafe_urls() -> None:
         resolve_notification_route(base, scan_id="abc-123")
         == "/dashboard/scans/abc-123#results"
     )
+    assert (
+        resolve_notification_route(
+            base.model_copy(update={"metadata": {"campsite_id": "site 42"}}),
+            scan_id="abc-123",
+        )
+        == "/dashboard/scans/abc-123?campsite_id=site+42#results"
+    )
 
 
 @pytest.mark.anyio

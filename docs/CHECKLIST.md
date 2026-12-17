@@ -439,3 +439,10 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 ### Pre-Migration to `juftin/camply`
 
 - [ ] Re-enable PyPI Trusted Publishing for the renamed `camply` package (restoring the `pypi` job in `.github/workflows/publish.yaml` and `publish:python` tasks) and cut installation instructions across `README.md`, `docs/cli.md`, `docs/self-hosting/standalone.md`, `docs/self-hosting/configuration.md`, `docs/operations/RELEASES.md`, and `src/hatchling/plugin.py` back from `git+https://github.com/juftin/camply-web` to PyPI (`camply` / `camply[server]`).
+
+### Roadmap quick wins
+
+- [x] Check off completed roadmap items for scan management, Dockerization, user notification config, and scan schema validation in [docs/PLAN.md](PLAN.md).
+- [x] Link Recreation.gov campsite actions and CLI stay links directly to campsite pages with selected start and end dates.
+- [x] Show a dismissible stale-availability notice when a notification-linked campsite is no longer available.
+- [x] Point the README Capacitor mobile badge at GitHub and place it after the backend and frontend badges.

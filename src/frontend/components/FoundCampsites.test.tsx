@@ -65,15 +65,34 @@ const baseScan: ScanDetailResponse = {
   ],
 };
 
-function renderFound(scan: ScanDetailResponse = baseScan) {
+function renderFound(
+  scan: ScanDetailResponse = baseScan,
+  notifiedCampsiteId?: string,
+) {
   return render(
     <MemoryRouter>
-      <FoundCampsites scan={scan} />
+      <FoundCampsites scan={scan} notifiedCampsiteId={notifiedCampsiteId} />
     </MemoryRouter>,
   );
 }
 
 describe("FoundCampsites", () => {
+  it("shows a brief message when a notification-linked campsite is no longer available", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderFound(baseScan, "99");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Dang, that site isn’t available anymore.");
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites scan={baseScan} notifiedCampsiteId="10" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("renders deduplicated campsite cards with capabilities, fallback names, and a single disclaimer", () => {
     renderFound();
 

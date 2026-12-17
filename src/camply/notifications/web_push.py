@@ -17,7 +17,7 @@ from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import getproxies, proxy_bypass
 
 import httpx2
@@ -441,7 +441,11 @@ def resolve_notification_route(
 
     resolved_scan_id = scan_id or payload.metadata.get("scan_id")
     if isinstance(resolved_scan_id, str) and resolved_scan_id.strip():
-        return f"/dashboard/scans/{resolved_scan_id.strip()}#results"
+        route = f"/dashboard/scans/{resolved_scan_id.strip()}"
+        campsite_id = payload.metadata.get("campsite_id")
+        if isinstance(campsite_id, str) and campsite_id.strip():
+            route = f"{route}?{urlencode({'campsite_id': campsite_id.strip()})}"
+        return f"{route}#results"
 
     relative_booking = _safe_relative_route(payload.booking_url)
     if relative_booking is not None:

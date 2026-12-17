@@ -92,7 +92,10 @@ const campground: Campground = {
   url: "https://book.example/entire-campground",
 };
 
-const open = (cached?: ScanDetailResponse) => {
+const open = (
+  cached?: ScanDetailResponse,
+  initialEntry = "/dashboard/scans/scan-1#results",
+) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
@@ -103,7 +106,7 @@ const open = (cached?: ScanDetailResponse) => {
   }
   const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/dashboard/scans/scan-1#results"]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/dashboard/scans/:scanId" element={<ScanDetail />} />
         </Routes>
@@ -248,6 +251,13 @@ describe("ScanDetail & Found campsites", () => {
     expect(
       screen.getByRole("region", { name: "Found campsites" }),
     ).not.toContainElement(link);
+  });
+
+  it("shows the unavailable-site notice for notification links to a missing campsite", async () => {
+    open(undefined, "/dashboard/scans/scan-1?campsite_id=999#results");
+    expect(
+      await screen.findByText("Dang, that site isn’t available anymore."),
+    ).toBeInTheDocument();
   });
 
   it("keeps availability usable when campground metadata cannot load", async () => {

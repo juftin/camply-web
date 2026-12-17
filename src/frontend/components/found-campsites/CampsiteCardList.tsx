@@ -177,6 +177,9 @@ export function CampsiteCardList({
               ]
             : site.stays;
 
+          const primaryStay =
+            site.stays.find((stay) => matchingStayKeys.has(stayKey(stay))) ??
+            site.stays[0];
           const isExpanded = expandedSites.has(site.key);
           const visibleStays = isExpanded
             ? orderedStays
@@ -222,6 +225,7 @@ export function CampsiteCardList({
 
                 <SiteProviderAction
                   site={site}
+                  stay={primaryStay}
                   exampleProviderUrl={exampleProviderUrl}
                   variant="outline"
                   className="w-full shrink-0 gap-1.5 sm:w-auto"

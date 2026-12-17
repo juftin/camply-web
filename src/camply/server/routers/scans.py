@@ -581,8 +581,9 @@ async def get_scan(
                 permitted_equipment=result.permitted_equipment or [],
                 max_vehicle_length=result.max_vehicle_length,
                 available_dates=dates,
-                booking_url=provider.get_campground_url(
+                booking_url=provider.get_campsite_url(
                     campground_id=target.campground_id,
+                    campsite_id=result.campsite_id,
                     rec_area_id=cg.recreation_area_id if cg else None,
                 )
                 if provider

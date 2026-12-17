@@ -235,6 +235,9 @@ describe("native Web Push", () => {
     const route =
       "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834#results";
     expect(notificationRoute(route)).toBe(route);
+    const campsiteRoute =
+      "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834?campsite_id=site-42#results";
+    expect(notificationRoute(campsiteRoute)).toBe(campsiteRoute);
     expect(notificationRoute("/dashboard")).toBe("/dashboard");
     expect(notificationRoute("//evil.example.test")).toBeUndefined();
     expect(notificationRoute("/dashboard/../admin")).toBeUndefined();

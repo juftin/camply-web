@@ -803,6 +803,8 @@ def test_rich_cli_screenshot_html_and_svg_export() -> None:
         assert "Lower Pines" in export and "232450" in export
         assert "Wed, July" in export
         assert "https://www.recreation.gov/camping/campsites/1001" in export
+        assert "startDate" in export and "endDate" in export
+        assert "-07-10" in export and "-07-13" in export
         assert "Exiting camply" in export
 
 

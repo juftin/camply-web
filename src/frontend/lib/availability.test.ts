@@ -12,6 +12,7 @@ import {
   getCalendarMonthBounds,
   getInitialCalendarMonth,
   normalizeFoundSites,
+  providerBookingUrl,
   stayMatchesSelection,
 } from "./availability";
 
@@ -501,5 +502,42 @@ describe("buildGridWindow & formatting", () => {
       ),
     ).toEqual({ start: "2027-07-02", end: "2027-07-05" });
     expect(stayMatchesSelection(sites[0].stays[0], null)).toBe(true);
+  });
+});
+
+describe("providerBookingUrl", () => {
+  it("adds selected stay dates to Recreation.gov campsite links only", () => {
+    const recSite = normalizeFoundSites(
+      [
+        makeResult({
+          campsite_id: "42",
+          available_dates: [
+            "2027-07-01",
+            "2027-07-02",
+            "2027-07-05",
+            "2027-07-06",
+          ],
+          booking_url: "https://www.recreation.gov/camping/campsites/42",
+        }),
+      ],
+      2,
+    )[0];
+    expect(recSite.stays).toHaveLength(2);
+    expect(providerBookingUrl(recSite)).toBe(
+      "https://www.recreation.gov/camping/campsites/42?startDate=2027-07-01&endDate=2027-07-03",
+    );
+    expect(providerBookingUrl(recSite, recSite.stays[1])).toBe(
+      "https://www.recreation.gov/camping/campsites/42?startDate=2027-07-05&endDate=2027-07-07",
+    );
+
+    const otherSite = normalizeFoundSites(
+      [
+        makeResult({
+          booking_url: "https://book.example/camp/10",
+        }),
+      ],
+      2,
+    )[0];
+    expect(providerBookingUrl(otherSite)).toBe("https://book.example/camp/10");
   });
 });

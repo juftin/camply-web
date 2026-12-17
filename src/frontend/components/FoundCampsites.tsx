@@ -35,18 +35,23 @@ import { cn } from "@/lib/utils";
 export interface FoundCampsitesProps {
   scan: ScanDetailResponse;
   exampleProviderUrl?: string;
+  notifiedCampsiteId?: string | null;
 }
 
 /** Visual-first campsite results with interactive calendar, deduplicated cards, and grid view. */
 export const FoundCampsites = ({
   scan,
   exampleProviderUrl,
+  notifiedCampsiteId,
 }: FoundCampsitesProps) => {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<FoundSortMode>("soonest");
   const [viewMode, setViewMode] = useState<FoundViewMode>("cards");
   const [dateSelection, setDateSelection] = useState<DateSelection>(null);
   const [page, setPage] = useState(0);
+  const [dismissedCampsiteId, setDismissedCampsiteId] = useState<string | null>(
+    null,
+  );
 
   const section = useRef<HTMLElement>(null);
   const { hash } = useLocation();
@@ -236,6 +241,11 @@ export const FoundCampsites = ({
   const isPartialAreaEmpty =
     scan.destination_type === "recreation_area" &&
     scan.coverage_status !== "complete";
+  const showUnavailableNotice = Boolean(
+    notifiedCampsiteId &&
+    notifiedCampsiteId !== dismissedCampsiteId &&
+    !allSites.some((site) => site.campsiteId === notifiedCampsiteId),
+  );
 
   return (
     <section
@@ -347,6 +357,25 @@ export const FoundCampsites = ({
         </CardHeader>
 
         <CardContent className="p-4 sm:p-6">
+          {showUnavailableNotice && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-50/70 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+            >
+              <span>Dang, that site isn’t available anymore.</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() =>
+                  setDismissedCampsiteId(notifiedCampsiteId ?? null)
+                }
+              >
+                Dismiss
+              </Button>
+            </div>
+          )}
           {allSites.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center">
               <Tent
