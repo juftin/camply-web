@@ -442,7 +442,8 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 
 ### Roadmap quick wins
 
-- [x] Check off completed roadmap items for scan management, Dockerization, user notification config, and scan schema validation in [docs/PLAN.md](PLAN.md).
-- [x] Link Recreation.gov campsite actions and CLI stay links directly to campsite pages with selected start and end dates.
-- [x] Show a dismissible stale-availability notice when a notification-linked campsite is no longer available.
-- [x] Point the README Capacitor mobile badge at GitHub and place it after the backend and frontend badges.
+- [x] Check off completed roadmap items for scan management, Dockerization, user notification config, and scan schema validation in [docs/PLAN.md](PLAN.md). See the [Roadmap Quick Wins spec](specs/20261217-000000-roadmap-quick-wins/spec.md).
+- [x] Reject unknown scan request fields and bound scan filter lists in the API schema.
+- [x] Link Recreation.gov campsite actions and CLI stay links directly to campsite pages with selected start and end dates, upgrading campground URLs to campsite pages.
+- [x] Show a dismissible stale-availability notice on active, complete scans when a notification-linked campsite (matched by campground when known) is no longer available, including single-opening summary notifications.
+- [x] Point the README Capacitor mobile badge at GitHub, place it after the backend and frontend badges, and label the container badge `ghcr`.
