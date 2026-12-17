@@ -90,12 +90,12 @@ class TestCeleryTaskRegistration:
             beat_schedule["sync-provider-catalogs-daily"]["task"] == "catalog.sync_all"
         )
 
-    def test_enrichment_is_scheduled_independently_of_daily_catalogs(self) -> None:
-        """Existing unfilled snapshots resume after deployment on every heartbeat."""
-        schedule = celery_app.conf.beat_schedule["enrich-provider-details"]
-        assert schedule["task"] == "catalog.enrich_all"
-        assert schedule["schedule"] == worker_config.heartbeat_interval
-        assert "catalog.enrich_all" in celery_app.tasks
+    def test_enrichment_has_no_independent_schedule(self) -> None:
+        """Beat drives enrichment through successful catalog syncs."""
+        assert not any(
+            entry["task"].startswith("catalog.enrich")
+            for entry in celery_app.conf.beat_schedule.values()
+        )
         assert "catalog.enrich_provider" in celery_app.tasks
 
     def test_native_push_retention_runs_daily(self) -> None:

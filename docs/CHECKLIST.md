@@ -91,6 +91,8 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 ## Destination enrichment research
 
+- [x] Start bounded enrichment after successful provider catalog syncs in both runtimes and use a 28-day details cache to reduce repeat upstream requests. See the [catalog-triggered enrichment plan](specs/20261217-000000-catalog-triggered-enrichment/plan.md).
+
 - [x] Exclude placeholder `0/0` coordinates from campground and recreation-area detail maps; let campgrounds and related pins inherit their recreation area's complete coordinate pair when their own location is unusable, preserving valid equator/prime-meridian locations and detail content with regression tests.
 - [x] Align the opt-in map browser smoke fixtures with coordinate validation; verify real browser fallback for placeholder, missing, and invalid campground coordinates and omitted maps when neither location is usable.
 - [x] Replace destination photo grids with an Embla carousel supporting overlaid controls, keyboard, swipe/drag, reduced motion, captions without credit/source lines, and a photo count shown only in the opened viewer; move the renamed “Know before you go” section below the overview/map on both pages. See the [UI/UX plan](specs/20261114-141003-campground-enrichment/ui-ux.md).

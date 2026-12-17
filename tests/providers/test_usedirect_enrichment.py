@@ -314,7 +314,7 @@ async def test_cached_refresh_preserves_failure_then_replaces_confirmed_empty(
     )
     old = DestinationDetails(
         source_url="https://parks.example.org/old",
-        fetched_at=datetime.now(tz=timezone.utc) - timedelta(days=8),
+        fetched_at=datetime.now(tz=timezone.utc) - timedelta(days=29),
         photos=[DestinationPhoto(url="https://images.example.org/old.jpg")],
     ).model_dump(mode="json")
     async with sessions.begin() as session:

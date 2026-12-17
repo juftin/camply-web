@@ -114,7 +114,7 @@ async def test_metadata_enrichment(
                 area.details = {
                     **area_details,
                     "fetched_at": (
-                        datetime.now(timezone.utc) - timedelta(days=8)
+                        datetime.now(timezone.utc) - timedelta(days=29)
                     ).isoformat(),
                 }
                 area.details_attempted_at = None

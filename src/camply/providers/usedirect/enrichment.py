@@ -9,6 +9,7 @@ _IMAGE_PREFIX_BYTES : int
 """
 
 import re
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from functools import partial
 from typing import TYPE_CHECKING
@@ -166,6 +167,19 @@ async def fetch_details(
     return details
 
 
+def max_vehicle_length(values: Iterable[object]) -> int | None:
+    """Return the largest parseable published UseDirect vehicle limit."""
+    return max(
+        (
+            length
+            for value in values
+            if isinstance(value, (str, int, float))
+            if (length := parse_vehicle_length_feet(value)) is not None
+        ),
+        default=None,
+    )
+
+
 async def enrich_metadata(provider: "UseDirectProvider") -> None:
     """Refresh a bounded stale destination batch independently of catalog ingestion."""
     updated = False
@@ -176,12 +190,7 @@ async def enrich_metadata(provider: "UseDirectProvider") -> None:
         nonlocal updated
         if destination.entity_type != "recreation_area":
             return
-        parsed = [
-            length
-            for fact in details.vehicle_limits
-            if (length := parse_vehicle_length_feet(fact.value)) is not None
-        ]
-        max_len = max(parsed) if parsed else None
+        max_len = max_vehicle_length(fact.value for fact in details.vehicle_limits)
         async with db.get_session() as session:
             async with session.begin():
                 await session.execute(

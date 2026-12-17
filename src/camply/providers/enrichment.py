@@ -17,7 +17,7 @@ logger = structlog.getLogger(__name__)
 if TYPE_CHECKING:
     from camply.providers.base import BaseProvider
 
-FRESHNESS = timedelta(days=7)
+FRESHNESS = timedelta(days=28)
 """Successful enrichment remains fresh independently of catalog update times."""
 MAX_BATCH = 100
 """Maximum stale destinations processed per provider refresh."""

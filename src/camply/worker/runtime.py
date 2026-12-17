@@ -12,8 +12,13 @@ from sqlalchemy.exc import OperationalError
 
 from camply.db.config import DatabaseConfig
 from camply.providers import PROVIDERS
+from camply.providers.base import BaseProvider
 from camply.worker.config import worker_config
-from camply.worker.engine.catalog import enrich_provider_details, populate_provider
+from camply.worker.engine.catalog import (
+    close_provider,
+    enrich_provider_details,
+    populate_provider,
+)
 from camply.worker.engine.coverage import recover_interrupted_attempts
 from camply.worker.engine.discovery import due_targets
 from camply.worker.engine.scanner import check_target
@@ -49,6 +54,8 @@ class LocalRunner:
         self.invite_only = invite_only
         self.scan_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
         self.catalog_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=1)
+        self.enrichment_pending: dict[int, BaseProvider | None] = {}
+        self.enrichment_ready = asyncio.Event()
         self.in_flight: set[str] = set()
         self.retries: dict[str, tuple[int, float, str]] = {}
         self.tasks: list[asyncio.Task[None]] = []
@@ -155,6 +162,10 @@ class LocalRunner:
         for task in self.tasks:
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
+        for provider in self.enrichment_pending.values():
+            if provider is not None:
+                await close_provider(provider)
+        self.enrichment_pending.clear()
 
     async def _discover(self) -> None:
         """Page eligible targets and prevent duplicate local dispatch."""
@@ -289,7 +300,11 @@ class LocalRunner:
                     started = time.monotonic()
                     self.active += 1
                     try:
-                        await populate_provider(provider_id, provider_cls)
+                        await populate_provider(
+                            provider_id,
+                            provider_cls,
+                            defer_enrichment=self._queue_enrichment,
+                        )
                         outcome = "success"
                     except Exception:
                         outcome = "failure"
@@ -307,35 +322,44 @@ class LocalRunner:
                 self.catalog_job = None
                 self.catalog_queue.task_done()
 
+    def _queue_enrichment(self, provider_id: int, provider: BaseProvider) -> bool:
+        """Take ownership of a catalog client for the next detail batch."""
+        if self.stopping or self.enrichment_pending.get(provider_id) is not None:
+            return False
+        self.enrichment_pending[provider_id] = provider
+        self.enrichment_ready.set()
+        return True
+
     async def _enrich(self) -> None:
-        """Continue due detail batches without waiting for another catalog import."""
+        """Drain catalog-triggered detail batches independently of catalog jobs."""
         while True:
-            has_more = False
-            for provider_id, provider_cls in PROVIDERS.items():
-                started = time.monotonic()
-                self.active += 1
-                try:
-                    result = await enrich_provider_details(provider_id, provider_cls)
-                    outcome = result["status"]
-                    has_more |= outcome == "success" and result["has_more"]
-                except Exception as exc:
-                    outcome = "failure"
-                    logger.warning(
-                        "Local destination enrichment failed",
-                        provider_id=provider_id,
-                        error_type=type(exc).__name__,
-                    )
-                finally:
-                    self.active -= 1
-                if outcome != "skipped":
-                    self.record(
-                        "catalog.enrich_provider",
-                        outcome=outcome,
-                        duration_ms=(time.monotonic() - started) * 1000,
-                        provider_id=provider_id,
-                        provider_name=provider_cls.__name__,
-                    )
-            await asyncio.sleep(1 if has_more else self.heartbeat)
+            await self.enrichment_ready.wait()
+            provider_id = next(iter(self.enrichment_pending))
+            provider = self.enrichment_pending.pop(provider_id)
+            if not self.enrichment_pending:
+                self.enrichment_ready.clear()
+            provider_cls = PROVIDERS[provider_id]
+            started = time.monotonic()
+            self.active += 1
+            try:
+                result = await enrich_provider_details(
+                    provider_id, provider_cls, provider=provider
+                )
+            finally:
+                self.active -= 1
+            outcome = result["status"]
+            if outcome != "skipped":
+                self.record(
+                    "catalog.enrich_provider",
+                    outcome=outcome,
+                    duration_ms=(time.monotonic() - started) * 1000,
+                    provider_id=provider_id,
+                    provider_name=provider_cls.__name__,
+                )
+            if outcome == "success" and result["has_more"] and not self.stopping:
+                self.enrichment_pending.setdefault(provider_id, None)
+                self.enrichment_ready.set()
+                await asyncio.sleep(1)
 
     async def _notifications(self) -> None:
         """Drain due durable alerts without blocking provider checks or HTTP."""
