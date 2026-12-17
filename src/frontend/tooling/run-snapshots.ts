@@ -135,11 +135,9 @@ const SCENARIOS: Scenario[] = [
     viewport: { width: 1280, height: 800 },
     theme: "dark",
     authState: "signed-out",
-    description: "Contact page with sign-in and public contact options",
+    description: "Contact page with public contact options",
     action: async (page: Page) => {
-      await page
-        .getByRole("link", { name: "Sign in to send a message" })
-        .waitFor();
+      await page.getByRole("heading", { name: "Contact Options" }).waitFor();
     },
   },
   {
