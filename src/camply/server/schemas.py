@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Optional
 from pydantic import (
     AfterValidator,
     BaseModel,
+    ConfigDict,
     Field,
     field_validator,
     model_validator,
@@ -464,19 +465,24 @@ AllowedWeekdays = Annotated[
 class ScanCreateRequest(BaseModel):
     """Payload for creating a new user scan."""
 
+    model_config = ConfigDict(extra="forbid")
+
     provider_id: int = Field(..., description="Provider identifier")
     destination_type: Literal["campground", "recreation_area"] = "campground"
     campground_id: str | None = Field(default=None, min_length=1, max_length=128)
     recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
     coverage_mode: Literal["all", "selected"] | None = None
-    campground_ids: list[str] | None = None
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
     start_date: datetime.date = Field(..., description="Check-in date")
     end_date: datetime.date = Field(..., description="Check-out date")
     min_stay_length: int = Field(
         default=1, ge=1, description="Minimum consecutive nights"
     )
-    preferred_types: list[str] = Field(
+    preferred_types: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
         default_factory=list,
+        max_length=50,
         description="Preferred campsite types (TENT, RV, CABIN, …)",
     )
     require_electric: bool = Field(
@@ -527,18 +533,24 @@ class ScanCreateRequest(BaseModel):
 class ScanUpdateRequest(BaseModel):
     """Payload for ``PATCH /scans/{id}`` — all fields optional."""
 
+    model_config = ConfigDict(extra="forbid")
+
     destination_type: Literal["campground", "recreation_area"] | None = None
     recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
     coverage_mode: Literal["all", "selected"] | None = None
-    campground_ids: list[str] | None = None
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
     row_version: int | None = Field(default=None, ge=1)
     is_active: Optional[bool] = None
     provider_id: int | None = Field(default=None, ge=1)
-    campground_id: str | None = Field(default=None, min_length=1)
+    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
     min_stay_length: Optional[int] = Field(default=None, ge=1)
-    preferred_types: Optional[list[str]] = None
+    preferred_types: Optional[
+        list[Annotated[str, Field(min_length=1, max_length=64)]]
+    ] = Field(default=None, max_length=50)
     require_electric: Optional[bool] = None
     require_accessible: Optional[bool] = None
     min_rv_length: Optional[int] = Field(default=None, ge=1, le=200)

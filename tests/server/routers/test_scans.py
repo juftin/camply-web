@@ -139,6 +139,28 @@ class TestCreateScan:
         assert "id" in data
         assert "created_at" in data
 
+    def test_create_scan_rejects_unknown_fields_and_unbounded_filters(
+        self, test_client: TestClient
+    ) -> None:
+        cg_id = _next()
+        _seed_campground(cg_id)
+        payload = {
+            "provider_id": 1,
+            "campground_id": cg_id,
+            "start_date": "2027-07-01",
+            "end_date": "2027-07-05",
+        }
+        unknown = test_client.post(API_SCANS, json={**payload, "require_electic": True})
+        assert unknown.status_code == 422
+        too_many_types = test_client.post(
+            API_SCANS, json={**payload, "preferred_types": ["TENT"] * 51}
+        )
+        assert too_many_types.status_code == 422
+        empty_type = test_client.post(
+            API_SCANS, json={**payload, "preferred_types": [""]}
+        )
+        assert empty_type.status_code == 422
+
     @pytest.mark.parametrize("bad_length", [0, -5, 201])
     def test_create_scan_rejects_out_of_range_rv_length(
         self, test_client: TestClient, bad_length: int
