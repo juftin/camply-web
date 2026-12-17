@@ -540,4 +540,19 @@ describe("providerBookingUrl", () => {
     )[0];
     expect(providerBookingUrl(otherSite)).toBe("https://book.example/camp/10");
   });
+
+  it("upgrades Recreation.gov campground links to the campsite page with dates", () => {
+    const site = normalizeFoundSites(
+      [
+        makeResult({
+          campsite_id: "42",
+          booking_url: "https://www.recreation.gov/camping/campgrounds/232450",
+        }),
+      ],
+      1,
+    )[0];
+    expect(providerBookingUrl(site)).toBe(
+      "https://www.recreation.gov/camping/campsites/42?startDate=2027-07-01&endDate=2027-07-03",
+    );
+  });
 });

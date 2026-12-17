@@ -116,7 +116,11 @@ export function providerBookingUrl(
   const isRecreationGov =
     parsed.hostname === "www.recreation.gov" ||
     parsed.hostname === "recreation.gov";
-  if (!isRecreationGov || !parsed.pathname.startsWith("/camping/campsites/")) {
+  if (!isRecreationGov) return base;
+  if (parsed.pathname.startsWith("/camping/campgrounds/") && site.campsiteId) {
+    // Provider payloads may still point at the campground; upgrade to the site.
+    parsed.pathname = `/camping/campsites/${encodeURIComponent(site.campsiteId)}`;
+  } else if (!parsed.pathname.startsWith("/camping/campsites/")) {
     return base;
   }
   parsed.searchParams.set("startDate", selectedStay.start);
