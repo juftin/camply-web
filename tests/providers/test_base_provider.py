@@ -54,8 +54,18 @@ class ConcreteProvider(BaseProvider):
         return f"https://test.provider/area/{rec_area_id}"
 
     @classmethod
-    def get_campground_url(cls, campground_id):
+    def get_campground_url(cls, campground_id, *, rec_area_id=None):
         return f"https://test.provider/camp/{campground_id}"
+
+
+def test_base_campsite_url_falls_back_to_campground() -> None:
+    """Providers without a direct site URL keep the campground page."""
+    assert (
+        ConcreteProvider.get_campsite_url(
+            campground_id="123", campsite_id="456", rec_area_id="789"
+        )
+        == "https://test.provider/camp/123"
+    )
 
 
 @pytest.fixture
