@@ -36,6 +36,7 @@ export interface FoundCampsitesProps {
   scan: ScanDetailResponse;
   exampleProviderUrl?: string;
   notifiedCampsiteId?: string | null;
+  notifiedCampgroundId?: string | null;
 }
 
 /** Visual-first campsite results with interactive calendar, deduplicated cards, and grid view. */
@@ -43,13 +44,14 @@ export const FoundCampsites = ({
   scan,
   exampleProviderUrl,
   notifiedCampsiteId,
+  notifiedCampgroundId,
 }: FoundCampsitesProps) => {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<FoundSortMode>("soonest");
   const [viewMode, setViewMode] = useState<FoundViewMode>("cards");
   const [dateSelection, setDateSelection] = useState<DateSelection>(null);
   const [page, setPage] = useState(0);
-  const [dismissedCampsiteId, setDismissedCampsiteId] = useState<string | null>(
+  const [dismissedNoticeKey, setDismissedNoticeKey] = useState<string | null>(
     null,
   );
 
@@ -241,10 +243,26 @@ export const FoundCampsites = ({
   const isPartialAreaEmpty =
     scan.destination_type === "recreation_area" &&
     scan.coverage_status !== "complete";
+  // Only claim a notified site is gone once the scan has fresh, complete coverage.
+  const availabilitySettled =
+    scan.status === "active" && scan.coverage_status === "complete";
+  const notifiedNoticeKey = notifiedCampsiteId
+    ? `${notifiedCampgroundId ?? ""}/${notifiedCampsiteId}`
+    : null;
+  const notifiedSitePresent = notifiedCampsiteId
+    ? allSites.some(
+        (site) =>
+          site.campsiteId === notifiedCampsiteId &&
+          (!notifiedCampgroundId ||
+            !site.campgroundId ||
+            site.campgroundId === notifiedCampgroundId),
+      )
+    : true;
   const showUnavailableNotice = Boolean(
-    notifiedCampsiteId &&
-    notifiedCampsiteId !== dismissedCampsiteId &&
-    !allSites.some((site) => site.campsiteId === notifiedCampsiteId),
+    notifiedNoticeKey &&
+    availabilitySettled &&
+    notifiedNoticeKey !== dismissedNoticeKey &&
+    !notifiedSitePresent,
   );
 
   return (
@@ -367,10 +385,8 @@ export const FoundCampsites = ({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs"
-                onClick={() =>
-                  setDismissedCampsiteId(notifiedCampsiteId ?? null)
-                }
+                className="min-h-11 px-2 text-xs"
+                onClick={() => setDismissedNoticeKey(notifiedNoticeKey)}
               >
                 Dismiss
               </Button>

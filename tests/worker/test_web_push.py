@@ -289,7 +289,21 @@ def test_resolve_notification_route_rejects_unsafe_urls() -> None:
             base.model_copy(update={"metadata": {"campsite_id": "site 42"}}),
             scan_id="abc-123",
         )
-        == "/dashboard/scans/abc-123?campsite_id=site+42#results"
+        == "/dashboard/scans/abc-123?campsite_id=site%2042#results"
+    )
+    assert (
+        resolve_notification_route(
+            base.model_copy(
+                update={
+                    "metadata": {
+                        "campground_id": "cg 7",
+                        "campsite_id": "site 42",
+                    }
+                }
+            ),
+            scan_id="abc-123",
+        )
+        == "/dashboard/scans/abc-123?campground_id=cg%207&campsite_id=site%2042#results"
     )
 
 

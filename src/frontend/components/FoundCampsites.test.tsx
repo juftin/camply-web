@@ -20,6 +20,7 @@ const baseScan: ScanDetailResponse = {
   require_electric: false,
   require_accessible: false,
   min_rv_length: null,
+  coverage_status: "complete",
   found_count: 3,
   last_checked_at: "2027-01-01T12:00:00Z",
   created_at: "2027-01-01T00:00:00Z",
@@ -68,10 +69,15 @@ const baseScan: ScanDetailResponse = {
 function renderFound(
   scan: ScanDetailResponse = baseScan,
   notifiedCampsiteId?: string,
+  notifiedCampgroundId?: string,
 ) {
   return render(
     <MemoryRouter>
-      <FoundCampsites scan={scan} notifiedCampsiteId={notifiedCampsiteId} />
+      <FoundCampsites
+        scan={scan}
+        notifiedCampsiteId={notifiedCampsiteId}
+        notifiedCampgroundId={notifiedCampgroundId}
+      />
     </MemoryRouter>,
   );
 }
@@ -85,12 +91,57 @@ describe("FoundCampsites", () => {
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
+    // Dismissing persists for the same notified site.
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites scan={baseScan} notifiedCampsiteId="99" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // An available notified site never triggers the notice.
     rerender(
       <MemoryRouter>
         <FoundCampsites scan={baseScan} notifiedCampsiteId="10" />
       </MemoryRouter>,
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("only shows the stale notice once coverage is complete and active", () => {
+    const { rerender } = renderFound(
+      { ...baseScan, coverage_status: "partial" },
+      "99",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites
+          scan={{ ...baseScan, status: "paused" }}
+          notifiedCampsiteId="99"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("matches the notified campsite within its campground when known", () => {
+    const { rerender } = renderFound(baseScan, "10", "cg-1");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites
+          scan={baseScan}
+          notifiedCampsiteId="10"
+          notifiedCampgroundId="cg-2"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Dang, that site isn’t available anymore.",
+    );
   });
 
   it("renders deduplicated campsite cards with capabilities, fallback names, and a single disclaimer", () => {

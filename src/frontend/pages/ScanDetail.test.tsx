@@ -40,6 +40,7 @@ const scan: ScanDetailResponse = {
   min_stay_length: 2,
   preferred_types: [],
   require_electric: false,
+  coverage_status: "complete",
   found_count: 2,
   last_checked_at: "2027-01-01T12:00:00Z",
   created_at: "2027-01-01T00:00:00Z",
@@ -254,7 +255,10 @@ describe("ScanDetail & Found campsites", () => {
   });
 
   it("shows the unavailable-site notice for notification links to a missing campsite", async () => {
-    open(undefined, "/dashboard/scans/scan-1?campsite_id=999#results");
+    open(
+      undefined,
+      "/dashboard/scans/scan-1?campground_id=camp-1&campsite_id=999#results",
+    );
     expect(
       await screen.findByText("Dang, that site isn’t available anymore."),
     ).toBeInTheDocument();

@@ -12,6 +12,7 @@ export function ScanDetail() {
   const { scanId } = useParams<{ scanId: string }>();
   const [searchParams] = useSearchParams();
   const notifiedCampsiteId = searchParams.get("campsite_id");
+  const notifiedCampgroundId = searchParams.get("campground_id");
   const navigate = useNavigate();
   const {
     data: scan,
@@ -83,6 +84,7 @@ export function ScanDetail() {
         campgroundUrl={campground?.url}
         editAction={<ScanForm scan={scan} />}
         notifiedCampsiteId={notifiedCampsiteId}
+        notifiedCampgroundId={notifiedCampgroundId}
         notice={
           error && (
             <div
