@@ -31,7 +31,7 @@ from camply.providers.dto import (
     ProviderSearchResult,
     RecreationAreaSearchResult,
 )
-from camply.providers.usedirect.enrichment import max_vehicle_length
+from camply.providers.usedirect.enrichment import facility_map_url, max_vehicle_length
 from camply.providers.usedirect.models.api import AvailabilityResponse, SearchFilters
 from camply.providers.usedirect.models.metadata import Facility, Place
 from camply.providers.utils import normalize_name
@@ -76,6 +76,7 @@ class UseDirectProvider(BaseProvider, ABC):
         self._request_lock = asyncio.Lock()
         self._last_request = 0.0
         self._filters: SearchFilters | None = None
+        self.facility_map_url: str | None = None
 
     async def _request(
         self, method: str, path: str, *, payload: dict[str, Any] | None = None
@@ -144,6 +145,7 @@ class UseDirectProvider(BaseProvider, ABC):
         if self._filters is None:
             response = await self._request("GET", "search/filters")
             self._filters = SearchFilters.model_validate_json(response.content)
+        self.facility_map_url = None
         campsites: dict[str, CampsiteDTO] = {}
         current = start_date
         while current < end_date:
@@ -170,6 +172,10 @@ class UseDirectProvider(BaseProvider, ABC):
                 if facility.FacilityId != facility_id:
                     raise ValueError(
                         f"{self.provider.name} returned a different facility"
+                    )
+                if self.facility_map_url is None:
+                    self.facility_map_url = facility_map_url(
+                        self.provider.id, facility.FacilityImage
                     )
                 for dto in facility.to_dtos(
                     filters=self._filters, start_date=current, end_date=window_end

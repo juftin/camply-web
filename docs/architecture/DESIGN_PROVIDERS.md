@@ -10,6 +10,8 @@ Every provider subclasses `BaseProvider` and translates upstream API responses i
 - **`populate_database()` / `sync_metadata()`:** Refreshes `recreation_areas`, `campgrounds`, and `search` atomically, incrementing `providers.catalog_revision` so stale references disable cleanly without breaking existing scans.
 - **`enrich_metadata()`:** Optionally caches `DestinationDetails` photos and practical visitor info for Recreation.gov, UseDirect providers, and ReserveAmerica. Scheduled and manual catalog syncs start enrichment after publishing the catalog. Batches handle up to 100 stale destinations with 28-day freshness and a one-hour retry cooldown.
 
+GoingToCamp publishes destination photos, localized directions, and website links directly from the catalog JSON during its existing sync transaction. It reuses provider-specific park and campground IDs and keeps their photo galleries separate.
+
 ## Direct upstream search and target resolution
 
 The foreground CLI queries providers without a local database using `BaseProvider`:

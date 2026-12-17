@@ -9,3 +9,11 @@ As a camper, I want destination photos and practical details to refresh after th
 
 - Standalone catalog jobs finish independently of detail batches. Both runtimes reuse the catalog client for the first batch. A failed continuation dispatch preserves the published catalog and its success outcome.
 - Newly imported UseDirect campgrounds can use a cached parent park vehicle limit without fetching park details again.
+
+## UseDirect photo follow-up
+
+- Verified UseDirect deployments retain facility map paths from existing grid responses. Catalog-triggered enrichment publishes the matching campground map link. The scanner makes no additional requests.
+- Reuse confirmed UseDirect image misses for at least 90 days. A different source path can be checked immediately on the next eligible catalog-triggered batch. Access errors and invalid image responses retain prior details and keep the existing retry behavior.
+
+- Expand coverage through existing JSON APIs. GoingToCamp catalogs supply photos and localized visitor details. Verified UseDirect grid images are maps and appear as links.
+- A campground without photos may display its own provider's parent park photos with an explicit park label.

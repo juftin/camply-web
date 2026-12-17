@@ -29,6 +29,7 @@ from camply.db.models import (
 from camply.db.notification_config import NotificationProviderName
 from camply.providers.base import BaseProvider
 from camply.providers.dto import CampsiteDTO
+from camply.providers.usedirect.provider import UseDirectProvider
 from camply.providers.utils import normalize_name
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import enqueue_area
@@ -286,6 +287,9 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
             delete(ScanResult).where(ScanResult.target_id == target_uuid)
         )
         session.add_all(new_results_to_store)
+
+        if isinstance(provider, UseDirectProvider) and provider.facility_map_url:
+            campground.facility_map_url = provider.facility_map_url
 
         # Update last_checked_at
         checked_at = datetime.datetime.now(tz=datetime.timezone.utc)

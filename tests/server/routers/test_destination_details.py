@@ -137,11 +137,14 @@ def test_area_child_summaries_exclude_enrichment(test_client: TestClient) -> Non
 
 
 @pytest.mark.usefixtures("destination_snapshots")
-def test_destination_without_snapshot_retains_existing_description(
+def test_destination_without_snapshot_shows_labeled_parent_photos(
     test_client: TestClient,
 ) -> None:
-    """Older records remain usable with an explicit null detail snapshot."""
+    """Label park photos on campgrounds without their own snapshot."""
     response = test_client.get("/api/campground/1/enrichment-empty")
     assert response.status_code == 200
-    assert response.json()["details"] is None
+    details = response.json()["details"]
+    assert details["directions"] is None
+    assert details["photos"][0]["url"] == "https://photos.example.com/area-1.jpg"
+    assert details["photos"][0]["caption"].startswith("Park photo — Synthetic area 1")
     assert response.json()["description"] == "Description without enrichment"

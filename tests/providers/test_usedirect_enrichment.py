@@ -16,7 +16,7 @@ from camply.db.models import Base, Provider, RecreationArea
 from camply.providers import PROVIDERS
 from camply.providers.details import DestinationDetails, DestinationPhoto
 from camply.providers.enrichment import Destination
-from camply.providers.usedirect.enrichment import fetch_details
+from camply.providers.usedirect.enrichment import facility_map_url, fetch_details
 from camply.providers.usedirect.provider import UseDirectProvider
 
 
@@ -351,3 +351,112 @@ async def test_cached_refresh_preserves_failure_then_replaces_confirmed_empty(
             assert row.details["fetched_at"] != old["fetched_at"]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_recreation_area_refresh_reuses_confirmed_photo_miss(
+    provider: UseDirectProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A confirmed image miss is reused while park information still refreshes."""
+    information = AsyncMock(return_value=httpx2.Response(200, json=park_information()))
+    monkeypatch.setattr(provider, "_request", information)
+    requests: list[str] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        requests.append(str(request.url))
+        return httpx2.Response(410)
+
+    provider.async_client = httpx2.AsyncClient(transport=httpx2.MockTransport(respond))
+    first = await fetch_details(provider, Destination("recreation_area", "1", "Park"))
+    assert first is not None and first.photos == []
+    cached = first.model_dump(mode="json")
+    second = await fetch_details(
+        provider, Destination("recreation_area", "1", "Park", previous_details=cached)
+    )
+    assert second is not None and second.photos == []
+    assert len(requests) == 1
+    assert information.await_count == 2
+    cached["photo_misses"][requests[0]] = datetime.now(timezone.utc).isoformat()
+    await fetch_details(
+        provider, Destination("recreation_area", "1", "Park", previous_details=cached)
+    )
+    assert len(requests) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reported", "accepted"),
+    [
+        ("California/Facilities/Test Camp.jpg", True),
+        ("California/Facilities/no_place_template.jpg", False),
+        ("California/Facilities/NoMapImage.jpg", False),
+        ("https://example.test/California/Facilities/host.jpg", False),
+        ("California/Facilities/%2e%2e/not-the-facility.jpg", False),
+    ],
+)
+async def test_california_grid_map_is_linked_without_a_second_grid_call(
+    reported: str, accepted: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expose the matching grid map independently of the campground photo."""
+    provider = PROVIDERS[2]()
+    await provider.async_client.aclose()
+    requests: list[str] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        requests.append(str(request.url))
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "image/jpeg"},
+            content=b"\xff\xd8\xffsynthetic",
+        )
+
+    grid = AsyncMock(
+        side_effect=[
+            httpx2.Response(200, json={}),
+            httpx2.Response(
+                200, json={"Facility": {"FacilityId": 1, "FacilityImage": reported}}
+            ),
+        ]
+    )
+    monkeypatch.setattr(provider, "_request", grid)
+    provider.async_client = httpx2.AsyncClient(transport=httpx2.MockTransport(respond))
+    start = datetime.now(timezone.utc).date()
+    try:
+        assert (
+            await provider.find_availabilities("1", start, start + timedelta(days=1))
+            == []
+        )
+        path = provider.facility_map_url
+        assert (path is not None) == accepted
+        details = await fetch_details(
+            provider,
+            Destination("campground", "1", "Campground", "2", facility_map_url=path),
+        )
+        assert details is not None
+        assert requests == [
+            "https://www.reservecalifornia.com/images/California/ParkImages/Facility/1.jpg"
+        ]
+        assert details.photos[0].url == requests[0]
+        assert [link.url for link in details.links] == ([path] if accepted else [])
+        assert grid.await_count == 2
+    finally:
+        await provider.async_client.aclose()
+
+
+@pytest.mark.parametrize(
+    ("provider_id", "path", "asset_root"),
+    [
+        (7, "Arizona", "https://arizona-content.usedirect.com/images"),
+        (8, "Missouri", "https://msp-content.usedirect.com/images"),
+        (9, "FairfaxFCPA", "https://fairfax.usedirect.com/FairfaxFCPAWeb/images"),
+        (11, "NorthernTerritory", "https://parkbookings.nt.gov.au/Web/images"),
+    ],
+)
+def test_verified_grid_map_asset_roots(
+    provider_id: int, path: str, asset_root: str
+) -> None:
+    """Resolve the map with a verified origin and reject unrelated deployments."""
+    assert facility_map_url(provider_id, f"{path}/Facilities/example.jpg") == (
+        f"{asset_root}/{path}/Facilities/example.jpg"
+    )
+    assert facility_map_url(provider_id, "Florida/Facilities/example.jpg") is None

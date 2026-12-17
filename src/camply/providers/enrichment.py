@@ -1,12 +1,12 @@
 """Bounded provider metadata refreshes independent of request and scan paths."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 
 from camply.db.config import db
 from camply.db.models import Campground, RecreationArea
@@ -31,6 +31,10 @@ class Destination:
     id: str
     name: str
     recreation_area_id: str | None = None
+    facility_map_url: str | None = None
+    previous_details: dict[str, Any] = field(
+        default_factory=dict, compare=False, repr=False
+    )
 
 
 async def stale_destinations(
@@ -49,12 +53,25 @@ async def stale_destinations(
             (RecreationArea, "recreation_area"),
         ):
             timestamp = model.details["fetched_at"].as_string()
+            due = or_(timestamp.is_(None), timestamp < cutoff)
+            if model is Campground:
+                previous_photo = model.details["facility_map_source_url"].as_string()
+                due = or_(
+                    due,
+                    and_(
+                        model.facility_map_url.is_not(None),
+                        or_(
+                            previous_photo.is_(None),
+                            previous_photo != model.facility_map_url,
+                        ),
+                    ),
+                )
             query = (
                 select(model)
                 .where(
                     model.provider_id == provider_id,
                     model.enabled.is_(True),
-                    or_(timestamp.is_(None), timestamp < cutoff),
+                    due,
                     or_(
                         model.details_attempted_at.is_(None),
                         model.details_attempted_at < retry_cutoff,
@@ -85,6 +102,10 @@ async def stale_destinations(
                             recreation_area_id=row.recreation_area_id
                             if isinstance(row, Campground)
                             else None,
+                            facility_map_url=row.facility_map_url
+                            if isinstance(row, Campground)
+                            else None,
+                            previous_details=previous,
                         ),
                     )
                 )
