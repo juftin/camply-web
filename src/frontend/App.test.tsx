@@ -1209,7 +1209,11 @@ it("clears a password session when signing out from the profile", async () => {
   );
   fireEvent.click(button);
   await waitFor(() => expect(logoutSession).toHaveBeenCalled());
-  await screen.findByRole("button", { name: "Sign In" });
+  const username = await screen.findByLabelText<HTMLInputElement>("Username");
+  const form = username.form;
+  if (!form) throw new Error("Expected a sign-in form");
+  expect(within(form).getByRole("button", { name: "Sign In" })).toBeVisible();
+  expect(window.location.pathname).toBe(appPath("/auth"));
 });
 
 it("transitions cleanly to /auth when revoking the current session from the profile", async () => {
