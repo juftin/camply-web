@@ -40,6 +40,7 @@ const scan: ScanDetailResponse = {
   min_stay_length: 2,
   preferred_types: [],
   require_electric: false,
+  coverage_status: "complete",
   found_count: 2,
   last_checked_at: "2027-01-01T12:00:00Z",
   created_at: "2027-01-01T00:00:00Z",
@@ -92,18 +93,22 @@ const campground: Campground = {
   url: "https://book.example/entire-campground",
 };
 
-const open = (cached?: ScanDetailResponse) => {
+const open = (
+  cached?: ScanDetailResponse,
+  initialEntry = "/dashboard/scans/scan-1#results",
+  updatedAt = 1,
+) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   if (cached) {
     client.setQueryData(["scans", "detail", "scan-1"], cached, {
-      updatedAt: 1,
+      updatedAt,
     });
   }
   const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/dashboard/scans/scan-1#results"]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/dashboard/scans/:scanId" element={<ScanDetail />} />
         </Routes>
@@ -248,6 +253,47 @@ describe("ScanDetail & Found campsites", () => {
     expect(
       screen.getByRole("region", { name: "Found campsites" }),
     ).not.toContainElement(link);
+  });
+
+  it("shows the unavailable-site notice for notification links to a missing campsite", async () => {
+    open(
+      undefined,
+      "/dashboard/scans/scan-1?campground_id=camp-1&campsite_id=999#results",
+    );
+    expect(
+      await screen.findByText("Dang, that site isn’t available anymore."),
+    ).toBeInTheDocument();
+  });
+
+  it("waits for a fresh response before judging notification availability", async () => {
+    const cached = { ...scan, found_count: 0, results: [] };
+    let finishRefresh!: (freshScan: ScanDetailResponse) => void;
+    vi.mocked(getScan).mockReturnValue(
+      new Promise((resolve) => {
+        finishRefresh = resolve;
+      }),
+    );
+    open(cached, "/dashboard/scans/scan-1?campsite_id=42#results", Date.now());
+    expect(getScan).toHaveBeenCalled();
+    expect(
+      screen.queryByText(/that site isn’t available anymore/),
+    ).not.toBeInTheDocument();
+    await act(async () => finishRefresh(scan));
+    expect(await screen.findByText("Site 042")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/that site isn’t available anymore/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("uses the refresh error banner when a linked site's availability cannot be verified", async () => {
+    vi.mocked(getScan).mockRejectedValue(new Error("Scan unavailable"));
+    open(scan, "/dashboard/scans/scan-1?campsite_id=999#results");
+    expect(
+      await screen.findByText(/Could not refresh availability/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/that site isn’t available anymore/),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps availability usable when campground metadata cannot load", async () => {

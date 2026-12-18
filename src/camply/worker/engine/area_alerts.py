@@ -29,6 +29,11 @@ def summary(
         }
     )
     campgrounds = len({item.metadata["campground_id"] for item in openings})
+    site_metadata = (
+        {key: openings[0].metadata[key] for key in ("campground_id", "campsite_id")}
+        if count == 1
+        else {}
+    )
     date_range = format_date_range(scan.start_date, scan.end_date)
     return NotificationDTO(
         title=(
@@ -47,6 +52,7 @@ def summary(
         metadata={
             "scan_id": str(scan.id),
             "new_campsite_count": count,
+            **site_metadata,
             "openings": [item.model_dump(mode="json") for item in openings],
         },
     )

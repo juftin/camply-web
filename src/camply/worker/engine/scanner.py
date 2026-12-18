@@ -255,6 +255,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                         start_date=target.start_date,
                         end_date=target.end_date,
                         metadata={
+                            "campground_id": campground.id,
                             "campsite_id": campsite.campsite_id,
                             "campsite_type": campsite.campsite_type.value,
                             "is_electric": campsite.is_electric,

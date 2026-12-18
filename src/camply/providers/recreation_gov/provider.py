@@ -622,7 +622,7 @@ class RecreationGovProvider(BaseProvider):
         )
         metadata = metadata_model.model_dump()
         metadata["booking_url"] = (
-            f"https://www.recreation.gov/camping/campsites/{meta_site.campsite_id}"
+            f"{self.config.campsite_url_prefix}/{meta_site.campsite_id}"
         )
         capacity = self._extract_capacity(attrs)
         return CampsiteDTO(
@@ -1051,3 +1051,16 @@ class RecreationGovProvider(BaseProvider):
         Get the URL for a campground
         """
         return f"{cls.config.campground_url_prefix}/{campground_id}"
+
+    @classmethod
+    def get_campsite_url(
+        cls,
+        *,
+        campground_id: str,
+        campsite_id: str,
+        rec_area_id: str | None = None,
+    ) -> str:
+        """
+        Get the direct URL for a campsite
+        """
+        return f"{cls.config.campsite_url_prefix}/{campsite_id}"

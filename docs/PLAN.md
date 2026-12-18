@@ -91,13 +91,13 @@ PyPI publication remains separate work.
 
 - [x] **Auth0**: Implement login/signup, API audience configuration, and optional invite-only enforcement.
 - [x] **Invitations**: Implement approval/revocation (`/admin/invitations` and user `is_invited` toggle), verified Auth0 identity matching, admin ntfy/Pushover alerts, and in-app `/invite-only` status updates (zero-email delivery).
-- [ ] **Scan Management**: Build a dashboard to create, pause, and delete user-specific scans.
+- [x] **Scan Management**: Build a dashboard to create, pause, and delete user-specific scans.
 - [x] **Frontend Refactor**: Update `package.json` scripts and dependency management with pnpm, Oxlint, Oxfmt, Vite 8, Vitest 5, and native TypeScript 7.
-- [ ] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
-- [ ] **User Config**: Secure storage for user-specific Pushover keys and notification preferences.
+- [x] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
+- [x] **User Config**: Secure storage for user-specific Pushover keys and notification preferences.
 - [ ] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
 - [x] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
-- [ ] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
+- [x] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
 
 ### Phase 3: Provider Coverage & Advanced Filtering
 
@@ -108,9 +108,9 @@ PyPI publication remains separate work.
 - [x] **Shared UseDirect providers**: Implement independent metadata sync and availability for Florida, Virginia, Minnesota, Ohio, Arizona, Missouri, Fairfax County, Oregon Metro, and Northern Territory (all 10 UseDirect providers verified live). Alabama State Parks (`reserve.alapark.com`, Itinio) and Maricopa County Parks (`exploremaricopacountyparks.org`, Cedar) moved off UseDirect; see [provider TODOs](specs/20261013-133646-usedirect-providers/TODO.md).
 - [x] **GoingToCamp**: Re-engineer `GoingToCampProvider` on async catalog/map endpoints and register all 14 live GoingToCamp deployments (Washington, Wisconsin, Michigan, Tacoma Power, Parks Canada, BC Parks, Ontario Parks, Nova Scotia, Manitoba, Newfoundland & Labrador, Gatineau Park, Long Point, Maitland Valley, and St. Clair). Maryland DNR (ReserveAmerica/Aspira), New Brunswick (custom), Algonquin Highlands (`algonquinhighlands.ca`), and Saugeen Valley (`saugeenconservation.ca`) no longer use GoingToCamp; see [GoingToCamp TODOs](specs/20261106-035753-going-to-camp/TODO.md).
 - [x] **Provider Metadata Enrichment**: Refresh stale destination details after successful provider catalog syncs and continue in bounded batches. See the [catalog-triggered enrichment plan](specs/20261217-000000-catalog-triggered-enrichment/plan.md).
-- [ ] **Direct Recreation.gov Campsite Links**: Link Recreation.gov campsites directly to their campsite pages, including the selected start and end dates.
+- [x] **Direct Recreation.gov Campsite Links**: Link Recreation.gov campsites directly to their campsite pages, including the selected start and end dates.
 - [x] **Advanced Filters**: Implement RV length, electric hookup, and ADA accessibility filters across discovery, saved scans, poller, alerts, and UI.
-- [ ] **Stale Availability Notifications**: When a user opens a campsite from a notification and the availability is gone, show a brief message such as “Dang, that site isn’t available anymore.”
+- [x] **Stale Availability Notifications**: When a user opens a campsite from a notification and the availability is gone, show a brief message such as “Dang, that site isn’t available anymore.”
 - [ ] **CLI Saved-Scan & Catalog Management**: Add optional database/server-backed CLI commands for persistent saved scan CRUD (`camply scans`) and catalog-backed cross-provider amenity/geographic search once stateless CLI parity ([CLI full-stack parity spec](specs/20261117-193928-cli-fullstack-parity/spec.md)) is complete.
 - [x] **CLI YAML Configuration (Multi-Search & Multi-Provider)**: Support a declarative YAML configuration file in the CLI for running multiple concurrent searches, spanning multiple providers, target definitions, equipment/site filters, and notification channels in a single command. [CLI YAML configuration spec](specs/20261121-153915-cli-yaml-config/spec.md).
 - [ ] **Permits**: Add support for scanning wilderness permit and tour availability.

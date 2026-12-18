@@ -237,7 +237,7 @@ scenarios = [
         "command": "camply campsites --campground 233117 --start-date 2026-12-10 --end-date 2026-12-11",
         "description": "Classic camply campsite availability logs grouped by date and campground",
         "html": capture(120, run_campsites),
-        "expectedText": ["1 booking nights selected", "3 Reservable Campsites Matching Search Preferences", "📅 Thu, December 10 🏕  3 sites", "https://www.recreation.gov/camping/campsites/90005 (1 night)"],
+        "expectedText": ["1 booking nights selected", "3 Reservable Campsites Matching Search Preferences", "📅 Thu, December 10 🏕  3 sites", "https://www.recreation.gov/camping/campsites/90005?startDate=2026-12-10&endDate=2026-12-11 (1 night)"],
     },
     {
         "name": "cli-debug",

@@ -96,3 +96,5 @@ This catalog indexes all feature specifications, technical implementation plans,
   - [Plan](20261202-024400-pwa-web-push/plan.md) | [Tasks](20261202-024400-pwa-web-push/tasks.md)
 - **[20261214-034800: Shared Provider Cooldown and Pacing](20261214-034800-provider-cooldown/spec.md)**
   - [Plan](20261214-034800-provider-cooldown/plan.md) | [Tasks](20261214-034800-provider-cooldown/tasks.md)
+- **[20261217-000000: Roadmap Quick Wins](20261217-000000-roadmap-quick-wins/spec.md)**
+  - [Plan](20261217-000000-roadmap-quick-wins/plan.md) | [Tasks](20261217-000000-roadmap-quick-wins/tasks.md)

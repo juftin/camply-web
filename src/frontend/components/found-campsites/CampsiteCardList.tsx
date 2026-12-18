@@ -17,6 +17,7 @@ import {
   SITES_PER_PAGE,
   formatStayDate,
   stayKey,
+  type DateSelection,
   type FilteredFoundSite,
   type NormalizedFoundSite,
 } from "@/lib/availability";
@@ -126,7 +127,7 @@ export interface CampsiteCardListProps {
   onPageChange: (nextPage: number) => void;
   isMultiCampground: boolean;
   scanCampgroundName: string | null;
-  hasDateSelection: boolean;
+  dateSelection: DateSelection;
   includeYearByDefault: boolean;
   exampleProviderUrl?: string;
 }
@@ -140,10 +141,11 @@ export function CampsiteCardList({
   onPageChange,
   isMultiCampground,
   scanCampgroundName,
-  hasDateSelection,
+  dateSelection,
   includeYearByDefault,
   exampleProviderUrl,
 }: CampsiteCardListProps) {
+  const hasDateSelection = dateSelection !== null;
   const [expandedSites, setExpandedSites] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -177,6 +179,12 @@ export function CampsiteCardList({
               ]
             : site.stays;
 
+          const primaryStay =
+            site.stays.find((stay) => matchingStayKeys.has(stayKey(stay))) ??
+            site.stays[0];
+          const bookingStay = dateSelection?.end
+            ? { start: dateSelection.start, end: dateSelection.end }
+            : primaryStay;
           const isExpanded = expandedSites.has(site.key);
           const visibleStays = isExpanded
             ? orderedStays
@@ -222,6 +230,7 @@ export function CampsiteCardList({
 
                 <SiteProviderAction
                   site={site}
+                  stay={bookingStay}
                   exampleProviderUrl={exampleProviderUrl}
                   variant="outline"
                   className="w-full shrink-0 gap-1.5 sm:w-auto"

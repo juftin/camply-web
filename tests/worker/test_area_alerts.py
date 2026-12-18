@@ -18,6 +18,7 @@ from camply.db.models import (
     User,
     UserScan,
 )
+from camply.notifications.web_push import resolve_notification_route
 from camply.worker.engine.area_alerts import (
     current_area_payload,
     enqueue_area,
@@ -137,7 +138,13 @@ async def test_area_summary_vs_direct_and_window_coalescing(local_data: tuple) -
     assert agg.message.startswith("2 campsites across 2 campgrounds · ")
     assert agg.booking_url == f"https://camply.test/dashboard/scans/{scan.id}#results"
 
+    assert resolve_notification_route(agg) == f"/dashboard/scans/{scan.id}#results"
+
     single = summary([o1], scan, app_url="https://camply.test/")
+    assert resolve_notification_route(single) == (
+        f"/dashboard/scans/{scan.id}?campground_id={o1.metadata['campground_id']}"
+        f"&campsite_id={o1.metadata['campsite_id']}#results"
+    )
     assert single.title == "1 new campsite: Summary Basin"
     assert single.message.startswith("1 campsite across 1 campground · ")
 

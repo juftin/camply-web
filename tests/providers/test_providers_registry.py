@@ -38,6 +38,15 @@ class TestBaseProviderURLGeneration:
         assert "234708" in url
         assert url.startswith("http")
 
+    def test_campsite_url(self) -> None:
+        """Recreation.gov links directly to the campsite page."""
+        assert (
+            RecreationGovProvider.get_campsite_url(
+                campground_id="234708", campsite_id="1001"
+            )
+            == "https://www.recreation.gov/camping/campsites/1001"
+        )
+
     def test_different_rec_area_ids(self) -> None:
         """Different rec_area_ids should produce different URLs."""
         url1 = RecreationGovProvider.get_rec_area_url(rec_area_id="1")
