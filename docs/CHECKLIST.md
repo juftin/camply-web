@@ -2,12 +2,18 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
+## Custom error pages
+
+- [x] Add Trailhead Field Guide custom error pages (`ErrorPage`, `ErrorBoundary`, `NotFound`) for 404, 403, 500, 503/offline, and missing-destination states across app routes, `AdminRoute`, `Campground`, `RecreationArea`, and `ScanDetail`, with full unit test coverage.
+
 ## Account and data deletion
 
 - [x] Specify, plan, task out, and implement immediate self-service and administrator account and personal-data deletion across the full stack: non-PII `deleted_identities` tombstone table with 24h worker pruning, nullable `admin_audit_events.actor_id` (`ON DELETE SET NULL`) and cascading user-owned relations with Alembic SQLite/PostgreSQL migrations, optional Auth0 Management API v2 M2M identity deletion (`CAMPLY_AUTH0_MANAGEMENT_*`), `POST /api/me/delete` (including uninvited users in invite-only mode), `DELETE /api/admin/users/{user_id}` with self/bootstrap/last-admin guardrails and `user.delete` audit events, `<DeleteAccountSection>` confirmation flow, one-shot `Layout` notice, `/invite-only` profile link, Admin User Detail deletion & Audit Log `"Deleted administrator"` rendering, updated Privacy Policy / FAQ / user & configuration guides, and full backend/migration/frontend verification. [Spec](specs/20261215-044335-account-data-deletion/spec.md) | [Plan](specs/20261215-044335-account-data-deletion/plan.md) | [Tasks](specs/20261215-044335-account-data-deletion/tasks.md).
 - [x] Refresh Playwright visual snapshot baselines (`admin-user-detail-*`, `early-access-*`, `faq-*`, `privacy-mobile-light`, `profile-*`) in `tests/frontend/snapshots/baselines/` using the pinned CI-rendered captures.
 
 ## Admin UI revamp
+
+- [x] Show the shared application header across admin pages with a labeled Admin drawer button in the same row on phones and tablets and the collapsible sidebar on desktop. Cover navigation with a regression test and refresh the affected admin snapshots.
 
 - [x] Specify, plan, task out, and implement the full-stack Admin UI revamp: dedicated full-width `<AdminShell>` with collapsible grouped sidebar and live attention badges, **System Pulse** `/admin` overview (non-blocking health rollup, deduplication ratio, pending invites, 24h activity highlights), dedicated `/admin/metrics` workspace with tiered Recharts observability (`<AdminKpiStrip>`, `<AdminChartCard>`, theme-aware `<AdminChartTooltip>`, external `<AdminChartLegend>` with toggle/isolate/top-6 cap, `<AdminChartFocusDialog>`, per-chart accessible Table toggle, `<AdminSecondaryDiagnostics>` anomaly badges, and `<AdminProviderHealthTable>`), `camply_notification_outcomes_total` delivery failure tracking, focused Live Operations with dynamic multi-provider task filtering and legacy `?tab=` redirects, unified `<AdminFilterBar>` across Users/Invitations/Scans/Audit with scan free-text search, audit log filtering, DB-resolved provider display names everywhere, out-of-range pagination clamping, mobile Audit Log cards, updated visual baselines, and full quality gates. [Spec](specs/20261209-070152-admin-ui-revamp/spec.md) | [Plan](specs/20261209-070152-admin-ui-revamp/plan.md) | [Tasks](specs/20261209-070152-admin-ui-revamp/tasks.md).
 
@@ -21,6 +27,10 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
 - [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Demonstrate the provider handoff from sample results. Use the logo’s tent gold for the hero controls and “Sold-Out” text. Label the footer’s GitHub link “Built in Public.”
 - [x] Show How It Works and Ethos in the desktop and mobile menus. Link to the collapsible FAQ from the compact footer. Bring the Ethos page from PR #412 in line with the other public pages and explain how reservation timing affects campers.
+- [x] Hide Contact messaging from signed-out visitors while retaining public contact options.
+- [x] Deliver signed-in Contact submissions to a private, paginated admin inbox. See the [messaging spec](specs/20261216-000000-user-admin-messaging/spec.md).
+- [x] Support private threaded conversations between users and administrators. See the [conversation spec](specs/20261216-063000-message-threads/spec.md).
+- [x] Let admins initiate private conversations and add searchable, sortable, filterable Profile and admin inboxes. See the [inbox spec](specs/20261216-073000-admin-started-conversations/spec.md).
 - [x] Tighten the Contact page copy while keeping its form and contact options. Remove the extra link sections beneath the main content on public pages.
 - [x] Share the app's light and dark palette and fonts with the documentation site.
 - [x] Center the Providers introduction and restore Common Questions to How It Works.
@@ -80,6 +90,9 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Finalize CLI parity and modern ergonomics: add `camply list-campsites` and provider site-catalog APIs across all 26 providers (`D01`), refine watch lifecycle (`--search-once`, `--stop-on-match`, transient-error retry resilience, and automatic date-expiry stop; drop legacy `--continuous` / `--search-forever`, `D11`), replace `--notify-first-try` with `--max-notifications` and overflow summary alerts (`D12`), add zero-dependency `webhook`, `discord`, `slack`, and `telegram` CLI notification channels (with YAML schema support), and explicitly drop legacy `tui` (`D08`), `rich-click` (`D09`), and `configure`/`.camply` (`D10`).
 
 ## Destination enrichment research
+
+- [x] Start bounded enrichment after successful provider catalog syncs in both runtimes and use a 28-day details cache to reduce repeat upstream requests. See the [catalog-triggered enrichment plan](specs/20261217-000000-catalog-triggered-enrichment/plan.md).
+- [x] Retain verified UseDirect grid maps and cache confirmed photo misses for at least 90 days. Publish GoingToCamp catalog galleries and visitor details for all 14 deployments.
 
 - [x] Exclude placeholder `0/0` coordinates from campground and recreation-area detail maps; let campgrounds and related pins inherit their recreation area's complete coordinate pair when their own location is unusable, preserving valid equator/prime-meridian locations and detail content with regression tests.
 - [x] Align the opt-in map browser smoke fixtures with coordinate validation; verify real browser fallback for placeholder, missing, and invalid campground coordinates and omitted maps when neither location is usable.
@@ -429,3 +442,13 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 ### Pre-Migration to `juftin/camply`
 
 - [ ] Re-enable PyPI Trusted Publishing for the renamed `camply` package (restoring the `pypi` job in `.github/workflows/publish.yaml` and `publish:python` tasks) and cut installation instructions across `README.md`, `docs/cli.md`, `docs/self-hosting/standalone.md`, `docs/self-hosting/configuration.md`, `docs/operations/RELEASES.md`, and `src/hatchling/plugin.py` back from `git+https://github.com/juftin/camply-web` to PyPI (`camply` / `camply[server]`).
+
+### Roadmap quick wins
+
+- [x] Preserve encoded native notification links, refresh linked availability, use calendar-selected card booking dates, and keep saved scan selections editable.
+
+- [x] Check off completed roadmap items for scan management, Dockerization, user notification config, and scan schema validation in [docs/PLAN.md](PLAN.md). See the [Roadmap Quick Wins spec](specs/20261217-000000-roadmap-quick-wins/spec.md).
+- [x] Reject unknown scan request fields and bound scan filter lists in the API schema.
+- [x] Link Recreation.gov campsite actions and CLI stay links directly to campsite pages with selected start and end dates, upgrading campground URLs to campsite pages.
+- [x] Show a dismissible stale-availability notice on active, complete scans when a notification-linked campsite (matched by campground when known) is no longer available, including single-opening summary notifications.
+- [x] Point the README Capacitor mobile badge at its upstream GitHub repository, place it after the backend and frontend badges, and label the container badge `ghcr`.

@@ -4,6 +4,7 @@ Database Models
 
 from .access_request import AccessRequest
 from .admin_audit import AdminAuditEvent
+from .admin_message import AdminMessage, AdminMessageReply
 from .base import Base
 from .campgrounds import Campground
 from .deleted_identity import DeletedIdentity
@@ -22,6 +23,8 @@ from .web_push import WebPushSubscription, WebPushVapidKey
 __all__ = [
     "AccessRequest",
     "AdminAuditEvent",
+    "AdminMessage",
+    "AdminMessageReply",
     "Base",
     "Campground",
     "DeletedIdentity",

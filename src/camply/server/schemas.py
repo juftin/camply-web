@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Optional
 from pydantic import (
     AfterValidator,
     BaseModel,
+    ConfigDict,
     Field,
     field_validator,
     model_validator,
@@ -41,6 +42,88 @@ def _ensure_utc(v: datetime.datetime) -> datetime.datetime:
 
 
 UtcDateTime = Annotated[datetime.datetime, AfterValidator(_ensure_utc)]
+
+
+def _validate_message_text(value: str) -> str:
+    """Trim text and reject blank values and null characters."""
+    value = value.strip()
+    if not value or "\x00" in value:
+        raise ValueError("Enter text without null characters.")
+    return value
+
+
+MessageText = Annotated[str, AfterValidator(_validate_message_text)]
+
+
+class AdminMessageCreateRequest(BaseModel):
+    """Subject and plain-text body submitted by an authenticated user."""
+
+    subject: MessageText = Field(min_length=1, max_length=120)
+    message: MessageText = Field(min_length=1, max_length=5000)
+
+
+class AdminMessageStartRequest(AdminMessageCreateRequest):
+    """An administrator's opening message to a user account."""
+
+    participant_id: uuid.UUID
+
+
+MessageInitiator = Literal["user", "admin"]
+MessageInboxSort = Literal["activity", "newest", "oldest"]
+
+
+class AdminMessageReplyRequest(BaseModel):
+    """Plain-text reply from an authorized participant."""
+
+    message: MessageText = Field(min_length=1, max_length=5000)
+
+
+class AdminMessageCreateResponse(BaseModel):
+    """Receipt for a stored message."""
+
+    id: uuid.UUID
+
+
+class AdminMessageItem(BaseModel):
+    """Opening message with the conversation participant's current account details."""
+
+    id: uuid.UUID
+    sender_id: uuid.UUID
+    sender_email: str
+    subject: str
+    message: str
+    initiated_by_admin: bool
+    created_at: UtcDateTime
+
+
+class AdminMessageListItem(AdminMessageItem):
+    """Inbox entry with the most recent post timestamp."""
+
+    last_activity_at: UtcDateTime
+
+
+class AdminMessageListResponse(BaseModel):
+    """Page of conversations available to the signed-in account."""
+
+    messages: list[AdminMessageListItem]
+    total: int
+
+
+class AdminMessageReplyItem(BaseModel):
+    """Reply and the role of the participant who sent it."""
+
+    id: uuid.UUID
+    message: str
+    author_is_admin: bool
+    created_at: UtcDateTime
+
+
+class AdminMessageThreadResponse(BaseModel):
+    """Opening message and a newest-first page of replies."""
+
+    message: AdminMessageItem
+    replies: list[AdminMessageReplyItem]
+    total: int
 
 
 # ===========================================================================
@@ -379,13 +462,15 @@ AllowedWeekdays = Annotated[
 """Nonempty booking weekdays, using Monday=0 through Sunday=6."""
 
 
-class ScanCreateRequest(BaseModel):
-    """Payload for creating a new user scan."""
+class ScanDefinition(BaseModel):
+    """Validate a complete scan definition, including previously saved selections."""
+
+    model_config = ConfigDict(extra="forbid")
 
     provider_id: int = Field(..., description="Provider identifier")
     destination_type: Literal["campground", "recreation_area"] = "campground"
-    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
-    recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
+    campground_id: str | None = None
+    recreation_area_id: str | None = None
     coverage_mode: Literal["all", "selected"] | None = None
     campground_ids: list[str] | None = None
     start_date: datetime.date = Field(..., description="Check-in date")
@@ -393,10 +478,7 @@ class ScanCreateRequest(BaseModel):
     min_stay_length: int = Field(
         default=1, ge=1, description="Minimum consecutive nights"
     )
-    preferred_types: list[str] = Field(
-        default_factory=list,
-        description="Preferred campsite types (TENT, RV, CABIN, …)",
-    )
+    preferred_types: list[str] = Field(default_factory=list)
     require_electric: bool = Field(
         default=False, description="Only alert on electric hookup sites"
     )
@@ -415,7 +497,7 @@ class ScanCreateRequest(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_destination(self) -> ScanCreateRequest:
+    def validate_destination(self) -> ScanDefinition:
         """Reject mixed shapes and impossible date/stay definitions before writes."""
         if self.end_date <= self.start_date:
             raise ValueError("Check-out must be after check-in")
@@ -442,21 +524,42 @@ class ScanCreateRequest(BaseModel):
         return self
 
 
+class ScanCreateRequest(ScanDefinition):
+    """Payload for creating a new user scan."""
+
+    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
+    recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
+    preferred_types: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Preferred campsite types (TENT, RV, CABIN, …)",
+    )
+
+
 class ScanUpdateRequest(BaseModel):
     """Payload for ``PATCH /scans/{id}`` — all fields optional."""
+
+    model_config = ConfigDict(extra="forbid")
 
     destination_type: Literal["campground", "recreation_area"] | None = None
     recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
     coverage_mode: Literal["all", "selected"] | None = None
-    campground_ids: list[str] | None = None
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
     row_version: int | None = Field(default=None, ge=1)
     is_active: Optional[bool] = None
     provider_id: int | None = Field(default=None, ge=1)
-    campground_id: str | None = Field(default=None, min_length=1)
+    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
     min_stay_length: Optional[int] = Field(default=None, ge=1)
-    preferred_types: Optional[list[str]] = None
+    preferred_types: Optional[
+        list[Annotated[str, Field(min_length=1, max_length=64)]]
+    ] = Field(default=None, max_length=50)
     require_electric: Optional[bool] = None
     require_accessible: Optional[bool] = None
     min_rv_length: Optional[int] = Field(default=None, ge=1, le=200)

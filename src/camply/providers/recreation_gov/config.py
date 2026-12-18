@@ -30,6 +30,7 @@ class RecreationGovConfig(BaseModel):
     ridb_export_endpoint: str = "downloads/RIDBFullExport_V1_JSON.zip"
     gateway_endpoint_prefix: str = "gateways"
     campground_endpoint_prefix: str = "camping/campgrounds"
+    campsite_endpoint_prefix: str = "camping/campsites"
 
     # Date formatting pattern for API month queries
     api_month_format: str = "%Y-%m-01T00:00:00.000Z"
@@ -73,3 +74,10 @@ class RecreationGovConfig(BaseModel):
         Full campground URL prefix.
         """
         return urljoin(self.base_url, self.campground_endpoint_prefix)
+
+    @property
+    def campsite_url_prefix(self) -> str:
+        """
+        Full campsite URL prefix.
+        """
+        return urljoin(self.base_url, self.campsite_endpoint_prefix)

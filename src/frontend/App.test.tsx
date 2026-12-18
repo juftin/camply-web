@@ -241,10 +241,13 @@ describe("Community pages feature flag", () => {
   });
 
   it("keeps the Contact page focused on the form and contact methods", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
     renderApp(localConfig, "/contact");
     await screen.findByRole("heading", { name: "Get in Touch" });
     const main = within(screen.getByRole("main"));
-    expect(main.getByRole("button", { name: "Send message" })).toBeVisible();
+    expect(
+      await main.findByRole("button", { name: "Send message" }),
+    ).toBeVisible();
     expect(main.getByRole("link", { name: "Send email" })).toBeVisible();
     expect(
       main.queryByRole("heading", { name: "Quick Links" }),
@@ -1173,6 +1176,24 @@ it("routes password-session visitors to sign-in and hides mobile signup", async 
   ).not.toBeInTheDocument();
 });
 
+it("returns visitors to the Contact form after signing in", async () => {
+  renderApp(sessionConfig, "/auth?returnTo=%2Fcontact");
+
+  const username = await screen.findByLabelText<HTMLInputElement>("Username");
+  const form = username.form;
+  if (!form) throw new Error("Expected a sign-in form");
+  fireEvent.change(username, { target: { value: "camper" } });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "test-password" },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Sign In" }));
+
+  expect(
+    await screen.findByRole("combobox", { name: "Subject" }),
+  ).toBeVisible();
+  expect(window.location.pathname).toBe(appPath("/contact"));
+});
+
 it("clears a password session when signing out from the profile", async () => {
   vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
   renderApp(sessionConfig, "/profile");
@@ -1188,7 +1209,11 @@ it("clears a password session when signing out from the profile", async () => {
   );
   fireEvent.click(button);
   await waitFor(() => expect(logoutSession).toHaveBeenCalled());
-  await screen.findByRole("button", { name: "Sign In" });
+  const username = await screen.findByLabelText<HTMLInputElement>("Username");
+  const form = username.form;
+  if (!form) throw new Error("Expected a sign-in form");
+  expect(within(form).getByRole("button", { name: "Sign In" })).toBeVisible();
+  expect(window.location.pathname).toBe(appPath("/auth"));
 });
 
 it("transitions cleanly to /auth when revoking the current session from the profile", async () => {
@@ -1227,4 +1252,14 @@ it("transitions cleanly to /auth when revoking the current session from the prof
   await screen.findByLabelText("Username");
   expect(logoutSession).not.toHaveBeenCalled();
   await waitFor(() => expect(window.location.pathname).toBe(appPath("/auth")));
+});
+
+it("renders the custom 404 page for unknown routes", async () => {
+  renderApp(localConfig, "/unknown-trail");
+  expect(
+    await screen.findByRole("heading", { name: /Off the beaten trail/i }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: /Back to Trailhead/i }),
+  ).toBeInTheDocument();
 });

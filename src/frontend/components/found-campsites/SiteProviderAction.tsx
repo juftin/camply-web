@@ -9,10 +9,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { NormalizedFoundSite } from "@/lib/availability";
+import {
+  providerBookingUrl,
+  type AvailableStay,
+  type NormalizedFoundSite,
+} from "@/lib/availability";
 
 interface SiteProviderActionProps {
   site: NormalizedFoundSite;
+  stay?: Pick<AvailableStay, "start" | "end">;
   exampleProviderUrl?: string;
   variant?: "default" | "outline";
   className: string;
@@ -20,6 +25,7 @@ interface SiteProviderActionProps {
 
 export const SiteProviderAction = ({
   site,
+  stay,
   exampleProviderUrl,
   variant,
   className,
@@ -80,7 +86,7 @@ export const SiteProviderAction = ({
   return (
     <Button asChild size="sm" variant={variant} className={className}>
       <a
-        href={site.bookingUrl}
+        href={providerBookingUrl(site, stay)}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={label}

@@ -28,6 +28,9 @@ import { RecreationArea } from "@/pages/RecreationArea";
 import { ScanDetail } from "@/pages/ScanDetail";
 import { DevPreview } from "@/pages/DevPreview";
 import { InviteOnly } from "@/pages/InviteOnly";
+import { NotFound } from "@/pages/NotFound";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ErrorPage } from "@/components/ErrorPage";
 import { AdminRoute } from "@/components/AdminRoute";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminOverview } from "@/pages/admin/AdminOverview";
@@ -39,6 +42,9 @@ import { AdminScans } from "@/pages/admin/AdminScans";
 import { AdminScanDetail } from "@/pages/admin/AdminScanDetail";
 import { AdminTargetDetail } from "@/pages/admin/AdminTargetDetail";
 import { AdminOperations } from "@/pages/admin/AdminOperations";
+import { AdminMessageCompose } from "@/pages/admin/AdminMessageCompose";
+import { AdminMessages, MyMessages } from "@/pages/Messages";
+import { MessageThread } from "@/pages/MessageThread";
 import { AdminAudit } from "@/pages/admin/AdminAudit";
 import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
@@ -94,7 +100,14 @@ function AppRoutes() {
           <Route path="scans/:scanId" element={<AdminScanDetail />} />
           <Route path="targets/:targetId" element={<AdminTargetDetail />} />
           <Route path="operations" element={<AdminOperations />} />
+          <Route path="messages" element={<AdminMessages />} />
+          <Route path="messages/new" element={<AdminMessageCompose />} />
+          <Route
+            path="messages/:messageId"
+            element={<MessageThread isAdmin />}
+          />
           <Route path="audit" element={<AdminAudit />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
 
         <Route
@@ -122,6 +135,34 @@ function AppRoutes() {
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/contact" element={<Contact />} />
+                <Route
+                  path="/profile/messages"
+                  element={
+                    <ProtectedRoute requireInvite>
+                      <MyMessages />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/messages"
+                  element={<Navigate to="/profile/messages" replace />}
+                />
+                <Route
+                  path="/profile/messages/:messageId"
+                  element={
+                    <ProtectedRoute requireInvite>
+                      <MessageThread />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/messages/:messageId"
+                  element={
+                    <ProtectedRoute requireInvite>
+                      <MessageThread />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/dashboard"
                   element={
@@ -156,6 +197,7 @@ function AppRoutes() {
                 />
                 <Route path="/dev/preview" element={<DevPreview />} />
                 <Route path="/invite-only" element={<InviteOnly />} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </Layout>
           }
@@ -221,27 +263,38 @@ function App() {
 
   if (message) {
     return (
-      <div className="space-y-3 p-8 text-center">
-        <p role="alert">{message}</p>
-        {mobileServer && (
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            {error && (
-              <Button
-                onClick={() => {
-                  setError(null);
-                  setConnectionAttempt((attempt) => attempt + 1);
-                }}
-              >
-                Try again
-              </Button>
-            )}
-            <a href={mobileServer.url} className="text-primary underline">
-              Open Camply in browser
-            </a>
-            <MobileServerSettings server={mobileServer} />
-          </div>
-        )}
-      </div>
+      <main className="min-h-dvh bg-background flex items-center justify-center">
+        <ErrorPage
+          variant="signal-lost"
+          code="503"
+          role="alert"
+          title="Basecamp"
+          titleAccent="unreachable"
+          description={message}
+          actions={
+            <>
+              {error && (
+                <Button
+                  onClick={() => {
+                    setError(null);
+                    setConnectionAttempt((attempt) => attempt + 1);
+                  }}
+                >
+                  Try again
+                </Button>
+              )}
+              {mobileServer && (
+                <>
+                  <Button asChild variant="outline">
+                    <a href={mobileServer.url}>Open Camply in browser</a>
+                  </Button>
+                  <MobileServerSettings server={mobileServer} />
+                </>
+              )}
+            </>
+          }
+        />
+      </main>
     );
   }
 
@@ -281,7 +334,11 @@ function App() {
         )}
         <AuthConfigContext.Provider value={config}>
           <AuthProvider>
-            <AppRoutes />
+            <ErrorBoundary>
+              <ErrorBoundary>
+                <AppRoutes />
+              </ErrorBoundary>
+            </ErrorBoundary>
           </AuthProvider>
         </AuthConfigContext.Provider>
       </Auth0Provider>
@@ -302,7 +359,9 @@ function App() {
             onRedirect={restoreAuthDestination}
           />
         )}
-        <AppRoutes />
+        <ErrorBoundary>
+          <AppRoutes />
+        </ErrorBoundary>
       </AuthProvider>
     </AuthConfigContext.Provider>
   );

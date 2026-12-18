@@ -83,7 +83,7 @@ def test_account_deletion_migration_round_trips(tmp_path: Path) -> None:
     finally:
         engine.dispose()
 
-    command.upgrade(config, revision="head")
+    command.upgrade(config, revision="e4f8a9c1b2d3")
     with sqlite3.connect(database_file) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"

@@ -4,8 +4,10 @@ Campgrounds
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import Campground as CampgroundDB
+from camply.db.models import RecreationArea
 from camply.providers.details import DestinationDetails
 from camply.server.dependencies import SessionDep
 from camply.server.models.campgrounds import CampgroundDetail
@@ -30,15 +32,14 @@ async def get_campground(
     fetched = result.scalar_one_or_none()
     if fetched is None:
         raise HTTPException(status_code=404, detail="Campground not found")
+    details = await _display_details(session, fetched)
     return CampgroundDetail(
         id=fetched.id,
         provider_id=fetched.provider_id,
         recreation_area_id=fetched.recreation_area_id,
         name=fetched.name,
         description=fetched.description,
-        details=DestinationDetails.model_validate(fetched.details)
-        if fetched.details is not None
-        else None,
+        details=details,
         country=fetched.country,
         state=fetched.state,
         longitude=fetched.longitude,
@@ -46,3 +47,39 @@ async def get_campground(
         reservable=fetched.reservable,
         enabled=fetched.enabled,
     )
+
+
+async def _display_details(
+    session: AsyncSession, campground: CampgroundDB
+) -> DestinationDetails | None:
+    """Use labeled parent photos only when the campground has no gallery."""
+    details = (
+        DestinationDetails.model_validate(campground.details)
+        if campground.details is not None
+        else None
+    )
+    if (details and details.photos) or campground.recreation_area_id is None:
+        return details
+    park = await session.get(
+        RecreationArea, (campground.recreation_area_id, campground.provider_id)
+    )
+    if park is None or not park.enabled or not park.details:
+        return details
+    parent = DestinationDetails.model_validate(park.details)
+    if not parent.photos:
+        return details
+    photos = [
+        photo.model_copy(
+            update={
+                "caption": f"Park photo — {park.name}"
+                + (f" · {photo.caption}" if photo.caption else ""),
+                "source_url": photo.source_url or parent.source_url,
+            }
+        )
+        for photo in parent.photos
+    ]
+    if details is None:
+        return DestinationDetails(
+            source_url=parent.source_url, fetched_at=parent.fetched_at, photos=photos
+        )
+    return details.model_copy(update={"photos": photos})

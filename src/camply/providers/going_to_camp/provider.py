@@ -12,7 +12,7 @@ import asyncio
 import time
 from abc import ABC
 from collections import defaultdict, deque
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, ClassVar
 
 import httpx2
@@ -31,6 +31,7 @@ from camply.providers.dto import (
     ProviderSearchResult,
     RecreationAreaSearchResult,
 )
+from camply.providers.going_to_camp.enrichment import catalog_details
 from camply.providers.going_to_camp.models.api import (
     AVAILABLE_STATUS,
     MAP_LINK_OPEN_STATUSES,
@@ -563,15 +564,19 @@ class GoingToCampProvider(BaseProvider, ABC):
                     .where(RecreationArea.provider_id == self.provider.id)
                     .values(enabled=False, reservable=False)
                 )
+                fetched_at = datetime.now(timezone.utc)
                 for park in parks_by_id.values():
-                    await session.merge(
-                        self._build_park_row(
-                            park,
-                            has_overnight_campground=(
-                                park.transactionLocationId in reservable_park_ids
-                            ),
-                        )
+                    row = self._build_park_row(
+                        park,
+                        has_overnight_campground=park.transactionLocationId
+                        in reservable_park_ids,
                     )
+                    details = catalog_details(
+                        park, self.get_rec_area_url(row.id), fetched_at
+                    )
+                    if details is not None:
+                        row.details = details
+                    await session.merge(row)
                 await session.flush()
                 existing_caps = await self._existing_campground_capabilities(session)
                 category_names = {
@@ -579,17 +584,23 @@ class GoingToCampProvider(BaseProvider, ABC):
                 }
                 for fac in valid_facilities:
                     assert fac.transactionLocationId is not None
-                    await session.merge(
-                        self._build_campground_row(
-                            fac,
-                            parent_park=parks_by_id[fac.transactionLocationId],
-                            overnight_resource_ids=overnight_resource_ids,
-                            resource_category_names=category_names,
-                            existing_caps=existing_caps.get(
-                                str(fac.resourceLocationId)
-                            ),
-                        )
+                    row = self._build_campground_row(
+                        fac,
+                        parent_park=parks_by_id[fac.transactionLocationId],
+                        overnight_resource_ids=overnight_resource_ids,
+                        resource_category_names=category_names,
+                        existing_caps=existing_caps.get(str(fac.resourceLocationId)),
                     )
+                    details = catalog_details(
+                        fac,
+                        self.get_campground_url(
+                            row.id, rec_area_id=row.recreation_area_id
+                        ),
+                        fetched_at,
+                    )
+                    if details is not None:
+                        row.details = details
+                    await session.merge(row)
                 await session.flush()
                 await self.populate_search_table(session, commit=False)
                 await session.execute(

@@ -34,13 +34,20 @@ def test_ingestion_fans_out_all_registered_providers(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("failure", [False, True])
-async def test_ingestion_uses_metadata_and_closes_clients(failure: bool) -> None:
+async def test_ingestion_uses_metadata_and_closes_clients(
+    monkeypatch: pytest.MonkeyPatch, failure: bool
+) -> None:
     """The worker ingests catalogs independently and releases clients after failures."""
+    monkeypatch.setattr(
+        "camply.worker.engine.catalog.stale_destinations",
+        AsyncMock(side_effect=[[object()], [object()]]),
+    )
     provider = MagicMock()
     provider.populate_database = AsyncMock(
         side_effect=RuntimeError("Synthetic ingestion failure") if failure else None,
     )
     provider.find_availabilities = AsyncMock()
+    provider.enrich_metadata = AsyncMock()
     provider.async_client.aclose = AsyncMock()
     factory = MagicMock(return_value=provider)
     factory.__name__ = "SyntheticProvider"
@@ -51,30 +58,54 @@ async def test_ingestion_uses_metadata_and_closes_clients(failure: bool) -> None
         result = await ingestion._populate_provider_async(11, factory)
         assert result == {
             "status": "success",
+            "enrichment_pending": True,
             "provider_id": 11,
             "provider_name": "SyntheticProvider",
             "search_name": "Sync SyntheticProvider Catalog",
         }
     provider.populate_database.assert_awaited_once()
     provider.find_availabilities.assert_not_called()
+    if failure:
+        provider.enrich_metadata.assert_not_awaited()
+    else:
+        provider.enrich_metadata.assert_awaited_once()
+        assert [entry[0] for entry in provider.mock_calls] == [
+            "populate_database",
+            "enrich_metadata",
+            "async_client.aclose",
+        ]
+    factory.assert_called_once_with()
     provider.async_client.aclose.assert_awaited_once()
 
 
-def test_enrichment_discovery_fans_out_without_importing_catalogs(
+@pytest.mark.parametrize("broker_failure", [False, True])
+def test_successful_catalog_sync_dispatches_enrichment(
     monkeypatch: pytest.MonkeyPatch,
+    broker_failure: bool,
 ) -> None:
-    """Heartbeat discovery resumes existing details independently of catalog imports."""
-    send = MagicMock()
+    """Enrichment is queued after catalog publication and outside catalog retries."""
+    send = MagicMock(
+        side_effect=RuntimeError("Synthetic broker failure") if broker_failure else None
+    )
+
+    async def populate(provider_id: int, provider_cls: type) -> dict:
+        """Verify no detail job is issued during the catalog import."""
+        send.assert_not_called()
+        return {
+            "status": "success",
+            "provider_id": provider_id,
+            "enrichment_pending": True,
+        }
+
+    monkeypatch.setattr(ingestion, "_populate_provider_async", populate)
     monkeypatch.setattr(ingestion.celery_app, "send_task", send)
-    result = ingestion.enrich_all_provider_details.run()
-    assert result["providers_fanned_out"] == len(PROVIDERS)
-    assert send.call_args_list == [
-        call(
-            name="catalog.enrich_provider",
-            kwargs={"provider_id": provider_id},
-        )
-        for provider_id in PROVIDERS
-    ]
+    assert ingestion.populate_provider_database.run(1) == {
+        "status": "success",
+        "provider_id": 1,
+    }
+    send.assert_called_once_with(
+        name="catalog.enrich_provider", kwargs={"provider_id": 1}, countdown=1
+    )
 
 
 @pytest.mark.parametrize(
@@ -112,29 +143,8 @@ def test_unknown_enrichment_provider_is_not_requeued(
     send.assert_not_called()
 
 
-@pytest.mark.anyio
-async def test_populate_provider_with_missing_optional_enrichment_retains_catalog() -> (
-    None
-):
-    """Unavailable optional detail endpoints during catalog sync still succeed without blocking scans."""
-    provider = MagicMock()
-    provider.populate_database = AsyncMock(return_value=None)
-    provider.enrich_metadata = AsyncMock(
-        side_effect=RuntimeError("Optional detail endpoint 404")
-    )
-    provider.async_client.aclose = AsyncMock()
-    factory = MagicMock(return_value=provider)
-    factory.__name__ = "SyntheticPartialProvider"
-
-    result = await ingestion._populate_provider_async(12, factory)
-    assert result["status"] == "success"
-    provider.populate_database.assert_awaited_once()
-    provider.enrich_metadata.assert_awaited_once()
-    provider.async_client.aclose.assert_awaited_once()
-
-
-def test_populate_provider_database_unknown_success_and_retry() -> None:
-    """populate_provider_database handles unknown IDs, returns async results, and retries on failure."""
+def test_populate_provider_database_unknown_and_retry() -> None:
+    """Unknown IDs and failed imports cannot start enrichment."""
     from unittest.mock import AsyncMock, patch
 
     import pytest
@@ -149,21 +159,12 @@ def test_populate_provider_database_unknown_success_and_retry() -> None:
         "reason": "unknown_provider",
     }
 
-    # Known provider delegates to _populate_provider_async
-    with patch.object(
-        ingestion,
-        "_populate_provider_async",
-        new=AsyncMock(return_value={"status": "success", "provider_id": 1}),
-    ) as mock_pop:
-        ok = ingestion.populate_provider_database.run(1)
-    assert ok == {"status": "success", "provider_id": 1}
-    mock_pop.assert_awaited_once()
-
     # Failure invokes Celery self.retry(exc=exc)
     class _RetryCalled(Exception):
         pass
 
     with (
+        patch.object(ingestion.celery_app, "send_task") as send,
         patch.object(
             ingestion,
             "_populate_provider_async",
@@ -179,3 +180,4 @@ def test_populate_provider_database_unknown_success_and_retry() -> None:
             ingestion.populate_provider_database.run(1)
     assert mock_retry.call_count == 1
     assert isinstance(mock_retry.call_args.kwargs["exc"], RuntimeError)
+    send.assert_not_called()

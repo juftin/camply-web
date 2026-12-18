@@ -52,6 +52,8 @@ class Campground(Base):
         nullable=True
     )
     """Last refresh attempt, allowing failed batches to yield to remaining records."""
+    facility_map_url: Mapped[str | None] = mapped_column(nullable=True)
+    """Provider-supplied candidate observed in a matching facility grid."""
     city: Mapped[str | None] = mapped_column(String(50))
     country: Mapped[str | None] = mapped_column(String(50))
     state: Mapped[str | None] = mapped_column(String(50))

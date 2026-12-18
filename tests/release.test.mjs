@@ -482,11 +482,16 @@ test("mobile release builds use the event revision and publish both assets only 
   const [release, publish] = workflow.split("\n  mobile-publish:\n");
   assert.match(release, /release:\s*\n\s+types: \[published\]/);
   assert.doesNotMatch(release, /^  pull_request:/m);
-  assert.match(release, /uses: \.\/\.github\/workflows\/mobile-build\.yaml/);
+  assert.doesNotMatch(
+    workflow,
+    /uses: \.\/\.github\/workflows\/mobile-build\.yaml/,
+  );
+  assert.doesNotMatch(
+    build,
+    /android-release:|mobile:android:release|GOOGLE_PLAY/,
+  );
   assert.match(build, /^  workflow_call:/m);
-  assert.match(build, /ref: \$\{\{ github\.sha \}\}/);
-  assert.doesNotMatch(build, /contents: write/);
-  assert.match(build, /secrets:\n\s+ANDROID_KEYSTORE_BASE64:/);
+  assert.match(release, /ref: \$\{\{ github\.sha \}\}/);
   for (const secret of [
     "ANDROID_KEYSTORE_BASE64",
     "ANDROID_KEYSTORE_PASSWORD",
@@ -497,34 +502,35 @@ test("mobile release builds use the event revision and publish both assets only 
     "CAMPLY_PUSH_BRIDGE_URL",
   ]) {
     assert.ok(
-      workflow.includes(`secrets.${secret}`),
-      `publish.yaml must forward ${secret}`,
+      release.includes(`secrets.${secret}`),
+      `publish.yaml must reference ${secret}`,
     );
   }
   assert.match(
-    build,
+    release,
     /ANDROID_GOOGLE_SERVICES_JSON: \$\{\{ secrets\.ANDROID_GOOGLE_SERVICES_JSON \}\}/,
   );
   assert.match(
-    build,
+    release,
     /VITE_CAMPLY_PUSH_BRIDGE_URL: \$\{\{ secrets\.CAMPLY_PUSH_BRIDGE_URL \}\}/,
   );
   assert.ok(
-    build.indexOf("node scripts/mobile-android-config.mjs") <
-      build.indexOf("task: mobile:android:release"),
+    release.indexOf("node scripts/mobile-android-config.mjs") <
+      release.indexOf("task: mobile:android:release"),
   );
-  assert.match(build, /continue-on-error: true/);
-  assert.match(build, /steps\.play-upload\.outcome == 'failure'/);
+  assert.match(release, /continue-on-error: true/);
+  assert.match(release, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /github\.event_name == 'release'/);
-  assert.match(publish, /needs: \[mobile\]/);
-  assert.match(build, /name: camply-\$\{\{ matrix\.platform \}\}/);
+  assert.match(publish, /needs: \[android-release, ios-simulator\]/);
+  assert.match(release, /name: camply-android-release/);
+  assert.match(release, /name: camply-ios/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
     "camply-android-release.apk",
     "camply-android-release.aab",
     "camply-ios-simulator.zip",
   ]) {
-    assert.ok(build.includes(filename), filename);
+    assert.ok(release.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
 });
@@ -579,7 +585,7 @@ test("mobile Android release requires matching Firebase configuration and an HTT
 
 test("mobile Play upload checks that the release and tag still match the build", async () => {
   const workflow = readFileSync(
-    join(root, ".github/workflows/mobile-build.yaml"),
+    join(root, ".github/workflows/publish.yaml"),
     "utf8",
   );
   const script = workflow.match(
@@ -780,7 +786,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     release,
-    /publish-main:\s*\n\s+name: publish - main image and chart[\s\S]*?permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /publish-main:\s*\n\s+name: publish - main assets[\s\S]*?permissions:\s*\n\s+actions: write\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+pages: write\s*\n\s+id-token: write/,
   );
   const publish = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -788,7 +794,7 @@ test("reusable workflow calls grant all required permissions", () => {
   );
   assert.match(
     publish,
-    /permissions:\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+id-token: write/,
+    /permissions:\s*\n\s+actions: write\s*\n\s+contents: write\s*\n\s+packages: write\s*\n\s+pages: write\s*\n\s+id-token: write/,
   );
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   assert.match(ci, /permissions:\s+actions: read\s+checks: read/);
@@ -810,8 +816,11 @@ test("drafts target a CI-verified SHA and publication has independent entry poin
     release,
     /release - draft next version[\s\S]*?commitish: \$\{\{ github\.sha \}\}\s+publish: false/,
   );
-  assert.doesNotMatch(release, /task dist|attach Python distributions/);
-  assert.match(release, /name: publish - main image and chart\s+needs: \[ci\]/);
+  assert.doesNotMatch(
+    release,
+    /task dist|attach Python distributions|task docs:build|task frontend:pages:deploy/,
+  );
+  assert.match(release, /name: publish - main assets\s+needs: \[ci\]/);
   assert.match(publish, /release:\s+types: \[published\]\s+workflow_call:/);
   assert.match(
     publish,
@@ -926,7 +935,8 @@ test("published Python assets are uploaded once and reject a moved tag", async (
         },
         listReleaseAssets() {},
         async uploadReleaseAsset({ name, label, data }) {
-          assets.push({ name, label, state: "uploaded", size: data.length });
+          assert.equal(label, undefined);
+          assets.push({ name, state: "uploaded", size: data.length });
         },
       },
     },
@@ -943,8 +953,15 @@ test("published Python assets are uploaded once and reject a moved tag", async (
       { info() {} },
     );
   await execute();
+  assert.deepEqual(
+    assets.map((asset) => asset.name),
+    ["camply_web-2.3.4-py3-none-any.whl", "camply_web-2.3.4.tar.gz"],
+  );
   await execute();
   assert.equal(assets.length, 2);
+  assets[0].state = "starter";
+  await assert.rejects(execute, /is incomplete/);
+  assets[0].state = "uploaded";
   tagSha = "b".repeat(40);
   await assert.rejects(execute, /no longer points/);
   assert.equal(assets.length, 2);
@@ -1285,10 +1302,14 @@ test("Pages production deploys the verified static bundle after main CI", () => 
     join(root, ".github/workflows/release.yaml"),
     "utf8",
   );
+  const publish = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
   const upload = ci.match(
     /- name: pages - upload verified build\n([\s\S]*?)\n\n/,
   )?.[1];
-  const deploy = release.match(/^  cloudflare-pages:\n([\s\S]*?)\n\n/m)?.[1];
+  const deploy = publish.match(/^  cloudflare-pages:\n([\s\S]*?)\n\n/m)?.[1];
   assert.ok(upload);
   assert.ok(deploy);
   assert.match(
@@ -1298,10 +1319,14 @@ test("Pages production deploys the verified static bundle after main CI", () => 
   const bundle = /name: cloudflare-pages\s+path: src\/frontend\/dist/;
   assert.match(upload, bundle);
   assert.match(release, /on:\s+push:\s+branches: \[main\]/);
-  assert.match(deploy, /needs: \[ci\]/);
+  assert.match(
+    release,
+    /publish-main:\s+name: publish - main assets\s+needs: \[ci\]/,
+  );
+  assert.match(release, /secrets: inherit/);
   assert.match(
     deploy,
-    /if: github\.repository == 'juftin\/camply-web' && vars\.CLOUDFLARE_ACCOUNT_ID != ''/,
+    /github\.repository == 'juftin\/camply-web' &&\s+github\.event_name == 'push' &&\s+github\.ref == 'refs\/heads\/main' &&\s+vars\.CLOUDFLARE_ACCOUNT_ID != ''/,
   );
   assert.match(deploy, bundle);
   assert.match(deploy, /task frontend:pages:deploy -- --branch main/);
@@ -1588,11 +1613,6 @@ test("CI status renders the current workflow's check suite", async (t) => {
     "complete",
     [
       check,
-      {
-        ...check,
-        name: "mobile / mobile - android release",
-        conclusion: "skipped",
-      },
       { ...check, name: "ci - status (start) / update" },
       { ...check, name: "full ci checks / ci - status (checks) / update" },
       { ...check, name: "backend - test", conclusion: "failure" },
@@ -1610,7 +1630,7 @@ test("CI status renders the current workflow's check suite", async (t) => {
   assert.ok(
     comment.includes(`[backend - test](${log}) | — | ❌ failure | 1m 2s`),
   );
-  assert.doesNotMatch(comment, /ci - status|mobile - android release/);
+  assert.doesNotMatch(comment, /ci - status/);
 
   const pendingComment = await renderCiStatus(
     directory,
@@ -1705,8 +1725,6 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
   writeFileSync(
     join(workflows, "mobile-build.yaml"),
     `jobs:
-  release:
-    name: mobile - android release
   debug:
     name: mobile - android debug apk
 `,

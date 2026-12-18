@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Tent,
   MapPin,
@@ -25,6 +25,7 @@ import {
 import { MapComponent } from "@/components/MapComponent";
 import { CollapsibleDescription } from "@/components/CollapsibleDescription";
 import { DestinationDetails } from "@/components/DestinationDetails";
+import { ErrorPage } from "@/components/ErrorPage";
 import { ScanForm } from "@/components/ScanForm";
 import {
   getCampground,
@@ -92,20 +93,24 @@ export function Campground() {
 
   if (campgroundError || providerError || !campground || !provider) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto">
-          <Card>
-            <CardContent className="p-8 text-center">
-              <h2 className="text-xl font-semibold mb-2">
-                Campground Not Found
-              </h2>
-              <p className="text-muted-foreground">
-                The Campground You're Looking for Could Not Be Found.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      <ErrorPage
+        variant="empty-clearing"
+        code="404"
+        headingLevel="h2"
+        title="Campground"
+        titleAccent="Not Found"
+        description="The campground you're looking for could not be found on this trail."
+        actions={
+          <>
+            <Button asChild>
+              <Link to="/search">Explore Campgrounds</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/">Back to Trailhead</Link>
+            </Button>
+          </>
+        }
+      />
     );
   }
 
