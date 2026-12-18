@@ -22,7 +22,7 @@ dependencies = [
   "sqlalchemy[asyncio]==2.1.9",
   "structlog==26.1.0",
   "tzdata==2026.6",
-  "tzfpy==2.1.2"
+  "tzfpy==2.2.0"
 ]
 
 [project.scripts]
