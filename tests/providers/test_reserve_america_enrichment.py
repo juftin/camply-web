@@ -278,7 +278,7 @@ async def test_cached_refresh_retains_partial_response_then_accepts_empty_galler
     )
     old = DestinationDetails(
         source_url="https://parks.example.org/old",
-        fetched_at=datetime.now(tz=timezone.utc) - timedelta(days=8),
+        fetched_at=datetime.now(tz=timezone.utc) - timedelta(days=29),
         photos=[DestinationPhoto(url="https://images.example.org/old.jpg")],
     ).model_dump(mode="json")
     async with sessions.begin() as session:

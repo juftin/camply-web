@@ -8,7 +8,9 @@ Every provider subclasses `BaseProvider` and translates upstream API responses i
 
 - **`find_availabilities(park_id, start_date, end_date)`:** Queries availability for one campground (`end_date` is exclusive checkout) and returns `CampsiteDTO` records with `campsite_id`, `campsite_name`, `campsite_type`, `capacity`, `available_dates`, `is_electric`, `is_accessible`, `permitted_equipment`, `max_vehicle_length` (floored whole feet, or `None`), and `metadata`.
 - **`populate_database()` / `sync_metadata()`:** Refreshes `recreation_areas`, `campgrounds`, and `search` atomically, incrementing `providers.catalog_revision` so stale references disable cleanly without breaking existing scans.
-- **`enrich_metadata()`:** Optionally caches `DestinationDetails` photos and practical visitor info (up to 100 stale destinations per pass, 7-day freshness, 1-hour retry cooldown) for Recreation.gov, UseDirect providers, and ReserveAmerica.
+- **`enrich_metadata()`:** Optionally caches `DestinationDetails` photos and practical visitor info for Recreation.gov, UseDirect providers, and ReserveAmerica. Scheduled and manual catalog syncs start enrichment after publishing the catalog. Batches handle up to 100 stale destinations with 28-day freshness and a one-hour retry cooldown.
+
+GoingToCamp publishes destination photos, localized directions, and website links directly from the catalog JSON during its existing sync transaction. It reuses provider-specific park and campground IDs and keeps their photo galleries separate.
 
 ## Direct upstream search and target resolution
 

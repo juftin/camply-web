@@ -8,8 +8,8 @@ from offline downloads (RIDB zip, recreation areas, facilities).
   beat, fanning out one task per registered provider. Startup ingestion is
   not currently wired to a worker signal.
 - ``populate_provider_database`` is the per-provider worker with retries.
-- Independent detail discovery runs every heartbeat and continues successful
-  bounded batches without importing catalogs again.
+- Successful catalog syncs reuse their client for the first detail batch and
+  queue additional batches when due work remains.
 """
 
 import asyncio
@@ -26,22 +26,6 @@ from camply.worker.engine.catalog import (
 )
 
 logger = structlog.getLogger(__name__)
-
-
-@celery_app.task(name="catalog.enrich_all", ignore_result=True)
-def enrich_all_provider_details() -> dict:
-    """Resume due detail batches independently of daily full catalog imports."""
-    for provider_id in PROVIDERS:
-        celery_app.send_task(
-            name="catalog.enrich_provider",
-            kwargs={"provider_id": provider_id},
-        )
-    return {
-        "status": "ok",
-        "provider_name": "All Providers",
-        "search_name": "Discover Destination Enrichment",
-        "providers_fanned_out": len(PROVIDERS),
-    }
 
 
 @celery_app.task(name="catalog.enrich_provider", ignore_result=True)
@@ -139,7 +123,7 @@ def populate_provider_database(self, provider_id: int) -> dict:
     )
 
     try:
-        return asyncio.run(_populate_provider_async(provider_id, provider_cls))
+        result = asyncio.run(_populate_provider_async(provider_id, provider_cls))
     except Exception as exc:
         logger.exception(
             "populate_provider_database task failed",
@@ -147,3 +131,16 @@ def populate_provider_database(self, provider_id: int) -> dict:
             provider_name=provider_name,
         )
         raise self.retry(exc=exc) from exc
+    if result.pop("enrichment_pending", False):
+        try:
+            celery_app.send_task(
+                name="catalog.enrich_provider",
+                kwargs={"provider_id": provider_id},
+                countdown=1,
+            )
+        except Exception:
+            logger.exception(
+                "Could not dispatch enrichment continuation after catalog sync",
+                provider_id=provider_id,
+            )
+    return result

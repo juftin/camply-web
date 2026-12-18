@@ -189,6 +189,7 @@ class AvailabilityFacility(BaseModel):
     """Inventory for one facility, including season and lottery flags."""
 
     FacilityId: int
+    FacilityImage: object = None
     FacilityAllowWebBooking: bool | None = None
     IsReservationDraw: bool | None = False
     SeasonDates: dict[datetime, bool] | None = None
