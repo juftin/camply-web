@@ -35,7 +35,7 @@ class RecreationArea(Base):
     details: Mapped[dict[str, Any] | None] = mapped_column(
         JSON(none_as_null=True), nullable=True
     )
-    """Last successful provider enrichment; never inherited by child campgrounds."""
+    """Last successful provider enrichment for this park."""
     details_attempted_at: Mapped[datetime.datetime | None] = mapped_column(
         nullable=True
     )

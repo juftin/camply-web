@@ -54,7 +54,6 @@ def create_celery_app() -> Celery:
     # - search.schedule_checks every 5 minutes (configurable via CAMPLY_HEARTBEAT_INTERVAL)
     # - catalog.sync_all daily at midnight UTC
     # - notifications.prune_native_push daily at midnight UTC
-    # - catalog.enrich_all each heartbeat to resume the persisted details backlog
     app.conf.beat_schedule = {
         "schedule-availability-checks": {
             "task": "search.schedule_checks",
@@ -67,10 +66,6 @@ def create_celery_app() -> Celery:
         "prune-native-push-daily": {
             "task": "notifications.prune_native_push",
             "schedule": crontab(minute=0, hour=0),
-        },
-        "enrich-provider-details": {
-            "task": "catalog.enrich_all",
-            "schedule": worker_config.heartbeat_interval,
         },
     }
 

@@ -19,7 +19,7 @@ from typing import Any, ClassVar
 import httpx2
 import structlog
 from pydantic import TypeAdapter
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from camply.db.config import db
 from camply.db.models import Campground, Provider, RecreationArea
@@ -31,6 +31,7 @@ from camply.providers.dto import (
     ProviderSearchResult,
     RecreationAreaSearchResult,
 )
+from camply.providers.usedirect.enrichment import facility_map_url, max_vehicle_length
 from camply.providers.usedirect.models.api import AvailabilityResponse, SearchFilters
 from camply.providers.usedirect.models.metadata import Facility, Place
 from camply.providers.utils import normalize_name
@@ -75,6 +76,7 @@ class UseDirectProvider(BaseProvider, ABC):
         self._request_lock = asyncio.Lock()
         self._last_request = 0.0
         self._filters: SearchFilters | None = None
+        self.facility_map_url: str | None = None
 
     async def _request(
         self, method: str, path: str, *, payload: dict[str, Any] | None = None
@@ -143,6 +145,7 @@ class UseDirectProvider(BaseProvider, ABC):
         if self._filters is None:
             response = await self._request("GET", "search/filters")
             self._filters = SearchFilters.model_validate_json(response.content)
+        self.facility_map_url = None
         campsites: dict[str, CampsiteDTO] = {}
         current = start_date
         while current < end_date:
@@ -169,6 +172,10 @@ class UseDirectProvider(BaseProvider, ABC):
                 if facility.FacilityId != facility_id:
                     raise ValueError(
                         f"{self.provider.name} returned a different facility"
+                    )
+                if self.facility_map_url is None:
+                    self.facility_map_url = facility_map_url(
+                        self.provider.id, facility.FacilityImage
                     )
                 for dto in facility.to_dtos(
                     filters=self._filters, start_date=current, end_date=window_end
@@ -305,6 +312,18 @@ class UseDirectProvider(BaseProvider, ABC):
                     )
                 await session.flush()
                 existing_caps = await self._existing_campground_capabilities(session)
+                cached_limits = await session.execute(
+                    select(
+                        RecreationArea.id, RecreationArea.details["vehicle_limits"]
+                    ).where(RecreationArea.provider_id == self.provider.id)
+                )
+                park_limits = {
+                    park_id: max_vehicle_length(
+                        fact.get("value") for fact in facts if isinstance(fact, dict)
+                    )
+                    for park_id, facts in cached_limits
+                    if isinstance(facts, list)
+                }
                 for facility in facilities:
                     parent_place = places_by_id.get(facility.PlaceId)
                     if (
@@ -313,12 +332,21 @@ class UseDirectProvider(BaseProvider, ABC):
                         or not facility.Name.strip()
                     ):
                         continue
-                    caps = existing_caps.get(
-                        str(facility.FacilityId), CampgroundCapabilities()
+                    campground_id = str(facility.FacilityId)
+                    caps = existing_caps.get(campground_id, CampgroundCapabilities())
+                    reservable = (
+                        facility.AllowWebBooking is True
+                        and parent_place.AllowWebBooking is True
+                        and parent_place.IsWebViewable is not False
                     )
+                    columns = caps.as_columns()
+                    if reservable and campground_id not in existing_caps:
+                        columns["max_rv_length"] = park_limits.get(
+                            str(facility.PlaceId)
+                        )
                     await session.merge(
                         Campground(
-                            id=str(facility.FacilityId),
+                            id=campground_id,
                             provider_id=self.provider.id,
                             recreation_area_id=str(facility.PlaceId),
                             name=normalize_name(facility.Name),
@@ -328,11 +356,9 @@ class UseDirectProvider(BaseProvider, ABC):
                             country=self.country_code,
                             longitude=parent_place.Longitude,
                             latitude=parent_place.Latitude,
-                            reservable=facility.AllowWebBooking is True
-                            and parent_place.AllowWebBooking is True
-                            and parent_place.IsWebViewable is not False,
+                            reservable=reservable,
                             enabled=parent_place.IsWebViewable is not False,
-                            **caps.as_columns(),
+                            **columns,
                         )
                     )
                 await session.flush()

@@ -50,7 +50,7 @@ async def test_runner_shutdown_cancels_waiters() -> None:
         await runner.start()
         await asyncio.sleep(0.01)
         assert runner.healthy
-        assert enrich.await_count > 0
+        enrich.assert_not_awaited()
         await runner.close()
         assert all(task.done() for task in runner.tasks)
         assert not runner.healthy
@@ -147,6 +147,61 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
             await asyncio.gather(catalog, return_exceptions=True)
 
 
+@pytest.mark.anyio
+async def test_catalog_can_sync_again_while_reused_client_enriches() -> None:
+    """A running detail backlog cannot coalesce a new catalog sync into the last one."""
+    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=300, cooldown=55)
+    entered, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    first_client, second_client = object(), object()
+    clients = iter((first_client, second_client))
+
+    async def populate(
+        provider_id: int, provider_cls: type, *, defer_enrichment
+    ) -> None:
+        """Hand a client to enrichment after catalog publication."""
+        assert defer_enrichment(provider_id, next(clients))
+
+    async def enrich(
+        provider_id: int, provider_cls: type, *, provider: object | None
+    ) -> dict[str, str | bool]:
+        """Hold the first batch until a second catalog sync has completed."""
+        if provider is first_client:
+            entered.set()
+            await release.wait()
+        if provider is None:
+            finished.set()
+        return {"status": "success", "has_more": provider is not None}
+
+    with (
+        patch("camply.worker.runtime.PROVIDERS", {1: object}),
+        patch("camply.worker.runtime.populate_provider", side_effect=populate),
+        patch(
+            "camply.worker.runtime.enrich_provider_details", side_effect=enrich
+        ) as refresh,
+    ):
+        tasks = [
+            asyncio.create_task(runner._catalog()),
+            asyncio.create_task(runner._enrich()),
+        ]
+        try:
+            first_job = runner.request_sync()
+            await asyncio.wait_for(entered.wait(), timeout=1)
+            await asyncio.wait_for(runner.catalog_queue.join(), timeout=1)
+            assert runner.request_sync() != first_job
+            await asyncio.wait_for(runner.catalog_queue.join(), timeout=1)
+            release.set()
+            await asyncio.wait_for(finished.wait(), timeout=4)
+            assert refresh.await_args_list == [
+                call(1, object, provider=first_client),
+                call(1, object, provider=second_client),
+                call(1, object, provider=None),
+            ]
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
 def test_history_expires_after_one_day() -> None:
     """Retained attempts expire even if the process has very little recent work."""
     runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=300, cooldown=55)
@@ -190,11 +245,6 @@ async def test_storage_fault_stops_notification_readiness() -> None:
         patch("camply.worker.runtime.recover_deliveries", new_callable=AsyncMock),
         patch("camply.worker.runtime.prune_finished", new_callable=AsyncMock),
         patch(
-            "camply.worker.runtime.enrich_provider_details",
-            new_callable=AsyncMock,
-            return_value={"status": "skipped", "has_more": False},
-        ),
-        patch(
             "camply.worker.runtime.due_targets", new_callable=AsyncMock, return_value=[]
         ),
         patch(
@@ -213,59 +263,6 @@ async def test_storage_fault_stops_notification_readiness() -> None:
 
 
 @pytest.mark.anyio
-async def test_local_enrichment_continues_backlog_then_waits_heartbeat() -> None:
-    """Standalone backfill repeats successful batches without another catalog sync."""
-    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=300, cooldown=55)
-    with (
-        patch("camply.worker.runtime.PROVIDERS", {1: object}),
-        patch(
-            "camply.worker.runtime.enrich_provider_details",
-            new_callable=AsyncMock,
-            side_effect=[
-                {"status": "success", "has_more": True},
-                {"status": "success", "has_more": False},
-            ],
-        ) as enrich,
-        patch(
-            "camply.worker.runtime.asyncio.sleep",
-            new_callable=AsyncMock,
-            side_effect=[None, asyncio.CancelledError],
-        ) as pause,
-    ):
-        with pytest.raises(asyncio.CancelledError):
-            await runner._enrich()
-    assert enrich.await_args_list == [call(1, object), call(1, object)]
-    assert pause.await_args_list == [call(1), call(300)]
-
-
-@pytest.mark.anyio
-async def test_local_enrichment_failure_yields_and_preserves_other_providers() -> None:
-    """An unavailable source does not spin, hide its outcome, or stop other work."""
-    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=300, cooldown=55)
-    with (
-        patch("camply.worker.runtime.PROVIDERS", {1: object, 2: object}),
-        patch(
-            "camply.worker.runtime.enrich_provider_details",
-            new_callable=AsyncMock,
-            side_effect=[
-                ValueError("synthetic"),
-                {"status": "error", "has_more": True},
-            ],
-        ) as enrich,
-        patch(
-            "camply.worker.runtime.asyncio.sleep",
-            new_callable=AsyncMock,
-            side_effect=asyncio.CancelledError,
-        ) as pause,
-    ):
-        with pytest.raises(asyncio.CancelledError):
-            await runner._enrich()
-    assert enrich.await_count == 2
-    pause.assert_awaited_once_with(300)
-    assert [row["outcome"] for row in runner.recent()] == ["error", "error"]
-
-
-@pytest.mark.anyio
 async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notifications() -> (
     None
 ):
@@ -277,11 +274,6 @@ async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notific
         ) as rec_attempts,
         patch("camply.worker.runtime.recover_deliveries", new_callable=AsyncMock),
         patch("camply.worker.runtime.prune_finished", new_callable=AsyncMock),
-        patch(
-            "camply.worker.runtime.enrich_provider_details",
-            new_callable=AsyncMock,
-            return_value={"status": "skipped", "has_more": False},
-        ),
         patch(
             "camply.worker.runtime.due_targets", new_callable=AsyncMock, return_value=[]
         ) as due,

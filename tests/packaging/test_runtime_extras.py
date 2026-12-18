@@ -215,7 +215,6 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
                 'search.check_availability',
                 'catalog.sync_all',
                 'catalog.sync_provider',
-                'catalog.enrich_all',
                 'catalog.enrich_provider',
                 'notifications.send_pushover',
                 'notifications.prune_native_push',
@@ -226,7 +225,7 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
             assert celery_app.conf.beat_schedule['schedule-availability-checks']['task'] == 'search.schedule_checks'
             assert celery_app.conf.beat_schedule['sync-provider-catalogs-daily']['task'] == 'catalog.sync_all'
             assert celery_app.conf.beat_schedule['prune-native-push-daily']['task'] == 'notifications.prune_native_push'
-            assert celery_app.conf.beat_schedule['enrich-provider-details']['task'] == 'catalog.enrich_all'
+            assert all(not entry['task'].startswith('catalog.enrich') for entry in celery_app.conf.beat_schedule.values())
             assert 'area-outbox' not in celery_app.conf.beat_schedule
         assert not any(name.startswith('camply.server') for name in sys.modules)
     """)
