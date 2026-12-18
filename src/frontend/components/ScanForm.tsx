@@ -20,7 +20,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { AreaCoveragePicker } from "./AreaCoveragePicker";
+import {
+  AreaCoveragePicker,
+  MAX_SELECTED_CAMPGROUNDS,
+} from "./AreaCoveragePicker";
 import {
   DEFAULT_PROVIDER_FILTER_CAPABILITIES,
   useProviders,
@@ -419,14 +422,43 @@ export function ScanForm({
       setError("Please select a campground first");
       return;
     }
+    const campgroundIds = Object.keys(selectedChoices);
     if (
       destinationType === "recreation_area" &&
       coverageMode === "selected" &&
-      !Object.keys(selectedChoices).length
+      !campgroundIds.length
     ) {
       setError("Select at least one campground");
       return;
     }
+    const keepSavedCoverage =
+      campgroundIds.length > MAX_SELECTED_CAMPGROUNDS &&
+      scan?.provider_id === providerId &&
+      scan.recreation_area_id === campground.id &&
+      scan.coverage_mode === coverageMode &&
+      campgroundIds.length === Object.keys(savedChoices).length &&
+      campgroundIds.every((id) => Object.hasOwn(savedChoices, id));
+    if (
+      destinationType === "recreation_area" &&
+      coverageMode === "selected" &&
+      campgroundIds.length > MAX_SELECTED_CAMPGROUNDS &&
+      !keepSavedCoverage
+    ) {
+      setError(`Select up to ${MAX_SELECTED_CAMPGROUNDS} campgrounds`);
+      return;
+    }
+
+    const preferredTypes = filterCaps.preferred_types
+      ? (data.preferred_types ?? [])
+      : [];
+    const keepSavedTypes =
+      preferredTypes.length > 50 &&
+      scan?.provider_id === providerId &&
+      preferredTypes.length === scan.preferred_types.length &&
+      preferredTypes.every(
+        (type, index) => type === scan.preferred_types[index],
+      );
+
     setError(null);
     try {
       const payload = {
@@ -437,7 +469,7 @@ export function ScanForm({
               recreation_area_id: campground.id,
               coverage_mode: coverageMode,
               ...(coverageMode === "selected"
-                ? { campground_ids: Object.keys(selectedChoices) }
+                ? { campground_ids: campgroundIds }
                 : {}),
             }
           : scan?.destination_type === "recreation_area"
@@ -449,7 +481,7 @@ export function ScanForm({
         start_date: data.start_date,
         end_date: data.end_date,
         min_stay_length: Number(data.min_stay_length),
-        preferred_types: filterCaps.preferred_types ? data.preferred_types : [],
+        preferred_types: preferredTypes,
         require_electric: filterCaps.require_electric
           ? data.require_electric
           : false,
@@ -467,6 +499,10 @@ export function ScanForm({
           scanId: scan.id,
           payload: {
             ...payload,
+            ...(keepSavedCoverage
+              ? { campground_ids: undefined, coverage_mode: undefined }
+              : {}),
+            ...(keepSavedTypes ? { preferred_types: undefined } : {}),
             ...(scan.row_version ? { row_version: scan.row_version } : {}),
           },
         });

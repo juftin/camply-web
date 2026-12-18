@@ -4,13 +4,14 @@ Tests for the ``/api/scans`` CRUD endpoints.
 Each test uses unique data to remain independent of other tests.
 """
 
+import asyncio
 import uuid
 from itertools import count
 
 import pytest
 from fastapi.testclient import TestClient
 
-from camply.db.models import Campground, Provider, RecreationArea
+from camply.db.models import Campground, Provider, RecreationArea, UserScan
 from camply.providers import PROVIDERS
 from camply.providers.base import ProviderFilterCapabilities
 from tests.server import conftest
@@ -482,6 +483,44 @@ class TestProviderFilterGating:
         )
         assert cleared.status_code == 200
         assert cleared.json()["min_rv_length"] is None
+
+    def test_update_dates_preserves_saved_oversized_filters(
+        self, test_client: TestClient
+    ) -> None:
+        """Request limits apply to submitted filters and preserve existing selections."""
+        cg_id = _next()
+        _seed_campground(cg_id)
+        created = test_client.post(
+            API_SCANS,
+            json={
+                "provider_id": 1,
+                "campground_id": cg_id,
+                "start_date": "2027-07-01",
+                "end_date": "2027-07-05",
+            },
+        )
+        assert created.status_code == 201
+        scan_id = created.json()["id"]
+        types = [f"TYPE {index}" for index in range(51)]
+
+        async def save_legacy_filters() -> None:
+            """Store a selection that predates the request limit."""
+            async with conftest.maker() as session:
+                scan = await session.get(UserScan, uuid.UUID(scan_id))
+                assert scan is not None
+                scan.preferred_types = types
+                await session.commit()
+
+        asyncio.run(save_legacy_filters())
+        response = test_client.patch(
+            f"{API_SCANS}/{scan_id}", json={"end_date": "2027-07-06"}
+        )
+        assert response.status_code == 200
+        assert response.json()["preferred_types"] == types
+        rejected = test_client.patch(
+            f"{API_SCANS}/{scan_id}", json={"preferred_types": types}
+        )
+        assert rejected.status_code == 422
 
     def test_switch_provider_validates_carried_over_filters(
         self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch

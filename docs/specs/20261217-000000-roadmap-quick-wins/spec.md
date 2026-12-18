@@ -8,6 +8,8 @@ Recreation.gov campsites link directly to their campsite pages with the selected
 
 Web push notifications link to the scan page with the notified campsite (and its campground when known) once a single opening is notified in either summary or direct notification mode. The scan page shows a dismissible "Dang, that site isn’t available anymore." notice only after the scan is active with complete coverage and the notified campsite is absent from current results. The notice can be dismissed for that campsite and campground.
 
-The README Capacitor badge points at the GitHub repository and sits after the backend and frontend badges. The container badge reads `ghcr` instead of the release version.
+The README Capacitor badge points at Capacitor’s upstream GitHub repository and sits after the backend and frontend badges. The container badge reads `ghcr` instead of the release version.
 
 Acceptance requires backend and frontend regression tests for URL building, notification routing, and the stale-availability notice.
+
+Notification taps preserve encoded campground and campsite IDs in the browser and both native shells. A single-site area summary targets that site; a multi-site summary opens general results. The notice waits for a successful refresh when opening a notification. Selecting check-in and check-out in the calendar sets the card’s booking dates. New campground selections are limited to 500, and date edits preserve existing selections.

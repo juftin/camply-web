@@ -335,6 +335,33 @@ describe("FoundCampsites", () => {
     );
   });
 
+  it("books the selected dates inside a longer available stay", async () => {
+    const user = userEvent.setup();
+    renderFound({
+      ...baseScan,
+      results: [
+        {
+          ...baseScan.results[1],
+          booking_url: "https://www.recreation.gov/camping/campsites/11",
+        },
+      ],
+    });
+    const calendar = screen.getByRole("region", {
+      name: "Availability calendar",
+    });
+    await user.click(
+      within(calendar).getByRole("button", { name: /Jul 2, 2027/ }),
+    );
+    await user.click(
+      within(calendar).getByRole("button", { name: /Jul 4, 2027/ }),
+    );
+    const link = screen.getByRole("link", { name: /View Loop B Site 11/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://www.recreation.gov/camping/campsites/11?startDate=2027-07-02&endDate=2027-07-04",
+    );
+  });
+
   it("shows distinct date-filter-only and combined search+date empty states with one-click reset", async () => {
     const user = userEvent.setup();
     renderFound();

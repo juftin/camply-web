@@ -17,7 +17,7 @@ import {
 
 interface SiteProviderActionProps {
   site: NormalizedFoundSite;
-  stay?: AvailableStay;
+  stay?: Pick<AvailableStay, "start" | "end">;
   exampleProviderUrl?: string;
   variant?: "default" | "outline";
   className: string;

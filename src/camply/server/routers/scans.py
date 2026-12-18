@@ -57,6 +57,7 @@ from camply.server.schemas import (
     ScanCampgroundItem,
     ScanChoiceItem,
     ScanCreateRequest,
+    ScanDefinition,
     ScanDetailResponse,
     ScanListResponse,
     ScanResponse,
@@ -311,7 +312,7 @@ async def _validate_updated_scan_filters(
     )
 
 
-def _assign_scan_preferences(scan: UserScanDB, body: ScanCreateRequest) -> None:
+def _assign_scan_preferences(scan: UserScanDB, body: ScanDefinition) -> None:
     """Copy site preferences from a validated create payload onto ``scan``."""
     scan.min_stay_length = body.min_stay_length
     scan.preferred_types = body.preferred_types
@@ -346,7 +347,7 @@ def _apply_scan_preference_updates(scan: UserScanDB, body: ScanUpdateRequest) ->
 async def _assign_definition(  # noqa: C901
     session: AsyncSession,
     scan: UserScanDB,
-    body: ScanCreateRequest,
+    body: ScanDefinition,
     *,
     retain_unavailable: bool = False,
     only_filter_fields: set[str] | None = None,
@@ -728,7 +729,7 @@ async def update_scan(
             else (scan.allowed_weekdays or list(range(7))),
         }
         try:
-            definition = ScanCreateRequest.model_validate(values)
+            definition = ScanDefinition.model_validate(values)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         only_filter_fields = (

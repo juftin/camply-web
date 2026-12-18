@@ -96,13 +96,14 @@ const campground: Campground = {
 const open = (
   cached?: ScanDetailResponse,
   initialEntry = "/dashboard/scans/scan-1#results",
+  updatedAt = 1,
 ) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   if (cached) {
     client.setQueryData(["scans", "detail", "scan-1"], cached, {
-      updatedAt: 1,
+      updatedAt,
     });
   }
   const view = render(
@@ -262,6 +263,37 @@ describe("ScanDetail & Found campsites", () => {
     expect(
       await screen.findByText("Dang, that site isn’t available anymore."),
     ).toBeInTheDocument();
+  });
+
+  it("waits for a fresh response before judging notification availability", async () => {
+    const cached = { ...scan, found_count: 0, results: [] };
+    let finishRefresh!: (freshScan: ScanDetailResponse) => void;
+    vi.mocked(getScan).mockReturnValue(
+      new Promise((resolve) => {
+        finishRefresh = resolve;
+      }),
+    );
+    open(cached, "/dashboard/scans/scan-1?campsite_id=42#results", Date.now());
+    expect(getScan).toHaveBeenCalled();
+    expect(
+      screen.queryByText(/that site isn’t available anymore/),
+    ).not.toBeInTheDocument();
+    await act(async () => finishRefresh(scan));
+    expect(await screen.findByText("Site 042")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/that site isn’t available anymore/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("uses the refresh error banner when a linked site's availability cannot be verified", async () => {
+    vi.mocked(getScan).mockRejectedValue(new Error("Scan unavailable"));
+    open(scan, "/dashboard/scans/scan-1?campsite_id=999#results");
+    expect(
+      await screen.findByText(/Could not refresh availability/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/that site isn’t available anymore/),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps availability usable when campground metadata cannot load", async () => {

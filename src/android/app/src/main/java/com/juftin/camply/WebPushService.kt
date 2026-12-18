@@ -51,6 +51,6 @@ class WebPushService : FirebaseMessagingService() {
     companion object {
         internal const val CHANNEL = "camply_alerts"
         internal const val ROUTE_EXTRA = "com.juftin.camply.NOTIFICATION_ROUTE"
-        internal val ROUTE = Regex("^/dashboard(?:/scans/[a-fA-F0-9-]{36}(?:#results)?)?$")
+        internal val ROUTE = Regex("""^/dashboard(?:/scans/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\?(?:campground_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+(?:&campsite_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+)?|campsite_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+))?(?:#results)?)?$""")
     }
 }

@@ -9,3 +9,6 @@
 - [x] Raise the stale-notice dismiss button to a 44px touch target.
 - [x] Move the Capacitor badge and replace the container version badge with `ghcr`.
 - [x] Add backend and frontend regression tests; run `task fix`, `task lint`, `task check`, and `task test`.
+- [x] Cover native notification route allowlists and single-site recreation-area summary links.
+- [x] Refresh notification-linked scan results before evaluating the stale notice and use the selected calendar dates in card links.
+- [x] Preserve oversized saved scan filters on unrelated edits and cap new selections in the campground picker.

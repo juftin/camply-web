@@ -7,3 +7,9 @@
 5. Update README badges and roadmap checklists.
 
 Provider URLs stay typed and provider-specific. Notification route construction belongs to the web push module, with the frontend parsing query parameters. Stale-notice state stays local to the found-campsites view.
+
+## Review follow-up
+
+1. Preserve encoded site identifiers through both native notification handlers and area summaries. Verify that multi-site summaries retain their general results link.
+2. Refresh availability when opening a campsite notification and defer the stale notice until the refresh succeeds. Verify with fresh cached data and a failed refresh.
+3. Pass the selected stay to the card booking action. Keep request bounds on submitted selections, validate merged scan definitions independently, and preserve unchanged saved selections in the editor. Verify the booking URL and PATCH compatibility.

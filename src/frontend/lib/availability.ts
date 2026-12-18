@@ -101,7 +101,7 @@ export function stayKey(stay: Pick<AvailableStay, "start" | "end">): string {
 /** Append the selected stay dates to Recreation.gov direct campsite links. */
 export function providerBookingUrl(
   site: NormalizedFoundSite,
-  stay?: AvailableStay,
+  stay?: Pick<AvailableStay, "start" | "end">,
 ): string {
   const base = site.bookingUrl;
   if (!base) return "";

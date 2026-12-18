@@ -462,29 +462,23 @@ AllowedWeekdays = Annotated[
 """Nonempty booking weekdays, using Monday=0 through Sunday=6."""
 
 
-class ScanCreateRequest(BaseModel):
-    """Payload for creating a new user scan."""
+class ScanDefinition(BaseModel):
+    """Validate a complete scan definition, including previously saved selections."""
 
     model_config = ConfigDict(extra="forbid")
 
     provider_id: int = Field(..., description="Provider identifier")
     destination_type: Literal["campground", "recreation_area"] = "campground"
-    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
-    recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
+    campground_id: str | None = None
+    recreation_area_id: str | None = None
     coverage_mode: Literal["all", "selected"] | None = None
-    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
-        Field(default=None, max_length=500)
-    )
+    campground_ids: list[str] | None = None
     start_date: datetime.date = Field(..., description="Check-in date")
     end_date: datetime.date = Field(..., description="Check-out date")
     min_stay_length: int = Field(
         default=1, ge=1, description="Minimum consecutive nights"
     )
-    preferred_types: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
-        default_factory=list,
-        max_length=50,
-        description="Preferred campsite types (TENT, RV, CABIN, …)",
-    )
+    preferred_types: list[str] = Field(default_factory=list)
     require_electric: bool = Field(
         default=False, description="Only alert on electric hookup sites"
     )
@@ -503,7 +497,7 @@ class ScanCreateRequest(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_destination(self) -> ScanCreateRequest:
+    def validate_destination(self) -> ScanDefinition:
         """Reject mixed shapes and impossible date/stay definitions before writes."""
         if self.end_date <= self.start_date:
             raise ValueError("Check-out must be after check-in")
@@ -528,6 +522,21 @@ class ScanCreateRequest(BaseModel):
         elif self.coverage_mode == "selected" and not self.campground_ids:
             raise ValueError("Select at least one campground")
         return self
+
+
+class ScanCreateRequest(ScanDefinition):
+    """Payload for creating a new user scan."""
+
+    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
+    recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
+    preferred_types: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Preferred campsite types (TENT, RV, CABIN, …)",
+    )
 
 
 class ScanUpdateRequest(BaseModel):

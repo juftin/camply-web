@@ -41,7 +41,7 @@ export function useScans(params?: {
 // Single scan detail
 // ---------------------------------------------------------------------------
 
-export function useScanDetail(scanId: string | null) {
+export function useScanDetail(scanId: string | null, refreshOnMount = false) {
   const { isReady, user } = useAuth();
   return useQuery<ScanDetailResponse>({
     queryKey: ["scans", "detail", scanId],
@@ -49,6 +49,7 @@ export function useScanDetail(scanId: string | null) {
     retry: shouldRetryProtectedQuery,
     enabled: scanId !== null && isReady && Boolean(user),
     staleTime: 15 * 1000,
+    refetchOnMount: refreshOnMount ? "always" : true,
     refetchInterval: 15 * 1000,
   });
 }

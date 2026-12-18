@@ -442,7 +442,7 @@ export const FoundCampsites = ({
                     onPageChange={setPage}
                     isMultiCampground={isMultiCampground}
                     scanCampgroundName={scan.campground_name}
-                    hasDateSelection={hasDateFilter}
+                    dateSelection={dateSelection}
                     includeYearByDefault={includeYearByDefault}
                     exampleProviderUrl={exampleProviderUrl}
                   />
