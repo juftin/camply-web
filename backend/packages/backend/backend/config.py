@@ -36,6 +36,8 @@ class BackendConfig(BaseSettings):
     auth_mode: AuthMode = AuthMode.NONE
     invite_only: bool = False
     """Require an invitation before users can manage scans."""
+    max_active_scans_per_user: int = Field(default=5, ge=1)
+    """Maximum number of active scans a single user may have."""
     auth0_domain: Optional[str] = None
     auth0_audience: Optional[str] = None
     auth0_client_id: Optional[str] = None

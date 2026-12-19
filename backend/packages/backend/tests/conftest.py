@@ -191,3 +191,5 @@ def local_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     """Use the automatic local admin unless a test opts into deployed authentication."""
     monkeypatch.setattr(backend_config, "auth_mode", AuthMode.NONE)
     monkeypatch.setattr(backend_config, "invite_only", False)
+    # Tests share one DB/user; keep the scan cap out of unrelated tests.
+    monkeypatch.setattr(backend_config, "max_active_scans_per_user", 1000)

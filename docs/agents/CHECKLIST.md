@@ -73,6 +73,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] T2.1.5 Gate dashboard and scan-detail routes for uninvited users when invite-only access is enabled.
 - [x] T2.1.6 Collect pending invitation requests (email collection only).
 - [ ] TODO: Add invitation approval/revocation and safe matching to verified identities.
+- [x] T2.2.1 Limit active scans per user (`CAMPLY_MAX_ACTIVE_SCANS_PER_USER`, default 5); reject create/reactivate beyond it with 409.
 - [ ] TODO: Deliver invitation notifications; request collection currently sends no email.
 
 ### 2.3 Email & Account Linking

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from backend.auth import CurrentUserDep, require_invitation
+from backend.config import backend_config
 from backend.dependencies import SessionDep
 from backend.schemas import (
     ScanCreateRequest,
@@ -48,6 +49,21 @@ scan_router = APIRouter(
     tags=["scans"],
     dependencies=[Depends(require_invitation)],
 )
+
+
+async def _enforce_active_scan_limit(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Reject the request when the user is already at the active scan limit."""
+    count = await session.scalar(
+        select(func.count())
+        .select_from(UserScanDB)
+        .where(UserScanDB.user_id == user_id, UserScanDB.is_active.is_(True))
+    )
+    limit = backend_config.max_active_scans_per_user
+    if (count or 0) >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Active scan limit reached ({limit} per user)",
+        )
 
 
 async def _lookup_campground(
@@ -234,6 +250,8 @@ async def create_scan(
             detail="A scan for this campground and date range already exists",
         )
 
+    await _enforce_active_scan_limit(session, current_user.id)
+
     user_scan = UserScanDB(
         user_id=current_user.id,
         target_id=target.id,
@@ -347,6 +365,8 @@ async def update_scan(
         )
 
     if body.is_active is not None:
+        if body.is_active and not scan.is_active:
+            await _enforce_active_scan_limit(session, current_user.id)
         scan.is_active = body.is_active
     if body.min_stay_length is not None:
         scan.min_stay_length = body.min_stay_length

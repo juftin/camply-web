@@ -7,24 +7,25 @@ This document defines all environment variables used by the `camply` monorepo. A
 All backend environment variables are prefixed with `CAMPLY_` to avoid conflicts.
 They are defined in `backend/packages/backend/backend/config.py` via `pydantic-settings`.
 
-| Variable                           | Description                                                   | Default                              |
-| ---------------------------------- | ------------------------------------------------------------- | ------------------------------------ |
-| `CAMPLY_ENVIRONMENT`               | Deployment stage (`local`, `development`, `production`)       | `local`                              |
-| `CAMPLY_DEBUG`                     | Enable debug logs and FastAPI docs                            | `true`                               |
-| `CAMPLY_SENTRY_DSN`                | Sentry DSN for error tracking                                 | `None` (disabled)                    |
-| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Sentry traces sample rate                                     | `0.0`                                |
-| `CAMPLY_AUTH_MODE`                 | Owner-selected authentication (`none`, `session`, or `auth0`) | `none`                               |
-| `CAMPLY_INVITE_ONLY`               | Require invited status for scan operations                    | `false`                              |
-| `CAMPLY_LOGIN_USERNAME`            | Shared username for in-app password login                     | `None`                               |
-| `CAMPLY_LOGIN_PASSWORD`            | Shared password for in-app password login                     | `None`                               |
-| `CAMPLY_SESSION_SECRET`            | Cookie signing secret (at least 32 characters)                | `None`                               |
-| `CAMPLY_SESSION_MAX_AGE`           | Absolute session lifetime in seconds                          | `43200`                              |
-| `CAMPLY_SESSION_COOKIE_SECURE`     | Require HTTPS for session cookies                             | `true`                               |
-| `CAMPLY_CORS_ORIGINS`              | JSON list of trusted frontend origins for CORS and login      | localhost:5173 and camply.juftin.dev |
-| `CAMPLY_ADMIN_EMAIL`               | Shared identity for automatic login and password sessions     | `admin@camply.local`                 |
-| `CAMPLY_AUTH0_DOMAIN`              | Auth0 tenant domain (e.g., `dev-xyz.us.auth0.com`)            | `None`                               |
-| `CAMPLY_AUTH0_AUDIENCE`            | Auth0 API Audience/Identifier                                 | `None`                               |
-| `CAMPLY_AUTH0_CLIENT_ID`           | Auth0 frontend Client ID                                      | `None`                               |
+| Variable                           | Description                                                             | Default                              |
+| ---------------------------------- | ----------------------------------------------------------------------- | ------------------------------------ |
+| `CAMPLY_ENVIRONMENT`               | Deployment stage (`local`, `development`, `production`)                 | `local`                              |
+| `CAMPLY_DEBUG`                     | Enable debug logs and FastAPI docs                                      | `true`                               |
+| `CAMPLY_SENTRY_DSN`                | Sentry DSN for error tracking                                           | `None` (disabled)                    |
+| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Sentry traces sample rate                                               | `0.0`                                |
+| `CAMPLY_AUTH_MODE`                 | Owner-selected authentication (`none`, `session`, or `auth0`)           | `none`                               |
+| `CAMPLY_INVITE_ONLY`               | Require invited status for scan operations                              | `false`                              |
+| `CAMPLY_MAX_ACTIVE_SCANS_PER_USER` | Maximum active scans per user (create/reactivate returns 409 beyond it) | `5`                                  |
+| `CAMPLY_LOGIN_USERNAME`            | Shared username for in-app password login                               | `None`                               |
+| `CAMPLY_LOGIN_PASSWORD`            | Shared password for in-app password login                               | `None`                               |
+| `CAMPLY_SESSION_SECRET`            | Cookie signing secret (at least 32 characters)                          | `None`                               |
+| `CAMPLY_SESSION_MAX_AGE`           | Absolute session lifetime in seconds                                    | `43200`                              |
+| `CAMPLY_SESSION_COOKIE_SECURE`     | Require HTTPS for session cookies                                       | `true`                               |
+| `CAMPLY_CORS_ORIGINS`              | JSON list of trusted frontend origins for CORS and login                | localhost:5173 and camply.juftin.dev |
+| `CAMPLY_ADMIN_EMAIL`               | Shared identity for automatic login and password sessions               | `admin@camply.local`                 |
+| `CAMPLY_AUTH0_DOMAIN`              | Auth0 tenant domain (e.g., `dev-xyz.us.auth0.com`)                      | `None`                               |
+| `CAMPLY_AUTH0_AUDIENCE`            | Auth0 API Audience/Identifier                                           | `None`                               |
+| `CAMPLY_AUTH0_CLIENT_ID`           | Auth0 frontend Client ID                                                | `None`                               |
 
 Database config uses `CAMPLY_DB_` prefix (defined in `backend/packages/db/db/config.py`):
 

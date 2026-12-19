@@ -152,6 +152,44 @@ class TestCreateScan:
         assert response.status_code == 404, response.text
 
 
+class TestActiveScanLimit:
+    """Tests for the per-user active scan limit."""
+
+    def test_limit_enforced(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        resp = test_client.get(API_SCANS)
+        active = sum(s["is_active"] for s in resp.json()["scans"])
+        monkeypatch.setattr(
+            conftest.backend_config, "max_active_scans_per_user", active + 1
+        )
+        cg_ids = [_next(), _next()]
+        for cg_id in cg_ids:
+            _seed_campground(cg_id)
+        first = _create_scan(test_client, cg_ids[0])
+        resp = test_client.post(
+            API_SCANS,
+            json={
+                "provider_id": 1,
+                "campground_id": cg_ids[1],
+                "start_date": "2026-07-01",
+                "end_date": "2026-07-05",
+            },
+        )
+        assert resp.status_code == 409
+        # Pausing frees a slot; reactivating while full is rejected.
+        assert (
+            test_client.patch(
+                f"{API_SCANS}/{first['id']}", json={"is_active": False}
+            ).status_code
+            == 200
+        )
+        second = _create_scan(test_client, cg_ids[1])
+        resp = test_client.patch(f"{API_SCANS}/{first['id']}", json={"is_active": True})
+        assert resp.status_code == 409
+        assert second["is_active"] is True
+
+
 class TestListScans:
     """Tests for GET /api/scans."""
 
