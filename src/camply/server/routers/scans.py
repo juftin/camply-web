@@ -51,6 +51,7 @@ from camply.server.auth import (
     require_invitation,
     require_password_not_expired,
 )
+from camply.server.config import backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import SCANS_CREATED_TOTAL
 from camply.server.schemas import (
@@ -73,6 +74,37 @@ scan_router = APIRouter(
     tags=["scans"],
     dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
 )
+
+
+async def _enforce_active_scan_limit(session: AsyncSession, user: UserDB) -> None:
+    """Reject activating another scan once a non-admin user is at the limit."""
+    if user.is_admin:
+        return
+    limit = backend_config.max_active_scans_per_user
+    active = await session.scalar(
+        select(func.count(UserScanDB.id)).where(
+            UserScanDB.user_id == user.id, UserScanDB.is_active.is_(True)
+        )
+    )
+    if (active or 0) >= limit:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "ERR_ACTIVE_SCAN_LIMIT",
+                "message": f"You can have at most {limit} active scans.",
+            },
+        )
+
+
+async def _enforce_reactivation_limit(
+    session: AsyncSession,
+    user: UserDB | None,
+    scan: UserScanDB,
+    body: ScanUpdateRequest,
+) -> None:
+    """Apply the active scan limit when a paused scan is being resumed."""
+    if user is not None and body.is_active is True and not scan.is_active:
+        await _enforce_active_scan_limit(session, user)
 
 
 async def _lookup_campground(
@@ -526,6 +558,7 @@ async def create_scan(
                 "message": "Scanning is currently disabled for this account.",
             },
         )
+    await _enforce_active_scan_limit(session, user)
     scan = UserScanDB(
         id=uuid.uuid4(),
         user_id=user.id,
@@ -632,6 +665,7 @@ async def update_scan(
                 "message": "Scanning is currently disabled for this account.",
             },
         )
+    await _enforce_reactivation_limit(session, user, scan, body)
     if body.model_fields_set & {
         "start_date",
         "end_date",
