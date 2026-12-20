@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 from camply.db.models import Campground, Provider, RecreationArea, UserScan
 from camply.providers import PROVIDERS
 from camply.providers.base import ProviderFilterCapabilities
+from camply.server.config import backend_config
+from camply.server.routers.scans import _enforce_active_scan_limit
 from tests.server import conftest
 
 API_SCANS = "/api/scans"
@@ -111,6 +113,43 @@ def _create_scan(
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
+
+class TestActiveScanLimit:
+    """Per-user active scan limit; admins are unlimited."""
+
+    def test_admin_is_unlimited(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(backend_config, "max_active_scans_per_user", 1)
+        for _ in range(3):
+            cg_id = _next()
+            _seed_campground(cg_id)
+            _create_scan(test_client, cg_id)
+
+    def test_non_admin_limited(self, test_client: TestClient, monkeypatch) -> None:
+        from fastapi import HTTPException
+
+        from camply.db.models import User
+
+        cg_id = _next()
+        _seed_campground(cg_id)
+        scan = _create_scan(test_client, cg_id)
+        user_id = test_client.get(API_ME).json()["id"]
+        monkeypatch.setattr(backend_config, "max_active_scans_per_user", 1)
+
+        async def check(is_admin: bool) -> None:
+            async with conftest.maker() as session:
+                user = User(id=uuid.UUID(user_id), email="x@example.com")
+                user.is_admin = is_admin
+                await _enforce_active_scan_limit(session, user)
+
+        asyncio.run(check(True))
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(check(False))
+        assert exc.value.status_code == 409
+        assert exc.value.detail["error"] == "ERR_ACTIVE_SCAN_LIMIT"
+        assert scan["is_active"] is True
 
 
 class TestCreateScan:
