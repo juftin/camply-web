@@ -1067,7 +1067,7 @@ test("Check PR sees current labels and uses the proposed config when the base ha
   assert.match(workflow, /needs: labels/);
   assert.match(
     workflow,
-    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}/,
+    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}[^\n]*\n\s+env:\s+GITHUB_EVENT_PATH: \$\{\{ steps\.context\.outputs\.event-path \}\}/,
   );
   const script = workflow.match(
     /load current labels and select config[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
@@ -1081,7 +1081,8 @@ test("Check PR sees current labels and uses the proposed config when the base ha
     "return (async () => {" + script + "})()",
   );
   for (const baseConfigExists of [false, true]) {
-    const path = "/event.json";
+    const tempDir = "/runner-temp";
+    const expectedEventPath = `${tempDir}/release-labels-event.json`;
     const labels = [{ name: "minor" }];
     const repo = { owner: "example", repo: "camply-web" };
     const payload = {
@@ -1109,28 +1110,35 @@ test("Check PR sees current labels and uses the proposed config when the base ha
         },
       },
     };
+    const outputs = {};
     await run(
       github,
       { repo, payload },
-      () => ({
-        writeFileSync(file, contents) {
-          assert.equal(file, path);
-          assert.deepEqual(JSON.parse(contents).pull_request.labels, labels);
-        },
-      }),
-      { env: { GITHUB_EVENT_PATH: path } },
+      (mod) =>
+        mod === "node:path"
+          ? { join: (...parts) => parts.join("/") }
+          : {
+              writeFileSync(file, contents) {
+                assert.equal(file, expectedEventPath);
+                assert.deepEqual(
+                  JSON.parse(contents).pull_request.labels,
+                  labels,
+                );
+              },
+            },
+      { env: { RUNNER_TEMP: tempDir } },
       {
         setOutput(name, value) {
-          assert.equal(name, "config-name");
-          assert.equal(
-            value,
-            baseConfigExists
-              ? "release-drafter.yml"
-              : "release-drafter.yml@refs/pull/42/head",
-          );
+          outputs[name] = value;
         },
       },
     );
+    assert.deepEqual(outputs, {
+      "event-path": expectedEventPath,
+      "config-name": baseConfigExists
+        ? "release-drafter.yml"
+        : "release-drafter.yml@refs/pull/42/head",
+    });
   }
 });
 
