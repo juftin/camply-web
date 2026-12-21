@@ -1,0 +1,86 @@
+# High-availability deployment with external PostgreSQL (CNPG), Valkey,
+# shared VictoriaMetrics, PDBs, topology spread, and KEDA worker autoscaling.
+fullnameOverride: camply
+image:
+  tag: v2.52.0
+migrations:
+  waitForBackend: false
+database:
+  host: camply-cnpg-rw
+  existingSecret: camply-cnpg-db
+postgresql:
+  enabled: false
+valkey:
+  enabled: false
+  existingSecret: camply-valkey
+victoriaMetrics:
+  enabled: false
+  externalUrl: http://vmsingle.observability.svc:8428
+  queryFilter: '{namespace="camply"}'
+vmServiceScrape:
+  enabled: true
+frontend:
+  replicas: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: camply
+          app.kubernetes.io/component: frontend
+backend:
+  replicas: 2
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: camply
+          app.kubernetes.io/component: backend
+worker:
+  # Omitted from the Deployment so KEDA owns replica scaling without GitOps drift.
+  replicas: null
+  terminationGracePeriodSeconds: 180
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: camply
+          app.kubernetes.io/component: worker
+extraObjects:
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata:
+      name: camply-worker
+    spec:
+      scaleTargetRef:
+        name: camply-worker
+      minReplicaCount: 1
+      maxReplicaCount: 6
+      pollingInterval: 15
+      cooldownPeriod: 120
+      triggers:
+        - type: prometheus
+          metadata:
+            serverAddress: http://vmsingle.observability.svc:8428
+            query: max(camply_celery_queue_length{namespace="camply",queue="celery"})
+            threshold: "5"

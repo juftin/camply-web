@@ -267,13 +267,14 @@ Web Push only connects to public endpoint addresses by default. To permit a priv
 
 ## Monitoring and observability
 
-### Native Admin UI monitoring (Prometheus-backed)
+### Native Admin UI monitoring (VictoriaMetrics / Prometheus-backed)
 
-The Admin UI provides native monitoring dashboards for usage trends, API latency/errors, worker throughput/outcomes, and provider performance, querying an internal Prometheus instance via FastAPI proxy (`GET /api/admin/trends`).
+The Admin UI provides native monitoring dashboards for usage trends, API latency/errors, worker throughput/outcomes, and provider performance, querying an internal VictoriaMetrics or Prometheus instance via FastAPI proxy (`GET /api/admin/trends`).
 
-| Variable                | Description                | Default                 |
-| ----------------------- | -------------------------- | ----------------------- |
-| `CAMPLY_PROMETHEUS_URL` | Prometheus server base URL | `http://localhost:9090` |
+| Variable                         | Description                                                                                                                               | Default                 |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `CAMPLY_PROMETHEUS_URL`          | VictoriaMetrics or Prometheus server base URL                                                                                             | `http://localhost:9090` |
+| `CAMPLY_PROMETHEUS_EXTRA_FILTER` | Optional VictoriaMetrics `extra_filters[]` label matcher (e.g. `{namespace="camply"}`) to isolate Trends queries on a shared cluster TSDB | `None`                  |
 
 ### Sentry
 

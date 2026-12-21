@@ -106,11 +106,14 @@ spec:
           {{- include "camply.probe" (dict "name" "readinessProbe" "default" (merge (dict "periodSeconds" 10 "timeoutSeconds" 10 "failureThreshold" 3) (deepCopy $check)) "override" (get $config.probes "readiness")) | nindent 10 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
             {{- if and (eq $role "backend") $config.firebaseCredentialsSecret }}
             - {name: firebase-credentials, mountPath: /var/run/camply-firebase, readOnly: true}
             {{- end }}
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: camply-data
           emptyDir: {}
         {{- if and (eq $role "backend") $config.firebaseCredentialsSecret }}
         - name: firebase-credentials

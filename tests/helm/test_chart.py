@@ -141,7 +141,7 @@ def test_migration_checkpoints_need_no_retained_jobs_or_api_writes() -> None:
 
 
 @pytest.mark.parametrize(
-    "example", ["home-ops", "ingress", "gateway", "external-services"]
+    "example", ["home-ops", "ingress", "gateway", "external-services", "ha-keda"]
 )
 def test_example_values(example: str) -> None:
     """Published operator examples produce valid multi-document YAML."""
@@ -567,6 +567,10 @@ def test_ha_autoscaling_pdb_and_keda_friendly_replicas(tmp_path: Path) -> None:
     assert backend_dep["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
     backend_pod = backend_dep["spec"]["template"]["spec"]
     assert backend_pod["containers"][0]["imagePullPolicy"] == "IfNotPresent"
+    assert (
+        backend_pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"]
+        is True
+    )
     assert len(backend_pod["topologySpreadConstraints"]) == 1
     assert "preStop" in backend_pod["containers"][0]["lifecycle"]
 

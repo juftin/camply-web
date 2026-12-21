@@ -70,6 +70,8 @@ spec:
           resources: {{ toYaml .Values.migrations.resources | nindent 12 }}
           volumeMounts:
             - {name: startup, mountPath: /startup, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
       containers:
         - name: migrate
           image: {{ include "camply.image" . }}
@@ -82,7 +84,13 @@ spec:
           resources: {{ toYaml .Values.migrations.resources | nindent 12 }}
           volumeMounts:
             - {name: startup, mountPath: /startup, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
       volumes:
         - name: startup
           configMap:
             name: {{ include "camply.fullname" . }}-startup
+        - name: tmp
+          emptyDir: {}
+        - name: camply-data
+          emptyDir: {}
