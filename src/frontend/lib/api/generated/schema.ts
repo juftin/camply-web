@@ -2382,6 +2382,15 @@ export interface components {
              * @default false
              */
             auth0_identity_deletion_enabled: boolean;
+            /** Sentry Dsn */
+            sentry_dsn?: string | null;
+            /** Sentry Environment */
+            sentry_environment?: string | null;
+            /**
+             * Sentry Traces Sample Rate
+             * @default 0
+             */
+            sentry_traces_sample_rate: number;
         };
         /**
          * AuthMode
