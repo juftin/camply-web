@@ -45,7 +45,6 @@ spec:
                 secretKeyRef:
                   name: {{ $root.Values.database.existingSecret }}
                   key: {{ $root.Values.database.passwordKey }}
-            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
           {{- else if eq $role "valkey" }}
           args: {{ toYaml $config.args | nindent 12 }}
           {{- else }}
@@ -83,7 +82,7 @@ spec:
             failureThreshold: 3
           volumeMounts:
             - name: data
-              mountPath: {{ if eq $role "postgresql" }}/var/lib/postgresql/data{{ else if eq $role "valkey" }}/data{{ else }}/victoria-metrics-data{{ end }}
+              mountPath: {{ if eq $role "postgresql" }}/var/lib/postgresql{{ else if eq $role "valkey" }}/data{{ else }}/victoria-metrics-data{{ end }}
             {{- if eq $role "victoria-metrics" }}
             - name: config
               mountPath: /etc/victoria-metrics

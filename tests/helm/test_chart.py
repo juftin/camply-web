@@ -208,6 +208,8 @@ def test_reuse_claim_and_ephemeral_storage() -> None:
     )
     db = resource(items, "Deployment", "-postgresql")["spec"]["template"]["spec"]
     assert db["volumes"][0]["persistentVolumeClaim"]["claimName"] == "restored-db"
+    assert db["containers"][0]["volumeMounts"][0]["mountPath"] == "/var/lib/postgresql"
+    assert all(e["name"] != "PGDATA" for e in db["containers"][0]["env"])
     broker = resource(items, "Deployment", "-valkey")["spec"]["template"]["spec"]
     assert broker["volumes"][0]["emptyDir"] == {}
 
