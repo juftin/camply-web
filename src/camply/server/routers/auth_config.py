@@ -32,6 +32,9 @@ class AuthConfigResponse(BaseModel):
     native_browser_login: bool = False
     account_deletion_enabled: bool = False
     auth0_identity_deletion_enabled: bool = False
+    sentry_dsn: str | None = None
+    sentry_environment: str | None = None
+    sentry_traces_sample_rate: float = 0.0
 
 
 @auth_config_router.get("/auth-config")
@@ -51,6 +54,11 @@ async def auth_config() -> AuthConfigResponse:
         native_browser_login=backend_config.auth_mode == AuthMode.SESSION,
         account_deletion_enabled=backend_config.auth_mode != AuthMode.NONE,
         auth0_identity_deletion_enabled=backend_config.auth0_management_enabled,
+        sentry_dsn=backend_config.frontend_sentry_dsn,
+        sentry_environment=(
+            backend_config.environment if backend_config.frontend_sentry_dsn else None
+        ),
+        sentry_traces_sample_rate=backend_config.sentry_traces_sample_rate,
     )
 
 

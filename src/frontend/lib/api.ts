@@ -467,6 +467,9 @@ export interface AuthConfig {
   native_browser_login?: boolean;
   account_deletion_enabled?: boolean;
   auth0_identity_deletion_enabled?: boolean;
+  sentry_dsn?: string | null;
+  sentry_environment?: string | null;
+  sentry_traces_sample_rate?: number;
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {

@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Home, RotateCcw } from "lucide-react";
 import { ErrorPage } from "@/components/ErrorPage";
 import { Button } from "@/components/ui/button";
+import { captureException } from "@/lib/sentry";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -32,6 +33,7 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Unhandled UI error:", error, info.componentStack);
+    captureException(error, { componentStack: info.componentStack });
   }
 
   private handleReset = () => {

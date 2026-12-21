@@ -1,4 +1,5 @@
 import { NativePushNavigation } from "@/components/NativePushNavigation";
+import { initSentry } from "@/lib/sentry";
 import { useState, useEffect } from "react";
 import {
   BrowserRouter as Router,
@@ -228,6 +229,11 @@ function App() {
         ) {
           throw new Error("Auth0 configuration is incomplete.");
         }
+        initSentry({
+          dsn: loaded.sentry_dsn,
+          environment: loaded.sentry_environment,
+          tracesSampleRate: loaded.sentry_traces_sample_rate,
+        });
         setConfig(loaded);
       })
       .catch(() =>
