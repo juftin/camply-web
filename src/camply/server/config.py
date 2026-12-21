@@ -83,6 +83,7 @@ class BackendConfig(BaseSettings):
 
     # Sentry
     sentry_dsn: Optional[str] = None
+    frontend_sentry_dsn: Optional[str] = None
     sentry_traces_sample_rate: float = 0.0
 
     # Prometheus multiprocess

@@ -419,6 +419,29 @@ def test_auth_config_includes_api_audience(
     assert response.json()["signup_enabled"] is True
 
 
+def test_auth_config_exposes_frontend_sentry_when_configured(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Public auth config exposes frontend Sentry settings only when configured."""
+    from camply.server.config import backend_config
+
+    monkeypatch.setattr(backend_config, "frontend_sentry_dsn", None)
+    unconfigured = test_client.get("/api/auth-config").json()
+    assert unconfigured["sentry_dsn"] is None
+    assert unconfigured["sentry_environment"] is None
+    assert unconfigured["sentry_traces_sample_rate"] == 0.0
+
+    monkeypatch.setattr(
+        backend_config, "frontend_sentry_dsn", "https://synthetic@example.invalid/1"
+    )
+    monkeypatch.setattr(backend_config, "environment", "production")
+    monkeypatch.setattr(backend_config, "sentry_traces_sample_rate", 0.0)
+    configured = test_client.get("/api/auth-config").json()
+    assert configured["sentry_dsn"] == "https://synthetic@example.invalid/1"
+    assert configured["sentry_environment"] == "production"
+    assert configured["sentry_traces_sample_rate"] == 0.0
+
+
 def test_android_assetlinks_well_known(
     test_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
