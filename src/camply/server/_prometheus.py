@@ -136,15 +136,31 @@ ELIGIBLE_TARGETS = Gauge(
 # DB-backed gauge refresh
 # ---------------------------------------------------------------------------
 
+# Minimum interval between repeated DB-backed gauge refreshes per worker process.
+DB_GAUGE_CACHE_TTL_SECONDS: float = 30.0
 
-async def refresh_db_gauges() -> None:
+_db_gauge_refresh_state: dict[str, float] = {}
+
+
+async def refresh_db_gauges(*, force: bool = True) -> None:
     """
     Query the database for current gauge values and update Prometheus gauges.
 
-    This is called on each /metrics scrape so gauge values reflect the
-    current DB state. Runs in a best-effort manner — failures are logged
-    but do not block the metrics endpoint.
+    Parameters
+    ----------
+    force : bool
+        When ``False``, skip querying PostgreSQL if this process refreshed
+        within ``DB_GAUGE_CACHE_TTL_SECONDS``. Keeps multi-replica ``/metrics``
+        scrapes lightweight while direct callers remain immediate.
     """
+    now = time.monotonic()
+    last_refresh = _db_gauge_refresh_state.get("last")
+    if (
+        not force
+        and last_refresh is not None
+        and (now - last_refresh) < DB_GAUGE_CACHE_TTL_SECONDS
+    ):
+        return
     try:
         from sqlalchemy import and_, func, select
 
@@ -212,6 +228,7 @@ async def refresh_db_gauges() -> None:
             )
             eligible_targets_count = eligible_targets_result.scalar() or 0
             ELIGIBLE_TARGETS.set(eligible_targets_count)
+            _db_gauge_refresh_state["last"] = time.monotonic()
 
     except Exception:
         logger.exception("Failed to refresh DB-backed Prometheus gauges")

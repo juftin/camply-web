@@ -16,7 +16,7 @@ spec:
   containers:
     - name: connection-test
       image: {{ include "camply.image" . }}
-      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      imagePullPolicy: {{ include "camply.pullPolicy" . }}
       command: [python, -c]
       args:
         - |
@@ -34,4 +34,9 @@ spec:
       resources:
         requests: {cpu: 10m, memory: 32Mi}
         limits: {memory: 128Mi}
+      volumeMounts:
+        - {name: tmp, mountPath: /tmp}
+  volumes:
+    - name: tmp
+      emptyDir: {}
 {{- end }}

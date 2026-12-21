@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import math
+import re
 import time
 from typing import Any, Literal, Optional
 
@@ -77,14 +78,66 @@ def _parse_step_and_range(range_param: str) -> tuple[int, int, str]:
     return 86400, 900, "15m"
 
 
+_CAMPLY_METRIC_SELECTOR_RE = re.compile(
+    r"(?<![A-Za-z0-9_\"'])(camply_[a-z0-9_]+)(?:\{([^}]*)\})?"
+)
+
+
+def _resolve_extra_filter(extra_filter: Optional[str] = None) -> Optional[str]:
+    """Normalize an optional PromQL label matcher for shared TSDB isolation.
+
+    Parameters
+    ----------
+    extra_filter : Optional[str]
+        Explicit matcher override; defaults to ``backend_config.prometheus_extra_filter``.
+
+    Returns
+    -------
+    Optional[str]
+        Inner label matcher(s) without outer braces (e.g. ``namespace="camply"``)
+        or ``None`` when unset.
+    """
+    raw = (
+        extra_filter
+        if extra_filter is not None
+        else backend_config.prometheus_extra_filter
+    )
+    if not raw:
+        return None
+    stripped = raw.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        stripped = stripped[1:-1].strip()
+    return stripped or None
+
+
+def _apply_extra_filter(query: str, extra_filter: Optional[str] = None) -> str:
+    """Inject a PromQL label matcher into every ``camply_*`` metric selector.
+
+    Works identically across Prometheus, VictoriaMetrics, Thanos, and Mimir.
+    """
+    matcher = _resolve_extra_filter(extra_filter)
+    if not matcher:
+        return query
+
+    def _inject(match: re.Match[str]) -> str:
+        metric = match.group(1)
+        existing = (match.group(2) or "").strip()
+        if existing:
+            return f"{metric}{{{matcher},{existing}}}"
+        return f"{metric}{{{matcher}}}"
+
+    return _CAMPLY_METRIC_SELECTOR_RE.sub(_inject, query)
+
+
 async def _query_prometheus_instant(
     client: httpx2.AsyncClient,
     prometheus_url: str,
     query: str,
 ) -> list[dict[str, Any]]:
-    """Execute an instant PromQL query against the Prometheus HTTP API."""
+    """Execute an instant PromQL query against the Prometheus / VictoriaMetrics HTTP API."""
     url = f"{prometheus_url.rstrip('/')}/api/v1/query"
-    response = await client.get(url, params={"query": query}, timeout=2.5)
+    params: dict[str, str] = {"query": _apply_extra_filter(query)}
+    response = await client.get(url, params=params, timeout=2.5)
     response.raise_for_status()
     data = jiter.from_json(response.content)
     if data.get("status") != "success":
@@ -215,11 +268,11 @@ async def _query_prometheus_range(
     step: int,
 ) -> list[dict[str, Any]]:
     """
-    Execute a range query against Prometheus HTTP API.
+    Execute a range query against the Prometheus / VictoriaMetrics HTTP API.
     """
     url = f"{prometheus_url.rstrip('/')}/api/v1/query_range"
-    params = {
-        "query": query,
+    params: dict[str, str] = {
+        "query": _apply_extra_filter(query),
         "start": str(start),
         "end": str(end),
         "step": str(step),

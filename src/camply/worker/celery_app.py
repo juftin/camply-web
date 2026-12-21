@@ -2,6 +2,9 @@
 Celery Application Configuration
 """
 
+import tempfile
+from pathlib import Path
+
 import structlog
 
 try:
@@ -49,6 +52,12 @@ def create_celery_app() -> Celery:
 
     # Result expiry: 1 hour (we don't need results long-term)
     app.conf.result_expires = 3600
+
+    # Store the beat schedule database in the temp directory so read-only
+    # container root filesystems work without writing to WORKDIR.
+    app.conf.beat_schedule_filename = str(
+        Path(tempfile.gettempdir()) / "celerybeat-schedule"
+    )
 
     # Beat schedule:
     # - search.schedule_checks every 5 minutes (configurable via CAMPLY_HEARTBEAT_INTERVAL)

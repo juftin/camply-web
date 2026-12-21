@@ -61,7 +61,7 @@ spec:
       initContainers:
         - name: wait-for-db
           image: {{ include "camply.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ include "camply.pullPolicy" . }}
           command: [python, /startup/wait.py]
           args: [--database, --timeout, {{ .Values.migrations.activeDeadlineSeconds | quote }}]
           env: {{ include "camply.env" (dict "root" . "role" "backend" "config" .Values.backend) | nindent 12 }}
@@ -70,10 +70,12 @@ spec:
           resources: {{ toYaml .Values.migrations.resources | nindent 12 }}
           volumeMounts:
             - {name: startup, mountPath: /startup, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
       containers:
         - name: migrate
           image: {{ include "camply.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ include "camply.pullPolicy" . }}
           command: [python, /startup/migrate.py]
           args: [--job, {{ include "camply.migrationName" . }}]
           env: {{ include "camply.env" (dict "root" . "role" "backend" "config" .Values.backend) | nindent 12 }}
@@ -82,7 +84,13 @@ spec:
           resources: {{ toYaml .Values.migrations.resources | nindent 12 }}
           volumeMounts:
             - {name: startup, mountPath: /startup, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
       volumes:
         - name: startup
           configMap:
             name: {{ include "camply.fullname" . }}-startup
+        - name: tmp
+          emptyDir: {}
+        - name: camply-data
+          emptyDir: {}

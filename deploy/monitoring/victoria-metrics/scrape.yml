@@ -1,11 +1,10 @@
-# Prometheus Configuration — camply-web Monitoring
+# VictoriaMetrics Scrape Configuration — camply-web Monitoring
 #
 # Scrapes metrics from the FastAPI backend, Celery worker, and
-# optionally Valkey via the valkey-exporter.
+# VictoriaMetrics itself.
 
 global:
   scrape_interval: 15s
-  evaluation_interval: 15s
   external_labels:
     application: camply
 
@@ -22,6 +21,6 @@ scrape_configs:
       - targets: ["celery-worker:8001"]
     scrape_interval: 15s
 
-  - job_name: "prometheus"
+  - job_name: "victoria-metrics"
     static_configs:
-      - targets: ["localhost:9090"]
+      - targets: ["localhost:8428"]

@@ -13,10 +13,16 @@ mode so metrics from all prefork worker children are aggregated via shared
 
 import os
 import time
+from collections.abc import Iterator
 from typing import Any
 
 import structlog
-from celery.signals import task_postrun, task_prerun, worker_process_shutdown
+from celery.signals import (
+    before_task_publish,
+    task_postrun,
+    task_prerun,
+    worker_process_shutdown,
+)
 
 # Must configure the multiprocess directory BEFORE prometheus_client is first
 # imported — the library checks env key presence at import time.
@@ -37,7 +43,9 @@ else:
 
 import prometheus_client  # noqa: E402
 from prometheus_client import Counter, Gauge, Histogram, multiprocess  # noqa: E402
+from prometheus_client.core import GaugeMetricFamily  # noqa: E402
 from prometheus_client.multiprocess import MultiProcessCollector  # noqa: E402
+from prometheus_client.registry import Collector  # noqa: E402
 
 from camply.providers.transport_config import (  # noqa: E402
     TransportEvent,
@@ -64,6 +72,25 @@ CELERY_TASK_DURATION_SECONDS = Histogram(
     labelnames=["task_name"],
     buckets=(0.01, 0.05, 0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0),
 )
+
+CELERY_TASKS_IN_FLIGHT = Gauge(
+    f"{METRICS_PREFIX}_celery_tasks_in_flight",
+    "Number of Celery tasks currently executing",
+    labelnames=["task_name"],
+    multiprocess_mode="livesum",
+)
+
+CELERY_TASK_QUEUE_WAIT_SECONDS = Histogram(
+    f"{METRICS_PREFIX}_celery_task_queue_wait_seconds",
+    "Seconds a Celery task waited in the broker queue before execution",
+    labelnames=["task_name"],
+    buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0),
+)
+
+# Celery message header carrying the UTC epoch timestamp when a task was published.
+ENQUEUED_AT_HEADER = "camply_enqueued_at"
+# TTL for caching broker LLEN queue-depth queries on /metrics scrapes.
+QUEUE_LENGTH_CACHE_TTL_SECONDS: float = 5.0
 
 TARGETS_DISCOVERED_TOTAL = Counter(
     f"{METRICS_PREFIX}_targets_discovered_total",
@@ -163,12 +190,32 @@ register_transport_observer(_on_provider_transport_event)
 _task_start_times: dict[str, float] = {}
 
 
+@before_task_publish.connect
+def _on_before_task_publish(
+    headers: dict[str, Any] | None = None, **kwargs: Any
+) -> None:
+    """Stamp publish time on outgoing Celery messages to measure queue wait lag."""
+    if isinstance(headers, dict) and ENQUEUED_AT_HEADER not in headers:
+        headers[ENQUEUED_AT_HEADER] = time.time()
+
+
 @task_prerun.connect
 def _on_task_prerun(
     sender: Any = None, task_id: str = "", task: Any = None, **kwargs: Any
 ) -> None:
-    """Record task start time on prerun."""
+    """Record task start time, in-flight gauge, and queue wait duration on prerun."""
+    task_name = task.name if task else "unknown"
     _task_start_times[task_id] = time.monotonic()
+    CELERY_TASKS_IN_FLIGHT.labels(task_name=task_name).inc()
+
+    request = getattr(task, "request", None) if task is not None else None
+    raw_headers = getattr(request, "headers", None) if request is not None else None
+    enqueued_at = (
+        raw_headers.get(ENQUEUED_AT_HEADER) if isinstance(raw_headers, dict) else None
+    )
+    if isinstance(enqueued_at, (int, float)):
+        wait_seconds = max(0.0, time.time() - float(enqueued_at))
+        CELERY_TASK_QUEUE_WAIT_SECONDS.labels(task_name=task_name).observe(wait_seconds)
 
 
 @task_postrun.connect
@@ -179,11 +226,12 @@ def _on_task_postrun(
     state: str = "UNKNOWN",
     **kwargs: Any,
 ) -> None:
-    """Record task execution count and duration on postrun."""
+    """Record task execution count, in-flight gauge, and duration on postrun."""
     task_name = task.name if task else "unknown"
     status = state.lower()
 
     CELERY_TASKS_TOTAL.labels(task_name=task_name, status=status).inc()
+    CELERY_TASKS_IN_FLIGHT.labels(task_name=task_name).dec()
 
     start = _task_start_times.pop(task_id, None)
     if start is not None:
@@ -237,6 +285,66 @@ def _cleanup_stale_multiproc_files(multiproc_dir: str) -> None:
             pass
 
 
+class QueueLengthCollector(Collector):
+    """Best-effort custom collector emitting broker queue depth for autoscaling.
+
+    Queries Valkey ``LLEN`` on each configured Celery queue with a short TTL
+    cache so KEDA / Prometheus scrapes observe current backlog without putting
+    excessive pressure on the broker.
+    """
+
+    def __init__(
+        self,
+        valkey_url: str,
+        queues: tuple[str, ...] = ("celery",),
+        cache_ttl_seconds: float = QUEUE_LENGTH_CACHE_TTL_SECONDS,
+    ) -> None:
+        """Initialize the queue-length collector for the given broker URL."""
+        self._valkey_url = valkey_url
+        self._queues = queues
+        self._cache_ttl_seconds = cache_ttl_seconds
+        self._cached_at: float | None = None
+        self._cached_lengths: dict[str, int] = {}
+
+    def _fetch_queue_lengths(self) -> dict[str, int]:
+        """Fetch current list lengths from Valkey using a short-lived timeout."""
+        import redis
+
+        client = redis.from_url(
+            self._valkey_url,
+            socket_connect_timeout=1.0,
+            socket_timeout=1.0,
+        )
+        try:
+            return {queue: int(client.llen(queue)) for queue in self._queues}
+        finally:
+            client.close()
+
+    def collect(self) -> Iterator[GaugeMetricFamily]:
+        """Yield ``camply_celery_queue_length`` samples for each configured queue."""
+        now = time.monotonic()
+        if (
+            self._cached_at is None
+            or (now - self._cached_at) >= self._cache_ttl_seconds
+        ):
+            try:
+                self._cached_lengths = self._fetch_queue_lengths()
+                self._cached_at = now
+            except Exception:
+                logger.debug(
+                    "Failed to sample Celery queue lengths from Valkey",
+                    exc_info=True,
+                )
+        family = GaugeMetricFamily(
+            f"{METRICS_PREFIX}_celery_queue_length",
+            "Number of pending Celery tasks in the Valkey broker queue",
+            labels=["queue"],
+        )
+        for queue, length in self._cached_lengths.items():
+            family.add_metric([queue], float(length))
+        yield family
+
+
 def start_metrics_server(port: int = 8001) -> None:
     """
     Start a prometheus_client HTTP server in a daemon thread.
@@ -246,11 +354,15 @@ def start_metrics_server(port: int = 8001) -> None:
     Otherwise falls back to the default in-process collector for single-worker
     setups (e.g. local development with --pool=solo).
     """
+    from camply.worker.config import worker_config
+
     try:
         if _multiproc_dir:
             _cleanup_stale_multiproc_files(_multiproc_dir)
             registry = prometheus_client.CollectorRegistry()
             MultiProcessCollector(registry)
+            if worker_config.valkey_url:
+                registry.register(QueueLengthCollector(worker_config.valkey_url))
             prometheus_client.start_http_server(port, addr="0.0.0.0", registry=registry)
         else:
             prometheus_client.start_http_server(port, addr="0.0.0.0")

@@ -1,5 +1,5 @@
 {{- define "camply.fullname" -}}
-{{- default (printf "%s-%s" .Release.Name (default .Chart.Name .Values.nameOverride)) .Values.fullnameOverride | trunc 47 | trimSuffix "-" -}}
+{{- default (printf "%s-%s" .Release.Name (default .Chart.Name .Values.nameOverride)) .Values.fullnameOverride | trunc 46 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "camply.labels" -}}
@@ -23,8 +23,28 @@ app.kubernetes.io/component: {{ .role | quote }}
 {{- end -}}
 {{- end -}}
 
+{{- define "camply.pullPolicy" -}}
+{{- if .Values.image.pullPolicy -}}
+{{ .Values.image.pullPolicy }}
+{{- else if .Values.image.digest -}}
+IfNotPresent
+{{- else if ne (default .Chart.AppVersion .Values.image.tag) "latest" -}}
+IfNotPresent
+{{- else -}}
+Always
+{{- end -}}
+{{- end -}}
+
 {{- define "camply.migrationName" -}}
-{{- $identity := printf "%s-%s-%s" (toJson .Values) .Chart.Version (toString .Release.Revision) -}}
+{{- $migrationInputs := dict
+  "image" (include "camply.image" .)
+  "revision" (toString .Values.migrations.revision)
+  "chartVersion" .Chart.Version
+  "releaseRevision" (toString .Release.Revision)
+  "database" .Values.database
+  "postgresqlEnabled" .Values.postgresql.enabled
+-}}
+{{- $identity := toJson $migrationInputs -}}
 {{ include "camply.fullname" . | trunc 36 | trimSuffix "-" }}-migrate-{{ $identity | sha256sum | trunc 12 }}
 {{- end -}}
 
@@ -57,11 +77,14 @@ app.kubernetes.io/component: {{ .role | quote }}
 {{- else -}}
 {{- $_ := set $env "CAMPLY_VALKEY_URL" (required "valkey.url or valkey.existingSecret is required with external Valkey" $root.Values.valkey.url) -}}
 {{- end -}}
-{{- $prometheus := $root.Values.prometheus.externalUrl -}}
-{{- if $root.Values.prometheus.enabled -}}
-{{- $prometheus = printf "http://%s-prometheus:9090" (include "camply.fullname" $root) -}}
+{{- $metricsUrl := $root.Values.victoriaMetrics.externalUrl -}}
+{{- if $root.Values.victoriaMetrics.enabled -}}
+{{- $metricsUrl = printf "http://%s-victoria-metrics:8428" (include "camply.fullname" $root) -}}
 {{- end -}}
-{{- $_ := set $env "CAMPLY_PROMETHEUS_URL" $prometheus -}}
+{{- $_ := set $env "CAMPLY_PROMETHEUS_URL" $metricsUrl -}}
+{{- if $root.Values.victoriaMetrics.queryFilter -}}
+{{- $_ := set $env "CAMPLY_PROMETHEUS_EXTRA_FILTER" $root.Values.victoriaMetrics.queryFilter -}}
+{{- end -}}
 {{- $_ := set $env "PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- $_ := set $env "CAMPLY_PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- if eq .role "backend" -}}
@@ -87,17 +110,30 @@ app.kubernetes.io/component: {{ .role | quote }}
 {{- end -}}
 
 {{- define "camply.scheduling" -}}
-{{- with .Values.imagePullSecrets }}
+{{- $root := . -}}
+{{- $config := dict -}}
+{{- if hasKey . "root" -}}
+{{- $root = .root -}}
+{{- $config = default dict .config -}}
+{{- end -}}
+{{- with $root.Values.imagePullSecrets }}
 imagePullSecrets: {{ toYaml . | nindent 2 }}
 {{- end }}
-{{- with .Values.nodeSelector }}
+{{- $nodeSelector := mergeOverwrite (deepCopy $root.Values.nodeSelector) (deepCopy (default dict $config.nodeSelector)) -}}
+{{- with $nodeSelector }}
 nodeSelector: {{ toYaml . | nindent 2 }}
 {{- end }}
-{{- with .Values.affinity }}
+{{- $affinity := mergeOverwrite (deepCopy $root.Values.affinity) (deepCopy (default dict $config.affinity)) -}}
+{{- with $affinity }}
 affinity: {{ toYaml . | nindent 2 }}
 {{- end }}
-{{- with .Values.tolerations }}
+{{- $tolerations := concat $root.Values.tolerations (default list $config.tolerations) -}}
+{{- with $tolerations }}
 tolerations: {{ toYaml . | nindent 2 }}
+{{- end }}
+{{- $topologySpread := concat $root.Values.topologySpreadConstraints (default list $config.topologySpreadConstraints) -}}
+{{- with $topologySpread }}
+topologySpreadConstraints: {{ toYaml . | nindent 2 }}
 {{- end }}
 {{- end -}}
 

@@ -1,0 +1,20 @@
+{{- if .Values.vmServiceScrape.enabled }}
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: {{ include "camply.fullname" . }}-metrics
+  labels: {{ mergeOverwrite (deepCopy .Values.vmServiceScrape.labels) (include "camply.labels" . | fromYaml) | toYaml | nindent 4 }}
+  annotations: {{ toYaml .Values.vmServiceScrape.annotations | nindent 4 }}
+spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace | quote }}]
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      camply.io/metrics: "true"
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.vmServiceScrape.interval }}
+      scrapeTimeout: {{ .Values.vmServiceScrape.scrapeTimeout }}
+{{- end }}

@@ -12,9 +12,24 @@ metadata:
     app.kubernetes.io/component: {{ $role }}
   annotations: {{ mergeOverwrite (deepCopy $root.Values.annotations) (deepCopy $config.annotations) | toYaml | nindent 4 }}
 spec:
-  replicas: {{ if eq $role "beat" }}1{{ else }}{{ $config.replicas }}{{ end }}
+  {{- if eq $role "beat" }}
+  replicas: 1
   strategy:
-    type: {{ if eq $role "beat" }}Recreate{{ else }}RollingUpdate{{ end }}
+    type: Recreate
+  {{- else }}
+  {{- if and (not $config.autoscaling.enabled) (hasKey $config "replicas") (not (kindIs "invalid" $config.replicas)) }}
+  replicas: {{ $config.replicas }}
+  {{- end }}
+  {{- if $config.strategy }}
+  strategy: {{ toYaml $config.strategy | nindent 4 }}
+  {{- else }}
+  strategy:
+    type: RollingUpdate
+  {{- end }}
+  {{- if not (kindIs "invalid" $config.minReadySeconds) }}
+  minReadySeconds: {{ $config.minReadySeconds }}
+  {{- end }}
+  {{- end }}
   selector:
     matchLabels: {{ include "camply.selector" (dict "root" $root "role" $role) | nindent 6 }}
   template:
@@ -28,13 +43,13 @@ spec:
       serviceAccountName: {{ include "camply.fullname" $root }}-migration-wait
       {{- end }}
       securityContext: {{ toYaml $config.podSecurityContext | nindent 8 }}
-      terminationGracePeriodSeconds: {{ $root.Values.terminationGracePeriodSeconds }}
-      {{- include "camply.scheduling" $root | nindent 6 }}
+      terminationGracePeriodSeconds: {{ if not (kindIs "invalid" $config.terminationGracePeriodSeconds) }}{{ $config.terminationGracePeriodSeconds }}{{ else }}{{ $root.Values.terminationGracePeriodSeconds }}{{ end }}
+      {{- include "camply.scheduling" (dict "root" $root "config" $config) | nindent 6 }}
       {{- if ne $role "frontend" }}
       initContainers:
         - name: wait-for-migrations
           image: {{ include "camply.image" $root }}
-          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          imagePullPolicy: {{ include "camply.pullPolicy" $root }}
           command: [python, /startup/wait.py]
           args:
             - --namespace
@@ -45,8 +60,10 @@ spec:
             - {{ $root.Values.migrations.waitTimeoutSeconds | quote }}
             {{- if or (eq $role "worker") (eq $role "beat") }}
             - --background
+            {{- if $root.Values.migrations.waitForBackend }}
             - --api-url
             - http://{{ include "camply.fullname" $root }}-backend:{{ $root.Values.backend.service.port }}/api/health
+            {{- end }}
             {{- end }}
           env: {{ include "camply.env" (dict "root" $root "role" $role "config" $config) | nindent 12 }}
           envFrom: {{ concat $root.Values.envFrom $config.envFrom | toYaml | nindent 12 }}
@@ -59,17 +76,14 @@ spec:
       containers:
         - name: {{ $role }}
           image: {{ include "camply.image" $root }}
-          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          imagePullPolicy: {{ include "camply.pullPolicy" $root }}
           args: {{ toYaml $config.args | nindent 12 }}
           env: {{ include "camply.env" (dict "root" $root "role" $role "config" $config) | nindent 12 }}
           envFrom: {{ concat $root.Values.envFrom $config.envFrom | toYaml | nindent 12 }}
           securityContext: {{ toYaml $root.Values.securityContext | nindent 12 }}
           resources: {{ toYaml $config.resources | nindent 12 }}
-          {{- if eq $role "frontend" }}
-          lifecycle:
-            preStop:
-              exec:
-                command: [sh, -c, 'kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done']
+          {{- with $config.lifecycle }}
+          lifecycle: {{ toYaml . | nindent 12 }}
           {{- end }}
           ports:
             - name: {{ if or (eq $role "frontend") (eq $role "backend") }}http{{ else }}metrics{{ end }}
@@ -92,11 +106,14 @@ spec:
           {{- include "camply.probe" (dict "name" "readinessProbe" "default" (merge (dict "periodSeconds" 10 "timeoutSeconds" 10 "failureThreshold" 3) (deepCopy $check)) "override" (get $config.probes "readiness")) | nindent 10 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
             {{- if and (eq $role "backend") $config.firebaseCredentialsSecret }}
             - {name: firebase-credentials, mountPath: /var/run/camply-firebase, readOnly: true}
             {{- end }}
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: camply-data
           emptyDir: {}
         {{- if and (eq $role "backend") $config.firebaseCredentialsSecret }}
         - name: firebase-credentials

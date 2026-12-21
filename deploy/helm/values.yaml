@@ -8,7 +8,8 @@ image:
   # Empty uses Chart.appVersion; each published chart tag selects its matching image tag.
   tag: ""
   digest: ""
-  pullPolicy: Always
+  # Empty defaults to IfNotPresent when a digest or non-latest tag is set, else Always.
+  pullPolicy: ""
 imagePullSecrets: []
 
 # Non-secret environment values, or Kubernetes valueFrom mappings. Per-role env
@@ -26,9 +27,11 @@ podAnnotations: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
+topologySpreadConstraints: []
 terminationGracePeriodSeconds: 60
 securityContext:
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
   capabilities:
     drop: [ALL]
 
@@ -38,6 +41,9 @@ migrations:
   activeDeadlineSeconds: 600
   backoffLimit: 3
   waitTimeoutSeconds: 900
+  # When true, worker and beat init containers also wait for backend /api/health.
+  # Disable for faster KEDA worker scale-ups decoupled from backend availability.
+  waitForBackend: true
   resources:
     requests:
       cpu: 20m
@@ -49,12 +55,29 @@ frontend:
   # Native Kubernetes Probe overrides; false disables a probe.
   probes: {}
   enabled: true
+  # Set to null (or enable autoscaling) to omit spec.replicas for KEDA / external HPAs.
   replicas: 1
   args: [camply, serve, frontend]
   env: {}
   envFrom: []
   annotations: {}
   podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  strategy: {}
+  minReadySeconds: null
+  terminationGracePeriodSeconds: null
+  lifecycle:
+    preStop:
+      exec:
+        command:
+          [
+            sh,
+            -c,
+            "kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done",
+          ]
   podSecurityContext:
     { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
   service:
@@ -64,12 +87,24 @@ frontend:
   resources:
     requests: { cpu: 10m, memory: 64Mi }
     limits: { memory: 256Mi }
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+    maxUnavailable: null
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: null
+    behavior: {}
 
 backend:
   # Existing Secret with the Firebase application-default credentials in credentials.json.
   firebaseCredentialsSecret: ""
   # Native Kubernetes Probe overrides; false disables a probe.
   probes: {}
+  # Set to null (or enable autoscaling) to omit spec.replicas for KEDA / external HPAs.
   replicas: 1
   args: [camply, serve, backend]
   env:
@@ -77,6 +112,17 @@ backend:
   envFrom: []
   annotations: {}
   podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  strategy: {}
+  minReadySeconds: null
+  terminationGracePeriodSeconds: null
+  lifecycle:
+    preStop:
+      exec:
+        command: [sh, -c, "sleep 5"]
   podSecurityContext:
     { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
   service:
@@ -86,22 +132,53 @@ backend:
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 1Gi }
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+    maxUnavailable: null
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: null
+    behavior: {}
 
 worker:
   # Native Kubernetes Probe overrides; false disables a probe.
   probes: {}
   enabled: true
+  # Set to null (or enable autoscaling) to omit spec.replicas for KEDA / external HPAs.
   replicas: 1
   args: [camply, serve, worker]
   env: {}
   envFrom: []
   annotations: {}
   podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  strategy: {}
+  minReadySeconds: null
+  terminationGracePeriodSeconds: null
+  lifecycle: {}
   podSecurityContext:
     { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 1Gi }
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+    maxUnavailable: null
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: null
+    behavior: {}
 
 beat:
   # Native Kubernetes Probe overrides; false disables a probe.
@@ -113,6 +190,12 @@ beat:
   envFrom: []
   annotations: {}
   podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  terminationGracePeriodSeconds: null
+  lifecycle: {}
   podSecurityContext:
     { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
   resources:
@@ -133,7 +216,7 @@ postgresql:
   image:
     {
       repository: docker.io/library/postgres,
-      tag: "17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9",
+      tag: "18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579",
       pullPolicy: IfNotPresent,
     }
   annotations: {}
@@ -186,13 +269,17 @@ valkey:
     retain: true
     annotations: {}
 
-prometheus:
+victoriaMetrics:
   enabled: true
+  # Set when using an external VictoriaMetrics or Prometheus query endpoint.
   externalUrl: ""
+  # Optional PromQL label matcher (e.g. '{namespace="camply"}') injected into
+  # in-app Trends queries to isolate environments on a shared VictoriaMetrics or Prometheus instance.
+  queryFilter: ""
   image:
     {
-      repository: docker.io/prom/prometheus,
-      tag: v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06,
+      repository: docker.io/victoriametrics/victoria-metrics,
+      tag: v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af,
       pullPolicy: IfNotPresent,
     }
   retention: 30d
@@ -245,12 +332,20 @@ gateway:
       protocol: HTTP
       port: 80
 
-# Optional controller-specific resources (e.g. ExternalSecret or Envoy policies).
+# Optional controller-specific resources (e.g. ExternalSecret, KEDA ScaledObject, or Envoy policies).
 # Emitted literally, so external-secrets template expressions remain intact.
 extraObjects: []
 
 # Requires an existing Prometheus Operator ServiceMonitor CRD.
 serviceMonitor:
+  enabled: false
+  labels: {}
+  annotations: {}
+  interval: 30s
+  scrapeTimeout: 10s
+
+# Requires an existing VictoriaMetrics Operator VMServiceScrape CRD.
+vmServiceScrape:
   enabled: false
   labels: {}
   annotations: {}

@@ -126,6 +126,9 @@ def test_migration_identity_and_rollout() -> None:
     assert job_name(render()) == original
     assert job_name(render("--set", "image.tag=1.2.3")) != original
     assert job_name(render("--set", "migrations.revision=2")) != original
+    # Scaling replicas or tuning resources must not spawn a new migration Job.
+    assert job_name(render("--set", "worker.replicas=4")) == original
+    assert job_name(render("--set", "backend.resources.limits.memory=2Gi")) == original
     # template --is-upgrade changes flags, but its synthetic Release.Revision stays 1.
     assert job_name(render("--is-upgrade")) == original
 
@@ -138,7 +141,7 @@ def test_migration_checkpoints_need_no_retained_jobs_or_api_writes() -> None:
 
 
 @pytest.mark.parametrize(
-    "example", ["home-ops", "ingress", "gateway", "external-services"]
+    "example", ["home-ops", "ingress", "gateway", "external-services", "ha-keda"]
 )
 def test_example_values(example: str) -> None:
     """Published operator examples produce valid multi-document YAML."""
@@ -205,6 +208,8 @@ def test_reuse_claim_and_ephemeral_storage() -> None:
     )
     db = resource(items, "Deployment", "-postgresql")["spec"]["template"]["spec"]
     assert db["volumes"][0]["persistentVolumeClaim"]["claimName"] == "restored-db"
+    assert db["containers"][0]["volumeMounts"][0]["mountPath"] == "/var/lib/postgresql"
+    assert all(e["name"] != "PGDATA" for e in db["containers"][0]["env"])
     broker = resource(items, "Deployment", "-valkey")["spec"]["template"]["spec"]
     assert broker["volumes"][0]["emptyDir"] == {}
 
@@ -232,25 +237,25 @@ def test_external_services_and_secret_injection() -> None:
 
 
 def test_metrics_scrape_each_replica() -> None:
-    """Prometheus discovers pod endpoints instead of sampling a load-balanced Service."""
-    config = resource(render(), "ConfigMap", "-prometheus")
-    prometheus = yaml.safe_load(config["data"]["prometheus.yml"])
-    jobs = {job["job_name"]: job for job in prometheus["scrape_configs"]}
+    """VictoriaMetrics discovers pod endpoints instead of sampling a load-balanced Service."""
+    config = resource(render(), "ConfigMap", "-victoria-metrics")
+    scrape_config = yaml.safe_load(config["data"]["scrape.yml"])
+    jobs = {job["job_name"]: job for job in scrape_config["scrape_configs"]}
     assert jobs["camply-backend"]["dns_sd_configs"][0]["type"] == "A"
     assert jobs["camply-worker"]["dns_sd_configs"][0]["port"] == 8001
 
 
-def test_prometheus_rolls_out_when_worker_scraping_changes() -> None:
+def test_victoria_metrics_rolls_out_when_worker_scraping_changes() -> None:
     """Enabling workers reloads scrape configuration; scaling DNS targets needs no reload."""
     disabled = render("--set", "worker.enabled=false")
     enabled = render("--set", "worker.enabled=true")
     scaled = render("--set", "worker.replicas=2")
     assert (
-        resource(disabled, "ConfigMap", "-prometheus")["data"]
-        != resource(enabled, "ConfigMap", "-prometheus")["data"]
+        resource(disabled, "ConfigMap", "-victoria-metrics")["data"]
+        != resource(enabled, "ConfigMap", "-victoria-metrics")["data"]
     )
     pods = [
-        resource(items, "Deployment", "-prometheus")["spec"]["template"]
+        resource(items, "Deployment", "-victoria-metrics")["spec"]["template"]
         for items in (disabled, enabled, scaled)
     ]
     assert (
@@ -352,35 +357,58 @@ def test_probes_separate_readiness_and_allow_overrides() -> None:
     assert "httpGet" not in app["livenessProbe"]
 
 
-def test_service_monitor_selects_metrics_services() -> None:
-    """Existing Prometheus installations discover both API and worker endpoints."""
+def test_service_monitor_and_vm_service_scrape_select_metrics_services() -> None:
+    """Existing Prometheus or VictoriaMetrics Operators discover API and worker endpoints."""
     items = render(
         "--set",
         "serviceMonitor.enabled=true",
         "--set",
         "serviceMonitor.labels.release=monitoring",
         "--set",
-        "prometheus.enabled=false",
+        "vmServiceScrape.enabled=true",
+        "--set",
+        "vmServiceScrape.labels.release=victoria",
+        "--set",
+        "victoriaMetrics.enabled=false",
+        "--set",
+        "victoriaMetrics.externalUrl=http://vmsingle.observability.svc:8428",
+        "--set-literal",
+        'victoriaMetrics.queryFilter={namespace="camply"}',
     )
-    monitor = resource(items, "ServiceMonitor", "-metrics")
-    assert monitor["metadata"]["labels"]["release"] == "monitoring"
-    assert monitor["spec"]["namespaceSelector"] == {"matchNames": ["camply"]}
-    assert monitor["spec"]["endpoints"][0]["port"] == "metrics"
-    selector = monitor["spec"]["selector"]["matchLabels"]
-    selected = [
-        i
-        for i in items
-        if i["kind"] == "Service"
-        and all(i["metadata"]["labels"].get(k) == v for k, v in selector.items())
-    ]
-    assert {i["metadata"]["name"] for i in selected} == {
-        "test-camply-backend-metrics",
-        "test-camply-worker-metrics",
-    }
+    for kind, label_key, label_val in (
+        ("ServiceMonitor", "release", "monitoring"),
+        ("VMServiceScrape", "release", "victoria"),
+    ):
+        monitor = resource(items, kind, "-metrics")
+        assert monitor["metadata"]["labels"][label_key] == label_val
+        assert monitor["spec"]["namespaceSelector"] == {"matchNames": ["camply"]}
+        assert monitor["spec"]["endpoints"][0]["port"] == "metrics"
+        selector = monitor["spec"]["selector"]["matchLabels"]
+        selected = [
+            i
+            for i in items
+            if i["kind"] == "Service"
+            and all(i["metadata"]["labels"].get(k) == v for k, v in selector.items())
+        ]
+        assert {i["metadata"]["name"] for i in selected} == {
+            "test-camply-backend-metrics",
+            "test-camply-worker-metrics",
+        }
     assert not any(
-        i["kind"] == "Deployment" and i["metadata"]["name"].endswith("-prometheus")
+        i["kind"] == "Deployment"
+        and i["metadata"]["name"].endswith("-victoria-metrics")
         for i in items
     )
+    backend_env = {
+        e["name"]: e.get("value")
+        for e in resource(items, "Deployment", "-backend")["spec"]["template"]["spec"][
+            "containers"
+        ][0]["env"]
+    }
+    assert (
+        backend_env["CAMPLY_PROMETHEUS_URL"] == "http://vmsingle.observability.svc:8428"
+    )
+    assert backend_env["CAMPLY_PROMETHEUS_EXTRA_FILTER"] == '{namespace="camply"}'
 
 
 def test_install_notes_and_helm_connection_test() -> None:
@@ -491,3 +519,72 @@ def test_notes_render_release_specific_commands(tmp_path: Path) -> None:
     assert "helm test operator-notes -n camply --logs" in notes
     assert "svc/operator-notes-frontend 8080:8080" in notes
     assert "logs job/operator-notes-migrate-" in notes
+
+
+def test_ha_autoscaling_pdb_and_keda_friendly_replicas(tmp_path: Path) -> None:
+    """Support KEDA nullable replicas, native HPA, PDB, per-role scheduling, and pullPolicy."""
+    values = tmp_path / "ha.yaml"
+    values.write_text(
+        yaml.safe_dump(
+            {
+                "image": {"tag": "v2.52.0"},
+                "migrations": {"waitForBackend": False},
+                "backend": {
+                    "replicas": 2,
+                    "minReadySeconds": 10,
+                    "strategy": {
+                        "type": "RollingUpdate",
+                        "rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0},
+                    },
+                    "podDisruptionBudget": {"enabled": True, "minAvailable": 1},
+                    "autoscaling": {
+                        "enabled": True,
+                        "minReplicas": 2,
+                        "maxReplicas": 6,
+                        "targetCPUUtilizationPercentage": 70,
+                    },
+                    "topologySpreadConstraints": [
+                        {
+                            "maxSkew": 1,
+                            "topologyKey": "kubernetes.io/hostname",
+                            "whenUnsatisfiable": "ScheduleAnyway",
+                        }
+                    ],
+                },
+                "worker": {
+                    "replicas": None,
+                    "terminationGracePeriodSeconds": 180,
+                    "podDisruptionBudget": {"enabled": True, "maxUnavailable": 1},
+                },
+            }
+        )
+    )
+    items = render("-f", str(values))
+
+    backend_dep = resource(items, "Deployment", "-backend")
+    assert "replicas" not in backend_dep["spec"]
+    assert backend_dep["spec"]["minReadySeconds"] == 10
+    assert backend_dep["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
+    backend_pod = backend_dep["spec"]["template"]["spec"]
+    assert backend_pod["containers"][0]["imagePullPolicy"] == "IfNotPresent"
+    assert (
+        backend_pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"]
+        is True
+    )
+    assert len(backend_pod["topologySpreadConstraints"]) == 1
+    assert "preStop" in backend_pod["containers"][0]["lifecycle"]
+
+    worker_dep = resource(items, "Deployment", "-worker")
+    assert "replicas" not in worker_dep["spec"]
+    worker_pod = worker_dep["spec"]["template"]["spec"]
+    assert worker_pod["terminationGracePeriodSeconds"] == 180
+    assert "--api-url" not in worker_pod["initContainers"][0]["args"]
+
+    hpa = resource(items, "HorizontalPodAutoscaler", "-backend")
+    assert hpa["spec"]["minReplicas"] == 2
+    assert hpa["spec"]["maxReplicas"] == 6
+
+    backend_pdb = resource(items, "PodDisruptionBudget", "-backend")
+    assert backend_pdb["spec"]["minAvailable"] == 1
+    worker_pdb = resource(items, "PodDisruptionBudget", "-worker")
+    assert worker_pdb["spec"]["maxUnavailable"] == 1

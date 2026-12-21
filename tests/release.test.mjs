@@ -1839,13 +1839,13 @@ test("distributed Compose retains services, persistent storage, and API relation
     "celery-worker",
     "db",
     "frontend",
-    "prometheus",
     "valkey",
+    "victoria-metrics",
   ]);
   assert.deepEqual(Object.keys(config.volumes).sort(), [
     "db_data",
-    "prometheus_data",
     "valkey_data",
+    "victoria_metrics_data",
   ]);
   for (const name of ["backend", "celery-worker", "celery-beat"]) {
     const service = config.services[name];
@@ -1926,10 +1926,10 @@ test("distributed Compose retains services, persistent storage, and API relation
     ]);
   }
   assert.ok(
-    config.services.prometheus.volumes.some(
+    config.services["victoria-metrics"].volumes.some(
       (volume) =>
         volume.source.endsWith(
-          "/deploy/monitoring/prometheus/prometheus.yml",
+          "/deploy/monitoring/victoria-metrics/scrape.yml",
         ) && volume.read_only,
     ),
   );
@@ -1976,8 +1976,8 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
         "celery-worker",
         "db",
         "frontend",
-        "prometheus",
         "valkey",
+        "victoria-metrics",
       ],
     ],
     ["deploy/compose/docker-compose.standalone.yaml", {}, ["camply"]],
@@ -1993,8 +1993,8 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
         "celery-worker",
         "db",
         "frontend",
-        "prometheus",
         "valkey",
+        "victoria-metrics",
       ],
     ],
   ]) {
