@@ -45,7 +45,7 @@ distributed = [
   "msgpack==1.2.4",
   "prometheus-client==0.26.0",
   "pywebpush>=2.5.0",
-  "redis==8.2.0"
+  "redis==8.2.1"
 ]
 postgres = [
   "psycopg[binary]==3.3.9"
