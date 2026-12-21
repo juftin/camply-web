@@ -48,11 +48,14 @@ jobs:
         with:
           script: |
             const { writeFileSync } = require('node:fs');
+            const { join } = require('node:path');
             const { number, pull_request: pullRequest } = context.payload;
             const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
-            // Check PR reads the event snapshot, which predates this run's label updates.
+            // Check PR reads GITHUB_EVENT_PATH; write a dedicated copy so the runner cannot reset it.
             pullRequest.labels = data.labels;
-            writeFileSync(process.env.GITHUB_EVENT_PATH, JSON.stringify(context.payload));
+            const eventPath = join(process.env.RUNNER_TEMP, 'release-labels-event.json');
+            writeFileSync(eventPath, JSON.stringify(context.payload));
+            core.setOutput('event-path', eventPath);
 
             let configName = 'release-drafter.yml';
             try {
@@ -67,6 +70,8 @@ jobs:
             core.setOutput('config-name', configName);
       - name: release - validate category
         uses: release-drafter/release-drafter/check-pr@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        env:
+          GITHUB_EVENT_PATH: ${{ steps.context.outputs.event-path }}
         with:
           config-name: ${{ steps.context.outputs.config-name }}
 
