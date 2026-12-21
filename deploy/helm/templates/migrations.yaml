@@ -61,7 +61,7 @@ spec:
       initContainers:
         - name: wait-for-db
           image: {{ include "camply.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ include "camply.pullPolicy" . }}
           command: [python, /startup/wait.py]
           args: [--database, --timeout, {{ .Values.migrations.activeDeadlineSeconds | quote }}]
           env: {{ include "camply.env" (dict "root" . "role" "backend" "config" .Values.backend) | nindent 12 }}
@@ -73,7 +73,7 @@ spec:
       containers:
         - name: migrate
           image: {{ include "camply.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ include "camply.pullPolicy" . }}
           command: [python, /startup/migrate.py]
           args: [--job, {{ include "camply.migrationName" . }}]
           env: {{ include "camply.env" (dict "root" . "role" "backend" "config" .Values.backend) | nindent 12 }}

@@ -346,6 +346,43 @@ async def test_trends_promql_aggregates_across_workers() -> None:
 
 
 @pytest.mark.asyncio
+async def test_prometheus_queries_forward_victoria_extra_filters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Configured prometheus_extra_filter is normalized and forwarded as extra_filters[]."""
+    from camply.server.config import backend_config
+    from camply.server.services.trends import (
+        _query_prometheus_instant,
+        _query_prometheus_range,
+        _resolve_extra_filter,
+    )
+
+    assert _resolve_extra_filter('namespace="camply"') == '{namespace="camply"}'
+    assert _resolve_extra_filter('{namespace="camply"}') == '{namespace="camply"}'
+    assert _resolve_extra_filter("   ") is None
+
+    monkeypatch.setattr(backend_config, "prometheus_extra_filter", 'namespace="camply"')
+    ok_resp = httpx2.Response(
+        status_code=200,
+        json={"status": "success", "data": {"result": []}},
+        request=httpx2.Request("GET", "http://vmsingle:8428"),
+    )
+    with patch("httpx2.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = ok_resp
+        async with httpx2.AsyncClient() as client:
+            await _query_prometheus_instant(client, "http://vmsingle:8428", "up")
+            await _query_prometheus_range(
+                client, "http://vmsingle:8428", "up", 0.0, 60.0, 15
+            )
+    assert mock_get.call_args_list[0].kwargs["params"]["extra_filters[]"] == (
+        '{namespace="camply"}'
+    )
+    assert mock_get.call_args_list[1].kwargs["params"]["extra_filters[]"] == (
+        '{namespace="camply"}'
+    )
+
+
+@pytest.mark.asyncio
 async def test_trends_handles_prometheus_error_status_and_partial_metric_failures() -> (
     None
 ):

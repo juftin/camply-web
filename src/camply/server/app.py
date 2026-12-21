@@ -153,7 +153,7 @@ if backend_config.runtime_mode == RuntimeMode.DISTRIBUTED:
     @app.get("/metrics")
     async def metrics_endpoint() -> Response:
         """Export real monitoring instruments only in distributed mode."""
-        await refresh_db_gauges()
+        await refresh_db_gauges(force=False)
         return get_metrics_response()
 
 

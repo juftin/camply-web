@@ -172,6 +172,19 @@ class TestPrometheusMetrics:
         ):
             await _prometheus.refresh_db_gauges()
 
+    @pytest.mark.asyncio
+    async def test_refresh_db_gauges_respects_cache_ttl_when_not_forced(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Repeated /metrics scrapes skip DB queries within the cache TTL."""
+        from camply.db.config import db
+
+        monkeypatch.setitem(_prometheus._db_gauge_refresh_state, "last", 100.0)
+        monkeypatch.setattr(_prometheus.time, "monotonic", lambda: 110.0)
+        with patch.object(type(db), "get_session") as mock_session:
+            await _prometheus.refresh_db_gauges(force=False)
+        mock_session.assert_not_called()
+
     def test_metrics_http_endpoint_returns_exposition_text(
         self, test_client: TestClient
     ) -> None:

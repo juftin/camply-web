@@ -77,14 +77,46 @@ def _parse_step_and_range(range_param: str) -> tuple[int, int, str]:
     return 86400, 900, "15m"
 
 
+def _resolve_extra_filter(extra_filter: Optional[str] = None) -> Optional[str]:
+    """Normalize an optional VictoriaMetrics extra_filters label matcher.
+
+    Parameters
+    ----------
+    extra_filter : Optional[str]
+        Explicit matcher override; defaults to ``backend_config.prometheus_extra_filter``.
+
+    Returns
+    -------
+    Optional[str]
+        Braced label selector (e.g. ``{namespace="camply"}``) or ``None`` when unset.
+    """
+    raw = (
+        extra_filter
+        if extra_filter is not None
+        else backend_config.prometheus_extra_filter
+    )
+    if not raw:
+        return None
+    stripped = raw.strip()
+    if not stripped:
+        return None
+    if not (stripped.startswith("{") and stripped.endswith("}")):
+        return f"{{{stripped}}}"
+    return stripped
+
+
 async def _query_prometheus_instant(
     client: httpx2.AsyncClient,
     prometheus_url: str,
     query: str,
 ) -> list[dict[str, Any]]:
-    """Execute an instant PromQL query against the Prometheus HTTP API."""
+    """Execute an instant PromQL query against the Prometheus / VictoriaMetrics HTTP API."""
     url = f"{prometheus_url.rstrip('/')}/api/v1/query"
-    response = await client.get(url, params={"query": query}, timeout=2.5)
+    params: dict[str, str] = {"query": query}
+    extra_filter = _resolve_extra_filter()
+    if extra_filter:
+        params["extra_filters[]"] = extra_filter
+    response = await client.get(url, params=params, timeout=2.5)
     response.raise_for_status()
     data = jiter.from_json(response.content)
     if data.get("status") != "success":
@@ -215,15 +247,18 @@ async def _query_prometheus_range(
     step: int,
 ) -> list[dict[str, Any]]:
     """
-    Execute a range query against Prometheus HTTP API.
+    Execute a range query against the Prometheus / VictoriaMetrics HTTP API.
     """
     url = f"{prometheus_url.rstrip('/')}/api/v1/query_range"
-    params = {
+    params: dict[str, str] = {
         "query": query,
         "start": str(start),
         "end": str(end),
         "step": str(step),
     }
+    extra_filter = _resolve_extra_filter()
+    if extra_filter:
+        params["extra_filters[]"] = extra_filter
     response = await client.get(url, params=params, timeout=5.0)
     response.raise_for_status()
     data = jiter.from_json(response.content)

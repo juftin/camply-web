@@ -126,13 +126,23 @@ def test_task_prerun_and_postrun_record_duration_and_clear_state() -> None:
     task_id = "timing-task-1"
     with (
         patch.object(metrics, "CELERY_TASKS_TOTAL") as total_counter,
+        patch.object(metrics, "CELERY_TASKS_IN_FLIGHT") as in_flight_gauge,
         patch.object(metrics, "CELERY_TASK_DURATION_SECONDS") as duration_hist,
+        patch.object(metrics, "CELERY_TASK_QUEUE_WAIT_SECONDS") as queue_wait_hist,
     ):
-        metrics._on_task_prerun(task_id=task_id)
+        headers: dict[str, object] = {}
+        metrics._on_before_task_publish(headers=headers)
+        assert metrics.ENQUEUED_AT_HEADER in headers
+
+        fake_task = SimpleNamespace(
+            name="search.check_availability",
+            request=SimpleNamespace(headers=headers),
+        )
+        metrics._on_task_prerun(task_id=task_id, task=fake_task)
         assert task_id in metrics._task_start_times
         metrics._on_task_postrun(
             task_id=task_id,
-            task=SimpleNamespace(name="search.check_availability"),
+            task=fake_task,
             state="SUCCESS",
         )
 
@@ -140,8 +150,50 @@ def test_task_prerun_and_postrun_record_duration_and_clear_state() -> None:
     total_counter.labels.assert_called_once_with(
         task_name="search.check_availability", status="success"
     )
+    in_flight_gauge.labels.assert_called_with(task_name="search.check_availability")
+    in_flight_gauge.labels.return_value.inc.assert_called_once()
+    in_flight_gauge.labels.return_value.dec.assert_called_once()
+    queue_wait_hist.labels.assert_called_once_with(
+        task_name="search.check_availability"
+    )
+    queue_wait_hist.labels.return_value.observe.assert_called_once()
     duration_hist.labels.assert_called_once_with(task_name="search.check_availability")
     duration_hist.labels.return_value.observe.assert_called_once()
+
+
+def test_queue_length_collector_caches_and_handles_errors() -> None:
+    """QueueLengthCollector emits queue lengths, caches within TTL, and tolerates broker errors."""
+    from unittest.mock import patch
+
+    from camply.worker.metrics import QueueLengthCollector
+
+    collector = QueueLengthCollector(
+        "redis://localhost:6379/0",
+        queues=("celery",),
+        cache_ttl_seconds=60.0,
+    )
+    with patch.object(
+        collector, "_fetch_queue_lengths", return_value={"celery": 7}
+    ) as fetch:
+        first = list(collector.collect())
+        second = list(collector.collect())
+        assert fetch.call_count == 1
+        assert first[0].name == "camply_celery_queue_length"
+        assert first[0].samples[0].labels == {"queue": "celery"}
+        assert first[0].samples[0].value == 7.0
+        assert second[0].samples[0].value == 7.0
+
+    failing_collector = QueueLengthCollector(
+        "redis://localhost:6379/0",
+        queues=("celery",),
+        cache_ttl_seconds=0.0,
+    )
+    with patch.object(
+        failing_collector, "_fetch_queue_lengths", side_effect=OSError("broker down")
+    ):
+        families = list(failing_collector.collect())
+        assert families[0].name == "camply_celery_queue_length"
+        assert families[0].samples == []
 
 
 def test_is_pid_alive_and_cleanup_stale_multiproc_files_in_process(

@@ -1,0 +1,22 @@
+{{- $root := . -}}
+{{- range $role := list "frontend" "backend" "worker" -}}
+{{- $config := index $root.Values $role -}}
+{{- if and (or (eq $role "backend") $config.enabled) $config.podDisruptionBudget.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "camply.fullname" $root }}-{{ $role }}
+  labels:
+    {{- include "camply.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  {{- if not (kindIs "invalid" $config.podDisruptionBudget.maxUnavailable) }}
+  maxUnavailable: {{ $config.podDisruptionBudget.maxUnavailable }}
+  {{- else if not (kindIs "invalid" $config.podDisruptionBudget.minAvailable) }}
+  minAvailable: {{ $config.podDisruptionBudget.minAvailable }}
+  {{- end }}
+  selector:
+    matchLabels: {{ include "camply.selector" (dict "root" $root "role" $role) | nindent 6 }}
+{{- end }}
+{{- end }}

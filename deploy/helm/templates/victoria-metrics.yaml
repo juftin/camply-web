@@ -1,14 +1,13 @@
-{{- if .Values.prometheus.enabled }}
+{{- if .Values.victoriaMetrics.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "camply.fullname" . }}-prometheus
+  name: {{ include "camply.fullname" . }}-victoria-metrics
   labels: {{ include "camply.labels" . | nindent 4 }}
 data:
-  prometheus.yml: |
+  scrape.yml: |
     global:
       scrape_interval: 15s
-      evaluation_interval: 15s
       external_labels:
         application: camply
     scrape_configs:
@@ -26,7 +25,7 @@ data:
             type: A
             port: 8001
       {{- end }}
-      - job_name: prometheus
+      - job_name: victoria-metrics
         static_configs:
-          - targets: [localhost:9090]
+          - targets: [localhost:8428]
 {{- end }}

@@ -194,8 +194,11 @@ Disable bundled services and set their connection settings using
 `database.host`, `port`, `username`, `name`, and the password Secret apply to the
 migration Job and all database consumers. External Valkey accepts `valkey.url`
 or a Secret reference containing the complete `redis://` or `rediss://` URL.
-`prometheus.externalUrl` provides the API's trend query endpoint when bundled
-Prometheus is disabled. An empty external URL leaves trends unavailable.
+`victoriaMetrics.externalUrl` provides the API's trend query endpoint when bundled
+VictoriaMetrics is disabled. Set `victoriaMetrics.queryFilter` (for example
+`{namespace="camply"}`) when sharing a VictoriaMetrics instance across multiple
+releases so in-app Trends stay isolated. An empty external URL leaves trends
+unavailable.
 
 ## Runtime configuration and monitoring
 
@@ -216,22 +219,25 @@ literally, preserving external-secrets template syntax. Secret managers and
 reloader must already be installed; the chart never reads secret contents.
 
 Each role has startup, readiness, and liveness probes using the application's
-health endpoints/CLI. Frontend shutdown sends Nginx `SIGQUIT`; all roles receive
-a 60-second termination grace period. API/worker Prometheus multiprocess data
-lives in per-pod `/tmp` emptyDir storage. Optional Prometheus retains 30 days of
-metrics and discovers individual API/worker replicas through headless Services;
-changes to its rendered scrape configuration restart Prometheus automatically.
-No Kubernetes discovery RBAC is needed. An external Prometheus can scrape the
-same `FULLNAME-backend-metrics` and `FULLNAME-worker-metrics` Services. Backend
-and worker replicas, resources, container security context, and per-component
-pod security contexts are configurable. Beat and backing services remain single
-instances.
+health endpoints/CLI. Frontend shutdown sends Nginx `SIGQUIT`, and backend
+shutdown sleeps briefly by default so ingress/gateway endpoints drain cleanly;
+both `lifecycle` and `terminationGracePeriodSeconds` are configurable per role.
+API/worker Prometheus multiprocess data lives in per-pod `/tmp` emptyDir storage.
+Optional bundled VictoriaMetrics retains 30 days of metrics and discovers
+individual API/worker replicas through headless Services; changes to its rendered
+scrape configuration restart VictoriaMetrics automatically. No Kubernetes
+discovery RBAC is needed. An external VictoriaMetrics or Prometheus instance can
+scrape the same `FULLNAME-backend-metrics` and `FULLNAME-worker-metrics` Services.
+Frontend, backend, and worker support configurable replicas (or `replicas: null`
+for KEDA/external autoscalers), native `autoscaling` (HPA), `podDisruptionBudget`,
+`strategy`, `minReadySeconds`, and per-role `nodeSelector`/`affinity`/`tolerations`/
+`topologySpreadConstraints`. Beat and backing services remain single instances.
 
 ## Moving from home-ops
 
 [examples/home-ops.yaml](examples/home-ops.yaml) preserves session auth secret
 references, node-local PVC sizing, reloader annotations, Envoy parentRefs,
-Prometheus, initial provider sync, and the seven application components from
+VictoriaMetrics, initial provider sync, and the seven application components from
 [the custom deployment](https://github.com/juftin/home-ops/blob/main/kubernetes/apps/default/camply/app/values.yaml).
 Continue managing the `camply-home-ops` ExternalSecret in home-ops or supply it
 via `extraObjects`; this chart consumes the resulting Secret.
@@ -239,7 +245,7 @@ via `extraObjects`; this chart consumes the resulting Secret.
 Before moving an existing installation, stop its old controllers so two
 PostgreSQL/beat processes cannot use the same data/schedule. Confirm actual PVC
 names with Kubernetes and set `postgresql.persistence.existingClaim`,
-`valkey.persistence.existingClaim`, and `prometheus.persistence.existingClaim` to
+`valkey.persistence.existingClaim`, and `victoriaMetrics.persistence.existingClaim` to
 those names. The chart's database service is `FULLNAME-postgresql`, and all
 internal connections are generated accordingly. Merely setting
 `fullnameOverride: camply` does not adopt app-template's existing PVCs or rename
@@ -320,29 +326,53 @@ and returns HTTP 503 when unavailable. Standalone also checks its supervised loc
 loops. Keeping these checks separate avoids restarting the API during a temporary
 database outage. Worker and beat retain their role-specific CLI health probes.
 
-## Existing Prometheus Operator installations
+## Existing VictoriaMetrics or Prometheus Operator installations
 
-Enable `serviceMonitor.enabled` to create one ServiceMonitor for the headless API
-and worker metrics Services. The existing Operator must already supply the
-`monitoring.coreos.com/v1` ServiceMonitor CRD and select the monitor's labels and
-namespace. The chart does not install CRDs or a monitoring controller.
+Enable `vmServiceScrape.enabled` (for VictoriaMetrics Operator) or
+`serviceMonitor.enabled` (for Prometheus Operator) to scrape the headless API
+and worker metrics Services. The chart does not install CRDs or a monitoring
+controller.
 
 ```yaml
-prometheus:
+victoriaMetrics:
   enabled: false
-  externalUrl: http://prometheus.monitoring.svc:9090
-serviceMonitor:
+  externalUrl: http://vmsingle.observability.svc:8428
+  queryFilter: '{namespace="camply"}'
+vmServiceScrape:
   enabled: true
-  labels:
-    release: monitoring
   interval: 30s
   scrapeTimeout: 10s
 ```
 
-Match `labels.release` to your Prometheus installation's selectors; that label is
-an example rather than a universal convention. Set `prometheus.externalUrl` so
-Camply can query its existing historical trends. The monitor scrapes individual
-pod endpoints using the Services' `metrics` port and omits workers when disabled.
+Set `victoriaMetrics.externalUrl` so Camply can query its historical trends, and
+set `victoriaMetrics.queryFilter` when sharing a cluster VictoriaMetrics instance
+across environments (such as `camply` and `camply-dev`). The scrape resource
+targets individual pod endpoints using the Services' `metrics` port and omits
+workers when disabled.
+
+## High availability and KEDA / HPA autoscaling
+
+For HA deployments, externalize PostgreSQL (for example CloudNativePG), Valkey,
+and VictoriaMetrics, then enable PDBs and topology spread per role. To attach
+KEDA `ScaledObject`s without GitOps replica drift, set `replicas: null` on the
+scaled role and optionally set `migrations.waitForBackend: false` for faster
+worker scale-ups:
+
+```yaml
+migrations:
+  waitForBackend: false
+backend:
+  replicas: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+worker:
+  replicas: null
+  terminationGracePeriodSeconds: 180
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+```
 
 ## Installation checks and troubleshooting
 

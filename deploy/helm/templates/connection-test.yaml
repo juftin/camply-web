@@ -16,7 +16,7 @@ spec:
   containers:
     - name: connection-test
       image: {{ include "camply.image" . }}
-      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      imagePullPolicy: {{ include "camply.pullPolicy" . }}
       command: [python, -c]
       args:
         - |

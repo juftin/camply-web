@@ -46,6 +46,12 @@
     "affinity": {
       "type": "object"
     },
+    "topologySpreadConstraints": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
     "terminationGracePeriodSeconds": {
       "type": "integer",
       "minimum": 0
@@ -72,6 +78,9 @@
           "type": "integer",
           "minimum": 1
         },
+        "waitForBackend": {
+          "type": "boolean"
+        },
         "resources": {
           "type": "object"
         }
@@ -88,7 +97,7 @@
           "type": "boolean"
         },
         "replicas": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 0
         },
         "args": {
@@ -110,6 +119,41 @@
         "podAnnotations": {
           "$ref": "#/definitions/annotations"
         },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "strategy": {
+          "type": "object"
+        },
+        "minReadySeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "terminationGracePeriodSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "lifecycle": {
+          "type": "object"
+        },
         "podSecurityContext": {
           "type": "object"
         },
@@ -118,12 +162,17 @@
         },
         "resources": {
           "type": "object"
+        },
+        "podDisruptionBudget": {
+          "$ref": "#/definitions/podDisruptionBudget"
+        },
+        "autoscaling": {
+          "$ref": "#/definitions/autoscaling"
         }
       },
       "required": [
         "probes",
         "enabled",
-        "replicas",
         "args",
         "env",
         "envFrom",
@@ -145,7 +194,7 @@
           "$ref": "#/definitions/probes"
         },
         "replicas": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 0
         },
         "args": {
@@ -167,6 +216,41 @@
         "podAnnotations": {
           "$ref": "#/definitions/annotations"
         },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "strategy": {
+          "type": "object"
+        },
+        "minReadySeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "terminationGracePeriodSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "lifecycle": {
+          "type": "object"
+        },
         "podSecurityContext": {
           "type": "object"
         },
@@ -175,11 +259,16 @@
         },
         "resources": {
           "type": "object"
+        },
+        "podDisruptionBudget": {
+          "$ref": "#/definitions/podDisruptionBudget"
+        },
+        "autoscaling": {
+          "$ref": "#/definitions/autoscaling"
         }
       },
       "required": [
         "probes",
-        "replicas",
         "args",
         "env",
         "envFrom",
@@ -201,7 +290,7 @@
           "type": "boolean"
         },
         "replicas": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 0
         },
         "args": {
@@ -223,17 +312,57 @@
         "podAnnotations": {
           "$ref": "#/definitions/annotations"
         },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "strategy": {
+          "type": "object"
+        },
+        "minReadySeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "terminationGracePeriodSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "lifecycle": {
+          "type": "object"
+        },
         "podSecurityContext": {
           "type": "object"
         },
         "resources": {
           "type": "object"
+        },
+        "podDisruptionBudget": {
+          "$ref": "#/definitions/podDisruptionBudget"
+        },
+        "autoscaling": {
+          "$ref": "#/definitions/autoscaling"
         }
       },
       "required": [
         "probes",
         "enabled",
-        "replicas",
         "args",
         "env",
         "envFrom",
@@ -271,6 +400,34 @@
         },
         "podAnnotations": {
           "$ref": "#/definitions/annotations"
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "lifecycle": {
+          "type": "object"
         },
         "podSecurityContext": {
           "type": "object"
@@ -418,7 +575,7 @@
         "persistence"
       ]
     },
-    "prometheus": {
+    "victoriaMetrics": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -426,6 +583,9 @@
           "type": "boolean"
         },
         "externalUrl": {
+          "type": "string"
+        },
+        "queryFilter": {
           "type": "string"
         },
         "image": {
@@ -552,27 +712,10 @@
       }
     },
     "serviceMonitor": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "labels": {
-          "$ref": "#/definitions/annotations"
-        },
-        "annotations": {
-          "$ref": "#/definitions/annotations"
-        },
-        "interval": {
-          "type": "string",
-          "minLength": 1
-        },
-        "scrapeTimeout": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
+      "$ref": "#/definitions/scrapeTarget"
+    },
+    "vmServiceScrape": {
+      "$ref": "#/definitions/scrapeTarget"
     },
     "tests": {
       "type": "object",
@@ -732,7 +875,7 @@
           "type": "string"
         },
         "pullPolicy": {
-          "enum": ["Always", "IfNotPresent", "Never"]
+          "enum": ["", "Always", "IfNotPresent", "Never"]
         }
       },
       "required": ["repository", "tag", "pullPolicy"]
@@ -799,6 +942,74 @@
         }
       },
       "required": ["type", "port", "annotations"]
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minAvailable": {
+          "type": ["integer", "string", "null"]
+        },
+        "maxUnavailable": {
+          "type": ["integer", "string", "null"]
+        }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "targetCPUUtilizationPercentage": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 100
+        },
+        "targetMemoryUtilizationPercentage": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 100
+        },
+        "behavior": {
+          "type": "object"
+        }
+      }
+    },
+    "scrapeTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "labels": {
+          "$ref": "#/definitions/annotations"
+        },
+        "annotations": {
+          "$ref": "#/definitions/annotations"
+        },
+        "interval": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scrapeTimeout": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   },
   "allOf": [
@@ -1007,12 +1218,13 @@
     "database",
     "postgresql",
     "valkey",
-    "prometheus",
+    "victoriaMetrics",
     "ingress",
     "route",
     "gateway",
     "extraObjects",
     "serviceMonitor",
+    "vmServiceScrape",
     "tests"
   ]
 }

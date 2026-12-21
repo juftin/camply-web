@@ -88,9 +88,11 @@ class BackendConfig(BaseSettings):
     # Prometheus multiprocess
     prometheus_multiproc_dir: Optional[str] = None
 
-    # Operations & Prometheus monitoring dependencies
+    # Operations & Prometheus / VictoriaMetrics monitoring dependencies
     valkey_url: str = "redis://localhost:6379/0"
     prometheus_url: str = "http://localhost:9090"
+    prometheus_extra_filter: Optional[str] = None
+    """Optional VictoriaMetrics extra_filters label matcher (e.g. '{namespace="camply"}')."""
 
     # Hosted mobile push relay
     push_bridge_origin: str | None = None

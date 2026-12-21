@@ -26,7 +26,7 @@ postgresql:
 valkey:
   persistence:
     storageClass: node-local
-prometheus:
+victoriaMetrics:
   persistence:
     storageClass: node-local
 route:

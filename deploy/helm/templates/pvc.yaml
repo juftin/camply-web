@@ -1,6 +1,7 @@
 {{- $root := . -}}
-{{- range $role := list "postgresql" "valkey" "prometheus" -}}
-{{- $config := index $root.Values $role -}}
+{{- range $item := list (dict "key" "postgresql" "name" "postgresql") (dict "key" "valkey" "name" "valkey") (dict "key" "victoriaMetrics" "name" "victoria-metrics") -}}
+{{- $role := $item.name -}}
+{{- $config := index $root.Values $item.key -}}
 {{- if and $config.enabled $config.persistence.enabled (not $config.persistence.existingClaim) }}
 ---
 apiVersion: v1

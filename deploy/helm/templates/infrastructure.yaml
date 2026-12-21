@@ -1,10 +1,11 @@
 {{- $root := . -}}
-{{- range $role := list "postgresql" "valkey" "prometheus" -}}
-{{- $config := index $root.Values $role -}}
+{{- range $item := list (dict "key" "postgresql" "name" "postgresql") (dict "key" "valkey" "name" "valkey") (dict "key" "victoriaMetrics" "name" "victoria-metrics") -}}
+{{- $role := $item.name -}}
+{{- $config := index $root.Values $item.key -}}
 {{- if $config.enabled }}
 {{- $checksum := toJson $config | sha256sum -}}
-{{- if eq $role "prometheus" -}}
-{{- $checksum = include (print $root.Template.BasePath "/prometheus.yaml") $root | sha256sum -}}
+{{- if eq $role "victoria-metrics" -}}
+{{- $checksum = include (print $root.Template.BasePath "/victoria-metrics.yaml") $root | sha256sum -}}
 {{- end }}
 ---
 apiVersion: apps/v1
@@ -49,20 +50,21 @@ spec:
           args: {{ toYaml $config.args | nindent 12 }}
           {{- else }}
           args:
-            - --config.file=/etc/prometheus/prometheus.yml
-            - --storage.tsdb.path=/prometheus
-            - --storage.tsdb.retention.time={{ $config.retention }}
+            - -promscrape.config=/etc/victoria-metrics/scrape.yml
+            - -storageDataPath=/victoria-metrics-data
+            - -retentionPeriod={{ $config.retention }}
+            - -httpListenAddr=:8428
           {{- end }}
           ports:
             - name: service
-              containerPort: {{ if eq $role "postgresql" }}5432{{ else if eq $role "valkey" }}6379{{ else }}9090{{ end }}
+              containerPort: {{ if eq $role "postgresql" }}5432{{ else if eq $role "valkey" }}6379{{ else }}8428{{ end }}
           {{- $check := dict -}}
           {{- if eq $role "postgresql" -}}
           {{- $check = dict "exec" (dict "command" (list "pg_isready" "-U" $root.Values.database.username "-d" $root.Values.database.name)) -}}
           {{- else if eq $role "valkey" -}}
           {{- $check = dict "exec" (dict "command" (list "valkey-cli" "ping")) -}}
           {{- else -}}
-          {{- $check = dict "httpGet" (dict "path" "/-/healthy" "port" "service") -}}
+          {{- $check = dict "httpGet" (dict "path" "/health" "port" "service") -}}
           {{- end }}
           startupProbe:
             {{- toYaml $check | nindent 12 }}
@@ -75,29 +77,25 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 3
           readinessProbe:
-            {{- if eq $role "prometheus" }}
-            httpGet: {path: /-/ready, port: service}
-            {{- else }}
             {{- toYaml $check | nindent 12 }}
-            {{- end }}
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
           volumeMounts:
             - name: data
-              mountPath: {{ if eq $role "postgresql" }}/var/lib/postgresql/data{{ else if eq $role "valkey" }}/data{{ else }}/prometheus{{ end }}
-            {{- if eq $role "prometheus" }}
+              mountPath: {{ if eq $role "postgresql" }}/var/lib/postgresql/data{{ else if eq $role "valkey" }}/data{{ else }}/victoria-metrics-data{{ end }}
+            {{- if eq $role "victoria-metrics" }}
             - name: config
-              mountPath: /etc/prometheus
+              mountPath: /etc/victoria-metrics
               readOnly: true
             {{- end }}
       volumes:
         - name: data
           {{- include "camply.storage" (merge (dict "name" (printf "%s-%s" (include "camply.fullname" $root) $role)) $config.persistence) | nindent 10 }}
-        {{- if eq $role "prometheus" }}
+        {{- if eq $role "victoria-metrics" }}
         - name: config
           configMap:
-            name: {{ include "camply.fullname" $root }}-prometheus
+            name: {{ include "camply.fullname" $root }}-victoria-metrics
         {{- end }}
 {{- end }}
 {{- end }}
