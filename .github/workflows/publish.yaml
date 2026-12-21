@@ -176,12 +176,6 @@ jobs:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
           GITHUB_SHA: ${{ steps.revision.outputs.sha }}
           PUBLISH_LATEST: ${{ steps.latest.outputs.eligible }}
-      - name: docker - publish hosted push bridge image
-        run: task release:push-bridge
-        env:
-          RELEASE_VERSION: ${{ steps.source.outputs.version || 'latest' }}
-          GITHUB_SHA: ${{ steps.revision.outputs.sha }}
-          PUBLISH_LATEST: ${{ steps.latest.outputs.eligible }}
 
       - name: auth - generate token for the Git major alias
         if: steps.source.outputs.version != ''

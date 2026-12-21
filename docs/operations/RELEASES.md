@@ -91,7 +91,7 @@ One image includes Python, Nginx, and every application runtime extra. Compose r
 
 Each release publishes full-version, major, and SHA tags for that image. The current main revision also publishes `latest`. The SHA tag is the first seven characters of the checked-out release commit, without a prefix (for example `0123456`). Publication requires `GITHUB_SHA`; the workflow supplies the full checked-out revision and retains it in the OCI revision label.
 
-SHA images are published on every successful `main` build, including documentation and CI changes. Main builds carry development package versions and a `sha-<commit>` OCI version label. A main build or published release updates `latest` and `latest-push-bridge` only when its source SHA is the current head of `main` at publication. A moving major tag such as `v1` advances only on stable releases within that major; a `2.0.0` release updates `v2` and leaves `v1` unchanged. Docker Bake maintains the image aliases, while the publish workflow advances the corresponding Git aliases.
+SHA images are published on every successful `main` build, including documentation and CI changes. Main builds carry development package versions and a `sha-<commit>` OCI version label. A main build or published release updates `latest` only when its source SHA is the current head of `main` at publication. A moving major tag such as `v1` advances only on stable releases within that major; a `2.0.0` release updates `v2` and leaves `v1` unchanged. Docker Bake maintains the image aliases, while the publish workflow advances the corresponding Git aliases.
 
 Pin a full version or image digest when selecting an exact deployment version. The existing development Compose configuration builds local images; setting `CAMPLY_VERSION` alone does not switch it to pulling released images.
 
@@ -173,6 +173,6 @@ CI=true RELEASE_VERSION=1.2.3 GITHUB_SHA=$(git rev-parse HEAD) task publish -- -
 CI=true GITHUB_SHA=$(git rev-parse HEAD) task publish:latest -- --print
 ```
 
-After merging, inspect the `release` workflow and draft. After a maintainer publishes the draft, inspect the `publish` workflow, the GitHub release's wheel/sdist pair, the GHCR image tags, the matching version at `ghcr.io/juftin/charts/camply-web`, and the matching Git major alias. The publisher also creates `latest-push-bridge` and, for a release, `v<version>-push-bridge`; these variants include Firebase Admin for the hosted relay. Confirm the OCI revision label and major alias match the released full Git tag. Publishing to GitHub and GHCR is exercised only by the hosted workflow; local checks do not create releases.
+After merging, inspect the `release` workflow and draft. After a maintainer publishes the draft, inspect the `publish` workflow, the GitHub release's wheel/sdist pair, the GHCR image tags, the matching version at `ghcr.io/juftin/charts/camply-web`, and the matching Git major alias. Confirm the OCI revision label and major alias match the released full Git tag. Publishing to GitHub and GHCR is exercised only by the hosted workflow; local checks do not create releases.
 
 If draft preparation fails, rerun the draft job. If artifact publication fails, rerun the affected **publish** jobs. They build from the same release tag. A published release can appear in GitHub while its artifacts are still building.

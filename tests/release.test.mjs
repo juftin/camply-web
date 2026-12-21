@@ -264,21 +264,6 @@ test("runtime defaults and compatibility checks preserve the Python support poli
   assert.match(ci, /task: backend:test/);
 });
 
-test("push bridge release image includes Firebase without changing the default image", (t) => {
-  const result = task(fixture(t), ["release:push-bridge", "--", "--print"], {
-    CI: "true",
-    RELEASE_VERSION: "2.3.4",
-    GITHUB_SHA: "0123456789abcdef",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  const target = JSON.parse(result.stdout).target["backend-push-bridge"];
-  assert.equal(target.args.CAMPLY_INSTALL_PUSH_BRIDGE, "1");
-  assert.deepEqual(target.tags, [
-    "ghcr.io/juftin/camply-web:v2.3.4-push-bridge",
-    "ghcr.io/juftin/camply-web:latest-push-bridge",
-  ]);
-});
-
 for (const [version, major] of [
   ["1.2.3", "v1"],
   ["2.3.4", "v2"],
@@ -441,18 +426,6 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   ]) {
     assert.throws(() => resolve(context));
   }
-});
-
-test("standard Helm chart publication precedes the optional push bridge image", () => {
-  const workflow = readFileSync(
-    join(root, ".github/workflows/publish.yaml"),
-    "utf8",
-  );
-  const chart = workflow.indexOf("name: helm - publish matching chart tags");
-  const bridge = workflow.indexOf(
-    "name: docker - publish hosted push bridge image",
-  );
-  assert.ok(chart >= 0 && bridge > chart);
 });
 
 test("publish workflow does not publish camply-web to PyPI", () => {
@@ -849,12 +822,6 @@ test("an older release keeps versioned and SHA image tags and skips latest", (t)
   assert.deepEqual(JSON.parse(main.stdout).target.backend.tags, [
     "ghcr.io/juftin/camply-web:0123456",
   ]);
-  const bridge = task(directory, ["release:push-bridge", "--", "--print"], env);
-  assert.equal(bridge.status, 0, bridge.stderr);
-  assert.deepEqual(
-    JSON.parse(bridge.stdout).target["backend-push-bridge"].tags,
-    ["ghcr.io/juftin/camply-web:v2.3.4-push-bridge"],
-  );
 });
 
 test("the current main revision controls latest for every publisher", async () => {
@@ -896,7 +863,7 @@ test("the current main revision controls latest for every publisher", async () =
   assert.equal(
     workflow.match(/PUBLISH_LATEST: \$\{\{ steps.latest.outputs.eligible \}\}/g)
       .length,
-    4,
+    3,
   );
 });
 
@@ -1172,11 +1139,10 @@ test("one Python and Nginx image serves every application role", () => {
   assert.match(dockerfile, /AS application-build/i);
   assert.equal((dockerfile.match(/RUN uv build/g) ?? []).length, 1);
   assert.match(dockerfile, /FROM python-base AS camply[\s\S]*USER camply/);
-  assert.match(dockerfile, /^ARG CAMPLY_INSTALL_PUSH_BRIDGE=0$/m);
-  assert.equal((dockerfile.match(/--extra push-bridge/g) ?? []).length, 1);
+  assert.doesNotMatch(dockerfile, /CAMPLY_INSTALL_PUSH_BRIDGE/);
   assert.match(
     dockerfile,
-    /if \[ "\$CAMPLY_INSTALL_PUSH_BRIDGE" = "1" \]; then set -- "\$@" --extra push-bridge/,
+    /uv sync --locked --no-dev [^\n]*--extra push-bridge/,
   );
   assert.match(dockerfile, /apt-get install[^\n]*nginx/);
   assert.match(dockerfile, /CMD \["camply", "serve", "backend"\]/);
