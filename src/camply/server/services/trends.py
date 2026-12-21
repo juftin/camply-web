@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import math
+import re
 import time
 from typing import Any, Literal, Optional
 
@@ -77,8 +78,13 @@ def _parse_step_and_range(range_param: str) -> tuple[int, int, str]:
     return 86400, 900, "15m"
 
 
+_CAMPLY_METRIC_SELECTOR_RE = re.compile(
+    r"(?<![A-Za-z0-9_\"'])(camply_[a-z0-9_]+)(?:\{([^}]*)\})?"
+)
+
+
 def _resolve_extra_filter(extra_filter: Optional[str] = None) -> Optional[str]:
-    """Normalize an optional VictoriaMetrics extra_filters label matcher.
+    """Normalize an optional PromQL label matcher for shared TSDB isolation.
 
     Parameters
     ----------
@@ -88,7 +94,8 @@ def _resolve_extra_filter(extra_filter: Optional[str] = None) -> Optional[str]:
     Returns
     -------
     Optional[str]
-        Braced label selector (e.g. ``{namespace="camply"}``) or ``None`` when unset.
+        Inner label matcher(s) without outer braces (e.g. ``namespace="camply"``)
+        or ``None`` when unset.
     """
     raw = (
         extra_filter
@@ -98,11 +105,28 @@ def _resolve_extra_filter(extra_filter: Optional[str] = None) -> Optional[str]:
     if not raw:
         return None
     stripped = raw.strip()
-    if not stripped:
-        return None
-    if not (stripped.startswith("{") and stripped.endswith("}")):
-        return f"{{{stripped}}}"
-    return stripped
+    if stripped.startswith("{") and stripped.endswith("}"):
+        stripped = stripped[1:-1].strip()
+    return stripped or None
+
+
+def _apply_extra_filter(query: str, extra_filter: Optional[str] = None) -> str:
+    """Inject a PromQL label matcher into every ``camply_*`` metric selector.
+
+    Works identically across Prometheus, VictoriaMetrics, Thanos, and Mimir.
+    """
+    matcher = _resolve_extra_filter(extra_filter)
+    if not matcher:
+        return query
+
+    def _inject(match: re.Match[str]) -> str:
+        metric = match.group(1)
+        existing = (match.group(2) or "").strip()
+        if existing:
+            return f"{metric}{{{matcher},{existing}}}"
+        return f"{metric}{{{matcher}}}"
+
+    return _CAMPLY_METRIC_SELECTOR_RE.sub(_inject, query)
 
 
 async def _query_prometheus_instant(
@@ -112,10 +136,7 @@ async def _query_prometheus_instant(
 ) -> list[dict[str, Any]]:
     """Execute an instant PromQL query against the Prometheus / VictoriaMetrics HTTP API."""
     url = f"{prometheus_url.rstrip('/')}/api/v1/query"
-    params: dict[str, str] = {"query": query}
-    extra_filter = _resolve_extra_filter()
-    if extra_filter:
-        params["extra_filters[]"] = extra_filter
+    params: dict[str, str] = {"query": _apply_extra_filter(query)}
     response = await client.get(url, params=params, timeout=2.5)
     response.raise_for_status()
     data = jiter.from_json(response.content)
@@ -251,14 +272,11 @@ async def _query_prometheus_range(
     """
     url = f"{prometheus_url.rstrip('/')}/api/v1/query_range"
     params: dict[str, str] = {
-        "query": query,
+        "query": _apply_extra_filter(query),
         "start": str(start),
         "end": str(end),
         "step": str(step),
     }
-    extra_filter = _resolve_extra_filter()
-    if extra_filter:
-        params["extra_filters[]"] = extra_filter
     response = await client.get(url, params=params, timeout=5.0)
     response.raise_for_status()
     data = jiter.from_json(response.content)

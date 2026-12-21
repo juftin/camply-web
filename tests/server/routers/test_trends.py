@@ -346,20 +346,44 @@ async def test_trends_promql_aggregates_across_workers() -> None:
 
 
 @pytest.mark.asyncio
-async def test_prometheus_queries_forward_victoria_extra_filters(
+async def test_prometheus_queries_inject_extra_label_filter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Configured prometheus_extra_filter is normalized and forwarded as extra_filters[]."""
+    """Configured prometheus_extra_filter is injected into PromQL camply_* selectors."""
     from camply.server.config import backend_config
     from camply.server.services.trends import (
+        _apply_extra_filter,
         _query_prometheus_instant,
         _query_prometheus_range,
         _resolve_extra_filter,
     )
 
-    assert _resolve_extra_filter('namespace="camply"') == '{namespace="camply"}'
-    assert _resolve_extra_filter('{namespace="camply"}') == '{namespace="camply"}'
+    assert _resolve_extra_filter('namespace="camply"') == 'namespace="camply"'
+    assert _resolve_extra_filter('{namespace="camply"}') == 'namespace="camply"'
     assert _resolve_extra_filter("   ") is None
+    assert _resolve_extra_filter("{}") is None
+
+    assert (
+        _apply_extra_filter(
+            "sum(increase(camply_targets_checked_total[24h]))",
+            '{namespace="camply"}',
+        )
+        == 'sum(increase(camply_targets_checked_total{namespace="camply"}[24h]))'
+    )
+    assert (
+        _apply_extra_filter(
+            'sum(rate(camply_http_requests_total{status=~"5.."}[15m]))',
+            'namespace="camply"',
+        )
+        == 'sum(rate(camply_http_requests_total{namespace="camply",status=~"5.."}[15m]))'
+    )
+    assert (
+        _apply_extra_filter(
+            "sum(rate(camply_http_requests_total{}[15m]))",
+            'namespace="camply"',
+        )
+        == 'sum(rate(camply_http_requests_total{namespace="camply"}[15m]))'
+    )
 
     monkeypatch.setattr(backend_config, "prometheus_extra_filter", 'namespace="camply"')
     ok_resp = httpx2.Response(
@@ -370,16 +394,28 @@ async def test_prometheus_queries_forward_victoria_extra_filters(
     with patch("httpx2.AsyncClient.get", new_callable=AsyncMock) as mock_get:
         mock_get.return_value = ok_resp
         async with httpx2.AsyncClient() as client:
-            await _query_prometheus_instant(client, "http://vmsingle:8428", "up")
-            await _query_prometheus_range(
-                client, "http://vmsingle:8428", "up", 0.0, 60.0, 15
+            await _query_prometheus_instant(
+                client,
+                "http://vmsingle:8428",
+                "max(camply_registered_users_total)",
             )
-    assert mock_get.call_args_list[0].kwargs["params"]["extra_filters[]"] == (
-        '{namespace="camply"}'
+            await _query_prometheus_range(
+                client,
+                "http://vmsingle:8428",
+                'sum(rate(camply_http_requests_total{status=~"2.."}[15m]))',
+                0.0,
+                60.0,
+                15,
+            )
+    assert (
+        mock_get.call_args_list[0].kwargs["params"]["query"]
+        == 'max(camply_registered_users_total{namespace="camply"})'
     )
-    assert mock_get.call_args_list[1].kwargs["params"]["extra_filters[]"] == (
-        '{namespace="camply"}'
+    assert (
+        mock_get.call_args_list[1].kwargs["params"]["query"]
+        == 'sum(rate(camply_http_requests_total{namespace="camply",status=~"2.."}[15m]))'
     )
+    assert "extra_filters[]" not in mock_get.call_args_list[0].kwargs["params"]
 
 
 @pytest.mark.asyncio

@@ -92,7 +92,7 @@ class BackendConfig(BaseSettings):
     valkey_url: str = "redis://localhost:6379/0"
     prometheus_url: str = "http://localhost:9090"
     prometheus_extra_filter: Optional[str] = None
-    """Optional VictoriaMetrics extra_filters label matcher (e.g. '{namespace="camply"}')."""
+    """Optional PromQL label matcher (e.g. 'namespace="camply"') injected into Trends queries."""
 
     # Hosted mobile push relay
     push_bridge_origin: str | None = None

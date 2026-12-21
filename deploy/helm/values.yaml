@@ -273,8 +273,8 @@ victoriaMetrics:
   enabled: true
   # Set when using an external VictoriaMetrics or Prometheus query endpoint.
   externalUrl: ""
-  # Optional VictoriaMetrics extra_filters label matcher (e.g. '{namespace="camply"}')
-  # to isolate in-app Trends queries on a shared cluster TSDB.
+  # Optional PromQL label matcher (e.g. '{namespace="camply"}') injected into
+  # in-app Trends queries to isolate environments on a shared VictoriaMetrics or Prometheus instance.
   queryFilter: ""
   image:
     {
