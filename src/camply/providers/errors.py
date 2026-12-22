@@ -15,6 +15,10 @@ class ProviderRateLimitedError(ProviderError):
     """
 
 
+class InvalidProviderResponseError(ProviderError, ValueError):
+    """A provider response couldn't supply the data required by the operation."""
+
+
 class CircuitBreakerOpenError(ProviderError):
     """
     Raised when a circuit breaker is open and requests are short-circuited.

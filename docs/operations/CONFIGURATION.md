@@ -283,6 +283,18 @@ The Admin UI provides native monitoring dashboards for usage trends, API latency
 | `CAMPLY_SENTRY_DSN`                | Sentry DSN for error tracking (optional)      | `None`  |
 | `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Percentage of traces to capture (`0.0`–`1.0`) | `0.0`   |
 
+When a DSN is configured, failed availability checks and catalog syncs can report
+booking-provider Issues after the job's retry budget is exhausted. Filter Issues
+by `provider_id`, `provider_operation`, or `provider_failure`. HTTP response
+errors also carry an `http.status_code` tag. Rate limits, circuit-breaker skips,
+and recovered retries stay in operational telemetry.
+
+Issue capture works with the default trace sample rate. Set a positive sample rate
+to investigate sampled outbound HTTP spans in Trace Explorer by hostname and
+status. Backend and worker spans and HTTP breadcrumbs retain the destination
+origin and omit raw paths, query strings, and fragments. Downstream requests
+carry no Sentry HTTP trace headers.
+
 ---
 
 ## Docker and infrastructure

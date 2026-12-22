@@ -27,6 +27,7 @@ from camply.providers.dto import (
     RecreationAreaSearchResult,
     SearchEntityType,
 )
+from camply.providers.errors import InvalidProviderResponseError
 from camply.providers.recreation_gov.config import RecreationGovConfig
 from camply.providers.recreation_gov.models.address import AddressData, AddressPopulator
 from camply.providers.recreation_gov.models.api import (
@@ -962,31 +963,32 @@ class RecreationGovProvider(BaseProvider):
                     provider=self.provider.name,
                 )
                 return destination_file
-        with destination_file.open("wb") as download_file:
-            logger.info(
-                "Downloading offline data from %s",
-                self.data_source,
-                provider=self.provider.name,
-            )
-            logger.info(
-                "Saving Offline data to %s",
-                destination_file,
-                provider=self.provider.name,
-            )
-            async with self.async_client.stream("GET", self.data_source) as response:
-                total = int(response.headers["Content-Length"])
-                with rich.progress.Progress(
+        logger.info(
+            "Downloading offline data from %s",
+            self.data_source,
+            provider=self.provider.name,
+        )
+        async with self.async_client.stream("GET", self.data_source) as response:
+            response.raise_for_status()
+            total = int(response.headers["Content-Length"])
+            with (
+                destination_file.open("wb") as download_file,
+                rich.progress.Progress(
                     "[progress.percentage]{task.percentage:>3.0f}%",
                     rich.progress.BarColumn(bar_width=None),
-                    rich.progress.DownloadColumn(),
-                    rich.progress.TransferSpeedColumn(),
-                ) as progress:
-                    download_task = progress.add_task("Download", total=total)
-                    async for chunk in response.aiter_bytes():
-                        download_file.write(chunk)
-                        progress.update(
-                            download_task, completed=response.num_bytes_downloaded
-                        )
+                ) as progress,
+            ):
+                logger.info(
+                    "Saving Offline data to %s",
+                    destination_file,
+                    provider=self.provider.name,
+                )
+                download_task = progress.add_task("Download", total=total)
+                async for chunk in response.aiter_bytes():
+                    download_file.write(chunk)
+                    progress.update(
+                        download_task, completed=response.num_bytes_downloaded
+                    )
         return destination_file
 
     async def populate_database(self) -> None:
@@ -1011,7 +1013,7 @@ class RecreationGovProvider(BaseProvider):
         if len(datasets) != len(self.data_files) or any(
             not getattr(dataset, "RECDATA", None) for dataset in datasets
         ):
-            raise ValueError(
+            raise InvalidProviderResponseError(
                 "Incomplete Recreation.gov catalog; retaining previous publication"
             )
         async with db.get_session() as session:

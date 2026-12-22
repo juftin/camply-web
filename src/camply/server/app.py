@@ -2,9 +2,10 @@
 camply-backend FastAPI Application
 """
 
-from collections.abc import AsyncGenerator
-from contextlib import AsyncExitStack, asynccontextmanager
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import AbstractContextManager, AsyncExitStack, asynccontextmanager
 from functools import partial
+from typing import Any, TypeVar
 
 import structlog
 
@@ -20,6 +21,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
+from camply.core.provider_reporting import (
+    filter_outbound_breadcrumb,
+    filter_outbound_span,
+    filter_provider_error,
+)
 from camply.server.__about__ import __application__, __version__
 from camply.server.auth import NATIVE_SESSION_TOKEN_HEADER
 from camply.server.config import NATIVE_WEBVIEW_ORIGINS, RuntimeMode, backend_config
@@ -41,10 +47,20 @@ from camply.server.routers.search import search_router
 from camply.server.routers.sessions import session_router
 
 logger = structlog.getLogger(__name__)
+_Event = TypeVar("_Event", bound=Mapping[str, Any])
+
+
+def _filter_backend_error(event: _Event, hint: Mapping[str, Any]) -> _Event | None:
+    """Apply push privacy rules before sanitizing provider errors."""
+    safe = filter_push_error(event, hint)
+    return filter_provider_error(safe, hint) if safe is not None else None
+
 
 # ---------------------------------------------------------------------------
 # Sentry initialisation
 # ---------------------------------------------------------------------------
+capture_exception: Callable[[Exception], object] | None = None
+start_span: Callable[..., AbstractContextManager[object]] | None = None
 if backend_config.sentry_dsn:
     try:
         import sentry_sdk
@@ -55,7 +71,12 @@ if backend_config.sentry_dsn:
             "CAMPLY_SENTRY_DSN is configured; install 'camply-web[sentry]' to enable reporting."
         ) from exc
     from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.logging import ignore_logger, ignore_logger_for_events
     from sentry_sdk.integrations.starlette import StarletteIntegration
+
+    for http_logger in ("httpx", "httpx2"):
+        ignore_logger(http_logger)
+        ignore_logger_for_events(http_logger)
 
     sentry_sdk.init(
         dsn=backend_config.sentry_dsn,
@@ -64,13 +85,18 @@ if backend_config.sentry_dsn:
             sample_push_safe_trace,
             default_sample_rate=backend_config.sentry_traces_sample_rate,
         ),
-        before_send=filter_push_error,
+        trace_propagation_targets=[],
+        before_send=_filter_backend_error,
+        before_send_span=filter_outbound_span,
+        before_breadcrumb=filter_outbound_breadcrumb,
         integrations=[
             StarletteIntegration(),
             FastApiIntegration(),
         ],
         environment=backend_config.environment,
     )
+    capture_exception = sentry_sdk.capture_exception
+    start_span = sentry_sdk.start_span
     logger.info("Sentry initialized for FastAPI backend")
 
 # ---------------------------------------------------------------------------
@@ -96,6 +122,8 @@ async def runtime_lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
         heartbeat=backend_config.heartbeat_interval,
         cooldown=backend_config.target_cooldown,
         invite_only=backend_config.invite_only,
+        capture_exception=capture_exception,
+        start_span=start_span,
     )
     local_operations.runner = local
     try:

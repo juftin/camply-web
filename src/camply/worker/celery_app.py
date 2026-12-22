@@ -18,6 +18,11 @@ except ModuleNotFoundError as exc:
 from celery.schedules import crontab
 from celery.signals import setup_logging, worker_init
 
+from camply.core.provider_reporting import (
+    filter_outbound_breadcrumb,
+    filter_outbound_span,
+    filter_provider_error,
+)
 from camply.worker.config import worker_config
 
 logger = structlog.getLogger(__name__)
@@ -146,10 +151,20 @@ if worker_config.sentry_dsn:
             "CAMPLY_SENTRY_DSN is configured; install 'camply-web[sentry]' to enable reporting."
         ) from exc
     from sentry_sdk.integrations.celery import CeleryIntegration
+    from sentry_sdk.integrations.logging import ignore_logger, ignore_logger_for_events
+
+    for http_logger in ("httpx", "httpx2"):
+        ignore_logger(http_logger)
+        ignore_logger_for_events(http_logger)
+    ignore_logger("celery.app.trace")
 
     sentry_sdk.init(
         dsn=worker_config.sentry_dsn,
         traces_sample_rate=worker_config.sentry_traces_sample_rate,
+        trace_propagation_targets=[],
+        before_send=filter_provider_error,
+        before_send_span=filter_outbound_span,
+        before_breadcrumb=filter_outbound_breadcrumb,
         integrations=[CeleryIntegration()],
         environment=worker_config.environment,
     )

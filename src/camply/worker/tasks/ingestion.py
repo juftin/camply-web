@@ -16,6 +16,7 @@ import asyncio
 
 import structlog
 
+from camply.core.provider_reporting import provider_failure
 from camply.providers import PROVIDERS
 from camply.worker.celery_app import celery_app
 from camply.worker.engine.catalog import (
@@ -125,11 +126,18 @@ def populate_provider_database(self, provider_id: int) -> dict:
     try:
         result = asyncio.run(_populate_provider_async(provider_id, provider_cls))
     except Exception as exc:
-        logger.exception(
-            "populate_provider_database task failed",
-            provider_id=provider_id,
-            provider_name=provider_name,
-        )
+        if failure := provider_failure(exc):
+            logger.error(
+                "Provider catalog sync failed",
+                provider_id=provider_id,
+                reason=failure.reason,
+            )
+        else:
+            logger.exception(
+                "populate_provider_database task failed",
+                provider_id=provider_id,
+                provider_name=provider_name,
+            )
         raise self.retry(exc=exc) from exc
     if result.pop("enrichment_pending", False):
         try:

@@ -5,6 +5,7 @@ from typing import Any
 
 import structlog
 
+from camply.core.provider_reporting import mark_provider_failure
 from camply.providers.base import BaseProvider
 from camply.providers.enrichment import enrich_provider, stale_destinations
 
@@ -69,7 +70,13 @@ async def populate_provider(
     handed_off = False
     has_more = False
     try:
-        await provider.populate_database()
+        try:
+            await provider.populate_database()
+        except Exception as exc:
+            mark_provider_failure(
+                exc, provider_id=provider_id, operation="catalog_sync"
+            )
+            raise
         if provider_cls.enrich_metadata is not BaseProvider.enrich_metadata:
             if defer_enrichment is None:
                 handed_off = True
