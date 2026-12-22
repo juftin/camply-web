@@ -3,7 +3,7 @@ interactions:
       body: ""
       headers: {}
       method: GET
-      uri: https://oregonrdr.usedirect.com/oregonmetrordr/rdr/search/filters
+      uri: https://prod-om-rdr.recreation-management.tylerapp.com/oregonmetrordr/rdr/search/filters
     response:
       body:
         string:
@@ -61,7 +61,7 @@ interactions:
       body: '{"FacilityId":107,"StartDate":"05-17-2027","EndDate":"05-18-2027","WebOnly":true,"InSeasonOnly":true,"UnitSort":"orderby"}'
       headers: {}
       method: POST
-      uri: https://oregonrdr.usedirect.com/oregonmetrordr/rdr/search/grid
+      uri: https://prod-om-rdr.recreation-management.tylerapp.com/oregonmetrordr/rdr/search/grid
     response:
       body:
         string:
