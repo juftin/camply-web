@@ -78,6 +78,37 @@ def test_default_backend_does_not_require_firebase() -> None:
     assert all(env["name"] != "CAMPLY_PUSH_BRIDGE_ORIGIN" for env in container["env"])
 
 
+def test_catalog_sync_roles_mount_private_data_directory(tmp_path: Path) -> None:
+    """Initialize the catalog cache as the application user inside the pod volume."""
+    items = render()
+    for role in ("backend", "worker", "beat"):
+        pod = resource(items, "Deployment", f"-{role}")["spec"]["template"]["spec"]
+        container = pod["containers"][0]
+        mount = next(m for m in container["volumeMounts"] if m["name"] == "camply-data")
+        assert mount["mountPath"] == "/home/camply/.local/share/camply"
+        init = next(
+            c for c in pod["initContainers"] if c["name"] == "prepare-camply-data"
+        )
+        assert init["image"] == container["image"]
+        assert init["securityContext"] == container["securityContext"]
+        assert pod["securityContext"]["runAsNonRoot"] is True
+        volume = next(m for m in init["volumeMounts"] if m["name"] == mount["name"])
+        assert "subPath" not in volume
+        volume_path = tmp_path / role
+        volume_path.mkdir()
+        volume_path.chmod(0o2777)
+        relative_path = Path(init["args"][-1]).relative_to(volume["mountPath"])
+        assert str(relative_path) == mount["subPath"]
+        data_path = volume_path / relative_path
+        subprocess.run(
+            [*init["command"], *init["args"][:-1], str(data_path)],
+            check=True,
+            timeout=10,
+        )
+        assert data_path.is_dir()
+        assert data_path.stat().st_mode & 0o777 == 0o700
+
+
 def test_default_stack_and_migration_barrier() -> None:
     """All database consumers wait on the exact migration Job, with limited RBAC."""
     items = render()
