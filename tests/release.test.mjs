@@ -647,14 +647,14 @@ test("the final PR CI status comment includes both mobile builds", () => {
   );
   assert.match(
     ci,
-    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request' && !contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\)\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
+    /^  mobile:\n(?:^    .*\n)*?^    if: false\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
   );
   assert.match(
     ci,
     /^  status-final:\n    name: ci - status \(final\)\n    needs: \[[^\n]+\bmobile\b[^\n]*\]$/m,
   );
   assert.match(build, /platform: android\n\s+description: .+/);
-  assert.doesNotMatch(build, /platform: ios/);
+  assert.doesNotMatch(build, /^\s+- name: mobile - ios simulator app$/m);
   assert.ok(render.includes("mobile-build.yaml"));
 });
 

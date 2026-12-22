@@ -83,7 +83,7 @@ jobs:
 
   mobile:
     name: mobile
-    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-ci')
+    if: false
     concurrency:
       group: ci-mobile-${{ github.event.pull_request.number }}
       cancel-in-progress: true

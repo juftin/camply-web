@@ -28,6 +28,12 @@ jobs:
             task: mobile:android:debug
             runner: ubuntu-26.04
             asset: camply-android-debug.apk
+          # - name: mobile - ios simulator app
+          #   platform: ios
+          #   description: Build unsigned iOS Simulator app with Capacitor
+          #   task: mobile:ios:simulator
+          #   runner: macos-26
+          #   asset: camply-ios-simulator.zip
     steps:
       - name: checkout - event revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,43 +73,19 @@ jobs:
         run: |
           task mobile:android:test
           task mobile:push-bridge:test
+      - name: ios - verify native Web Push decryption
+        if: matrix.platform == 'ios'
+        run: task mobile:ios:push:test
       - name: android - stage debug APK
         if: matrix.platform == 'android'
         run: cp src/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/${{ matrix.asset }}"
+      - name: ios - archive simulator app
+        if: matrix.platform == 'ios'
+        run: ditto -c -k --keepParent build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/${{ matrix.asset }}"
       - name: artifacts - upload mobile build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: camply-${{ matrix.platform }}
           path: ${{ runner.temp }}/${{ matrix.asset }}
-          if-no-files-found: error
-          overwrite: true
-
-  ios-simulator:
-    name: mobile - ios simulator app
-    if: false
-    runs-on: macos-26
-    timeout-minutes: 30
-    env:
-      CI_DESCRIPTION: Build unsigned iOS Simulator app with Capacitor
-    steps:
-      - name: checkout - event revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: mobile - ios simulator app
-        uses: ./.github/actions/taskfile
-        with:
-          task: mobile:ios:simulator
-          install: frontend
-      - name: ios - verify native Web Push decryption
-        run: task mobile:ios:push:test
-      - name: ios - archive simulator app
-        run: ditto -c -k --keepParent build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/camply-ios-simulator.zip"
-      - name: artifacts - upload mobile build
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: camply-ios
-          path: ${{ runner.temp }}/camply-ios-simulator.zip
           if-no-files-found: error
           overwrite: true
