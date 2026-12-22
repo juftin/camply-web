@@ -262,6 +262,7 @@ Implementation specification and tasks: [Admin UI plan](specs/20261013-032156-ad
 - [x] T3.1.1 Migrate `usedirect` (all 10 verified live deployments: California, Florida, Virginia, Minnesota, Ohio, Arizona, Missouri, Fairfax County, Oregon Metro, Northern Territory).
 - [x] T3.1.1a Implement ReserveCalifornia on the current Tyler RDR API: async scans, metadata/search ingestion, seed migration, modern booking links, and synthetic HTTP/database regressions. Source models now share the UseDirect package.
 - [x] T3.1.1b Extract the async UseDirect ABC and implement verified Florida, Virginia, Minnesota, Ohio, Arizona, Missouri, Fairfax County, Oregon Metro, and Northern Territory variations with independent metadata sync, stable seeds, booking routes, and provider-isolation regressions.
+- [x] Update Oregon Metro to its current Tyler RDR host and verify its live catalog endpoints.
 - [x] T3.1.1c Verify Alabama State Parks (`https://reserve.alapark.com`); migrated off UseDirect/RDR to **Itinio** (closed out of UseDirect scope). See [provider TODOs](specs/20261013-133646-usedirect-providers/TODO.md).
 - [x] T3.1.1d Verify Maricopa County Parks (`https://www.exploremaricopacountyparks.org/`); migrated off UseDirect/RDR to **Cedar** (closed out of UseDirect scope). See [provider TODOs](specs/20261013-133646-usedirect-providers/TODO.md).
 - [x] T3.1.2 Migrate `going_to_camp` (all 14 verified live deployments registered).
