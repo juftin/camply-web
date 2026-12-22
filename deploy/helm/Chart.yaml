@@ -2,6 +2,7 @@ apiVersion: v2
 name: camply-web
 description: Camply campsite monitoring with API, frontend, and distributed workers
 type: application
+# Placeholder values; deploy/publish_chart.py stamps version and appVersion at publish time.
 version: 0.1.0
 appVersion: latest
 kubeVersion: ">=1.26.0-0"
