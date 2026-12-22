@@ -19,6 +19,7 @@ from celery.exceptions import Retry
 from celery.signals import task_postrun, task_prerun
 from redis.typing import EncodableT, FieldT
 
+from camply.core.provider_reporting import ProviderFailure
 from camply.worker.config import worker_config
 
 logger = structlog.getLogger(__name__)
@@ -197,6 +198,7 @@ def record_task_execution(
     args: tuple[Any, ...] = (),
     kwargs: Optional[dict[str, Any]] = None,
     attempt: int = 1,
+    failure: ProviderFailure | None = None,
 ) -> None:
     """
     Record task execution metadata in Valkey stream and key index.
@@ -214,6 +216,9 @@ def record_task_execution(
         kwargs_dict=kwargs_dict,
         task_name=task_name,
     )
+    if failure is not None:
+        provider_id = failure.provider_id
+        reason = failure.reason
     search_name, search_dates = _extract_search_target_info(
         retval=retval,
         kwargs_dict=kwargs_dict,
@@ -258,9 +263,16 @@ def record_task_execution(
         )
 
     try:
-        from camply.worker.metrics import APPLICATION_OUTCOMES_TOTAL
+        from camply.worker.metrics import (
+            APPLICATION_OUTCOMES_TOTAL,
+            PROVIDER_FAILURES_TOTAL,
+        )
 
         APPLICATION_OUTCOMES_TOTAL.labels(task_name=task_name, outcome=outcome).inc()
+        if failure is not None:
+            PROVIDER_FAILURES_TOTAL.labels(
+                provider=str(failure.provider_id), reason=failure.reason
+            ).inc()
     except Exception:
         pass
 
@@ -326,9 +338,10 @@ def _on_telemetry_postrun(
     finish_time = time.monotonic()
     start_time = _active_task_starts.pop(task_id, finish_time)
     task_name = getattr(task, "name", "unknown") if task else "unknown"
-    worker_name = (
-        getattr(getattr(task, "request", None), "hostname", "unknown") or "unknown"
-    )
+    request = getattr(task, "request", None)
+    worker_name = getattr(request, "hostname", None) or "unknown"
+    # Celery can replace exceptions during serialization, dropping custom attributes.
+    failure = getattr(request, "camply_provider_failure", None)
 
     record_task_execution(
         task_id=task_id,
@@ -337,7 +350,8 @@ def _on_telemetry_postrun(
         start_time=start_time,
         finish_time=finish_time,
         state=state,
-        attempt=int(getattr(getattr(task, "request", None), "retries", 0) or 0) + 1,
+        attempt=int(getattr(request, "retries", 0) or 0) + 1,
+        failure=failure if isinstance(failure, ProviderFailure) else None,
         retval=retval,
         args=args,
         kwargs=kwargs,

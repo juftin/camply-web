@@ -131,9 +131,14 @@ def run(statuses):
     captured.clear()
     with (
         patch.dict(ingestion.PROVIDERS, {1: Provider}),
-        patch("camply.worker.telemetry.record_task_execution"),
+        patch("camply.worker.telemetry.record_task_execution") as history,
     ):
         result = ingestion.populate_provider_database.apply(args=(1,))
+    expected = "rate_limited" if statuses[0] == 429 else "upstream_5xx"
+    causes = [record.kwargs["failure"] for record in history.call_args_list]
+    assert [cause.reason if cause else None for cause in causes] == [
+        None if status == 200 else expected for status in statuses
+    ]
     sentry_sdk.flush()
     assert "synthetic-secret" not in repr(captured)
     return result, [payload for kind, payload in captured if kind == "event"]

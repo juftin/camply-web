@@ -142,6 +142,12 @@ PROVIDER_CHECKS_TOTAL = Counter(
     labelnames=["provider", "status"],
 )
 
+PROVIDER_FAILURES_TOTAL = Counter(
+    f"{METRICS_PREFIX}_provider_failures_total",
+    "Classified failed availability and catalog job attempts by provider and reason",
+    labelnames=["provider", "reason"],
+)
+
 TARGETS_CHECKED_TOTAL = Counter(
     f"{METRICS_PREFIX}_targets_checked_total",
     "Total target check executions",
@@ -354,11 +360,18 @@ def start_metrics_server(port: int = 8001) -> None:
     Otherwise falls back to the default in-process collector for single-worker
     setups (e.g. local development with --pool=solo).
     """
+    from camply.core.provider_reporting import PROVIDER_FAILURE_REASONS
+    from camply.providers import PROVIDERS
     from camply.worker.config import worker_config
 
     try:
         if _multiproc_dir:
             _cleanup_stale_multiproc_files(_multiproc_dir)
+        # Give counter increases a zero baseline before the first failed attempt.
+        for provider_id in PROVIDERS:
+            for reason in PROVIDER_FAILURE_REASONS:
+                PROVIDER_FAILURES_TOTAL.labels(provider=str(provider_id), reason=reason)
+        if _multiproc_dir:
             registry = prometheus_client.CollectorRegistry()
             MultiProcessCollector(registry)
             if worker_config.valkey_url:

@@ -166,6 +166,7 @@ async def _check_target_availability_async(self: Any, target_id: str) -> Optiona
 
     except Exception as exc:
         if failure := provider_failure(exc):
+            self.request.camply_provider_failure = failure
             logger.error(
                 "Scanner provider check failed",
                 provider_id=failure.provider_id,

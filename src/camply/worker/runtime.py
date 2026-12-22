@@ -298,7 +298,8 @@ class LocalRunner:
                     provider_id=result.get("provider_id"),
                     reason=result.get("reason"),
                 )
-            except Exception:
+            except Exception as exc:
+                failure = provider_failure(exc)
                 delay = (
                     60 * (2 ** (attempt - 1))
                     if attempt < _MAX_TARGET_ATTEMPTS
@@ -315,9 +316,10 @@ class LocalRunner:
                     outcome="retry" if attempt < _MAX_TARGET_ATTEMPTS else "failure",
                     task_id=job_id,
                     attempt=attempt,
-                    reason="provider_error",
+                    reason=failure.reason if failure else "provider_error",
                     entity_type="target",
                     entity_id=key,
+                    provider_id=failure.provider_id if failure else None,
                 )
             finally:
                 self.active -= 1
@@ -332,6 +334,7 @@ class LocalRunner:
                 for provider_id, provider_cls in PROVIDERS.items():
                     started = time.monotonic()
                     self.active += 1
+                    reason = None
                     try:
                         await self._run_provider_job(
                             "catalog.sync_provider",
@@ -343,8 +346,10 @@ class LocalRunner:
                             terminal=True,
                         )
                         outcome = "success"
-                    except Exception:
+                    except Exception as exc:
                         outcome = "failure"
+                        failure = provider_failure(exc)
+                        reason = failure.reason if failure else None
                     finally:
                         self.active -= 1
                     self.record(
@@ -354,6 +359,7 @@ class LocalRunner:
                         duration_ms=(time.monotonic() - started) * 1000,
                         provider_id=provider_id,
                         provider_name=provider_cls.__name__,
+                        reason=reason,
                     )
             finally:
                 self.catalog_job = None

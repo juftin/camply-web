@@ -8,12 +8,46 @@ from unittest.mock import MagicMock, patch
 from celery.exceptions import Retry
 from celery.signals import task_failure
 
+from camply.core.provider_reporting import ProviderFailure
 from camply.worker.telemetry import (
     _extract_entity_info,
     _normalize_outcome,
     record_discovery_completion,
     record_task_execution,
 )
+
+
+def test_provider_retry_records_safe_reason_and_counter() -> None:
+    """Keep the provider and cause available to Admin during a Celery retry."""
+    from camply.worker import telemetry
+
+    task = SimpleNamespace(
+        name="search.check_availability",
+        request=SimpleNamespace(
+            hostname="worker-1",
+            camply_provider_failure=ProviderFailure(
+                7, "availability", "upstream_5xx", 503
+            ),
+        ),
+    )
+    client = MagicMock()
+    with (
+        patch("camply.worker.telemetry.get_redis_client", return_value=client),
+        patch("camply.worker.metrics.PROVIDER_FAILURES_TOTAL") as failures,
+    ):
+        telemetry._on_telemetry_postrun(
+            task=task,
+            task_id="synthetic-task",
+            state="RETRY",
+            retval=Retry(exc=ValueError("synthetic private request details")),
+        )
+    record = client.xadd.call_args.args[1]
+    assert record["provider_id"] == 7
+    assert record["reason"] == "upstream_5xx"
+    assert record["outcome"] == "retrying"
+    assert "synthetic private" not in repr(record)
+    failures.labels.assert_called_once_with(provider="7", reason="upstream_5xx")
+    failures.labels.return_value.inc.assert_called_once()
 
 
 def test_failed_attempt_is_recorded_once_with_original_duration() -> None:

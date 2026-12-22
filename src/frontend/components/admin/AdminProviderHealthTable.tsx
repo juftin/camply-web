@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, MinusCircle, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { providerFailureLabel } from "@/components/admin/labels";
 import { cn } from "@/lib/utils";
 import type { ProviderHealthItem } from "@/lib/structs";
 
@@ -49,6 +50,30 @@ function StatusBadge({ status }: { status: ProviderHealthItem["status"] }) {
   );
 }
 
+function FailureCounts({
+  counts,
+}: {
+  counts: ProviderHealthItem["failure_counts"];
+}) {
+  if (counts == null)
+    return <span className="text-muted-foreground">Unavailable</span>;
+  const failures = Object.entries(counts).sort(([, a], [, b]) => b - a);
+  if (failures.length === 0)
+    return <span className="text-muted-foreground">None recorded</span>;
+  return (
+    <ul className="space-y-1 text-xs">
+      {failures.map(([reason, count]) => (
+        <li key={reason} className="flex justify-between gap-3">
+          <span>{providerFailureLabel(reason)}</span>
+          <span className="tabular-nums">
+            {Math.round(count).toLocaleString()}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Per-provider health summary table for the Booking Providers metrics domain.
  * Clicking a provider row filters the domain charts to that provider.
@@ -76,8 +101,8 @@ export function AdminProviderHealthTable({
             Provider health overview
           </h2>
           <p className="text-xs text-muted-foreground">
-            Select a provider to filter charts below. Error rates reflect the{" "}
-            {rangeLabel} window.
+            Select a provider to filter charts below. Failure causes cover scan
+            and catalog attempts in the {rangeLabel} window.
           </p>
         </div>
 
@@ -106,6 +131,9 @@ export function AdminProviderHealthTable({
               <th className="px-4 py-2.5 text-right">Checks ({rangeLabel})</th>
               <th className="px-4 py-2.5 text-right">Errors</th>
               <th className="px-4 py-2.5 text-right">Error rate</th>
+              <th scope="col" className="px-4 py-2.5">
+                Failure causes
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/70">
@@ -199,6 +227,9 @@ export function AdminProviderHealthTable({
                         ? "Unavailable"
                         : "—"
                       : `${item.error_rate_pct.toFixed(2)}%`}
+                  </td>
+                  <td className="min-w-40 px-4 py-2.5 align-top">
+                    <FailureCounts counts={item.failure_counts} />
                   </td>
                 </tr>
               );

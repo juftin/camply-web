@@ -271,6 +271,11 @@ Web Push only connects to public endpoint addresses by default. To permit a priv
 
 The Admin UI provides native monitoring dashboards for usage trends, API latency/errors, worker throughput/outcomes, and provider performance, querying an internal VictoriaMetrics or Prometheus instance via FastAPI proxy (`GET /api/admin/trends`).
 
+Booking Providers shows classified scan and catalog failures for the selected
+time window, including retry attempts. Operations shows the reason for individual
+attempts in both distributed and standalone mode. Both views use Camply's own
+telemetry and work with Sentry disabled.
+
 | Variable                         | Description                                                                                                                                                         | Default                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `CAMPLY_PROMETHEUS_URL`          | VictoriaMetrics or Prometheus server base URL                                                                                                                       | `http://localhost:9090` |

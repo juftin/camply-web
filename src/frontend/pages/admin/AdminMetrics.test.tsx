@@ -381,6 +381,7 @@ describe("AdminMetrics", () => {
 
   it("switches domains and preserves shared range in URL, plus filters provider charts via Provider Health Table", async () => {
     const user = userEvent.setup();
+    const noFailures: Record<string, number> = {};
     vi.mocked(api.getAdminTrends).mockImplementation(async (params) => ({
       ...makeUsageTrends(),
       group: params?.group ?? "usage",
@@ -398,6 +399,7 @@ describe("AdminMetrics", () => {
                 checks_total: 400,
                 errors_total: 2,
                 error_rate_pct: 0.5,
+                failure_counts: { timeout: 2, rate_limited: 1 },
                 status: "healthy",
               },
               {
@@ -410,6 +412,7 @@ describe("AdminMetrics", () => {
                 checks_total: 100,
                 errors_total: 10,
                 error_rate_pct: 10.0,
+                failure_counts: noFailures,
                 status: "degraded",
               },
             ]
@@ -438,6 +441,10 @@ describe("AdminMetrics", () => {
     // Provider health table renders both providers
     expect(await screen.findByText("ReserveCalifornia")).toBeInTheDocument();
     expect(screen.getByText("Degraded")).toBeInTheDocument();
+    expect(screen.getByText("Failure causes")).toBeInTheDocument();
+    expect(screen.getByText("Timed out")).toBeInTheDocument();
+    expect(screen.getByText("Rate limited by provider")).toBeInTheDocument();
+    expect(screen.getByText("None recorded")).toBeInTheDocument();
 
     // Clicking a provider filters via ?provider=2
     await user.click(screen.getByRole("button", { name: "ReserveCalifornia" }));

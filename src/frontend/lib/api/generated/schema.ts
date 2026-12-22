@@ -2804,6 +2804,10 @@ export interface components {
             errors_total?: number | null;
             /** Error Rate Pct */
             error_rate_pct?: number | null;
+            /** Failure Counts */
+            failure_counts?: {
+                [key: string]: number;
+            } | null;
             /**
              * Status
              * @default unavailable

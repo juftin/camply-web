@@ -20,6 +20,7 @@ import httpx2
 import jiter
 import structlog
 
+from camply.core.provider_reporting import PROVIDER_FAILURE_REASONS
 from camply.server.config import RuntimeMode, backend_config
 from camply.server.schemas import (
     AdminActivityHighlights,
@@ -157,6 +158,35 @@ def _extract_instant_scalar(results: list[dict[str, Any]]) -> Optional[float]:
         return round(parsed, 2) if math.isfinite(parsed) else None
     except (ValueError, TypeError):
         return None
+
+
+async def _query_provider_failure_counts(
+    client: httpx2.AsyncClient, duration_sec: int
+) -> dict[str, dict[str, float]]:
+    """Read classified failed-attempt counts without changing existing rates."""
+    query = f"sum by (provider, reason) (increase(camply_provider_failures_total[{duration_sec}s]))"
+    try:
+        results = await _query_prometheus_instant(
+            client, backend_config.prometheus_url, query
+        )
+    except (httpx2.HTTPError, ValueError):
+        logger.debug("Provider failure counts unavailable")
+        return {}
+
+    counts: dict[str, dict[str, float]] = {}
+    for row in results:
+        labels = row.get("metric", {})
+        provider = labels.get("provider")
+        reason = labels.get("reason")
+        if not provider or reason not in PROVIDER_FAILURE_REASONS:
+            continue
+        value = _extract_instant_scalar([row])
+        if value is None or value < 0:
+            continue
+        failures = counts.setdefault(provider, {})
+        if value > 0:
+            failures[reason] = value
+    return counts
 
 
 async def get_overview_activity_highlights() -> tuple[
@@ -596,6 +626,7 @@ def _build_provider_health(
     provider_errors_metric: Optional[TrendMetric],
     monitoring_available: bool,
     provider_names: Optional[dict[str, str]] = None,
+    failure_counts: dict[str, dict[str, float]] | None = None,
 ) -> list[ProviderHealthItem]:
     """Merge DB provider targets with Prometheus check/error totals."""
     checks_by_key: dict[str, float] = {}
@@ -675,6 +706,7 @@ def _build_provider_health(
             checks_total=checks_total,
             errors_total=errors_total,
             error_rate_pct=error_rate_pct,
+            failure_counts=(failure_counts or {}).get(key),
             status=status,
         )
 
@@ -682,7 +714,9 @@ def _build_provider_health(
         seen_keys.add(opt.key)
         items.append(_make_item(opt.id, opt.key, opt.name, opt.enabled))
 
-    for observed_key in sorted(has_checks_key | has_errors_key):
+    for observed_key in sorted(
+        has_checks_key | has_errors_key | set(failure_counts or {})
+    ):
         if observed_key in seen_keys:
             continue
         parsed_id = int(observed_key) if observed_key.isdigit() else None
@@ -1244,6 +1278,7 @@ async def get_admin_trends(
     end_ts = end_dt.timestamp()
 
     metrics: list[TrendMetric] = []
+    failure_counts: dict[str, dict[str, float]] = {}
 
     try:
         async with asyncio.timeout(8), httpx2.AsyncClient() as client:
@@ -2022,6 +2057,10 @@ async def get_admin_trends(
                 except (ValueError, KeyError) as e:
                     logger.debug("Failed query for provider_errors", error=str(e))
 
+                failure_counts = await _query_provider_failure_counts(
+                    client, duration_sec
+                )
+
         provider_health: list[ProviderHealthItem] = []
         if norm_group == "provider":
             by_id = {m.metric_id: m for m in metrics}
@@ -2032,6 +2071,7 @@ async def get_admin_trends(
                 provider_errors_metric=by_id.get("provider_errors"),
                 monitoring_available=True,
                 provider_names=provider_names,
+                failure_counts=failure_counts,
             )
 
         kpis = _build_domain_kpis(norm_group, metrics, range_param, provider_health)

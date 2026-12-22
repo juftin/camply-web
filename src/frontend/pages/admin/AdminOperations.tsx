@@ -18,7 +18,11 @@ import { useAdminLocation } from "@/hooks/useAdminLocation";
 import { useCompactAdminList } from "@/hooks/useCompactAdminList";
 import { AdminPageHeader } from "@/components/admin/AdminShell";
 import { AdminFeedback } from "@/components/admin/AdminFeedback";
-import { taskDescription, taskLabel } from "@/components/admin/labels";
+import {
+  providerFailureLabel,
+  taskDescription,
+  taskLabel,
+} from "@/components/admin/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1080,8 +1084,8 @@ function AdminOperationsContent() {
                     <div className="text-muted-foreground text-xs mb-1">
                       Reason:
                     </div>
-                    <div className="min-w-0 break-all font-mono text-xs p-2 bg-muted rounded border text-muted-foreground">
-                      {selectedTask.reason}
+                    <div className="break-words rounded border bg-muted p-2 text-xs">
+                      {providerFailureLabel(selectedTask.reason)}
                     </div>
                   </div>
                 )}

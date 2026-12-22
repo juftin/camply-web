@@ -127,6 +127,7 @@ def populate_provider_database(self, provider_id: int) -> dict:
         result = asyncio.run(_populate_provider_async(provider_id, provider_cls))
     except Exception as exc:
         if failure := provider_failure(exc):
+            self.request.camply_provider_failure = failure
             logger.error(
                 "Provider catalog sync failed",
                 provider_id=provider_id,

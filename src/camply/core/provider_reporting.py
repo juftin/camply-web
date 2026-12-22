@@ -4,7 +4,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, Literal, TypeVar, cast
+from typing import Any, Literal, TypeVar, cast, get_args
 from urllib.parse import urlsplit
 
 import httpx2
@@ -17,6 +17,17 @@ from camply.providers.errors import (
 
 _Payload = TypeVar("_Payload", bound=Mapping[str, Any])
 _OPERATION = Literal["availability", "catalog_sync"]
+_Reason = Literal[
+    "upstream_5xx",
+    "unexpected_status",
+    "timeout",
+    "connection_error",
+    "invalid_response",
+    "rate_limited",
+    "circuit_open",
+]
+# Bounded failure categories shared by reporting, metrics, and task history.
+PROVIDER_FAILURE_REASONS: tuple[str, ...] = get_args(_Reason)
 
 
 @dataclass(frozen=True)
@@ -25,7 +36,7 @@ class ProviderFailure:
 
     provider_id: int
     operation: _OPERATION
-    reason: str
+    reason: _Reason
     status: int | None = None
 
     @property

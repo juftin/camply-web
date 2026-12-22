@@ -130,6 +130,8 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
                 assert delay - 1 < deadline - started < delay + 1
                 assert "target" not in runner.in_flight
                 assert captured == ([scan_error] if attempt == 4 else [])
+                assert runner.recent()[0]["reason"] == "timeout"
+                assert runner.recent()[0]["provider_id"] == 1
             assert len({row["task_id"] for row in runner.recent()}) == 1
         finally:
             scan.cancel()
@@ -151,6 +153,7 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
             assert populate.await_count == 2
             assert runner.catalog_job is None
             assert captured == [scan_error, catalog_error]
+            assert runner.recent()[1]["reason"] == "timeout"
             assert [row["outcome"] for row in runner.recent()[:2]] == [
                 "success",
                 "error",

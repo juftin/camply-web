@@ -879,6 +879,7 @@ export async function setupAdminSnapshotMocks(
                   checks_total: 1020,
                   errors_total: 4,
                   error_rate_pct: 0.39,
+                  failure_counts: { timeout: 3, connection_error: 1 },
                   status: "healthy",
                 },
                 {
@@ -891,6 +892,7 @@ export async function setupAdminSnapshotMocks(
                   checks_total: 400,
                   errors_total: 23,
                   error_rate_pct: 5.75,
+                  failure_counts: { rate_limited: 17, upstream_5xx: 6 },
                   status: "degraded",
                 },
               ]

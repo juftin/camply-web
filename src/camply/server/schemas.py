@@ -767,6 +767,7 @@ class ProviderHealthItem(BaseModel):
     checks_total: Optional[float] = None
     errors_total: Optional[float] = None
     error_rate_pct: Optional[float] = None
+    failure_counts: dict[str, float] | None = None
     status: Literal["healthy", "degraded", "idle", "unavailable"] = "unavailable"
 
 
