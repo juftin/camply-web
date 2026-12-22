@@ -1,4 +1,4 @@
-"""Publish a single immutable Helm OCI artifact per build with tag aliases."""
+"""Publish a single Helm OCI chart tagged with its SemVer version."""
 
 import json
 import os
@@ -14,7 +14,7 @@ SOURCE = "https://github.com/juftin/camply-web"
 
 
 def main() -> None:
-    """Validate the publication context, package the chart once, and push aliases."""
+    """Validate the publication context, package the chart once, and push it."""
     release = os.environ.get("RELEASE_VERSION", "")
     revision = os.environ.get("GITHUB_SHA", "")
     if os.environ.get("CI") != "true":
@@ -34,13 +34,9 @@ def main() -> None:
     if release:
         version = release
         app_version = f"v{release}"
-        tags = [release, app_version, short_sha, f"v{release.split('.')[0]}"]
     else:
         version = f"0.0.0-sha-{short_sha}"
         app_version = short_sha
-        tags = [short_sha]
-    if os.environ.get("PUBLISH_LATEST", "true") == "true":
-        tags.append("latest")
 
     subprocess.run(["helm", "lint", "deploy/helm", "--strict"], check=True)
     destination = Path("dist/helm")
@@ -66,7 +62,6 @@ def main() -> None:
             raise SystemExit("Packaged chart metadata is missing.")
         metadata = yaml.safe_load(metadata_file)
     (destination / "config.json").write_text(json.dumps(metadata))
-    aliases = ",".join(tags)
     subprocess.run(
         [
             "oras",
@@ -75,7 +70,7 @@ def main() -> None:
             "config.json:application/vnd.cncf.helm.config.v1+json",
             "--annotation",
             f"org.opencontainers.image.source={SOURCE}",
-            f"{REGISTRY}:{aliases}",
+            f"{REGISTRY}:{version}",
             f"{archive.name}:application/vnd.cncf.helm.chart.content.v1.tar+gzip",
         ],
         cwd=destination,

@@ -85,31 +85,27 @@ def publish(directory: Path, env: dict[str, str]) -> subprocess.CompletedProcess
 
 
 @pytest.mark.parametrize(
-    "release,publish_latest,version,app_version,expected",
+    "release,version,app_version,expected",
     [
-        ("1.2.3", "true", "1.2.3", "v1.2.3", ["1.2.3,v1.2.3,0123456,v1,latest"]),
-        ("2.0.0", "false", "2.0.0", "v2.0.0", ["2.0.0,v2.0.0,0123456,v2"]),
-        ("", "true", "0.0.0-sha-0123456", "0123456", ["0123456,latest"]),
-        ("", "false", "0.0.0-sha-0123456", "0123456", ["0123456"]),
+        ("1.2.3", "1.2.3", "v1.2.3", ["1.2.3"]),
+        ("2.0.0", "2.0.0", "v2.0.0", ["2.0.0"]),
+        ("", "0.0.0-sha-0123456", "0123456", ["0.0.0-sha-0123456"]),
     ],
 )
 def test_publish_matching_chart_images(
     publisher: tuple[Path, dict[str, str]],
     release: str,
-    publish_latest: str,
     version: str,
     app_version: str,
     expected: list[str],
 ) -> None:
-    """Every alias points to a single chart artifact with an immutable appVersion."""
+    """Each build pushes a single chart tagged with its exact SemVer version."""
     directory, env = publisher
     originals = {
         name: (directory / "deploy/helm" / name).read_text()
         for name in ("Chart.yaml", "values.yaml")
     }
-    result = publish(
-        directory, {**env, "RELEASE_VERSION": release, "PUBLISH_LATEST": publish_latest}
-    )
+    result = publish(directory, {**env, "RELEASE_VERSION": release})
     assert result.returncode == 0, result.stderr
     calls = [
         json.loads(line) for line in (directory / "push-args").read_text().splitlines()
@@ -276,17 +272,12 @@ def test_oci_aliases_install_by_digest(
     try:
         index = json.loads((layout / "index.json").read_text())
         image_tag = f"v{release}" if release else "abcdef0"
-        expected_tags = (
-            {release, f"v{release}", "v1", "abcdef0", "latest"}
-            if release
-            else {"abcdef0", "latest"}
-        )
+        expected_tags = {release} if release else {"0.0.0-sha-abcdef0"}
         aliases = {
             m["annotations"]["org.opencontainers.image.ref.name"]: m["digest"]
             for m in index["manifests"]
         }
         assert aliases.keys() == expected_tags
-        assert len(set(aliases.values())) == 1
         for tag in expected_tags:
             manifest = subprocess.run(
                 [
