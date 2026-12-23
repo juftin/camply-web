@@ -1682,7 +1682,36 @@ const overlayChecks: Omit<Scenario, "viewport" | "theme">[] = [
     name: "profile-long-values",
     route: "/profile",
     longValues: true,
-    description: "Long notification and session values",
+    description: "Long profile and session values",
+    action: async (page) => {
+      const email = page.locator("input[disabled]").first();
+      await email.scrollIntoViewIfNeeded();
+      if ((await email.inputValue()).length < 100)
+        throw new Error("Expected a long email fixture");
+      await assertViewportBounds(email);
+      const notificationsLink = page.getByRole("link", {
+        name: "Manage notifications",
+        exact: true,
+      });
+      await notificationsLink.scrollIntoViewIfNeeded();
+      await assertViewportBounds(notificationsLink);
+      const device = page.getByTitle("SyntheticAgent".repeat(30), {
+        exact: true,
+      });
+      await device.scrollIntoViewIfNeeded();
+      await assertViewportBounds(device);
+      const revoke = page
+        .getByRole("button", { name: "Revoke", exact: true })
+        .first();
+      await revoke.scrollIntoViewIfNeeded();
+      await assertViewportBounds(revoke);
+    },
+  },
+  {
+    name: "notifications-long-values",
+    route: "/notifications",
+    longValues: true,
+    description: "Long notification settings values",
     action: async (page) => {
       const server = page.getByLabel("Your ntfy server URL");
       await server.scrollIntoViewIfNeeded();
@@ -1695,17 +1724,11 @@ const overlayChecks: Omit<Scenario, "viewport" | "theme">[] = [
         if ((await field.inputValue()).length < 100)
           throw new Error("Expected a long notification fixture");
       }
-      const device = page.getByTitle("SyntheticAgent".repeat(30), {
-        exact: true,
-      });
-      await device.scrollIntoViewIfNeeded();
-      await assertViewportBounds(device);
       for (const name of [
         "Copy ntfy server URL",
         "Copy ntfy topic",
-        "Save notification settings",
+        "Save ntfy settings",
         "Send test notification",
-        "Revoke",
       ]) {
         const action = page.getByRole("button", { name, exact: true }).first();
         await action.scrollIntoViewIfNeeded();
