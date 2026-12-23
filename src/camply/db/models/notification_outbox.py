@@ -22,7 +22,13 @@ class NotificationOutbox(Base):
 
     __tablename__ = "notification_outbox"
     __table_args__ = (
-        UniqueConstraint("detection_id", "scan_id", "delivery_key"),
+        UniqueConstraint(
+            "detection_id",
+            "scan_id",
+            "channel",
+            "delivery_key",
+            name="uq_notification_outbox_delivery",
+        ),
         CheckConstraint("attempt_count >= 0 AND attempt_count <= 4"),
         CheckConstraint(
             "status IN ('pending', 'sending', 'retry', 'sent', 'skipped', 'failed')"

@@ -15,7 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import db
 from camply.db.models import AccessRequest, User
-from camply.db.notification_config import ntfy_config
+from camply.db.notification_config import (
+    normalize_notification_providers,
+    ntfy_config,
+)
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
@@ -62,22 +65,20 @@ async def _load_admin_notification_targets(
     has_pushover_app_token = bool(PushoverProvider.config.app_token)
     vapid_keys: VapidKeyPair | None = None
     for admin in admins:
-        if admin.notification_provider == "ntfy":
-            if admin.ntfy_topic and admin.ntfy_topic.strip():
-                targets.append(
-                    {
-                        "provider": "ntfy",
-                        "user_id": str(admin.id),
-                        "config": {
-                            "topic": admin.ntfy_topic,
-                            "server_url": ntfy_config.publish_server(
-                                admin.ntfy_server_url
-                            ),
-                            "access_token": admin.ntfy_access_token,
-                        },
-                    }
-                )
-        elif admin.notification_provider == "web_push":
+        enabled = normalize_notification_providers(admin.notification_providers)
+        if "ntfy" in enabled and admin.ntfy_topic and admin.ntfy_topic.strip():
+            targets.append(
+                {
+                    "provider": "ntfy",
+                    "user_id": str(admin.id),
+                    "config": {
+                        "topic": admin.ntfy_topic,
+                        "server_url": ntfy_config.publish_server(admin.ntfy_server_url),
+                        "access_token": admin.ntfy_access_token,
+                    },
+                }
+            )
+        if "web_push" in enabled:
             subscriptions = await load_user_web_push_targets(session, admin.id)
             if subscriptions:
                 if vapid_keys is None:
@@ -90,11 +91,7 @@ async def _load_admin_notification_targets(
                         "vapid_keys": vapid_keys,
                     }
                 )
-        elif (
-            admin.notification_provider == "pushover"
-            and admin.pushover_token
-            and has_pushover_app_token
-        ):
+        if "pushover" in enabled and admin.pushover_token and has_pushover_app_token:
             targets.append(
                 {
                     "provider": "pushover",

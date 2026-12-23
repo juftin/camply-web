@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScanCard } from "@/components/ScanCard";
 import { ScanForm } from "@/components/ScanForm";
 import { useAuth } from "@/hooks/useAuth";
+import { getNotificationStatusSummary } from "@/lib/notifications";
 import {
   useScans,
   useUpdateScan,
@@ -254,11 +255,11 @@ export function Dashboard() {
                 <Plus className="h-4 w-4 mr-1" /> Create Scan (Suspended)
               </Button>
             )}
-            {user?.scanning_enabled !== false &&
-              (user?.notifications_configured === false ||
-                (user?.notifications_configured === undefined &&
-                  (user?.notification_provider ?? "pushover") === "pushover" &&
-                  !user?.pushover_token)) && (
+            {user &&
+              user.scanning_enabled !== false &&
+              (user.notifications_configured === false ||
+                (user.notifications_configured === undefined &&
+                  !getNotificationStatusSummary(user).configured)) && (
                 <Button variant="link" className="mt-2 min-h-11" asChild>
                   <Link to="/notifications">Set up campsite alerts</Link>
                 </Button>

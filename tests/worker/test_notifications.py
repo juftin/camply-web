@@ -60,6 +60,7 @@ class TestSendPushoverNotification:
             id=uuid_mod.uuid4(),
             email="no-token@example.com",
             pushover_token=None,
+            notification_providers=["pushover"],
         )
 
         mock_session = _make_mock_session(user=user)

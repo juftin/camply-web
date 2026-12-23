@@ -33,7 +33,7 @@ def _synthetic_keys() -> tuple[str, str]:
 
 def _seed_user(
     *,
-    notification_provider: str = "pushover",
+    notification_providers: list[str] | None = None,
     pushover_token: str | None = None,
     ntfy_topic: str | None = None,
     completed_at: dt.datetime | None = None,
@@ -50,7 +50,9 @@ def _seed_user(
                 is_invited=True,
                 is_admin=False,
                 scanning_enabled=True,
-                notification_provider=notification_provider,
+                notification_providers=notification_providers
+                if notification_providers is not None
+                else [],
                 pushover_token=pushover_token,
                 ntfy_topic=ntfy_topic or f"camply-{user_id.hex[:7]}",
                 notification_onboarding_completed_at=completed_at,
@@ -75,7 +77,7 @@ def _override_user(user_id: uuid.UUID) -> None:
                 is_admin=user.is_admin,
                 scanning_enabled=user.scanning_enabled,
                 pushover_token=user.pushover_token,
-                notification_provider=user.notification_provider,
+                notification_providers=list(user.notification_providers),  # type: ignore[arg-type]
                 ntfy_topic=user.ntfy_topic,
                 ntfy_server_url=user.ntfy_server_url,
                 ntfy_access_token=user.ntfy_access_token,
@@ -107,7 +109,7 @@ def test_new_user_starts_unconfigured_and_unonboarded(
 ) -> None:
     """New users report incomplete onboarding, readiness false, and server pushover availability."""
     monkeypatch.setattr(PushoverProvider.config, "app_token", "")
-    user_id, _ = _seed_user(notification_provider="pushover", pushover_token=None)
+    user_id, _ = _seed_user(notification_providers=[], pushover_token=None)
     _override_user(user_id)
     try:
         resp = test_client.get("/api/me")
@@ -128,7 +130,7 @@ def test_skip_onboarding_persists_without_configuring_notifications(
     test_client: TestClient,
 ) -> None:
     """Skipping marks onboarding complete while leaving notifications_configured false."""
-    user_id, _ = _seed_user(notification_provider="pushover", pushover_token=None)
+    user_id, _ = _seed_user(notification_providers=[], pushover_token=None)
     _override_user(user_id)
     try:
         before = test_client.get("/api/me").json()
@@ -142,7 +144,7 @@ def test_skip_onboarding_persists_without_configuring_notifications(
         data = patched.json()
         assert data["notification_onboarding_completed"] is True
         assert data["notifications_configured"] is False
-        assert data["notification_provider"] == "pushover"
+        assert data["notification_providers"] == []
 
         async def _check_timestamp() -> dt.datetime | None:
             async with maker() as session:
@@ -166,13 +168,13 @@ def test_saving_ntfy_or_pushover_marks_onboarding_complete(
     test_client: TestClient,
 ) -> None:
     """Saving a valid ntfy or Pushover channel marks onboarding complete and configured."""
-    ntfy_user_id, _ = _seed_user(notification_provider="pushover", pushover_token=None)
+    ntfy_user_id, _ = _seed_user(notification_providers=[], pushover_token=None)
     _override_user(ntfy_user_id)
     try:
         saved = test_client.patch(
             "/api/me",
             json={
-                "notification_provider": "ntfy",
+                "notification_providers": ["ntfy"],
                 "ntfy_topic": f"onboard-{ntfy_user_id.hex[:8]}",
             },
         )
@@ -182,12 +184,12 @@ def test_saving_ntfy_or_pushover_marks_onboarding_complete(
     finally:
         _cleanup_user(ntfy_user_id)
 
-    po_user_id, _ = _seed_user(notification_provider="pushover", pushover_token=None)
+    po_user_id, _ = _seed_user(notification_providers=[], pushover_token=None)
     _override_user(po_user_id)
     try:
         saved = test_client.patch(
             "/api/me",
-            json={"notification_provider": "pushover", "pushover_token": "po-key"},
+            json={"notification_providers": ["pushover"], "pushover_token": "po-key"},
         )
         assert saved.status_code == 200
         assert saved.json()["notifications_configured"] is True
@@ -200,7 +202,7 @@ def test_web_push_registration_expiration_and_removal_readiness(
     test_client: TestClient,
 ) -> None:
     """Web Push readiness counts only active devices while preserving completed onboarding."""
-    user_id, _ = _seed_user(notification_provider="web_push")
+    user_id, _ = _seed_user(notification_providers=["web_push"])
     _override_user(user_id)
     try:
         initial = test_client.get("/api/me").json()
@@ -254,7 +256,7 @@ def test_test_notification_does_not_complete_onboarding_and_uses_notifications_r
     test_client: TestClient,
 ) -> None:
     """POST /api/me/notifications/test ignores onboarding flag and routes Web Push to /notifications."""
-    user_id, _ = _seed_user(notification_provider="pushover", pushover_token=None)
+    user_id, _ = _seed_user(notification_providers=[], pushover_token=None)
     _override_user(user_id)
     try:
         p256dh, auth = _synthetic_keys()
@@ -266,7 +268,17 @@ def test_test_notification_does_not_complete_onboarding_and_uses_notifications_r
                 "auth": auth,
             },
         ).json()
-        # User is still on pushover, so registering a device did not complete onboarding.
+
+        # Fresh enrollment enabled web_push; clear onboarding and pause web_push to confirm test stays side-effect-free.
+        async def _reset_for_test() -> None:
+            async with maker() as session:
+                user_row = await session.get(User, user_id)
+                assert user_row is not None
+                user_row.notification_providers = []
+                user_row.notification_onboarding_completed_at = None
+                await session.commit()
+
+        asyncio.run(_reset_for_test())
         before = test_client.get("/api/me").json()
         assert before["notification_onboarding_completed"] is False
 
@@ -303,7 +315,7 @@ def test_existing_backfilled_user_bypasses_onboarding_but_is_unconfigured(
 ) -> None:
     """An existing user with a completion timestamp and no credentials reports configured=False, completed=True."""
     user_id, _ = _seed_user(
-        notification_provider="pushover",
+        notification_providers=[],
         pushover_token=None,
         completed_at=dt.datetime.now(dt.timezone.utc),
     )
@@ -320,7 +332,7 @@ def test_me_reports_per_client_type_active_web_push_counts(
     test_client: TestClient,
 ) -> None:
     """GET /api/me breaks down active Web Push counts by mobile_app, pwa, and browser."""
-    user_id, _ = _seed_user(notification_provider="web_push")
+    user_id, _ = _seed_user(notification_providers=["web_push"])
     _override_user(user_id)
     try:
         p1, a1 = _synthetic_keys()
@@ -395,5 +407,67 @@ def test_me_reports_per_client_type_active_web_push_counts(
         assert me["active_mobile_app_push_count"] == 1
         assert me["active_pwa_push_count"] == 1
         assert me["active_browser_push_count"] == 1
+    finally:
+        _cleanup_user(user_id)
+
+
+def test_enrolling_web_push_preserves_other_methods_and_renewal_respects_pause(
+    test_client: TestClient,
+) -> None:
+    """Fresh enrollment adds web_push without clearing ntfy/pushover; renewal respects pause."""
+    user_id, _ = _seed_user(
+        notification_providers=["ntfy", "pushover"],
+        pushover_token="po-saved",
+    )
+    _override_user(user_id)
+    try:
+        p1, a1 = _synthetic_keys()
+        p2, a2 = _synthetic_keys()
+        relay = "https://relay.example.test/api/push/v1/push"
+
+        created = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"{relay}/{uuid.uuid4().hex}",
+                "p256dh": p1,
+                "auth": a1,
+                "client_type": "mobile_app",
+            },
+        )
+        assert created.status_code == 201
+        sub_id = created.json()["id"]
+
+        after_enroll = test_client.get("/api/me").json()
+        assert after_enroll["notification_providers"] == [
+            "web_push",
+            "ntfy",
+            "pushover",
+        ]
+        assert after_enroll["notifications_configured"] is True
+
+        # User pauses web_push while keeping ntfy and pushover active.
+        paused = test_client.patch(
+            "/api/me", json={"notification_providers": ["ntfy", "pushover"]}
+        )
+        assert paused.status_code == 200
+        assert paused.json()["notification_providers"] == ["ntfy", "pushover"]
+        assert paused.json()["notifications_configured"] is True
+
+        # Background token renewal (replace_subscription_id) does NOT re-enable web_push.
+        renewed = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"{relay}/{uuid.uuid4().hex}",
+                "p256dh": p2,
+                "auth": a2,
+                "client_type": "mobile_app",
+                "replace_subscription_id": sub_id,
+            },
+        )
+        assert renewed.status_code == 201
+        assert test_client.get("/api/me").json()["notification_providers"] == [
+            "ntfy",
+            "pushover",
+        ]
     finally:
         _cleanup_user(user_id)

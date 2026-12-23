@@ -21,6 +21,7 @@ from camply.db.eligibility import ScanStatus
 from camply.db.notification_config import (
     NotificationProviderName,
     WebPushClientType,
+    normalize_notification_providers,
     validate_ntfy_url,
     validate_web_push_endpoint,
 )
@@ -168,7 +169,10 @@ class MeResponse(BaseModel):
     is_admin: bool = False
     scanning_enabled: bool = True
     pushover_token: Optional[str] = None
-    notification_provider: NotificationProviderName = "pushover"
+    notification_providers: list[NotificationProviderName] = Field(
+        default_factory=list,
+        description="Enabled notification methods delivering campsite alerts.",
+    )
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = Field(
         default=None,
@@ -201,7 +205,10 @@ class MeUpdateRequest(BaseModel):
     ntfy_topic: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
-    notification_provider: NotificationProviderName = "pushover"
+    notification_providers: list[NotificationProviderName] | None = Field(
+        default=None,
+        description="Enabled notification methods (any combination of web_push, ntfy, and pushover).",
+    )
     ntfy_server_url: str | None = Field(
         default=None,
         max_length=2048,
@@ -212,6 +219,57 @@ class MeUpdateRequest(BaseModel):
         default=None,
         description="Set to true when the user completes or skips notification onboarding.",
     )
+
+    @field_validator("notification_providers")
+    @classmethod
+    def validate_notification_providers(
+        cls, value: list[NotificationProviderName] | None
+    ) -> list[NotificationProviderName] | None:
+        """Deduplicate and order enabled notification methods canonically."""
+        return normalize_notification_providers(value) if value is not None else None
+
+    @field_validator("ntfy_topic")
+    @classmethod
+    def validate_ntfy_topic(cls, value: str | None) -> str:
+        """Omit the field to preserve a topic; explicit null is not a topic."""
+        if value is None:
+            raise ValueError("Topic cannot be null")
+        return value
+
+    @field_validator("ntfy_server_url")
+    @classmethod
+    def validate_ntfy_server(cls, value: str | None) -> str | None:
+        """Validate an optional custom server without exposing deployment internals."""
+        return validate_ntfy_url(value) if value is not None else None
+
+    @field_validator("ntfy_access_token")
+    @classmethod
+    def validate_ntfy_token(cls, value: str | None) -> str | None:
+        """Reject header control characters."""
+        if value and any(
+            not char.isprintable() or not char.isascii() for char in value
+        ):
+            raise ValueError("Access token must contain printable ASCII characters")
+        return value or None
+
+
+class NotificationTestRequest(BaseModel):
+    """Payload for ``POST /me/notifications/test``; never persists preferences."""
+
+    notification_provider: NotificationProviderName | None = Field(
+        default=None,
+        description="Specific notification method to test without saving preferences.",
+    )
+    pushover_token: Optional[str] = None
+    ntfy_topic: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
+    )
+    ntfy_server_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description="Custom server used for publishing and subscribing; null restores deployment defaults.",
+    )
+    ntfy_access_token: str | None = Field(default=None, max_length=1024, repr=False)
 
     @field_validator("ntfy_topic")
     @classmethod

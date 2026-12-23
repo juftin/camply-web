@@ -28,7 +28,7 @@ function renderNotifications(overrides: Partial<AuthState> = {}) {
       is_admin: false,
       scanning_enabled: true,
       pushover_token: null,
-      notification_provider: "pushover",
+      notification_providers: [],
       notifications_configured: false,
       active_web_push_count: 0,
       notification_onboarding_completed: true,
@@ -71,7 +71,13 @@ describe("Notifications page", () => {
       "/profile",
     );
     expect(
-      screen.getByRole("radiogroup", { name: "Notification channel" }),
+      screen.getByRole("region", { name: "Browser & phone notifications" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "ntfy notifications" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Pushover notifications" }),
     ).toBeInTheDocument();
   });
 
@@ -84,7 +90,7 @@ describe("Notifications page", () => {
         is_admin: false,
         scanning_enabled: false,
         pushover_token: "saved-key",
-        notification_provider: "pushover",
+        notification_providers: ["pushover"],
         notifications_configured: true,
         active_web_push_count: 0,
         notification_onboarding_completed: true,
@@ -113,7 +119,7 @@ describe("Notifications page", () => {
         is_admin: false,
         scanning_enabled: true,
         pushover_token: "saved-key",
-        notification_provider: "pushover",
+        notification_providers: ["pushover"],
         notifications_configured: true,
         pushover_configured: true,
       },

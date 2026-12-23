@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage, sendTestNotification, updateMe } from "@/lib/api";
 import {
+  getDeliverableProviders,
   getNotificationStatusSummary,
   safeOnboardingReturnTo,
 } from "@/lib/notifications";
@@ -38,10 +39,18 @@ export function NotificationOnboarding() {
   });
 
   const testMutation = useMutation({
-    mutationFn: () =>
-      sendTestNotification({
-        notification_provider: user?.notification_provider ?? "pushover",
-      }),
+    mutationFn: async () => {
+      const providers = user ? getDeliverableProviders(user) : [];
+      if (providers.length === 0) {
+        return sendTestNotification({});
+      }
+      await Promise.all(
+        providers.map((provider) =>
+          sendTestNotification({ notification_provider: provider }),
+        ),
+      );
+      return { status: "sent" as const, provider: providers[0] };
+    },
   });
 
   if (isLoading) {
@@ -191,7 +200,7 @@ export function NotificationOnboarding() {
                 className="min-h-11 sm:min-h-0"
                 onClick={() => setEditing(true)}
               >
-                Edit notification settings
+                Edit or add notification methods
               </Button>
               {returnTo === "/dashboard" && (
                 <Button

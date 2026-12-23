@@ -29,7 +29,7 @@ beforeEach(() => {
       is_admin: false,
       scanning_enabled: true,
       pushover_token: null,
-      notification_provider: "pushover",
+      notification_providers: [],
       notifications_configured: false,
       notification_onboarding_completed: true,
       active_web_push_count: 0,

@@ -163,6 +163,7 @@ def test_subscription_crud_ownership_and_secret_redaction(
     deleted = test_client.delete(f"/api/me/web-push/subscriptions/{item['id']}")
     assert deleted.status_code == 204
     assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+    test_client.patch("/api/me", json={"notification_providers": []})
 
 
 def test_expired_native_subscription_renews_only_while_enrolled(
@@ -293,23 +294,22 @@ def test_me_update_and_web_push_test_notification(test_client: TestClient) -> No
         send.assert_awaited_once()
         assert send.call_args.kwargs["payload"].metadata["route"] == "/notifications"
 
-        # Unsaved provider did not change on /api/me; stale subscription was pruned.
-        assert (
-            test_client.get("/api/me").json()["notification_provider"]
-            == before["notification_provider"]
-        )
+        # Enrolling fresh devices auto-enabled web_push; stale subscription was pruned.
+        assert "web_push" in test_client.get("/api/me").json()["notification_providers"]
         remaining = test_client.get("/api/me/web-push/subscriptions").json()["items"]
         assert [item["id"] for item in remaining] == [sub_ok["id"]]
         assert remaining[0]["last_used_at"] is not None
 
-        # Persisting web_push provider succeeds.
-        saved = test_client.patch("/api/me", json={"notification_provider": "web_push"})
+        # Persisting web_push alongside ntfy succeeds and keeps canonical order.
+        saved = test_client.patch(
+            "/api/me", json={"notification_providers": ["ntfy", "web_push"]}
+        )
         assert saved.status_code == 200
-        assert saved.json()["notification_provider"] == "web_push"
+        assert saved.json()["notification_providers"] == ["web_push", "ntfy"]
     finally:
         test_client.patch(
             "/api/me",
-            json={"notification_provider": before["notification_provider"]},
+            json={"notification_providers": before["notification_providers"]},
         )
 
 

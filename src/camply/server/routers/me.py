@@ -11,7 +11,7 @@ from typing import Any, Literal, cast
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,8 @@ from camply.db.models import AccessRequest, WebPushSubscription
 from camply.db.models import User as UserDB
 from camply.db.models.access_request import AccessRequestStatus
 from camply.db.notification_config import (
+    NotificationProviderName,
+    normalize_notification_providers,
     ntfy_config,
     resolve_web_push_client_type,
 )
@@ -55,6 +57,7 @@ from camply.server.schemas import (
     MessageInboxSort,
     MessageInitiator,
     MeUpdateRequest,
+    NotificationTestRequest,
     NotificationTestResponse,
     WebPushConfigResponse,
     WebPushSubscriptionCreateRequest,
@@ -184,12 +187,16 @@ def is_notifications_configured(
     *,
     active_web_push_count: int,
 ) -> bool:
-    """Return True when the user's selected notification channel can deliver alerts."""
-    if user.notification_provider == "web_push":
-        return active_web_push_count > 0
-    if user.notification_provider == "ntfy":
-        return bool(user.ntfy_topic and user.ntfy_topic.strip())
-    return bool(user.pushover_token and user.pushover_token.strip())
+    """Return True when any enabled notification method can deliver alerts."""
+    enabled = normalize_notification_providers(user.notification_providers)
+    return (
+        ("web_push" in enabled and active_web_push_count > 0)
+        or ("ntfy" in enabled and bool(user.ntfy_topic and user.ntfy_topic.strip()))
+        or (
+            "pushover" in enabled
+            and bool(user.pushover_token and user.pushover_token.strip())
+        )
+    )
 
 
 def build_me_response(
@@ -234,7 +241,9 @@ def build_me_response(
         is_admin=user.is_admin,
         scanning_enabled=user.scanning_enabled,
         pushover_token=user.pushover_token,
-        notification_provider=user.notification_provider,
+        notification_providers=normalize_notification_providers(
+            user.notification_providers
+        ),
         ntfy_default_subscription_url=(
             ntfy_config.subscription_url
             if ntfy_config.subscription_url != "https://ntfy.sh"
@@ -279,7 +288,7 @@ async def serialize_me_response(
 
 
 def _profile_updates(
-    body: MeUpdateRequest, current_user: CurrentUser
+    body: MeUpdateRequest | NotificationTestRequest, current_user: CurrentUser
 ) -> dict[str, Any]:
     """Clear inherited credentials when a partial update changes the publisher."""
     updates = body.model_dump(exclude_unset=True)
@@ -422,7 +431,14 @@ async def update_me(
         user_id=user.id,
     )
     for field, value in updates.items():
-        setattr(user, field, (value or None) if field == "pushover_token" else value)
+        if field == "pushover_token":
+            setattr(user, field, value or None)
+        elif field == "notification_providers":
+            user.notification_providers = [
+                str(item) for item in normalize_notification_providers(value)
+            ]
+        else:
+            setattr(user, field, value)
 
     if (
         onboarding_flag is True
@@ -448,13 +464,14 @@ async def update_me(
 
 
 async def _prepare_test_notification(
-    settings: MeUpdateRequest,
+    target_provider: NotificationProviderName,
+    settings: NotificationTestRequest,
     current_user: CurrentUser,
     session: AsyncSession,
 ) -> tuple[str, list[WebPushTarget], VapidKeyPair | None]:
     """Validate draft settings and load provider credentials before sending a test."""
     topic = settings.ntfy_topic or f"camply-{str(current_user.id)[:7]}"
-    if settings.notification_provider == "ntfy":
+    if target_provider == "ntfy":
         claimed = await session.scalar(
             select(UserDB.id).where(
                 UserDB.ntfy_topic == topic, UserDB.id != current_user.id
@@ -467,7 +484,7 @@ async def _prepare_test_notification(
                 detail="That ntfy topic is already in use. Choose another topic.",
             )
         return topic, [], None
-    if settings.notification_provider == "web_push":
+    if target_provider == "web_push":
         web_push_targets = await load_user_web_push_targets(session, current_user.id)
         if not web_push_targets:
             raise HTTPException(
@@ -489,7 +506,8 @@ async def _prepare_test_notification(
 
 async def _deliver_test_notification(
     *,
-    settings: MeUpdateRequest,
+    target_provider: NotificationProviderName,
+    settings: NotificationTestRequest,
     topic: str,
     web_push_targets: list[WebPushTarget],
     vapid_keys: VapidKeyPair | None,
@@ -497,7 +515,7 @@ async def _deliver_test_notification(
     session: AsyncSession,
 ) -> bool:
     """Dispatch one test message through the selected provider."""
-    if settings.notification_provider == "ntfy":
+    if target_provider == "ntfy":
         return await NtfyProvider().send_accepted(
             {
                 "topic": topic,
@@ -506,7 +524,7 @@ async def _deliver_test_notification(
             },
             payload,
         )
-    if settings.notification_provider == "web_push":
+    if target_provider == "web_push":
         assert vapid_keys is not None
         delivery = await WebPushProvider().send_to_subscriptions(
             subscriptions=web_push_targets,
@@ -518,12 +536,27 @@ async def _deliver_test_notification(
     return await PushoverProvider().send_accepted(str(settings.pushover_token), payload)
 
 
+def _infer_test_provider(
+    body: NotificationTestRequest, current_user: CurrentUser
+) -> NotificationProviderName:
+    """Resolve which notification method a test request targets."""
+    if body.notification_provider is not None:
+        return body.notification_provider
+    explicit = body.model_fields_set
+    if explicit & {"ntfy_topic", "ntfy_server_url", "ntfy_access_token"}:
+        return "ntfy"
+    if "pushover_token" in explicit:
+        return "pushover"
+    enabled = normalize_notification_providers(current_user.notification_providers)
+    return enabled[0] if enabled else "pushover"
+
+
 @me_router.post(
     "/me/notifications/test",
     dependencies=[Depends(require_invitation), Depends(require_password_not_expired)],
 )
 async def test_notification(
-    body: MeUpdateRequest,
+    body: NotificationTestRequest,
     current_user: CurrentUserDep,
     session: SessionDep,
 ) -> NotificationTestResponse:
@@ -532,11 +565,12 @@ async def test_notification(
         raise HTTPException(
             status_code=403, detail="Notifications are disabled for this account."
         )
+    target_provider = _infer_test_provider(body, current_user)
     test_updates = _profile_updates(body, current_user)
     test_updates.pop("notification_onboarding_completed", None)
-    settings = MeUpdateRequest.model_validate(
+    settings = NotificationTestRequest.model_validate(
         {
-            "notification_provider": current_user.notification_provider,
+            "notification_provider": target_provider,
             "pushover_token": current_user.pushover_token,
             "ntfy_server_url": current_user.ntfy_server_url,
             "ntfy_access_token": current_user.ntfy_access_token,
@@ -549,6 +583,7 @@ async def test_notification(
         }
     )
     topic, web_push_targets, vapid_keys = await _prepare_test_notification(
+        target_provider=target_provider,
         settings=settings,
         current_user=current_user,
         session=session,
@@ -564,12 +599,11 @@ async def test_notification(
         campsite_name="Test",
         start_date=today,
         end_date=today + dt.timedelta(days=1),
-        metadata={"route": "/notifications"}
-        if settings.notification_provider == "web_push"
-        else {},
+        metadata={"route": "/notifications"} if target_provider == "web_push" else {},
     )
     try:
         accepted = await _deliver_test_notification(
+            target_provider=target_provider,
             settings=settings,
             topic=topic,
             web_push_targets=web_push_targets,
@@ -589,7 +623,7 @@ async def test_notification(
             status_code=502,
             detail="Could not send the test notification. Check the selected provider settings and try again.",
         ) from None
-    return NotificationTestResponse(provider=settings.notification_provider)
+    return NotificationTestResponse(provider=target_provider)
 
 
 # ---------------------------------------------------------------------------
@@ -700,6 +734,31 @@ def _update_existing_subscription(
     existing.expired_at = None
 
 
+async def _enable_web_push_on_user(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    now: dt.datetime,
+    add_provider: bool,
+) -> None:
+    """Enable ``web_push`` on fresh enrollment and stamp onboarding completion."""
+    with session.no_autoflush:
+        user_row = (
+            await session.execute(select(UserDB).where(UserDB.id == user_id))
+        ).scalar_one_or_none()
+        if user_row is None:
+            return
+        enabled = normalize_notification_providers(user_row.notification_providers)
+        if add_provider and "web_push" not in enabled:
+            enabled = normalize_notification_providers([*enabled, "web_push"])
+            user_row.notification_providers = [str(item) for item in enabled]
+        if (
+            "web_push" in enabled
+            and user_row.notification_onboarding_completed_at is None
+        ):
+            user_row.notification_onboarding_completed_at = now
+
+
 @me_router.post(
     "/me/web-push/subscriptions",
     status_code=status.HTTP_201_CREATED,
@@ -722,6 +781,7 @@ async def register_web_push_subscription(
         user_agent=truncated_ua,
     )
     now = dt.datetime.now(dt.timezone.utc)
+    add_provider = body.replace_subscription_id is None
 
     if body.replace_subscription_id is not None:
         replaced = await session.scalar(
@@ -736,18 +796,6 @@ async def register_web_push_subscription(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Web Push subscription was removed",
-            )
-
-    async def _mark_web_push_onboarding_complete() -> None:
-        with session.no_autoflush:
-            await session.execute(
-                update(UserDB)
-                .where(
-                    UserDB.id == current_user.id,
-                    UserDB.notification_provider == "web_push",
-                    UserDB.notification_onboarding_completed_at.is_(None),
-                )
-                .values(notification_onboarding_completed_at=now)
             )
 
     existing = await session.scalar(
@@ -767,7 +815,9 @@ async def register_web_push_subscription(
             user_agent=truncated_ua,
             now=now,
         )
-        await _mark_web_push_onboarding_complete()
+        await _enable_web_push_on_user(
+            session, current_user.id, now=now, add_provider=add_provider
+        )
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)
@@ -785,7 +835,9 @@ async def register_web_push_subscription(
     )
     session.add(subscription)
     try:
-        await _mark_web_push_onboarding_complete()
+        await _enable_web_push_on_user(
+            session, current_user.id, now=now, add_provider=add_provider
+        )
         await session.commit()
     except IntegrityError:
         await session.rollback()
@@ -814,7 +866,9 @@ async def register_web_push_subscription(
             user_agent=truncated_ua,
             now=now,
         )
-        await _mark_web_push_onboarding_complete()
+        await _enable_web_push_on_user(
+            session, current_user.id, now=now, add_provider=add_provider
+        )
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)

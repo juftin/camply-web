@@ -52,7 +52,7 @@ function renderPanel(
     nativeAccount?: string;
     isLoading?: boolean;
     loadError?: unknown;
-    savedProvider?: "pushover" | "ntfy" | "web_push";
+    isEnabled?: boolean;
   } = {},
 ) {
   const client = new QueryClient({
@@ -65,7 +65,7 @@ function renderPanel(
         nativeAccount={props.nativeAccount}
         isLoading={props.isLoading ?? false}
         loadError={props.loadError ?? null}
-        savedProvider={props.savedProvider ?? "web_push"}
+        isEnabled={props.isEnabled ?? true}
       />
     </QueryClientProvider>,
   );
@@ -114,25 +114,28 @@ describe("WebPushSettings", () => {
 
     const { rerender } = renderPanel({
       subscriptions: [sampleSub],
-      savedProvider: "pushover",
+      isEnabled: false,
     });
+
+    // Paused state explains how to resume enrolled devices
+    expect(screen.getByText("Devices enrolled (paused)")).toBeInTheDocument();
 
     // Subscribe error surfaces alert
     await user.click(
       screen.getByRole("button", {
-        name: /Enable notifications on this device/i,
+        name: /enable notifications on this device/i,
       }),
     );
     expect(await screen.findByText("Permission dismissed")).toBeInTheDocument();
 
-    // Subscribe success when savedProvider !== web_push reminds user to save settings
+    // Subscribe success reports immediate enrollment without needing a second save button
     await user.click(
       screen.getByRole("button", {
-        name: /Enable notifications on this device/i,
+        name: /enable notifications on this device/i,
       }),
     );
     expect(
-      await screen.findByText(/Click Save notification settings below/i),
+      await screen.findByText("Notifications enabled on this device."),
     ).toBeInTheDocument();
 
     // Remove device: first fails with error, then succeeds and unsubscribes browser
@@ -156,7 +159,7 @@ describe("WebPushSettings", () => {
           subscriptions={[]}
           isLoading={true}
           loadError={null}
-          savedProvider="web_push"
+          isEnabled={true}
         />
       </QueryClientProvider>,
     );

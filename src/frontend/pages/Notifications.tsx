@@ -65,7 +65,8 @@ export function Notifications() {
           Notification <span className="text-brand-heading">Settings</span>
         </h1>
         <p className="max-w-[62ch] text-muted-foreground">
-          Choose how camply alerts you when matching campsites open up.
+          Enable one or more notification methods and devices to get alerted
+          when matching campsites open up.
         </p>
       </header>
 

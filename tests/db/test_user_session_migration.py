@@ -84,7 +84,7 @@ def test_user_session_migration_round_trips(tmp_path: Path) -> None:
     with sqlite3.connect(database_file) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("b4d8e2c6a910",)]
+        ).fetchall() == [("c9e3a5b7d102",)]
 
 
 def test_user_session_migration_cascades_on_user_delete(tmp_path: Path) -> None:

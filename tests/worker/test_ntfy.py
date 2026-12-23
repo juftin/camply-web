@@ -219,3 +219,47 @@ async def test_test_message_has_no_booking_link() -> None:
         {"topic": "test", "server_url": "https://example.test"}, payload
     )
     assert "click" not in client.post.call_args.kwargs["json"]
+
+
+@pytest.mark.anyio
+async def test_multi_provider_outbox_enqueues_and_skips_paused_channel_independently(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+) -> None:
+    """One detection writes independent outbox rows per channel; pausing one leaves others active."""
+    database, target, scan = local_data
+    async with database.get_session() as session:
+        user = await session.get(User, scan.user_id)
+        assert user is not None
+        user.notification_providers = ["ntfy", "pushover"]
+        await session.commit()
+
+    await check_target(
+        str(target.id),
+        sessions=database.get_session,
+        registry={1: fake_provider(target)},
+        persistent=True,
+    )
+    async with database.get_session() as session:
+        rows = (
+            await session.scalars(
+                select(NotificationOutbox).order_by(NotificationOutbox.channel)
+            )
+        ).all()
+        assert [row.channel for row in rows] == ["ntfy", "pushover"]
+        # Pause only ntfy before delivery begins.
+        user = await session.get(User, scan.user_id)
+        assert user is not None
+        user.notification_providers = ["pushover"]
+        await session.commit()
+
+    pushover_send = AsyncMock(return_value=True)
+    outcomes = []
+    with patch.object(
+        NtfyProvider, "send_accepted", new_callable=AsyncMock, return_value=True
+    ) as ntfy_send:
+        while (res := await deliver_next(database, send=pushover_send)) is not None:
+            outcomes.append(res["outcome"])
+
+    assert sorted(outcomes) == ["skipped", "success"]
+    ntfy_send.assert_not_awaited()
+    pushover_send.assert_awaited_once()

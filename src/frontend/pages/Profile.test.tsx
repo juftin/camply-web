@@ -48,7 +48,7 @@ function renderProfile(
       is_admin: false,
       scanning_enabled: true,
       pushover_token: "existing-token",
-      notification_provider: "pushover",
+      notification_providers: ["pushover"],
       notifications_configured: true,
       active_web_push_count: 0,
       notification_onboarding_completed: true,
@@ -135,7 +135,7 @@ describe("Profile", () => {
         is_admin: false,
         scanning_enabled: true,
         pushover_token: null,
-        notification_provider: "web_push",
+        notification_providers: [],
         notifications_configured: false,
         active_web_push_count: 0,
       },
@@ -186,13 +186,40 @@ describe("Profile", () => {
         is_admin: false,
         scanning_enabled: true,
         pushover_token: null,
-        notification_provider: "web_push",
+        notification_providers: ["web_push"],
         notifications_configured: true,
         ...counts,
       },
     });
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it("shows multi-method summary when Web Push and ntfy are both enabled", () => {
+    renderProfile({
+      user: {
+        id: "test-user-id",
+        email: "test@example.com",
+        is_invited: true,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+        notification_providers: ["web_push", "ntfy"],
+        ntfy_topic: "camply-multi",
+        ntfy_server_url: "https://ntfy.sh",
+        notifications_configured: true,
+        active_web_push_count: 2,
+        active_mobile_app_push_count: 1,
+        active_pwa_push_count: 1,
+        active_browser_push_count: 0,
+      },
+    });
+    expect(screen.getByText("2 methods active")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Mobile App (1) · PWA (1) · ntfy (camply-multi · ntfy.sh)",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("redirects legacy /profile#notifications links to /notifications", () => {

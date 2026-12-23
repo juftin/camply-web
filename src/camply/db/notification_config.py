@@ -2,6 +2,7 @@
 
 import os
 import re
+from collections.abc import Iterable
 from typing import ClassVar, Literal, cast
 from urllib.parse import urlsplit
 
@@ -11,8 +12,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Supported per-user notification channels.
 NotificationProviderName = Literal["pushover", "ntfy", "web_push"]
 
+# Canonical display and dispatch order for enabled notification methods.
+NOTIFICATION_PROVIDER_ORDER: tuple[NotificationProviderName, ...] = (
+    "web_push",
+    "ntfy",
+    "pushover",
+)
+
 # Supported client runtimes for Web Push subscriptions.
 WebPushClientType = Literal["mobile_app", "pwa", "browser"]
+
+
+def normalize_notification_providers(
+    providers: Iterable[str] | None,
+) -> list[NotificationProviderName]:
+    """Deduplicate and order notification providers canonically, ignoring unknowns."""
+    if not providers:
+        return []
+    selected = {item for item in providers if item in NOTIFICATION_PROVIDER_ORDER}
+    return [name for name in NOTIFICATION_PROVIDER_ORDER if name in selected]
+
 
 # Fallback contact email used to build a default RFC 8292 VAPID subject.
 DEFAULT_VAPID_EMAIL = "admin@camply.local"

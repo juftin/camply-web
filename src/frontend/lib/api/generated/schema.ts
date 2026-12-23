@@ -2605,11 +2605,10 @@ export interface components {
             /** Pushover Token */
             pushover_token?: string | null;
             /**
-             * Notification Provider
-             * @default pushover
-             * @enum {string}
+             * Notification Providers
+             * @description Enabled notification methods delivering campsite alerts.
              */
-            notification_provider: "pushover" | "ntfy" | "web_push";
+            notification_providers?: ("pushover" | "ntfy" | "web_push")[];
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2683,11 +2682,10 @@ export interface components {
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
-             * Notification Provider
-             * @default pushover
-             * @enum {string}
+             * Notification Providers
+             * @description Enabled notification methods (any combination of web_push, ntfy, and pushover).
              */
-            notification_provider: "pushover" | "ntfy" | "web_push";
+            notification_providers?: ("pushover" | "ntfy" | "web_push")[] | null;
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2768,6 +2766,28 @@ export interface components {
             code: string;
             /** Code Verifier */
             code_verifier: string;
+        };
+        /**
+         * NotificationTestRequest
+         * @description Payload for ``POST /me/notifications/test``; never persists preferences.
+         */
+        NotificationTestRequest: {
+            /**
+             * Notification Provider
+             * @description Specific notification method to test without saving preferences.
+             */
+            notification_provider?: ("pushover" | "ntfy" | "web_push") | null;
+            /** Pushover Token */
+            pushover_token?: string | null;
+            /** Ntfy Topic */
+            ntfy_topic?: string | null;
+            /**
+             * Ntfy Server Url
+             * @description Custom server used for publishing and subscribing; null restores deployment defaults.
+             */
+            ntfy_server_url?: string | null;
+            /** Ntfy Access Token */
+            ntfy_access_token?: string | null;
         };
         /**
          * NotificationTestResponse
@@ -4962,7 +4982,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MeUpdateRequest"];
+                "application/json": components["schemas"]["NotificationTestRequest"];
             };
         };
         responses: {

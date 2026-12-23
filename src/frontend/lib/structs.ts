@@ -129,7 +129,7 @@ export interface MeResponse {
   is_admin: boolean;
   scanning_enabled: boolean;
   pushover_token: string | null;
-  notification_provider?: NotificationProvider;
+  notification_providers?: NotificationProvider[];
   ntfy_topic?: string | null;
   ntfy_server_url?: string | null;
   ntfy_subscription_url?: string;
@@ -148,6 +148,9 @@ export interface MeResponse {
 
 export type ChangePasswordRequest =
   components["schemas"]["ChangePasswordRequest"];
+
+export type NotificationTestRequest =
+  components["schemas"]["NotificationTestRequest"];
 
 export type NotificationTestResponse =
   components["schemas"]["NotificationTestResponse"];
@@ -172,7 +175,7 @@ export type AccountDeleteResponse =
 export interface MeUpdateRequest {
   ntfy_topic?: string;
   pushover_token?: string | null;
-  notification_provider?: NotificationProvider;
+  notification_providers?: NotificationProvider[];
   ntfy_server_url?: string | null;
   ntfy_access_token?: string | null;
   notification_onboarding_completed?: boolean;

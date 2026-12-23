@@ -726,7 +726,7 @@ const SCENARIOS: Scenario[] = [
     description:
       "Standalone notifications workspace with ntfy server/topic copying (Desktop, Dark)",
     action: async (page: Page) => {
-      await page.getByRole("radio", { name: /ntfy/i }).check();
+      await page.getByRole("button", { name: "Configure ntfy" }).click();
     },
   },
   {
@@ -737,7 +737,7 @@ const SCENARIOS: Scenario[] = [
     description:
       "Standalone notifications workspace with custom ntfy server (Mobile, Light)",
     action: async (page: Page) => {
-      await page.getByRole("radio", { name: /ntfy/i }).check();
+      await page.getByRole("button", { name: "Configure ntfy" }).click();
       await page
         .getByLabel("ntfy server", { exact: true })
         .selectOption("custom");
@@ -754,7 +754,7 @@ const SCENARIOS: Scenario[] = [
     description: `Standalone Notification Settings workspace (Desktop, ${theme})`,
     action: async (page: Page) => {
       await page
-        .getByRole("radiogroup", { name: "Notification channel" })
+        .getByRole("region", { name: "Browser & phone notifications" })
         .waitFor();
     },
   })),
@@ -764,7 +764,7 @@ const SCENARIOS: Scenario[] = [
     viewport: { width: 1280, height: 800 },
     theme,
     enrolledWebPush: true,
-    description: `Notification Settings distinguishing Mobile App, PWA, and Browser enrollments (Desktop, ${theme})`,
+    description: `Notification Settings showing multiple devices (Mobile App, PWA, Browser) and multiple active methods (Desktop, ${theme})`,
     action: async (page: Page) => {
       await page
         .getByText(
@@ -1515,6 +1515,7 @@ const OVERFLOW_SWEEP: Scenario[] = AUDIT_ROUTES.flatMap(([route, name, role]) =>
       theme: "light",
       description: `Document overflow check for ${route}`,
       overflowOnly: true,
+      unconfiguredNotifications: route === "/onboarding/notifications",
       readyContent: { name, role },
     }),
   ),
@@ -1945,7 +1946,7 @@ const MOCK_USER = {
   is_admin: false,
   scanning_enabled: true,
   pushover_token: "mock-token-xyz",
-  notification_provider: "pushover",
+  notification_providers: ["pushover"],
   notifications_configured: true,
   active_web_push_count: 0,
   notification_onboarding_completed: true,
@@ -2403,7 +2404,7 @@ async function setupPageMocks(
         ...(scenario.unconfiguredNotifications
           ? {
               pushover_token: null,
-              notification_provider: "pushover",
+              notification_providers: [],
               notifications_configured: false,
               active_web_push_count: 0,
               notification_onboarding_completed:
@@ -2413,7 +2414,9 @@ async function setupPageMocks(
         ...(scenario.enrolledWebPush
           ? {
               pushover_token: null,
-              notification_provider: "web_push",
+              notification_providers: ["web_push", "ntfy"],
+              ntfy_topic: "camply-demo",
+              ntfy_server_url: "https://ntfy.sh",
               notifications_configured: true,
               active_web_push_count: 3,
               active_mobile_app_push_count: 1,
@@ -2425,7 +2428,7 @@ async function setupPageMocks(
         ...(scenario.longValues
           ? {
               email: `${"synthetic".repeat(24)}@example.test`,
-              notification_provider: "ntfy",
+              notification_providers: ["ntfy"],
               ntfy_server_url: `https://ntfy.example.test/${"server".repeat(32)}`,
               ntfy_topic: "topic".repeat(30),
               ntfy_access_token: "token".repeat(45),

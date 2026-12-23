@@ -38,7 +38,7 @@ function renderOnboarding(
       is_admin: false,
       scanning_enabled: true,
       pushover_token: null,
-      notification_provider: "pushover",
+      notification_providers: [],
       ntfy_topic: "camply-newuser",
       notifications_configured: false,
       active_web_push_count: 0,
@@ -87,7 +87,7 @@ describe("NotificationOnboarding", () => {
           is_admin: false,
           scanning_enabled: true,
           pushover_token: "saved-key",
-          notification_provider: "pushover",
+          notification_providers: ["pushover"],
           notifications_configured: true,
           notification_onboarding_completed: true,
           active_web_push_count: 0,
@@ -144,7 +144,7 @@ describe("NotificationOnboarding", () => {
       is_admin: false,
       scanning_enabled: true,
       pushover_token: null,
-      notification_provider: "ntfy",
+      notification_providers: ["ntfy"],
       ntfy_topic: "camply-newuser",
       notifications_configured: true,
       active_web_push_count: 0,
@@ -158,7 +158,7 @@ describe("NotificationOnboarding", () => {
     const refresh = vi.fn().mockImplementation(async () => {
       mockAuthState.user = {
         ...mockAuthState.user!,
-        notification_provider: "ntfy",
+        notification_providers: ["ntfy"],
         ntfy_topic: "camply-newuser",
         notifications_configured: true,
         notification_onboarding_completed: true,
@@ -167,9 +167,9 @@ describe("NotificationOnboarding", () => {
 
     renderOnboarding("/onboarding/notifications", { refresh });
 
-    await user.click(screen.getByRole("radio", { name: /ntfy/i }));
+    await user.click(screen.getByRole("button", { name: "Configure ntfy" }));
     await user.click(
-      screen.getByRole("button", { name: "Save notification settings" }),
+      screen.getByRole("button", { name: "Save ntfy settings" }),
     );
 
     expect(
@@ -187,14 +187,14 @@ describe("NotificationOnboarding", () => {
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", { name: "Edit notification settings" }),
+      screen.getByRole("button", { name: "Edit or add notification methods" }),
     );
     expect(
       screen.getByRole("heading", { level: 1, name: "Set up campsite alerts" }),
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", { name: "Save notification settings" }),
+      screen.getByRole("button", { name: "Save ntfy settings" }),
     );
     await screen.findByRole("heading", {
       level: 1,

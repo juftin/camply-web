@@ -52,7 +52,10 @@ async def scanner_setup(
             start_date=datetime.date(2027, 7, 1),
             end_date=datetime.date(2027, 7, 6),
         )
-        users = [User(email=f"camper-{i}@example.com") for i in range(4)]
+        users = [
+            User(email=f"camper-{i}@example.com", notification_providers=["pushover"])
+            for i in range(4)
+        ]
         session.add_all([provider, campground, target, *users])
         await session.flush()
         scans = [

@@ -1,12 +1,20 @@
 import { authReturnTo } from "@/lib/authRedirect";
 import type {
   MeResponse,
+  NotificationProvider,
   WebPushClientType,
   WebPushSubscriptionItem,
 } from "@/lib/structs";
 
+export const NOTIFICATION_PROVIDER_ORDER: readonly NotificationProvider[] = [
+  "web_push",
+  "ntfy",
+  "pushover",
+];
+
 export interface NotificationStatusSummary {
   configured: boolean;
+  activeMethodCount: number;
   badgeLabel: string;
   providerLabel: string;
   detail: string;
@@ -242,18 +250,86 @@ export function safeOnboardingReturnTo(value: string | null): string {
   return destination;
 }
 
-function inferConfigured(user: MeResponse): boolean {
-  if (typeof user.notifications_configured === "boolean") {
-    return user.notifications_configured;
+/**
+ * Return the account's enabled notification methods in canonical order.
+ */
+export function getEnabledProviders(user: MeResponse): NotificationProvider[] {
+  const raw = user.notification_providers ?? [];
+  const selected = new Set(raw);
+  return NOTIFICATION_PROVIDER_ORDER.filter((provider) =>
+    selected.has(provider),
+  );
+}
+
+/**
+ * Return a new canonical provider list with ``provider`` toggled on or off.
+ */
+export function toggleNotificationProvider(
+  current: readonly NotificationProvider[],
+  provider: NotificationProvider,
+  enabled: boolean,
+): NotificationProvider[] {
+  const next = new Set(current);
+  if (enabled) next.add(provider);
+  else next.delete(provider);
+  return NOTIFICATION_PROVIDER_ORDER.filter((item) => next.has(item));
+}
+
+function getWebPushCountsForSummary(
+  user: MeResponse,
+  subscriptions?: WebPushSubscriptionItem[],
+): WebPushEnrollmentCounts & { total: number } {
+  if (subscriptions) {
+    return countActiveWebPushByType(subscriptions);
   }
-  const provider = user.notification_provider ?? "pushover";
+  const mobileApp = user.active_mobile_app_push_count ?? 0;
+  const pwa = user.active_pwa_push_count ?? 0;
+  const browser = user.active_browser_push_count ?? 0;
+  return {
+    mobileApp,
+    pwa,
+    browser,
+    total: user.active_web_push_count ?? mobileApp + pwa + browser,
+  };
+}
+
+/**
+ * Return True when a single notification method has what it needs to deliver alerts.
+ */
+export function isProviderDeliverable(
+  user: MeResponse,
+  provider: NotificationProvider,
+  subscriptions?: WebPushSubscriptionItem[],
+): boolean {
   if (provider === "web_push") {
-    return (user.active_web_push_count ?? 0) > 0;
+    return getWebPushCountsForSummary(user, subscriptions).total > 0;
   }
   if (provider === "ntfy") {
     return Boolean(user.ntfy_topic?.trim());
   }
   return Boolean(user.pushover_token?.trim());
+}
+
+/**
+ * Return enabled notification methods that are currently deliverable.
+ */
+export function getDeliverableProviders(
+  user: MeResponse,
+  subscriptions?: WebPushSubscriptionItem[],
+): NotificationProvider[] {
+  return getEnabledProviders(user).filter((provider) =>
+    isProviderDeliverable(user, provider, subscriptions),
+  );
+}
+
+function inferConfigured(
+  user: MeResponse,
+  subscriptions?: WebPushSubscriptionItem[],
+): boolean {
+  if (!subscriptions && typeof user.notifications_configured === "boolean") {
+    return user.notifications_configured;
+  }
+  return getDeliverableProviders(user, subscriptions).length > 0;
 }
 
 function formatServerHost(rawUrl: string | undefined): string {
@@ -265,47 +341,35 @@ function formatServerHost(rawUrl: string | undefined): string {
   }
 }
 
-/**
- * Build a concise, human-readable summary of a user's current notification
- * delivery status for Profile, Notifications, and Onboarding confirmation.
- */
-export function getNotificationStatusSummary(
-  user: MeResponse,
-  nativeApp = false,
-  subscriptions?: WebPushSubscriptionItem[],
-): NotificationStatusSummary {
-  const provider = user.notification_provider ?? "pushover";
+function formatNtfyCompactDetail(user: MeResponse): string {
+  const topic = user.ntfy_topic?.trim();
+  const host = formatServerHost(
+    user.ntfy_server_url ||
+      user.ntfy_subscription_url ||
+      user.ntfy_default_subscription_url ||
+      "https://ntfy.sh",
+  );
+  return topic ? `ntfy (${topic} · ${host})` : "ntfy";
+}
 
+function formatSingleProviderLabel(
+  provider: NotificationProvider,
+  user: MeResponse,
+  nativeApp: boolean,
+  subscriptions?: WebPushSubscriptionItem[],
+): { providerLabel: string; detail: string } {
   if (provider === "web_push") {
-    const counts = subscriptions
-      ? countActiveWebPushByType(subscriptions)
-      : {
-          mobileApp: user.active_mobile_app_push_count ?? 0,
-          pwa: user.active_pwa_push_count ?? 0,
-          browser: user.active_browser_push_count ?? 0,
-          total: user.active_web_push_count ?? 0,
-        };
-    const configured = subscriptions ? counts.total > 0 : inferConfigured(user);
-    if (configured) {
-      const summary = summarizeWebPushEnrollments(counts);
-      return {
-        configured: true,
-        badgeLabel: "Active",
-        providerLabel: summary.headline,
-        detail: summary.detail,
-      };
-    }
-    const providerLabel = nativeApp ? "Phone notifications" : "Browser & phone";
+    const counts = getWebPushCountsForSummary(user, subscriptions);
+    const summary = summarizeWebPushEnrollments(counts);
     return {
-      configured: false,
-      badgeLabel: "Not set up",
-      providerLabel,
-      detail: `${providerLabel} · No devices registered yet`,
+      providerLabel: summary.hasAny
+        ? summary.headline
+        : nativeApp
+          ? "Phone notifications"
+          : "Browser & phone",
+      detail: summary.detail,
     };
   }
-
-  const configured = inferConfigured(user);
-
   if (provider === "ntfy") {
     const topic = user.ntfy_topic?.trim();
     const host = formatServerHost(
@@ -315,21 +379,114 @@ export function getNotificationStatusSummary(
         "https://ntfy.sh",
     );
     return {
-      configured,
-      badgeLabel: configured ? "Active" : "Not set up",
       providerLabel: "ntfy",
       detail: topic ? `ntfy · ${topic} (${host})` : "ntfy · No topic saved yet",
     };
   }
-
+  const hasKey = Boolean(user.pushover_token?.trim());
   return {
-    configured,
-    badgeLabel: configured ? "Active" : "Not set up",
     providerLabel: "Pushover",
-    detail: configured
+    detail: hasKey
       ? "Pushover · User key saved"
       : user.pushover_configured === false
         ? "Pushover · Not configured on this server"
         : "Pushover · No user key saved yet",
+  };
+}
+
+/**
+ * Build a concise, human-readable summary of a user's active notification
+ * methods and enrolled devices for Profile, Notifications, and Onboarding.
+ */
+export function getNotificationStatusSummary(
+  user: MeResponse,
+  nativeApp = false,
+  subscriptions?: WebPushSubscriptionItem[],
+): NotificationStatusSummary {
+  const deliverable = getDeliverableProviders(user, subscriptions);
+  const configured =
+    deliverable.length > 0 ||
+    (!subscriptions && inferConfigured(user, subscriptions));
+
+  if (!configured) {
+    const webPushCounts = getWebPushCountsForSummary(user, subscriptions);
+    const enabled = getEnabledProviders(user);
+    if (enabled.length === 0 && webPushCounts.total > 0) {
+      const summary = summarizeWebPushEnrollments(webPushCounts);
+      return {
+        configured: false,
+        activeMethodCount: 0,
+        badgeLabel: "Paused",
+        providerLabel: summary.headline,
+        detail: `${summary.detail} · Paused`,
+      };
+    }
+    return {
+      configured: false,
+      activeMethodCount: 0,
+      badgeLabel: "Not set up",
+      providerLabel: nativeApp ? "Phone notifications" : "Browser & phone",
+      detail: "No notification methods active yet",
+    };
+  }
+
+  if (deliverable.length === 1) {
+    const single = formatSingleProviderLabel(
+      deliverable[0],
+      user,
+      nativeApp,
+      subscriptions,
+    );
+    return {
+      configured: true,
+      activeMethodCount: 1,
+      badgeLabel: "Active",
+      ...single,
+    };
+  }
+
+  if (deliverable.length > 1) {
+    const parts: string[] = [];
+    const labels: string[] = [];
+    for (const provider of deliverable) {
+      if (provider === "web_push") {
+        const summary = summarizeWebPushEnrollments(
+          getWebPushCountsForSummary(user, subscriptions),
+        );
+        labels.push(
+          summary.activeTypes.length > 0
+            ? summary.headline.replace(/ notifications$/, "")
+            : "Browser & phone",
+        );
+        parts.push(
+          summary.activeTypes.length > 1
+            ? summary.detail
+            : summary.activeTypes.length === 1
+              ? `${formatWebPushClientType(summary.activeTypes[0])} (${summary.total})`
+              : `Browser & phone (${summary.total})`,
+        );
+      } else if (provider === "ntfy") {
+        labels.push("ntfy");
+        parts.push(formatNtfyCompactDetail(user));
+      } else {
+        labels.push("Pushover");
+        parts.push("Pushover");
+      }
+    }
+    return {
+      configured: true,
+      activeMethodCount: deliverable.length,
+      badgeLabel: `${deliverable.length} methods active`,
+      providerLabel: labels.join(" + "),
+      detail: parts.join(" · "),
+    };
+  }
+
+  return {
+    configured: true,
+    activeMethodCount: 1,
+    badgeLabel: "Active",
+    providerLabel: "Notifications",
+    detail: "Notifications enabled",
   };
 }

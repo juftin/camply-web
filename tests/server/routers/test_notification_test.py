@@ -29,7 +29,7 @@ def test_server_draft_does_not_inherit_saved_token(
         test_client.patch(
             "/api/me",
             json={
-                "notification_provider": "ntfy",
+                "notification_providers": ["ntfy"],
                 "ntfy_server_url": "https://old.example.test",
                 "ntfy_access_token": "synthetic-old",
             },
@@ -47,7 +47,7 @@ def test_server_draft_does_not_inherit_saved_token(
             json={
                 field: before[field]
                 for field in (
-                    "notification_provider",
+                    "notification_providers",
                     "ntfy_server_url",
                     "ntfy_access_token",
                 )
