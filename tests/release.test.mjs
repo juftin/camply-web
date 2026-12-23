@@ -647,7 +647,7 @@ test("the final PR CI status comment includes both mobile builds", () => {
   );
   assert.match(
     ci,
-    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request' && !contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\)\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
+    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request'\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
   );
   assert.match(
     ci,
@@ -1220,10 +1220,7 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
   ]) {
     assert.ok(eligibility.includes(condition), condition);
   }
-  assert.match(
-    pagesAction,
-    /task: \$\{\{ inputs\.skip-ci == 'true' && 'frontend:build:standalone' \|\| 'frontend:pages:check' \}\}/,
-  );
+  assert.match(pagesAction, /task: frontend:pages:check/);
   const preview = pagesAction.match(
     /- name: pages - publish preview\n([\s\S]*?)\n\n/,
   )?.[1];
@@ -1239,31 +1236,26 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
   );
 });
 
-test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
+test("CI runs full checks, Pages, and verification without skip-ci gating", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.match(
-    ci,
-    /types: \[opened, synchronize, reopened, labeled, unlabeled\]/,
-  );
+  assert.match(ci, /types: \[opened, synchronize, reopened\]/);
+  assert.doesNotMatch(ci, /skip-ci|SKIP_CI/);
   assert.match(
     ci,
     /^concurrency:\n  group: ci-workflow-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/m,
   );
-  const fullCI =
-    "github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')";
   assert.ok(
     ci.includes(
-      `    name: full ci checks\n    if: ${fullCI}\n    uses: ./.github/workflows/ci-checks.yaml`,
+      "    name: full ci checks\n    uses: ./.github/workflows/ci-checks.yaml",
     ),
   );
   assert.doesNotMatch(ci, /name: \$\{\{ matrix\./);
-  const pages = ci.match(/^  pages:\n([\s\S]*?)^  status-start:/m)?.[1];
+  const pages = ci.match(/^  pages:\n([\s\S]*?)^  mobile:/m)?.[1];
   assert.ok(pages);
   assert.match(pages, /uses: \.\/\.github\/actions\/cloudflare-pages/);
-  assert.match(pages, /skip-ci: \$\{\{ env\.SKIP_CI \}\}/);
   const verification = ci.match(/^  verification:\n([\s\S]*)/m)?.[1];
   assert.ok(verification);
-  assert.ok(verification.includes(`if: always() && (${fullCI})`));
+  assert.match(verification, /if: always\(\)\n/);
   assert.match(verification, /needs: \[checks, pages, mobile\]/);
 });
 
@@ -1501,7 +1493,7 @@ async function renderCiStatus(directory, stage, checkRuns, releaseChecks = []) {
           return {
             data: {
               head: { sha: "0123456789abcdef" },
-              labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+              labels: [],
             },
           };
         },
@@ -1546,7 +1538,7 @@ async function renderCiStatus(directory, stage, checkRuns, releaseChecks = []) {
       pull_request: {
         number: 12,
         head: { sha: "0123456789abcdef" },
-        labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+        labels: [],
       },
     },
   };
@@ -1624,7 +1616,7 @@ test("CI status renders the current workflow's check suite", async (t) => {
   assert.match(missingComment, /In progress/);
 });
 
-test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", async (t) => {
+test("CI status workflow uses running and complete stages with sparse checkout", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const ciStatus = readFileSync(
     join(root, ".github/workflows/ci-status.yaml"),
@@ -1637,10 +1629,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     /if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.head\.repo\.fork\n/,
   );
   assert.match(status, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
-  assert.match(
-    status,
-    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'running' \}\}/,
-  );
+  assert.match(status, /stage: running/);
   const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
   assert.ok(final);
   assert.match(
@@ -1648,143 +1637,10 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     /needs: \[checks, pages, mobile, status-start, verification\]/,
   );
   assert.match(final, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
-  assert.match(
-    final,
-    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'complete' \}\}/,
-  );
+  assert.match(final, /stage: complete/);
   assert.match(
     ciStatus,
     /sparse-checkout: \|\n\s+\.github\/actions\/ci-status-comment\n\s+\.github\/actions\/lib\n\s+\.github\/workflows\n/,
-  );
-
-  if (spawnSync("yq", ["--version"]).error?.code === "ENOENT") {
-    t.skip("yq is required to render skipped jobs locally");
-    return;
-  }
-  const directory = mkdtempSync(join(tmpdir(), "camply-skipped-ci-comment-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const workflows = join(directory, ".github/workflows");
-  mkdirSync(workflows, { recursive: true });
-  writeFileSync(
-    join(workflows, "ci-checks.yaml"),
-    `jobs:
-  backend:
-    strategy:
-      matrix:
-        include:
-          - name: backend - test - 3.15
-            description: Run backend pytest suite on Python 3.15
-          - name: backend - lint
-            description: Lint Python code
-  smoke:
-    name: smoke check
-    env:
-      CI_DESCRIPTION: Run smoke verification
-  status-checks:
-    name: ci - status (checks)
-`,
-  );
-  writeFileSync(
-    join(workflows, "ci.yaml"),
-    `jobs:
-  pages:
-    name: frontend - cloudflare pages
-    env:
-      CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
-`,
-  );
-  writeFileSync(
-    join(workflows, "mobile-build.yaml"),
-    `jobs:
-  debug:
-    name: mobile - android debug apk
-`,
-  );
-  const run = "https://github.com/example/camply/actions/runs/42";
-  const pagesLog = `${run}/job/7`;
-  const releaseChecks = [
-    {
-      name: "release - label pull request",
-      status: "completed",
-      conclusion: "success",
-    },
-    {
-      name: "release - check pull request",
-      status: "completed",
-      conclusion: "success",
-    },
-  ];
-  const comment = await renderCiStatus(
-    directory,
-    "skipped",
-    [
-      {
-        name: "frontend - cloudflare pages",
-        details_url: pagesLog,
-        status: "completed",
-        conclusion: "success",
-        started_at: "2026-01-01T00:00:00Z",
-        completed_at: "2026-01-01T00:01:02Z",
-      },
-      { name: "full ci checks", status: "completed", conclusion: "skipped" },
-    ],
-    releaseChecks,
-  );
-  assert.match(comment, /### ⏭️ CI Status — 3 passed, 4 skipped/);
-  assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 7 jobs<\/summary>/);
-  assert.ok(comment.includes("| Job | Description | Status | Duration |"));
-  assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
-    "| backend - lint | Lint Python code | ⏭️ skipped | — |",
-    "| backend - test - 3.15 | Run backend pytest suite on Python 3.15 | ⏭️ skipped | — |",
-    "| mobile - android debug apk | — | ⏭️ skipped | — |",
-    "| smoke check | Run smoke verification | ⏭️ skipped | — |",
-  ]);
-  assert.ok(
-    comment.includes(
-      `| [frontend - cloudflare pages](${pagesLog}) | Verify Pages bundle and deploy PR preview | ✅ success | 1m 2s |`,
-    ),
-  );
-  assert.ok(comment.includes(`[CI workflow run](${run})`));
-
-  const failedComment = await renderCiStatus(
-    directory,
-    "skipped",
-    [
-      {
-        name: "frontend - cloudflare pages",
-        details_url: pagesLog,
-        status: "completed",
-        conclusion: "failure",
-        started_at: "2026-01-01T00:00:00Z",
-        completed_at: "2026-01-01T00:01:02Z",
-      },
-    ],
-    releaseChecks,
-  );
-  assert.match(
-    failedComment,
-    /### ❌ CI Status — 1 failed, 2 passed, 4 skipped/,
-  );
-
-  const runningComment = await renderCiStatus(
-    directory,
-    "skipped",
-    [
-      {
-        name: "frontend - cloudflare pages",
-        details_url: pagesLog,
-        status: "in_progress",
-        conclusion: null,
-        started_at: "2026-01-01T00:00:00Z",
-        completed_at: null,
-      },
-    ],
-    releaseChecks,
-  );
-  assert.match(
-    runningComment,
-    /### ⏳ CI Status — 2 passed, 1 running\/queued, 4 skipped/,
   );
 });
 
