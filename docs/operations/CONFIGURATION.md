@@ -27,7 +27,8 @@ They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `CAMPLY_ENVIRONMENT`                    | Deployment stage (`local`, `development`, `production`)                                                           | `local`                                                            |
 | `CAMPLY_DEBUG`                          | Enable debug logs and FastAPI docs                                                                                | `true`                                                             |
-| `CAMPLY_SENTRY_DSN`                     | Sentry DSN for error tracking                                                                                     | `None` (disabled)                                                  |
+| `CAMPLY_SENTRY_DSN`                     | Backend Sentry DSN for error tracking                                                                             | `None` (disabled)                                                  |
+| `CAMPLY_FRONTEND_SENTRY_DSN`            | Frontend Sentry DSN advertised by `/api/auth-config`                                                              | `None` (disabled)                                                  |
 | `CAMPLY_SENTRY_TRACES_SAMPLE_RATE`      | Sentry traces sample rate                                                                                         | `0.0`                                                              |
 | `CAMPLY_AUTH_MODE`                      | Owner-selected authentication (`none`, `session`, or `auth0`)                                                     | `none`                                                             |
 | `CAMPLY_INVITE_ONLY`                    | Require invited status for scan operations                                                                        | `false`                                                            |
@@ -49,6 +50,7 @@ They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 | `CAMPLY_AUTH0_MANAGEMENT_CLIENT_SECRET` | Optional Auth0 Machine-to-Machine Client Secret paired with `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID`                   | `None`                                                             |
 | `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE`      | Optional Auth0 Management API audience override (defaults to `https://<CAMPLY_AUTH0_DOMAIN>/api/v2/`)             | `None`                                                             |
 | `CAMPLY_ANDROID_APP_LINK_SHA256`        | Comma-separated Android signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`                     | `""` (returns 404)                                                 |
+| `CAMPLY_ANDROID_APP_LINK_PACKAGE`       | Android application package name served at `/.well-known/assetlinks.json`                                         | `com.juftin.camply`                                                |
 
 Database config uses `CAMPLY_DB_` prefix (defined in `src/camply/db/config.py`):
 
@@ -56,7 +58,9 @@ Database config uses `CAMPLY_DB_` prefix (defined in `src/camply/db/config.py`):
 | ---------------------- | ------------------ | --------------------------------- |
 | `CAMPLY_DB_DRIVERNAME` | Database driver    | `sqlite+aiosqlite`                |
 | `CAMPLY_DB_USERNAME`   | Database username  | `camply`                          |
+| `CAMPLY_DB_PASSWORD`   | Database password  | `None`                            |
 | `CAMPLY_DB_HOST`       | Database host/path | `~/.local/share/camply/camply.db` |
+| `CAMPLY_DB_PORT`       | Database port      | `None`                            |
 | `CAMPLY_DB_DATABASE`   | Database name      | `camply`                          |
 
 Valkey/Celery & Operations config:
@@ -65,7 +69,9 @@ Valkey/Celery & Operations config:
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `CAMPLY_VALKEY_URL`         | Valkey connection string for Celery                                                                                     | `redis://localhost:6379/0` |
 | `CAMPLY_HEARTBEAT_INTERVAL` | Heartbeat interval for periodic campsite availability discovery in seconds                                              | `300` (5 minutes)          |
+| `CAMPLY_LOCK_TIMEOUT`       | Target lock TTL in seconds to prevent ghost locks (minimum `105`)                                                       | `120`                      |
 | `CAMPLY_TARGET_COOLDOWN`    | Minimum seconds elapsed before an existing target is eligible for re-checking                                           | `55`                       |
+| `CAMPLY_METRICS_PORT`       | Worker Prometheus metrics HTTP server port (`0` disables it)                                                            | `8001`                     |
 | `CAMPLY_NOTIFICATION_MODE`  | `summary`: one alert per saved scan/check with new matching openings; `direct`: individual provider booking-link alerts | `summary`                  |
 | `CAMPLY_APP_URL`            | Public frontend base URL, including an optional path prefix, used by summary alerts                                     | `https://camply.rocks`     |
 
@@ -73,7 +79,7 @@ Summary alerts link to `/dashboard/scans/{scan_id}#results` under `CAMPLY_APP_UR
 
 For local deployments that prefer the previous individual alerts with booking-provider links, set `CAMPLY_NOTIFICATION_MODE=direct` on the worker. The default remains `summary` in every environment. Unchanged availability does not alert again; newly matching nights can alert, and openings that disappear and return can alert again. Different saved scans receive separate summaries. Direct mode can produce multiple alerts per check.
 
-The campsite-details migration is required before starting the updated API/worker: run `task backend:migration-upgrade`. Existing snapshot attributes remain unknown until the next successful check; unknown types/electric hookups do not satisfy restrictive filters. Fresh snapshots replace them automatically. The results list, dashboard counts and alerts use the same saved filters and minimum consecutive stay.
+Unknown campsite types or electric hookups do not satisfy restrictive filters; fresh snapshots populate them automatically. The results list, dashboard counts, and alerts use the same saved filters and minimum consecutive stay.
 
 For recreation-area and selected-campground scans, worker round deadlines scale with `CAMPLY_HEARTBEAT_INTERVAL` (`2 * CAMPLY_HEARTBEAT_INTERVAL + 780` seconds) so unresponsive campgrounds cannot stall healthy results or round completion, while `area-outbox` (Celery Beat in distributed mode, the delivery loop in standalone mode) flushes coalesced area summaries across a `5`-second batching window without exceeding normal cooldown intervals (`CAMPLY_TARGET_COOLDOWN`).
 
@@ -100,9 +106,12 @@ Receiving HTTP 429 from a provider sets a shared in-process cooldown deadline fo
 | `CAMPLY_RUNTIME_MODE` | `distributed` or `standalone`; independent of auth/environment | `distributed`                                                                 |
 | `CAMPLY_FRONTEND_DIR` | Absolute directory containing a built UI; standalone only      | Installed `camply/server/static`; development task uses root `build/frontend` |
 
-`camply serve` (or `task standalone:run` in a checkout) selects standalone, validates file-backed SQLite and assets, migrates, and binds to loopback; use `camply serve --host <address> --port <port>` to override the listener, or pass the flags after `--` to the Task wrapper. `CAMPLY_DB_HOST` is the SQLite file path; the default comes from `platformdirs.user_data_dir("camply")`, including on macOS. `:memory:` and PostgreSQL are rejected by the standalone launcher. `WEB_CONCURRENCY`, `GUNICORN_WORKERS`, and `UVICORN_WORKERS` must be unset or `1`, and `GUNICORN_RELOAD` must be disabled. Never run multiple standalone instances against the same file. The launcher defaults `CAMPLY_APP_URL` to its HTTP listener for summary links; set it explicitly to your public HTTPS URL or path prefix when using a reverse proxy.
+`camply serve` (or `task standalone:run`) selects standalone mode, validates file-backed SQLite and assets, runs migrations, and binds to loopback. Override the listener with `--host` and `--port`.
 
-Standalone uses the existing positive `CAMPLY_HEARTBEAT_INTERVAL` (300 seconds) and `CAMPLY_TARGET_COOLDOWN` (55 seconds). No broker or Prometheus URL is queried; distributed settings continue to apply in distributed mode. Local admin history retains up to 1,000 attempts for 24 hours and clears on restart. Pending delivery is stored separately in SQLite. Both runtimes honor `CAMPLY_NOTIFICATION_MODE` (`summary` by default, or `direct`); summaries are revalidated and recounted before standalone delivery. Set `PUSHOVER_APP_TOKEN` and the current user's Pushover key for delivery. Missing credentials skip alerts rather than reporting success. Runtime selection does not enable login or invitation checks; configure authentication explicitly as below.
+- **Storage and process limits:** `CAMPLY_DB_HOST` points to the SQLite file (default from `platformdirs.user_data_dir("camply")`). `:memory:` and PostgreSQL are rejected, `WEB_CONCURRENCY` / `GUNICORN_WORKERS` / `UVICORN_WORKERS` must be unset or `1`, and `GUNICORN_RELOAD` must be disabled. Never run multiple standalone processes against the same file.
+- **Public URL:** Defaults `CAMPLY_APP_URL` to its HTTP listener; override it when running behind a reverse proxy or path prefix.
+- **Scheduling and history:** Uses `CAMPLY_HEARTBEAT_INTERVAL` (`300s`) and `CAMPLY_TARGET_COOLDOWN` (`55s`) with no broker or metrics server. Local admin history keeps up to 1,000 attempts for 24 hours in memory; pending alerts persist in SQLite.
+- **Alerts and auth:** Honors `CAMPLY_NOTIFICATION_MODE` (`summary` or `direct`). Web Push is zero-config over HTTPS or `localhost`, Pushover needs `PUSHOVER_APP_TOKEN` plus the user's key, and ntfy uses `CAMPLY_NTFY_SUBSCRIPTION_URL` / `CAMPLY_NTFY_PUBLISH_URL`. Configure `CAMPLY_AUTH_MODE` explicitly before sharing.
 
 ## Nginx frontend proxy
 
@@ -147,23 +156,19 @@ Workers and beat never apply database migrations, including when the sync flag i
 | `camply serve healthcheck worker`   | Directed Celery ping to `celery@<local hostname>` through the configured broker |
 | `camply serve healthcheck beat`     | Fresh heartbeat from a live local scheduler PID                                 |
 
-Each probe prints `healthy` and exits 0 on success; an unhealthy service exits 1 with a short diagnostic on stderr. Invalid CLI usage exits 2. The probes do not migrate databases or dispatch application tasks. HTTP and beat checks work with the base package; the worker check requires `camply-web[distributed]`. Beat PID checks require Unix. Help never requires optional runtime dependencies. Run each local probe in the same container and environment as its serving role.
+Each probe prints `healthy` and exits `0` on success, `1` with a diagnostic on stderr when unhealthy, and `2` on invalid CLI usage. HTTP and beat checks work with the base package; `worker` requires `camply-web[distributed]` and beat PID checks require Unix.
 
-HTTP probes accept `--url` for a custom listener and `--timeout` for the network timeout (5 seconds by default). They require a 2xx status, reject redirects, and ignore environment HTTP proxies. For example, `camply serve healthcheck --url http://127.0.0.1:9000/api/health` matches standalone serving on port 9000. An init container can use `camply serve healthcheck backend --url http://backend:8000/api/health` to wait for the API. The backend endpoint verifies its database with a two-second query budget and returns HTTP 503 when unavailable. Standalone additionally checks its local runner. `/api/ping` checks API responsiveness independently of the database and is the Helm chart's liveness endpoint. Frontend checks only Nginx, independently of its upstream. Keep separate broker probes when Valkey availability matters.
-
-The worker probe uses the current Python environment to run Celery inspection, requests a reply from exactly one named worker, and enforces a subprocess deadline with `--timeout` (5 seconds by default). Another healthy replica cannot satisfy the default local probe. If serving with a custom `--hostname`, pass its expanded node name via `camply serve healthcheck worker --destination custom@hostname`. Worker remote control must be enabled. A busy solo pool can delay control replies; size the timeout accordingly or use the default prefork pool. This checks worker control responsiveness and broker connectivity, rather than completion of an application task.
-
-`camply serve beat` uses a persistent Celery scheduler that atomically writes its PID and timestamp after each completed scheduling tick. Its default maximum sleep is 30 seconds. The probe checks that PID and requires a timestamp no more than 60 seconds old. Set `CAMPLY_BEAT_HEALTH_FILE` on both serving and probing processes to override the default `camply-beat-health.json` under Python's temporary directory, or pass `--heartbeat-file` to the probe. The directory must be writable by beat; keep the marker local to one beat instance and its PID namespace. Startup clears old state and clean shutdown removes the marker. A forced kill leaves a marker that fails the PID check. Use `--max-age` to adjust the freshness window when forwarding a larger `--max-interval` to beat. Replacing beat's `--scheduler` disables this heartbeat unless the replacement implements the same contract. A fresh marker confirms scheduler-loop progress, not successful broker publication or worker task execution.
-
-Compose configures these probes per role, with a 10-second outer timeout and startup grace periods. The shared image has no role-specific Dockerfile `HEALTHCHECK`; standalone or other downstream deployments should select the matching command. Kubernetes can use these commands as exec probes or retain the same HTTP endpoints as in [the downstream deployment example](https://github.com/juftin/home-ops/pull/257). Run `task backend:healthcheck:test` for real worker targeting, broker-loss detection, beat stall detection, and shutdown verification; CI runs the same smoke test.
+- **HTTP probes (`backend`, `frontend`, standalone):** Accept `--url` and `--timeout` (default `5s`), require a 2xx response, reject redirects, and ignore proxy env vars. `/api/ping` is liveness-only; `/api/health` checks the database (2s budget) and standalone runner, returning `503` when unhealthy. Frontend checks only Nginx.
+- **Worker probe:** Sends a directed Celery ping to `celery@<hostname>` (override with `--destination custom@hostname`) with a `--timeout` deadline (default `5s`). Remote control must be enabled; this checks broker connectivity and control responsiveness, not task completion.
+- **Beat probe:** Checks a live local PID and timestamp file updated after each tick (default max sleep `30s`, max age `60s`, override with `CAMPLY_BEAT_HEALTH_FILE`, `--heartbeat-file`, or `--max-age`). Startup clears stale state; clean shutdown removes the marker.
+- **Runtime usage:** Compose runs these probes with a `10s` outer timeout. Run `task backend:healthcheck:test` to verify worker targeting, broker-loss, beat-stall, and shutdown behavior locally.
 
 ## Process shutdown
 
-Serving commands use process replacement (`exec`) to run in the foreground. Gunicorn, Celery worker/beat, and Nginx retain their native signal handling and child-process management. Bare `camply serve` runs Uvicorn in the main thread with one worker, so its normal shutdown invokes application lifespan cleanup: stop local scheduling, drain/cancel background work, and close database resources.
+Serving commands replace the CLI process (`exec`) so signals reach Gunicorn, Celery, Uvicorn, or Nginx directly.
 
-Compose sends `SIGTERM` to backend/worker/beat and `SIGQUIT` to frontend Nginx. Nginx treats `SIGTERM` as fast shutdown and `SIGQUIT` as graceful shutdown; changing the shared image's default stop signal would also affect Python roles. All application services have a one-minute `stop_grace_period`. For `docker run`, use `--stop-timeout 60`; add `--stop-signal SIGQUIT` for `camply serve frontend`. Extend the worker's Compose grace period when tasks need more than a minute to finish.
-
-`SIGKILL` cannot be caught, forwarded, or used for cleanup. Docker forcibly kills a container after its grace period, and in-flight requests/tasks can be interrupted. Outside containers, use a service manager that owns all descendant processes (for example [systemd with `KillMode=mixed`](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html)): signal the master first for graceful shutdown, then kill the complete service if the grace period expires. Killing only a master PID does not generally guarantee all descendants stop. Process replacement avoids an extra launcher parent but does not change OS process-group semantics. These behaviors follow [Docker's stop policy](https://docs.docker.com/reference/cli/docker/container/stop/), [Nginx signal handling](https://nginx.org/en/docs/control.html), and [Celery shutdown semantics](https://docs.celeryq.dev/en/stable/userguide/workers.html#stopping-the-worker).
+- **Stop signals:** Compose sends `SIGTERM` to Python roles and `SIGQUIT` to Nginx (graceful shutdown), each with a 60s `stop_grace_period`. Outside Compose, pass `--stop-timeout 60` (plus `--stop-signal SIGQUIT` for `frontend`).
+- **Host supervisors:** Use a process manager that cleans up descendants (such as [systemd with `KillMode=mixed`](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html)) so stalled child processes cannot survive shutdown. See [Docker stop](https://docs.docker.com/reference/cli/docker/container/stop/), [Nginx control](https://nginx.org/en/docs/control.html), and [Celery shutdown](https://docs.celeryq.dev/en/stable/userguide/workers.html#stopping-the-worker).
 
 ## Authentication (toggleable)
 
@@ -175,53 +180,36 @@ Every request automatically uses `CAMPLY_ADMIN_EMAIL`. There is no password or l
 
 ### In-app password login (`session`)
 
-Set `CAMPLY_AUTH_MODE=session`, `CAMPLY_LOGIN_USERNAME`, `CAMPLY_LOGIN_PASSWORD`, and `CAMPLY_SESSION_SECRET` (at least 32 characters). The app shows a username/password form, posts JSON to `/api/login`, and remembers login through a signed, expiring HTTP-only cookie. No Basic header or browser password prompt is involved. Administrators can provision additional local accounts through User Management; public signup is unavailable.
+Set `CAMPLY_AUTH_MODE=session`, `CAMPLY_LOGIN_USERNAME`, `CAMPLY_LOGIN_PASSWORD`, and `CAMPLY_SESSION_SECRET` (at least 32 characters). The app authenticates via `POST /api/login` using signed, HTTP-only expiring cookies (no HTTP Basic prompts).
 
-The configured credentials bootstrap the `CAMPLY_ADMIN_EMAIL` account. After an administrator resets its password or the account changes its password, the stored password replaces `CAMPLY_LOGIN_PASSWORD` for authentication. The account can then sign in with its email or the configured username and its new password. In session mode, its administrator role comes from the database, so another administrator can demote it. Automatic login always grants the configured account administrator access. Password-change requirements apply only in session mode, including when switching authentication modes.
-
-Create User and Reset Password dialogs offer **Generate Password** and **Copy** actions. Generated passwords use browser cryptographic randomness and are visible only in the open dialog; copy them before saving or closing. Closing the dialog or successfully saving clears the generated value. Manually entered passwords remain masked. Generated passwords are not stored in browser storage or returned by the API after saving.
-
-The local Docker Compose stack supplies `admin` / `camply` and a development signing secret when these variables are unset. It also sets `CAMPLY_SESSION_COOKIE_SECURE=false` for its HTTP frontend. These known values are only for local development. Override the username, password, and signing secret before exposing the stack to other users, and set `CAMPLY_SESSION_COOKIE_SECURE=true` when serving it over HTTPS.
-
-Cookies default to `Secure` and `SameSite=Strict`. For an HTTP-only local setup, explicitly set `CAMPLY_SESSION_COOKIE_SECURE=false`. Serve the frontend and API on the same site (the Vite `/api` proxy supports local development); configure `CAMPLY_CORS_ORIGINS` for your frontend origin. `CAMPLY_CORS_ORIGIN_REGEX` also permits local development and Tailscale origins by default; both CORS and password login use this policy. A separate CSRF cookie supplies the request header required for authenticated mutations. Passwords are not retained by the frontend.
-
-The web frontend verifies the session through `/api/me` after login before opening the dashboard. A successful `/api/login` response alone does not prove the browser accepted the cookies. If verification fails or scan requests return 401 immediately after login, check HTTPS versus `CAMPLY_SESSION_COOKIE_SECURE`, browser cookie settings, and whether the frontend and API share the same site. For local development, use the `/api` proxy rather than a separate API hostname. Scan queries do not automatically retry 401/403 responses.
-
-The Capacitor app uses an in-memory bearer for password sessions. The API adds the exact Android and iOS WebView origins alongside the configured web CORS origins. See the [mobile deployment guide](../development/MOBILE.md#deployment-settings) for reverse proxy and Auth0 configuration.
-
-Sessions expire after `CAMPLY_SESSION_MAX_AGE` seconds. A scan query returning 401 clears the cached profile and scan data and returns the user to sign-in. Logout revokes the current session and clears the web session cookies or the app token. Changing the configured username, password, or signing secret invalidates existing sessions. Resetting or changing a stored password invalidates earlier sessions for that account, even when the same password is assigned again. A successful password change issues fresh cookies to a browser or a replacement bearer to the app. Cookies from before credential versioning was introduced require a new login.
+- **Bootstrapped admin & password management:** Configured credentials bootstrap `CAMPLY_ADMIN_EMAIL`. Once a password is set or reset in the UI, the stored password replaces `CAMPLY_LOGIN_PASSWORD` and the admin role follows the database. Create User and Reset Password include client-side **Generate Password** / **Copy** helpers that clear when closed.
+- **Cookies, CORS, and CSRF:** Cookies default to `Secure` and `SameSite=Strict` with a separate CSRF cookie for mutations. Over plain HTTP, set `CAMPLY_SESSION_COOKIE_SECURE=false` and ensure `CAMPLY_CORS_ORIGINS` (or `CAMPLY_CORS_ORIGIN_REGEX`) matches the browser origin. Local Compose sets dev-only `admin` / `camply` defaults and `CAMPLY_SESSION_COOKIE_SECURE=false`.
+- **Sessions & native app:** Sessions expire after `CAMPLY_SESSION_MAX_AGE` seconds. Rotating credentials or resetting a password revokes prior sessions immediately. The Capacitor app uses in-memory bearer tokens (see [mobile deployment settings](../development/MOBILE.md#deployment-settings)).
+- **Troubleshooting login 401s:** The frontend checks `/api/me` after login. Immediate 401s usually indicate a cookie mismatch (`CAMPLY_SESSION_COOKIE_SECURE`), blocked cookies, or mismatched frontend/API origins.
 
 ### Auth0 (`auth0`)
 
-Set `CAMPLY_AUTH_MODE=auth0`. All three of `CAMPLY_AUTH0_DOMAIN`, `CAMPLY_AUTH0_AUDIENCE`, and `CAMPLY_AUTH0_CLIENT_ID` are required, including when the environment is local. The frontend obtains these public settings from `/api/auth-config` and requests access tokens for the configured API audience using `cacheLocation="memory"`, `useRefreshTokens={true}`, and `useRefreshTokensFallback={true}`. Configure Auth0 callback/logout URLs and **Allowed Web Origins** for the frontend origin and base path. Enable **Allow Offline Access** on the Auth0 API and **Refresh Token Rotation** (with reuse detection) on the SPA application so in-memory sessions renew seamlessly without storing tokens in `localStorage`. Because in-memory refresh falls back to silent Auth0 cookies across full page reloads, browsers that block third-party cookies (such as Safari ITP) require users to sign in again on reload unless an Auth0 **Custom Domain** sharing the application's parent domain is configured. Signup is available only in Auth0 mode.
+Set `CAMPLY_AUTH_MODE=auth0` along with `CAMPLY_AUTH0_DOMAIN`, `CAMPLY_AUTH0_AUDIENCE`, and `CAMPLY_AUTH0_CLIENT_ID` (public signup is available only in Auth0 mode).
 
-Auth0 should be configured (via custom Actions or standard scopes) to emit `email` and `email_verified` claims (or namespaced `https://camply/email` and `https://camply/email_verified`). If omitted from access tokens, the backend automatically calls Auth0's `GET /userinfo` endpoint with the bearer token to retrieve the verified email, caching the result in memory for 10 minutes. Only verified emails are trusted for provisioning and synchronization. Setting `CAMPLY_ADMIN_EMAIL` to a non-default email address automatically grants administrator and invited status when a matching verified Auth0 account signs in.
-
-Account deletion works in Auth0 mode with or without Auth0 Machine-to-Machine credentials. Without them, deleting an account in Profile or the Admin UI deletes all Camply data, ends the user's session, and rejects older Auth0 access tokens for 24 hours. The user's Auth0 login stays active in Auth0. If they sign in again, Auth0 issues a fresh token and Camply creates a new empty account. On invite-only instances, that new account must be invited again unless its email matches `CAMPLY_ADMIN_EMAIL`. Camply tells users and admins that the Auth0 login stays active.
-
-To delete the Auth0 login at the same time, create an Auth0 Machine-to-Machine application authorized for the Auth0 Management API with the `delete:users` scope, and set both `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID` and `CAMPLY_AUTH0_MANAGEMENT_CLIENT_SECRET`. When you use an Auth0 custom domain, also set `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE` to your canonical tenant Management API identifier, `https://<tenant>.auth0.com/api/v2/`. With these credentials set, Camply calls Auth0 to delete the user first. If Auth0 rejects the request, Camply returns an error and leaves all local Camply data intact.
+- **SPA setup:** Configure Auth0 callback/logout URLs and **Allowed Web Origins** for your frontend URL. Enable **Allow Offline Access** on the API and **Refresh Token Rotation** (with reuse detection) on the SPA. Tokens stay in memory; browsers blocking third-party cookies (like Safari ITP) require re-login on full reload unless you use a matching Auth0 **Custom Domain**.
+- **Verified emails & admin bootstrap:** Emit `email` and `email_verified` claims (or `https://camply/email` and `https://camply/email_verified`); otherwise the backend calls `GET /userinfo` and caches results for 10 minutes. Setting a non-default `CAMPLY_ADMIN_EMAIL` auto-grants admin and invited status to that verified account.
+- **Account deletion:** Without M2M credentials, deleting an account erases Camply data, blocks old access tokens for 24 hours, and leaves the Auth0 login active (signing in again creates a new empty account). To delete Auth0 logins too, authorize an M2M app with `delete:users` and set `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID` and `CAMPLY_AUTH0_MANAGEMENT_CLIENT_SECRET` (plus `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE=https://<tenant>.auth0.com/api/v2/` when using a custom domain).
 
 ### Cloudflare Pages frontend
 
-`src/frontend/wrangler.jsonc` defines Pages project `camply`, which serves `camply-81r.pages.dev`, compatibility date `2024-11-11`, and output `dist` relative to that configuration. Functions remain at `src/frontend/functions/api/[[path]].ts`. Root `task frontend:pages:check` validates an isolated local build/Function without credentials, and `task frontend:pages:dev` serves the built UI through Wrangler with `--cwd src/frontend`. The Vite development server retains its own `/api` proxy.
+`src/frontend/wrangler.jsonc` configures the `camply` Pages project (`camply-81r.pages.dev`, compatibility date `2024-11-11`, output `dist`, Function at `src/frontend/functions/api/[[path]].ts`). Both production and PR previews bundle `/docs/` and proxy `/api` to `CAMPLY_API_ORIGIN` (`https://camply.juftin.dev`).
 
-The production and branch-preview bundles include documentation at `/docs/`, linked from the app footer on the same Pages origin. The frontend build runs VitePress directly via Node. The deployed Pages runtime needs neither Python nor documentation generators. The local Pages check verifies the docs index, nested page, search index, asset routing, and documentation 404s alongside the API Function.
-
-The main Pages site and PR previews set `CAMPLY_API_ORIGIN` to `https://camply.juftin.dev` and use the Camply Dev session login and database.
-
-GitHub Actions builds the frontend and uploads it using Wrangler from `src/frontend` so the deploy includes the Pages Function. The build uses `/` for assets and `/api` for browser requests. The build copies `src/frontend/public/_routes.json` into output to invoke the Function only for `/api` and `/api/*`. The checked-in compatibility date supports standard Fetch `cache: "no-store"`. [Cloudflare compatibility change](https://developers.cloudflare.com/changelog/post/2024-11-11-cache-no-store/)
+- **Local validation:** Run `task frontend:pages:check` (build + Function + `/docs/` checks, no credentials) or `task frontend:pages:dev`.
+- **Proxy & cookies:** `src/frontend/public/_routes.json` routes only `/api` and `/api/*` through the Function, preserving `Origin` and `HttpOnly`/`Secure`/`SameSite=Strict` cookies with `cache: "no-store"`. Missing config returns `503`; unreachable backend returns `502`.
+- **Trusted origins:** The default `CAMPLY_CORS_ORIGIN_REGEX` trusts `https://camply-81r.pages.dev` and its preview subdomains. Overrides must keep `https://(?:[a-z0-9-]+\.)?camply-81r\.pages\.dev` (or configure your own Pages origin); `403 Untrusted login origin` means the origin is missing.
 
 #### Switch the existing project to GitHub Actions
 
-1. Confirm the `camply` project's production branch is `main`. Review `src/frontend/wrangler.jsonc` against the existing production and preview runtime settings. Wrangler uses the committed configuration for `CAMPLY_API_ORIGIN`, which must be the HTTPS backend origin without `/api`. Keep protected runtime bindings in Cloudflare. [Pages Functions configuration](https://developers.cloudflare.com/pages/functions/wrangler-configuration/)
-2. In the GitHub repository's **Settings → Secrets and variables → Actions**, add the secret `CLOUDFLARE_API_TOKEN` with **Account → Cloudflare Pages → Edit** access to the project's account. Add `CLOUDFLARE_ACCOUNT_ID` as a repository variable to enable publishing. [Cloudflare deployment credentials](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/#get-credentials-from-cloudflare)
-3. Verify the preview links in a same-repository PR's dedicated Cloudflare Pages comment and a production deploy from a successful `main` run. Then go to the Pages project's **Settings → Build → Branch control**, turn off automatic production deployments, and set automatic preview deployments to **None**. Update any branch protection rule that still requires the Cloudflare Git integration check to use GitHub Actions CI. [Cloudflare branch controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)
+1. Confirm the production branch is `main` and `CAMPLY_API_ORIGIN` in `src/frontend/wrangler.jsonc` is the HTTPS backend origin without `/api`.
+2. Add GitHub secret `CLOUDFLARE_API_TOKEN` (**Account → Cloudflare Pages → Edit**) and variable `CLOUDFLARE_ACCOUNT_ID`.
+3. Verify PR previews and a `main` deploy, then disable automatic Pages Git deployments (**Settings → Build → Branch control**) and update branch protection rules to require GitHub Actions CI.
 
-Redeploy after changing these settings. The browser sends all API traffic to the Pages frontend host; the Function forwards it to the backend and relays both session cookies unchanged. The session cookie remains `HttpOnly`, `Secure`, and `SameSite=Strict`, and the readable CSRF cookie belongs to the frontend host. The backend must still trust the frontend origin through `CAMPLY_CORS_ORIGINS` or `CAMPLY_CORS_ORIGIN_REGEX`, since the proxy preserves `Origin` for password-login validation. API responses are not cached; missing/invalid proxy configuration returns 503, and an unreachable backend returns 502.
-
-The default backend regex trusts `https://camply-81r.pages.dev` and its HTTPS deployment-hash and branch-alias origins, such as `https://da37cb45.camply-81r.pages.dev`. It does not trust other Pages projects, HTTP Pages origins, or nested subdomains. If the backend overrides `CAMPLY_CORS_ORIGIN_REGEX`, include the project-scoped pattern `https://(?:[a-z0-9-]+\.)?camply-81r\.pages\.dev` in the override or remove the override to use the default. Self-hosted deployments using another Pages project must explicitly configure their own trusted origins. Restart/redeploy the backend after changing this policy; a login response of `403 Untrusted login origin` indicates the frontend origin is not trusted.
-
-See the [Pages Functions setup](https://developers.cloudflare.com/pages/functions/get-started/) and [environment variable documentation](https://developers.cloudflare.com/pages/functions/bindings/#environment-variables).
+See [Pages Functions configuration](https://developers.cloudflare.com/pages/functions/wrangler-configuration/) and [Cloudflare branch controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/).
 
 ### Optional invite-only access
 
@@ -257,11 +245,27 @@ The native app uses the same Web Push subscription and sender. Firebase and Appl
 
 Web Push only connects to public endpoint addresses by default. To permit a private push distributor, set `CAMPLY_VAPID_ALLOWED_PRIVATE_NETWORKS` to a JSON list of approved CIDRs in the worker (or the API in standalone mode). Include the same setting on the API for test notifications.
 
-### Apprise (legacy/future)
+### ntfy
 
-| Variable       | Description                                      |
-| -------------- | ------------------------------------------------ |
-| `APPRISE_URLS` | Comma-separated list of Apprise-compatible URLs. |
+Set the application's default ntfy server on both the API and notification workers (or the standalone process):
+
+```dotenv
+CAMPLY_NTFY_SUBSCRIPTION_URL=https://push.example.com
+CAMPLY_NTFY_PUBLISH_URL=http://ntfy:80
+```
+
+- `CAMPLY_NTFY_SUBSCRIPTION_URL` defaults to `https://ntfy.sh`. `CAMPLY_NTFY_PUBLISH_URL` is optional and stays server-side (never returned in profile responses), allowing internal publishing while users subscribe at the public URL. Both must reach the same ntfy service and topic.
+- In **Profile**, each user gets an editable topic (`camply-` plus the first seven characters of their user ID, with a random suffix if taken) and chooses the configured server (when customized), `ntfy.sh`, or **Enter your own server**. Topics accept 1–64 letters, digits, underscores, or hyphens and must be unique across accounts.
+- Optional per-user access tokens supply publish permission on protected servers. Changing servers clears any saved token; keep public topics private because anyone who knows the topic can subscribe or publish.
+- ntfy requires no `PUSHOVER_APP_TOKEN`, honors `CAMPLY_NOTIFICATION_MODE`, and publishes via the [ntfy JSON API](https://docs.ntfy.sh/publish/#publish-as-json). Switching providers skips pending deliveries for the previous channel.
+
+### Hosted mobile push relay
+
+The official mobile app's push relay runs only on the hosted Camply API and is configured with `CAMPLY_PUSH_BRIDGE_ORIGIN`, `CAMPLY_PUSH_BRIDGE_IOS_APP_ID`, `CAMPLY_PUSH_BRIDGE_ANDROID_APP_ID`, and optional `CAMPLY_PUSH_BRIDGE_VALKEY_URL`. See the [hosted push relay guide](https://github.com/juftin/camply-web/blob/main/deploy/push-bridge/README.md).
+
+### Test notification settings
+
+Use **Send test notification** in Profile to send one message using the current form values, including unsaved edits. Tests use the same server/custom-URL resolution as normal delivery, require `PUSHOVER_APP_TOKEN` on the API process for Pushover, and return safe errors without retries or exposing private endpoints.
 
 ---
 
@@ -271,17 +275,19 @@ Web Push only connects to public endpoint addresses by default. To permit a priv
 
 The Admin UI provides native monitoring dashboards for usage trends, API latency/errors, worker throughput/outcomes, and provider performance, querying an internal VictoriaMetrics or Prometheus instance via FastAPI proxy (`GET /api/admin/trends`).
 
-| Variable                         | Description                                                                                                                                                         | Default                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `CAMPLY_PROMETHEUS_URL`          | VictoriaMetrics or Prometheus server base URL                                                                                                                       | `http://localhost:9090` |
-| `CAMPLY_PROMETHEUS_EXTRA_FILTER` | Optional PromQL label matcher (e.g. `{namespace="camply"}`) injected into Trends queries to isolate environments on a shared VictoriaMetrics or Prometheus instance | `None`                  |
+| Variable                          | Description                                                                                                                                                                                                      | Default                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `CAMPLY_PROMETHEUS_URL`           | VictoriaMetrics or Prometheus server base URL                                                                                                                                                                    | `http://localhost:9090` |
+| `CAMPLY_PROMETHEUS_EXTRA_FILTER`  | Optional PromQL label matcher (e.g. `namespace="camply"`; outer `{...}` braces are stripped if supplied) injected into Trends queries to isolate environments on a shared VictoriaMetrics or Prometheus instance | `None`                  |
+| `CAMPLY_PROMETHEUS_MULTIPROC_DIR` | Directory holding Prometheus multiprocess metric files across Gunicorn or Celery worker processes (mirrors `PROMETHEUS_MULTIPROC_DIR`)                                                                           | `None`                  |
 
 ### Sentry
 
-| Variable                           | Description                                   | Default |
-| ---------------------------------- | --------------------------------------------- | ------- |
-| `CAMPLY_SENTRY_DSN`                | Sentry DSN for error tracking (optional)      | `None`  |
-| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Percentage of traces to capture (`0.0`–`1.0`) | `0.0`   |
+| Variable                           | Description                                          | Default |
+| ---------------------------------- | ---------------------------------------------------- | ------- |
+| `CAMPLY_SENTRY_DSN`                | Backend Sentry DSN for error tracking (optional)     | `None`  |
+| `CAMPLY_FRONTEND_SENTRY_DSN`       | Frontend Sentry DSN advertised by `/api/auth-config` | `None`  |
+| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE` | Percentage of traces to capture (`0.0`–`1.0`)        | `0.0`   |
 
 ---
 
@@ -289,17 +295,17 @@ The Admin UI provides native monitoring dashboards for usage trends, API latency
 
 These variables configure the Docker Compose files (root `docker-compose.yaml` for local builds, and the GHCR-pulling flavors under `deploy/compose/`: `docker-compose.yaml`, `docker-compose.standalone.yaml`, and `docker-compose.production.yaml`).
 
-| Variable               | Description                                                       | Default                                                                          |
-| ---------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `CAMPLY_VERSION`       | Shared camply Docker image tag                                    | `local` (root build) / `v2` (`deploy/compose/`)                                  |
-| `POSTGRES_USER`        | PostgreSQL username                                               | `camply`                                                                         |
-| `POSTGRES_PASSWORD`    | PostgreSQL password                                               | `camply` (local & quick start) / **required** (`docker-compose.production.yaml`) |
-| `POSTGRES_DB`          | PostgreSQL database name                                          | `camply`                                                                         |
-| `FRONTEND_BIND`        | Host bind address for frontend (`docker-compose.production.yaml`) | `127.0.0.1`                                                                      |
-| `FRONTEND_PORT`        | Host port for frontend Nginx proxy                                | `80` (local & quick start) / `8080` (`docker-compose.production.yaml`)           |
-| `CAMPLY_BIND`          | Host bind address (`docker-compose.standalone.yaml`)              | `127.0.0.1`                                                                      |
-| `CAMPLY_PORT`          | Host port (`docker-compose.standalone.yaml`)                      | `8000`                                                                           |
-| `PROMETHEUS_RETENTION` | Prometheus TSDB retention (`deploy/compose/` distributed stacks)  | `30d`                                                                            |
+| Variable                     | Description                                                           | Default                                                                          |
+| ---------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `CAMPLY_VERSION`             | Shared camply Docker image tag                                        | `local` (root build) / `v2` (`deploy/compose/`)                                  |
+| `POSTGRES_USER`              | PostgreSQL username                                                   | `camply`                                                                         |
+| `POSTGRES_PASSWORD`          | PostgreSQL password                                                   | `camply` (local & quick start) / **required** (`docker-compose.production.yaml`) |
+| `POSTGRES_DB`                | PostgreSQL database name                                              | `camply`                                                                         |
+| `FRONTEND_BIND`              | Host bind address for frontend (`docker-compose.production.yaml`)     | `127.0.0.1`                                                                      |
+| `FRONTEND_PORT`              | Host port for frontend Nginx proxy                                    | `80` (local & quick start) / `8080` (`docker-compose.production.yaml`)           |
+| `CAMPLY_BIND`                | Host bind address (`docker-compose.standalone.yaml`)                  | `127.0.0.1`                                                                      |
+| `CAMPLY_PORT`                | Host port (`docker-compose.standalone.yaml`)                          | `8000`                                                                           |
+| `VICTORIA_METRICS_RETENTION` | VictoriaMetrics TSDB retention (`deploy/compose/` distributed stacks) | `30d`                                                                            |
 
 ## Optional Contribute Page (Public Frontend Build Setting)
 
@@ -319,33 +325,6 @@ All maps use MapLibre GL JS and default to [OpenFreeMap](https://openfreemap.org
 | `VITE_MAP_ATTRIBUTION_URL`  | _(unset)_                                      | Required HTTPS source attribution/license page when `VITE_MAP_TILE_URL` is set; ignored in vector style mode                             |
 | `VITE_MAP_MAX_NATIVE_ZOOM`  | `19`                                           | Integer 0–19 used only when `VITE_MAP_TILE_URL` is set; tiles may be overzoomed up to map zoom 19                                        |
 
-Precedence is deterministic: setting a non-empty `VITE_MAP_TILE_URL` selects custom raster XYZ mode (requiring `VITE_MAP_ATTRIBUTION_TEXT` and `VITE_MAP_ATTRIBUTION_URL`) and takes precedence over `VITE_MAP_STYLE_URL`. When `VITE_MAP_TILE_URL` is unset or empty, `VITE_MAP_STYLE_URL` selects a custom vector style (such as another OpenFreeMap style like `https://tiles.openfreemap.org/styles/bright` or `https://tiles.openfreemap.org/styles/dark`, or a self-hosted style like `/styles/liberty.json`), or falls back to OpenFreeMap's `liberty` style. Empty or whitespace-only values are treated as unset, and raster-only companion settings (such as a default `VITE_MAP_MAX_NATIVE_ZOOM=19`) do not activate raster mode on their own. Invalid URLs (plain HTTP, protocol-relative `//...`, `javascript:`, or embedded credentials) or missing raster attribution produce a recoverable map error while list search stays available. Docker builds and Hatchling wheel/sdist packaging forward all five settings; root Compose forwards their process/environment settings.
-
-Open-source map software (MIT) and openly licensed OpenStreetMap/OpenMapTiles data (ODbL / CC-BY 4.0) are separate from hosted tile capacity and availability. OpenFreeMap's public service (`tiles.openfreemap.org`) permits public and commercial web use at zero hosting cost, but is community-operated and provided as-is without a contractual SLA. Camply replaces the default on-map attribution banner with a compact information button in the map corner that reveals only the minimum required attribution (`© OpenMapTiles · © OpenStreetMap` for OpenFreeMap, or the source-declared / configured credit for custom styles and raster tiles) on click. For strict SLA, custom cartography, or air-gapped deployments, override `VITE_MAP_STYLE_URL` or `VITE_MAP_TILE_URL` with a commercial provider or a self-hosted vector/PMTiles server (such as Protomaps or Martin). Map requests do not use the authenticated API client, attach authorization/CSRF headers, or submit scan settings, and send an origin-only referrer while preserving browser HTTP caching. External style and tile hosts still observe client IP addresses and requested tile coordinates; self-hosting avoids that external dependency. Device location is not requested.
-
-MapLibre GL JS requires WebGL 2. If the browser cannot create a graphics context or a remote style document fails to load, the map shows a local error with **Retry map** while list search remains usable; transient tile errors on any basemap source show a non-blocking warning with **Retry tiles**. The renderer worker is bundled as a same-origin Vite asset, including under a repository subpath. Cross-origin style and tile sources must permit CORS for the frontend origin (OpenFreeMap does by default); self-hosted sources on the same origin need no CORS configuration. If you enforce a Content Security Policy, permit `worker-src 'self' blob:` for the bundled worker and allow the configured style/tile origin (default `https://tiles.openfreemap.org`) in `connect-src` and `img-src`.
-
-## ntfy notifications
-
-Set the application’s default ntfy server with these environment variables on both the API and notification workers (or the standalone process):
-
-```dotenv
-CAMPLY_NTFY_SUBSCRIPTION_URL=https://push.example.com
-CAMPLY_NTFY_PUBLISH_URL=http://ntfy:80
-```
-
-`CAMPLY_NTFY_SUBSCRIPTION_URL` defaults to `https://ntfy.sh`. `CAMPLY_NTFY_PUBLISH_URL` is optional: when unset or empty, Camply publishes to the subscription URL. HTTP(S) URLs and path prefixes are supported. Both addresses must reach the same ntfy service and topic. Compose forwards both settings to the API and worker; Helm deployments can set them through the shared `env` values.
-
-Only the public subscription URL is exposed to users. The default publish URL stays server-side and is never included in profile responses. For example, Camply can publish internally to `http://ntfy:80` while users subscribe to `https://push.example.com/camply-1234567`.
-
-In **Profile**, users select **Pushover** or **ntfy**. Each user gets an editable topic defaulting to `camply-` plus the first seven characters of their user ID. If that topic is already taken during account creation, Camply adds a random suffix without changing the user ID or existing topics. The ntfy server dropdown offers the configured application server (when subscription or publishing defaults are customized), `ntfy.sh`, or **Enter your own server**. The URL input appears only for the last option. Selecting the configured server follows current deployment defaults; selecting ntfy.sh or entering a URL stores an explicit per-user server used for both publishing and subscribing. Profile shows the server and editable topic separately, each with a copy button for its current value, including unsaved edits. Use those two values to subscribe in the ntfy app. The server copy action always uses the public subscription address. Empty values cannot be copied, and clipboard failures allow retry or manual copying. Provider fields switch immediately with the selection and save together. Topics can be edited using 1–64 letters, digits, underscores or hyphens; topics already claimed by another account are rejected. After changing a topic, subscribe to the new topic before sending a test. The follow-up migration converts previously generated `camply-…` topics to `camply-` plus user-ID prefixes when unclaimed, retaining custom topics and existing topics where the prefix is taken.
-
-An optional per-user ntfy access token supplies publish permission for protected servers. Changing servers in Profile clears the previous token; enter a token for the newly selected server if required. Partial API saves and test drafts that change the publishing destination also clear inherited credentials unless a replacement token is supplied. Topics are not automatically reserved or provisioned with access controls. Keep public topics private; anyone who knows a public topic can subscribe or publish. Prefer HTTPS when sending access tokens.
-
-ntfy requires no Pushover application token. Summary/direct mode applies to either selected provider. Standalone persists a delivery intent for the selected channel; distributed mode dispatches its corresponding Celery task. Switching providers skips pending deliveries for the previous channel. Settings and credentials are fetched again at delivery time and never embedded in queued payloads. Publishing follows the [ntfy JSON API](https://docs.ntfy.sh/publish/#publish-as-json).
-
-### Test notification settings
-
-Use **Send test notification** in Profile to send one message through the selected provider using the current form values, including unsaved edits. This does not save your preferences or require an active scan or worker. Subscribe to the displayed ntfy topic first to see its test message. The button shows sending, success or failure feedback and prevents repeated sends while a request is pending. Save and test confirmations apply only to their submitted settings and disappear after further edits.
-
-Tests use the same private default publish URL/custom-server resolution as normal delivery. Pushover tests require `PUSHOVER_APP_TOKEN` on the API process as well as the worker (Compose forwards it to both). Server-only installations can send tests without Celery. Password-change requirements, account suspension, invitation restrictions and session CSRF protection still apply. A success means the provider accepted the message; upstream failures return a safe error without private endpoints or credentials. No automatic retries are made for test sends.
+- **Precedence:** A non-empty `VITE_MAP_TILE_URL` selects custom raster mode (requiring `VITE_MAP_ATTRIBUTION_TEXT` and `VITE_MAP_ATTRIBUTION_URL`) and overrides `VITE_MAP_STYLE_URL`. Otherwise `VITE_MAP_STYLE_URL` is used, falling back to OpenFreeMap `liberty`. Invalid URLs or missing attribution fall back cleanly while list search stays available.
+- **Privacy & SLAs:** OpenFreeMap is free and community-operated without an SLA; override the style or tile URL for self-hosted PMTiles/vector tiles (Protomaps, Martin) or commercial providers. Map requests send no auth cookies or scan settings, send an origin-only referrer, and never request device location.
+- **Browser requirements & CSP:** Requires WebGL 2 and CORS-enabled cross-origin styles/tiles. If you enforce CSP, allow `worker-src 'self' blob:` and the configured tile/style origin (default `https://tiles.openfreemap.org`) in `connect-src` and `img-src`.

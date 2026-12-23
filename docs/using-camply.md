@@ -1,51 +1,70 @@
 # Using the web app
 
-Open [camply.rocks](https://camply.rocks) or your own camply instance and sign in if prompted.
+Open [camply.rocks](https://camply.rocks) (or your self-hosted instance) and sign in if prompted. To try the results view first without an account, open **How It Works** and select the Many Glacier example scan.
 
-Prefer the terminal? See the [command-line guide](cli.md) for local searches without an account or database.
-
-To try a scan before signing in, open **How It Works** and select the Many Glacier example. Compare sample openings in the calendar, campsite cards, and availability grid. Select **View on provider** to see how to continue to the campground’s listing on Recreation.gov.
+Prefer the terminal? See the [command-line guide](cli.md) for local searches with no account or database.
 
 ## Find a campground
 
-Search from the homepage or open **Explore** to browse the map. Move or zoom the map to filter the results to its visible area. Use **Clear map area and filters** to reset the map and filters, or **Hide map** to focus on the list.
+Search by name from the homepage or open **Explore** to browse the interactive map.
 
-Open a campground to inspect its details, photos, and recent availability, then start a scan from that page.
+- Pan or zoom the map to filter results to the visible area. Reset anytime with **Clear map area and filters**, or use **Hide map** to focus on the list.
+- Filter by state, electric hookups, pets allowed, ADA accessibility, minimum RV length, or sort order.
+- Browse **Providers** (or see [Supported providers](providers.md)) to explore all 26 booking platforms and their coverage map.
 
-## Save a scan
+Click any campground or recreation area to read its description, photos and visitor details (when reported), location map, and booking-site link.
 
-Choose your target (a single campground or a recreation area), arrival and departure dates, and minimum stay length.
+## Create and manage scans
 
-By default, scans match **Any night**. To watch only specific nights of the week:
+Click **Monitor** on a campground page, **Monitor recreation area** on a recreation area page, or **New Scan** in **My Scans**.
 
-- Choose **Weekends** to match Friday and Saturday occupied nights (Sunday checkout for a 2-night stay).
-- Choose individual weekdays in any combination (for example, Friday through Sunday) to match only consecutive stays on those nights.
+![Create a New Scan dialog showing dates, weekdays, minimum stay, and site filters](assets/web-create-scan.png)
 
-Save the scan to monitor openings from **My Scans**. Select **With openings** to find scans with matches. You can edit dates, stay length, nights of the week, or site filters anytime without recreating the scan.
+- **Destination:** Watch one campground, or for a recreation area pick all campgrounds or choose up to 500 specific ones.
+- **Dates and stay length:** Pick your check-in and check-out dates (or use **Next Weekend** / **In 2 Weeks**). Set a minimum stay to match any consecutive open block at least that long—searching all of July with a 2-night minimum returns a full 4-night opening if one appears.
+- **Nights of the week:** By default, any night qualifies. Pick **Weekends** to match Friday and Saturday nights (Sunday checkout; set a 2-night minimum for a full weekend), or toggle individual weekdays.
+- **Site filters:** Filter by campsite type (Tent, RV, Cabin, Other), electric hookups, ADA accessibility, or minimum RV/trailer length (1–200 ft). Filters a provider does not report are hidden automatically.
 
-## Receive alerts
+In **My Scans**, select **With openings** to focus on matches, toggle a scan off to pause monitoring, or edit dates and filters anytime without recreating the scan. You can keep up to 5 active scans running at once—pause or delete one to add another. Scans switch to **Expired** automatically once the checkout date arrives in the destination's local timezone.
 
-From **My Scans**, select **Set up campsite alerts** or **Settings** to open your alert preferences.
+## Check openings and book
 
-- Choose **Browser notifications**, select **Enable notifications on this device**, and allow notifications when prompted.
-- Choose **Get alerts on your phone** for iPhone and Android Home Screen instructions. Open Camply from your Home Screen, sign in, and enable notifications on that device.
+Open a scan from **My Scans** (or tap an alert link) to review **Found campsites**.
 
-Open **Other notification options** to use Pushover or ntfy. Pushover uses your user key and, on self-hosted servers, an application token from your instance maintainer. With ntfy, choose a server and subscribe to your topic in the ntfy app. Enter an access token when your ntfy server requires one.
+![Found campsites view with interactive calendar and site cards](assets/web-scan-results.png)
 
-Use **Send test notification** in account settings to confirm delivery before relying on a scan.
+Click dates on the calendar to filter openings, search by site name or ID, and sort results. Switch to **Grid** to compare open nights across campsites side by side:
 
-By default, camply sends one summary alert per scan when new matching openings appear, linking directly to your scan results. Campsites disappear quickly—open the provider's booking link in the results to reserve your spot.
+![Found campsites grid comparing open nights across campsites](assets/web-results-grid.png)
 
-## Delete your account
+Select **View on provider** to jump to the booking site and reserve your spot.
 
-Open **Profile** and select **Delete account** to immediately and permanently delete your Camply account and data. Enter your email address to confirm. If your instance uses in-app password login, enter your current password as well.
+## Set up alerts
 
-Camply immediately deletes your account, active sessions, saved scans, notification settings, push subscriptions, pending alerts, and invitation requests for your email. Shared campground availability data stays unchanged.
+Open **Profile** (the user icon in the top bar) or click **Settings** in **My Scans**.
 
-On Auth0 instances, Camply deletes your Auth0 login only when the instance operator configures Auth0 user deletion. Otherwise, Camply deletes your Camply data and signs you out, while your Auth0 login stays active in Auth0. Signing in with Auth0 again creates a new empty account.
+- **Browser notifications (recommended):** Select **Browser notifications**, click **Enable notifications on this device**, allow permission in your browser, and click **Save notification settings** if switching from another channel. Repeat on each device you want notified, and remove old devices anytime.
+- **Phone alerts (Home Screen app):** Expand **Get alerts on your phone** for install steps. On iPhone or iPad, open Safari and tap **Share → Add to Home Screen**; on Android, open Chrome and choose **Add to Home screen** or **Install app**. Open Camply from your Home Screen, sign in, and enable notifications in **Profile**. (The native iOS/Android app is still in testing.)
+- **Pushover and ntfy:** Expand **Other notification options**:
+  - **Pushover:** Enter your user key from [pushover.net](https://pushover.net).
+  - **ntfy:** Pick the instance's configured server (if shown), `ntfy.sh`, or **Enter your own server**. Copy the server URL and topic (1–64 letters, digits, `_`, or `-`) into the ntfy app, and add an access token if required. Keep public `ntfy.sh` topics private—anyone who knows the topic can subscribe or publish.
 
-See the Privacy Policy for full details or to request manual removal of an invitation request submitted without an account.
+Click **Send test notification** to verify your settings before saving, then click **Save notification settings**. By default, camply sends one summary alert per scan when new matching openings appear, linking straight to your results.
 
-## Fresh self-hosted instances
+## Common questions
 
-If you just started your own instance and no campgrounds appear in Explore, open **Admin Operations** and run **Sync Providers**. See the [self-hosting guide](self-hosting/index.md) for setup and configuration.
+- **How often does camply check?** On the instance's configured schedule (typically every few minutes). Open any scan to see when it last checked.
+- **Why was a site already gone when I clicked the link?** Popular cancellations get booked in seconds. Camply checks periodically and links you straight to the provider so you can grab it quickly.
+- **Why isn't my campground listed or returning matches?** First-come-first-served and non-reservable campgrounds aren't monitored. Restrictive filters (electric, ADA, RV length) only match when the booking system reports that metadata for the site.
+- **Do I need to keep the tab open?** No—once browser or phone notifications are enabled, alerts arrive in the background. On desktop browsers, keep the browser app running in the background.
+
+## Account, support, and deletion
+
+- **Active sessions:** On password-login instances, open **Profile → Active Sessions** to view and revoke signed-in devices.
+- **Contact admins:** Use **Contact** in the footer to message instance admins while signed in and track replies in **Profile → My messages**, or report bugs on GitHub.
+- **Delete your account:** Open **Profile → Delete account**, enter your email address (and current password on password-login instances), and confirm. Camply immediately deletes your account, sessions, saved scans, notification settings, push subscriptions, pending alerts, and invitation requests for your email. Shared campground availability stays unchanged.
+
+On Auth0 instances, Camply deletes your Auth0 login only if the operator configured Auth0 user deletion; otherwise signing in again creates a new empty account. See the Privacy Policy for details or to request manual removal of an invitation request submitted without an account.
+
+> [!TIP]
+> Running a fresh self-hosted instance with an empty **Explore** page? Open **Admin Operations** and run **Sync Providers**. See the [self-hosting guide](self-hosting/index.md) for setup details.

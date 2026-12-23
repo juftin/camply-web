@@ -8,7 +8,7 @@
 
 - **`none` (default):** Signs every request in as the shared admin account and hides login/logout UI.
 - **`session`:** Authenticates via `POST /api/login`. Web clients use signed HTTP-only JWT session cookies and supply `X-CSRF-Token` on mutations. Native clients use the bearer transport described below. Both transports use `jti` backed by `user_sessions`. Password changes or `DELETE /api/me/sessions/{id}` revoke sessions immediately.
-- **`auth0`:** Validates RS256 bearer tokens against Auth0 JWKS (with bounded `/userinfo` fallback caching when email claims are absent, and a 24-hour hashed `deleted_identities` tombstone blocking stale pre-deletion tokens while permitting fresh signups). The React SDK keeps tokens strictly in memory (`cacheLocation="memory"`, refresh token rotation) to avoid `localStorage` XSS exposure; `Axios` retries at most one `401` on idempotent `GET`/`HEAD`/`OPTIONS` calls and never replays mutations. `GET /api/auth-config` advertises `account_deletion_enabled` and `auth0_identity_deletion_enabled`.
+- **`auth0`:** Validates RS256 bearer tokens against Auth0 JWKS (with 10-minute cached `/userinfo` fallback for email claims and 24-hour hashed `deleted_identities` tombstones blocking stale pre-deletion tokens). The React SDK keeps tokens strictly in memory with refresh token rotation; `Axios` retries at most one `401` on idempotent reads. `GET /api/auth-config` advertises `account_deletion_enabled` and `auth0_identity_deletion_enabled`.
 
 camply never merges accounts by email automatically: verified email collisions across distinct identities return `409 Conflict` (`ERR_EMAIL_CONFLICT`), and missing verified emails return `403 Forbidden`.
 
@@ -24,7 +24,9 @@ When `CAMPLY_INVITE_ONLY=true`, `/api/scans` routes require `is_invited=true`. U
 
 ## Scan lifecycle
 
-Scan responses include `status` (`active`, `paused`, or `expired`), where checkout dates are exclusive and expire at local midnight in the campground's IANA timezone (falling back to Anywhere-on-Earth UTC-12 when coordinates are unavailable, or the westernmost timezone for multi-timezone recreation areas) so workers skip expired targets during discovery and before queued checks. `is_active` remains the saved monitoring preference and applies again if the user edits the scan to a future checkout. Expired recreation-area scans report `coverage_status: "expired"` and show unfinished campground checks as `unchecked`.
+Scan responses report `status` (`active`, `paused`, or `expired`). Checkout dates are exclusive and expire at local midnight in the campground's IANA timezone (falling back to UTC-12 without coordinates, or the westernmost timezone for multi-timezone areas).
+
+`is_active` preserves the saved monitoring preference if a scan is later extended. Expired recreation-area scans report `coverage_status: "expired"` with unfinished member checks shown as `unchecked`.
 
 ## Core endpoint groups
 

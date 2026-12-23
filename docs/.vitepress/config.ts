@@ -12,6 +12,8 @@ const sidebar = [
       { text: "Overview", link: "/" },
       { text: "Web App", link: "/using-camply" },
       { text: "Command Line", link: "/cli" },
+      { text: "CLI YAML Configuration", link: "/cli-yaml" },
+      { text: "Supported Providers", link: "/providers" },
     ],
   },
   {
@@ -139,6 +141,11 @@ export default defineConfig<CamplyThemeConfig>({
   ],
   themeConfig: {
     showBackToApp,
+    outline: { level: [2, 3], label: "On this page" },
+    editLink: {
+      pattern: "https://github.com/juftin/camply-web/edit/main/docs/:path",
+      text: "Edit this page on GitHub",
+    },
     logo: {
       light: "/branding/camply-horizontal.svg",
       dark: "/branding/camply-horizontal-dark.svg",
