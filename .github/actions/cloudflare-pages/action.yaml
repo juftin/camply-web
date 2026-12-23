@@ -4,9 +4,6 @@ name: Cloudflare Pages Check and Preview
 description: Verify or build the Cloudflare Pages bundle and optionally deploy a PR preview with a sticky status comment
 
 inputs:
-  skip-ci:
-    description: Skip integration checks and only build the standalone bundle
-    default: "false"
   publish-preview:
     description: Publish a Cloudflare Pages preview for this pull request
     default: "false"
@@ -43,7 +40,7 @@ runs:
     - name: pages - build and verify bundle
       uses: ./.github/actions/taskfile
       with:
-        task: ${{ inputs.skip-ci == 'true' && 'frontend:build:standalone' || 'frontend:pages:check' }}
+        task: frontend:pages:check
         install: frontend
 
     - name: pages - publish preview
