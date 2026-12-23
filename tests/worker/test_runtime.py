@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, call, patch
 import pytest
 from sqlalchemy.exc import OperationalError
 
+from camply.core.provider_reporting import mark_provider_failure
 from camply.db.config import DatabaseConfig
 from camply.worker.runtime import LocalRunner
 
@@ -103,11 +104,19 @@ async def test_discovery_deduplicates_in_flight_targets() -> None:
 @pytest.mark.anyio
 async def test_target_backoff_and_catalog_failure_isolation() -> None:
     """Failed targets back off finitely while a failed catalog does not stop others."""
-    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=300, cooldown=55)
+    captured: list[Exception] = []
+    runner = LocalRunner(
+        DatabaseConfig(HOST=":memory:"),
+        heartbeat=300,
+        cooldown=55,
+        capture_exception=captured.append,
+    )
+    scan_error = TimeoutError("synthetic")
+    mark_provider_failure(scan_error, provider_id=1, operation="availability")
     with patch(
         "camply.worker.runtime.check_target",
         new_callable=AsyncMock,
-        side_effect=ValueError("synthetic"),
+        side_effect=scan_error,
     ):
         scan = asyncio.create_task(runner._scan())
         try:
@@ -120,16 +129,21 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
                 assert count == (attempt if attempt < 4 else 0)
                 assert delay - 1 < deadline - started < delay + 1
                 assert "target" not in runner.in_flight
+                assert captured == ([scan_error] if attempt == 4 else [])
+                assert runner.recent()[0]["reason"] == "timeout"
+                assert runner.recent()[0]["provider_id"] == 1
             assert len({row["task_id"] for row in runner.recent()}) == 1
         finally:
             scan.cancel()
             await asyncio.gather(scan, return_exceptions=True)
+    catalog_error = TimeoutError("synthetic")
+    mark_provider_failure(catalog_error, provider_id=1, operation="catalog_sync")
     with (
         patch("camply.worker.runtime.PROVIDERS", {1: object, 2: object}),
         patch(
             "camply.worker.runtime.populate_provider",
             new_callable=AsyncMock,
-            side_effect=[ValueError("synthetic"), None],
+            side_effect=[catalog_error, None],
         ) as populate,
     ):
         catalog = asyncio.create_task(runner._catalog())
@@ -138,6 +152,8 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
             await asyncio.wait_for(runner.catalog_queue.join(), timeout=1)
             assert populate.await_count == 2
             assert runner.catalog_job is None
+            assert captured == [scan_error, catalog_error]
+            assert runner.recent()[1]["reason"] == "timeout"
             assert [row["outcome"] for row in runner.recent()[:2]] == [
                 "success",
                 "error",

@@ -4,9 +4,11 @@ Tests for Recreation.gov Provider
 
 import asyncio
 import datetime
+import os
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import httpx2
 import pytest
 
 from camply.providers.dto import CampsiteType
@@ -21,6 +23,30 @@ from camply.providers.recreation_gov.provider import (
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+@pytest.mark.anyio
+async def test_catalog_http_failure_keeps_cached_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep a previous archive and surface the upstream HTTP status for reporting."""
+    monkeypatch.setattr(
+        "camply.providers.recreation_gov.provider.platformdirs.user_data_dir",
+        lambda **_kwargs: str(tmp_path),
+    )
+    archive = tmp_path / "RIDBFullExport_V1_JSON.zip"
+    archive.write_bytes(b"previous archive")
+    os.utime(archive, (0, 0))
+    provider = RecreationGovProvider()
+    await provider.async_client.aclose()
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(lambda _request: httpx2.Response(503))
+    ) as client:
+        provider.async_client = client
+        with pytest.raises(httpx2.HTTPStatusError) as error:
+            await provider.download_offline_data()
+    assert error.value.response.status_code == 503
+    assert archive.read_bytes() == b"previous archive"
 
 
 def test_map_campsite_type():
@@ -785,6 +811,9 @@ async def test_recreation_gov_attribute_accumulation_multimonth_merge_and_downlo
         class _FakeStreamResponse:
             headers = {"Content-Length": "10"}
             num_bytes_downloaded = 0
+
+            def raise_for_status(self) -> None:
+                """Represent the successful upstream response."""
 
             async def aiter_bytes(self):
                 for chunk in (b"hello", b"world"):

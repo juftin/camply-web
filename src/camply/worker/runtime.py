@@ -5,11 +5,14 @@ import datetime as dt
 import time
 import uuid
 from collections import deque
-from typing import Any
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager, nullcontext
+from typing import Any, TypeVar
 
 import structlog
 from sqlalchemy.exc import OperationalError
 
+from camply.core.provider_reporting import provider_failure
 from camply.db.config import DatabaseConfig
 from camply.providers import PROVIDERS
 from camply.providers.base import BaseProvider
@@ -23,7 +26,6 @@ from camply.worker.engine.coverage import recover_interrupted_attempts
 from camply.worker.engine.discovery import due_targets
 from camply.worker.engine.scanner import check_target
 from camply.worker.outbox import (
-    MAX_ATTEMPTS,
     deliver_next,
     is_sqlite_busy,
     prune_finished,
@@ -32,6 +34,7 @@ from camply.worker.outbox import (
 
 _MAX_TARGET_ATTEMPTS = 4
 ("""Initial target check plus at most three retries per cycle.""")
+_ProviderResult = TypeVar("_ProviderResult")
 
 logger = structlog.getLogger(__name__)
 
@@ -46,12 +49,16 @@ class LocalRunner:
         heartbeat: int,
         cooldown: int,
         invite_only: bool = False,
+        capture_exception: Callable[[Exception], object] | None = None,
+        start_span: Callable[..., AbstractContextManager[object]] | None = None,
     ) -> None:
         """Keep all scheduler state scoped to one application lifespan."""
         self.database = database
         self.heartbeat = heartbeat
         self.cooldown = cooldown
         self.invite_only = invite_only
+        self.capture_exception = capture_exception
+        self.start_span = start_span
         self.scan_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
         self.catalog_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=1)
         self.enrichment_pending: dict[int, BaseProvider | None] = {}
@@ -228,6 +235,27 @@ class LocalRunner:
             except asyncio.TimeoutError:
                 pass
 
+    async def _run_provider_job(
+        self, name: str, job: Awaitable[_ProviderResult], *, terminal: bool
+    ) -> _ProviderResult:
+        """Report terminal provider failures while their standalone job span is active."""
+        with self.start_span(name=name) if self.start_span else nullcontext():
+            try:
+                return await job
+            except Exception as exc:
+                failure = provider_failure(exc)
+                if (
+                    terminal
+                    and failure
+                    and failure.reportable
+                    and self.capture_exception
+                ):
+                    try:
+                        self.capture_exception(exc)
+                    except Exception:
+                        logger.warning("Could not report provider failure")
+                raise
+
     async def _scan(self) -> None:
         """Execute one target at a time with finite target-level backoff."""
         while True:
@@ -238,15 +266,20 @@ class LocalRunner:
             attempt = retry[0] + 1 if retry else 1
             job_id = retry[2] if retry and retry[0] else str(uuid.uuid4())
             try:
-                result = await check_target(
-                    key,
-                    sessions=self.database.get_session,
-                    registry=PROVIDERS,
-                    persistent=True,
-                    terminal_attempt=attempt >= MAX_ATTEMPTS,
-                    notification_mode=worker_config.notification_mode,
-                    app_url=str(worker_config.app_url),
-                    invite_only=self.invite_only,
+                terminal = attempt >= _MAX_TARGET_ATTEMPTS
+                result = await self._run_provider_job(
+                    "search.check_availability",
+                    check_target(
+                        key,
+                        sessions=self.database.get_session,
+                        registry=PROVIDERS,
+                        persistent=True,
+                        terminal_attempt=terminal,
+                        notification_mode=worker_config.notification_mode,
+                        app_url=str(worker_config.app_url),
+                        invite_only=self.invite_only,
+                    ),
+                    terminal=terminal,
                 )
                 outcome = {
                     "success": "success",
@@ -265,7 +298,8 @@ class LocalRunner:
                     provider_id=result.get("provider_id"),
                     reason=result.get("reason"),
                 )
-            except Exception:
+            except Exception as exc:
+                failure = provider_failure(exc)
                 delay = (
                     60 * (2 ** (attempt - 1))
                     if attempt < _MAX_TARGET_ATTEMPTS
@@ -282,9 +316,10 @@ class LocalRunner:
                     outcome="retry" if attempt < _MAX_TARGET_ATTEMPTS else "failure",
                     task_id=job_id,
                     attempt=attempt,
-                    reason="provider_error",
+                    reason=failure.reason if failure else "provider_error",
                     entity_type="target",
                     entity_id=key,
+                    provider_id=failure.provider_id if failure else None,
                 )
             finally:
                 self.active -= 1
@@ -299,15 +334,22 @@ class LocalRunner:
                 for provider_id, provider_cls in PROVIDERS.items():
                     started = time.monotonic()
                     self.active += 1
+                    reason = None
                     try:
-                        await populate_provider(
-                            provider_id,
-                            provider_cls,
-                            defer_enrichment=self._queue_enrichment,
+                        await self._run_provider_job(
+                            "catalog.sync_provider",
+                            populate_provider(
+                                provider_id,
+                                provider_cls,
+                                defer_enrichment=self._queue_enrichment,
+                            ),
+                            terminal=True,
                         )
                         outcome = "success"
-                    except Exception:
+                    except Exception as exc:
                         outcome = "failure"
+                        failure = provider_failure(exc)
+                        reason = failure.reason if failure else None
                     finally:
                         self.active -= 1
                     self.record(
@@ -317,6 +359,7 @@ class LocalRunner:
                         duration_ms=(time.monotonic() - started) * 1000,
                         provider_id=provider_id,
                         provider_name=provider_cls.__name__,
+                        reason=reason,
                     )
             finally:
                 self.catalog_job = None

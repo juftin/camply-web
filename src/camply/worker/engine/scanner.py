@@ -10,6 +10,7 @@ import structlog
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from camply.core.provider_reporting import mark_provider_failure
 from camply.db.availability import matches_scan_filters
 from camply.db.coverage import subscriber_condition
 from camply.db.eligibility import (
@@ -172,7 +173,11 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                     _find_current_availabilities(provider, target, tz=target_tz),
                     timeout=90,
                 )
-        except Exception:
+        except Exception as exc:
+            if provider is not None:
+                mark_provider_failure(
+                    exc, provider_id=target.provider_id, operation="availability"
+                )
             await record_attempt(
                 session,
                 target,

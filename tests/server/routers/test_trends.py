@@ -655,9 +655,28 @@ async def test_trends_provider_health_db_names_and_degraded_rules() -> None:
             {"metric": {"provider": "3"}, "values": [[1760000000.0, "0.0"]]},
         ]
 
-    with patch(
-        "camply.server.services.trends._query_prometheus_range",
-        side_effect=fake_query,
+    with (
+        patch(
+            "camply.server.services.trends._query_prometheus_range",
+            side_effect=fake_query,
+        ),
+        patch(
+            "camply.server.services.trends._query_prometheus_instant",
+            return_value=[
+                {
+                    "metric": {"provider": "1", "reason": "timeout"},
+                    "value": [1760000000.0, "2"],
+                },
+                {
+                    "metric": {"provider": "1", "reason": "rate_limited"},
+                    "value": [1760000000.0, "1"],
+                },
+                {
+                    "metric": {"provider": "2", "reason": "timeout"},
+                    "value": [1760000000.0, "0"],
+                },
+            ],
+        ) as instant,
     ):
         resp = await get_admin_trends(
             group="provider",
@@ -686,6 +705,12 @@ async def test_trends_provider_health_db_names_and_degraded_rules() -> None:
     assert health_by_key["1"].active_targets == 10
     assert health_by_key["2"].status == "degraded"
     assert health_by_key["2"].error_rate_pct == 10.0
+    assert health_by_key["1"].failure_counts == {"timeout": 2.0, "rate_limited": 1.0}
+    assert health_by_key["2"].failure_counts == {}
+    assert health_by_key["3"].failure_counts is None
+    assert (
+        "increase(camply_provider_failures_total[86400s])" in instant.call_args.args[2]
+    )
     assert health_by_key["3"].status == "degraded"
     assert health_by_key["3"].overdue_targets == 2
     assert health_by_key["4"].status == "idle"

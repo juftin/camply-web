@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 import structlog
 
+from camply.core.provider_reporting import provider_failure
 from camply.db.config import db
 from camply.db.models import UserScan
 from camply.providers import PROVIDERS
@@ -164,11 +165,19 @@ async def _check_target_availability_async(self: Any, target_id: str) -> Optiona
         return result
 
     except Exception as exc:
-        logger.error(
-            "Scanner task failed",
-            target_id=target_id,
-            error=str(exc),
-        )
+        if failure := provider_failure(exc):
+            self.request.camply_provider_failure = failure
+            logger.error(
+                "Scanner provider check failed",
+                provider_id=failure.provider_id,
+                reason=failure.reason,
+            )
+        else:
+            logger.error(
+                "Scanner task failed",
+                target_id=target_id,
+                error=str(exc),
+            )
         raise self.retry(exc=exc) from exc
 
     finally:

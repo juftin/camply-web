@@ -81,3 +81,18 @@ export function taskLabel(name: string): string {
 export function taskDescription(name: string): string | null {
   return resolveTaskMetadata(name)?.description ?? null;
 }
+
+const PROVIDER_FAILURE_LABELS = new Map([
+  ["upstream_5xx", "Upstream server error"],
+  ["unexpected_status", "Unexpected HTTP status"],
+  ["timeout", "Timed out"],
+  ["connection_error", "Connection error"],
+  ["invalid_response", "Invalid response"],
+  ["rate_limited", "Rate limited by provider"],
+  ["circuit_open", "Provider circuit open"],
+]);
+
+/** Translate classified causes and preserve older task history reasons. */
+export function providerFailureLabel(reason: string): string {
+  return PROVIDER_FAILURE_LABELS.get(reason) ?? reason;
+}

@@ -223,7 +223,7 @@ describe("AdminOperations", () => {
           entity_type: "scan",
           entity_id: "scan-uuid-1111",
           outcome: "error",
-          reason: "Rate limited by upstream provider",
+          reason: "rate_limited",
           provider_id: 1,
           provider_name: "Recreation.gov",
           search_name: "Lower Pines",
@@ -257,9 +257,7 @@ describe("AdminOperations", () => {
       expect(screen.getAllByText("Lower Pines").length).toBeGreaterThanOrEqual(
         2,
       );
-      expect(
-        screen.getByText("Rate limited by upstream provider"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Rate limited by provider")).toBeInTheDocument();
     });
   });
 
