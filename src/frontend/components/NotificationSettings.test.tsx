@@ -693,6 +693,7 @@ describe("Browser / PWA Web Push settings", () => {
           id: "sub-android",
           endpoint: "https://push.example.test/android",
           device_label: "Chrome on Android",
+          client_type: "browser" as const,
           user_agent: "Chrome",
           created_at: "2026-12-01T12:00:00Z",
           last_used_at: null,
@@ -733,6 +734,7 @@ describe("Browser / PWA Web Push settings", () => {
       id: "sub-1",
       endpoint: "https://push.example.test/sub-1",
       device_label: "Chrome on macOS",
+      client_type: "browser" as const,
       user_agent: "Chrome",
       created_at: "2026-12-01T12:00:00Z",
       last_used_at: null,
@@ -767,7 +769,7 @@ describe("Browser / PWA Web Push settings", () => {
     );
 
     expect(await screen.findByText("Chrome on macOS")).toBeInTheDocument();
-    expect(screen.getByText("This device")).toBeInTheDocument();
+    expect(screen.getAllByText("This device").length).toBeGreaterThanOrEqual(1);
 
     const testBtn = screen.getByRole("button", {
       name: "Send test notification",
@@ -865,6 +867,7 @@ describe("Browser / PWA Web Push settings", () => {
           id: "sub-ios",
           endpoint: "https://push.example.test/ios",
           device_label: "Safari on iPhone",
+          client_type: "pwa",
           user_agent: "Safari",
           created_at: "2026-12-01T12:00:00Z",
           last_used_at: null,
@@ -942,5 +945,61 @@ describe("Browser / PWA Web Push settings", () => {
         notification_provider: "web_push",
       }),
     );
+  });
+
+  it("shows enrolled Mobile App & PWA status in Current delivery, channel badge, and hides phone PWA instructions", async () => {
+    vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue("supported");
+    vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
+    vi.mocked(listWebPushSubscriptions).mockResolvedValue({
+      items: [
+        {
+          id: "sub-mobile",
+          endpoint:
+            "https://relay.example.test/api/push/v1/push/dddddddddddddddddddddddddddddddd",
+          device_label: "Camply on iOS",
+          client_type: "mobile_app",
+          created_at: "2026-12-01T12:00:00Z",
+          last_used_at: null,
+        },
+        {
+          id: "sub-pwa",
+          endpoint: "https://push.example.test/pwa-ios",
+          device_label: "Safari on iPhone",
+          client_type: "pwa",
+          created_at: "2026-12-02T12:00:00Z",
+          last_used_at: null,
+        },
+      ],
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NotificationSettings
+          refresh={vi.fn().mockResolvedValue(undefined)}
+          user={{
+            id: "u-enrolled",
+            email: "enrolled@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: null,
+            notification_provider: "web_push",
+            notifications_configured: true,
+            active_web_push_count: 2,
+            active_mobile_app_push_count: 1,
+            active_pwa_push_count: 1,
+            active_browser_push_count: 0,
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText("Mobile App (1) · PWA (1)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mobile App & PWA")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Get alerts on your phone"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -314,3 +314,86 @@ def test_existing_backfilled_user_bypasses_onboarding_but_is_unconfigured(
         assert data["notification_onboarding_completed"] is True
     finally:
         _cleanup_user(user_id)
+
+
+def test_me_reports_per_client_type_active_web_push_counts(
+    test_client: TestClient,
+) -> None:
+    """GET /api/me breaks down active Web Push counts by mobile_app, pwa, and browser."""
+    user_id, _ = _seed_user(notification_provider="web_push")
+    _override_user(user_id)
+    try:
+        p1, a1 = _synthetic_keys()
+        p2, a2 = _synthetic_keys()
+        p3, a3 = _synthetic_keys()
+        p4, a4 = _synthetic_keys()
+        relay = "https://relay.example.test/api/push/v1/push"
+
+        native = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"{relay}/{uuid.uuid4().hex}",
+                "p256dh": p1,
+                "auth": a1,
+                "device_label": "Camply on iOS",
+                "client_type": "mobile_app",
+            },
+        )
+        assert native.status_code == 201
+        assert native.json()["client_type"] == "mobile_app"
+
+        pwa = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"https://push.example.test/pwa/{uuid.uuid4().hex}",
+                "p256dh": p2,
+                "auth": a2,
+                "device_label": "Safari on iPhone",
+                "client_type": "pwa",
+            },
+        )
+        assert pwa.status_code == 201
+        assert pwa.json()["client_type"] == "pwa"
+
+        browser = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"https://push.example.test/browser/{uuid.uuid4().hex}",
+                "p256dh": p3,
+                "auth": a3,
+                "device_label": "Chrome on macOS",
+                "client_type": "browser",
+            },
+        )
+        assert browser.status_code == 201
+        assert browser.json()["client_type"] == "browser"
+
+        expired = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"{relay}/{uuid.uuid4().hex}",
+                "p256dh": p4,
+                "auth": a4,
+                "device_label": "Camply on Android",
+            },
+        )
+        assert expired.status_code == 201
+        expired_id = uuid.UUID(expired.json()["id"])
+
+        async def _expire() -> None:
+            async with maker() as session:
+                sub = await session.get(WebPushSubscription, expired_id)
+                assert sub is not None
+                sub.expired_at = dt.datetime.now(dt.timezone.utc)
+                await session.commit()
+
+        asyncio.run(_expire())
+
+        me = test_client.get("/api/me").json()
+        assert me["notifications_configured"] is True
+        assert me["active_web_push_count"] == 3
+        assert me["active_mobile_app_push_count"] == 1
+        assert me["active_pwa_push_count"] == 1
+        assert me["active_browser_push_count"] == 1
+    finally:
+        _cleanup_user(user_id)

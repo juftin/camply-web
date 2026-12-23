@@ -72,6 +72,7 @@ interface Scenario {
   description: string;
   emptyScans?: boolean;
   unconfiguredNotifications?: boolean;
+  enrolledWebPush?: boolean;
   areaScans?: boolean;
   partialOperations?: boolean;
   missingMeasurements?: boolean;
@@ -754,6 +755,21 @@ const SCENARIOS: Scenario[] = [
     action: async (page: Page) => {
       await page
         .getByRole("radiogroup", { name: "Notification channel" })
+        .waitFor();
+    },
+  })),
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `notifications-enrolled-desktop-${theme}`,
+    route: "/notifications",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    enrolledWebPush: true,
+    description: `Notification Settings distinguishing Mobile App, PWA, and Browser enrollments (Desktop, ${theme})`,
+    action: async (page: Page) => {
+      await page
+        .getByText(
+          /Already enrolled in Mobile App, PWA & Browser notifications/i,
+        )
         .waitFor();
     },
   })),
@@ -2394,6 +2410,18 @@ async function setupPageMocks(
                 !scenario.route.startsWith("/onboarding"),
             }
           : {}),
+        ...(scenario.enrolledWebPush
+          ? {
+              pushover_token: null,
+              notification_provider: "web_push",
+              notifications_configured: true,
+              active_web_push_count: 3,
+              active_mobile_app_push_count: 1,
+              active_pwa_push_count: 1,
+              active_browser_push_count: 1,
+              notification_onboarding_completed: true,
+            }
+          : {}),
         ...(scenario.longValues
           ? {
               email: `${"synthetic".repeat(24)}@example.test`,
@@ -2415,7 +2443,46 @@ async function setupPageMocks(
     route.fulfill({
       status: signedOut ? 401 : 200,
       contentType: "application/json",
-      body: JSON.stringify({ items: [] }),
+      body: JSON.stringify({
+        items:
+          !signedOut && scenario.enrolledWebPush
+            ? [
+                {
+                  id: "sub-mobile-snap",
+                  endpoint:
+                    "https://push.camply.rocks/api/push/v1/push/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  device_label: "Camply on iOS",
+                  client_type: "mobile_app",
+                  user_agent: "Camply/2.54 iOS",
+                  created_at: "2026-12-18T15:20:00Z",
+                  last_used_at: "2026-12-23T09:05:00Z",
+                  expired_at: null,
+                },
+                {
+                  id: "sub-pwa-snap",
+                  endpoint: "https://web.push.apple.com/pwa-snapshot",
+                  device_label: "Safari on iPhone",
+                  client_type: "pwa",
+                  user_agent:
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1",
+                  created_at: "2026-12-15T18:10:00Z",
+                  last_used_at: "2026-12-22T14:30:00Z",
+                  expired_at: null,
+                },
+                {
+                  id: "sub-browser-snap",
+                  endpoint: "https://fcm.googleapis.com/fcm/send/browser-snap",
+                  device_label: "Chrome on macOS",
+                  client_type: "browser",
+                  user_agent:
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0.0.0",
+                  created_at: "2026-12-10T11:00:00Z",
+                  last_used_at: null,
+                  expired_at: null,
+                },
+              ]
+            : [],
+      }),
     });
   });
 

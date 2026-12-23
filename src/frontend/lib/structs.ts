@@ -120,6 +120,8 @@ export type InvitationStatus = NonNullable<
 
 export type NotificationProvider = "pushover" | "ntfy" | "web_push";
 
+export type WebPushClientType = "mobile_app" | "pwa" | "browser";
+
 export interface MeResponse {
   id: string;
   email: string;
@@ -135,6 +137,9 @@ export interface MeResponse {
   ntfy_access_token?: string | null;
   notifications_configured?: boolean;
   active_web_push_count?: number;
+  active_mobile_app_push_count?: number;
+  active_pwa_push_count?: number;
+  active_browser_push_count?: number;
   notification_onboarding_completed?: boolean;
   pushover_configured?: boolean;
   must_change_password?: boolean;

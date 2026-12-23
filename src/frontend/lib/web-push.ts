@@ -428,6 +428,7 @@ export async function subscribeCurrentBrowser(
     p256dh: arrayBufferToBase64Url(p256dhBuffer),
     auth: arrayBufferToBase64Url(authBuffer),
     device_label: detectDeviceLabel(),
+    client_type: isStandaloneDisplayMode() ? "pwa" : "browser",
   };
 }
 

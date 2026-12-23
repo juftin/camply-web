@@ -87,3 +87,46 @@ def test_notification_onboarding_migration_round_trips_and_backfills(
         ).fetchall()
         assert len(rows) == 2
         assert all(row[0] is not None for row in rows)
+
+
+def test_web_push_client_type_migration_round_trips(tmp_path: Path) -> None:
+    """Upgrade adds nullable client_type column on web_push_subscriptions and downgrade removes it."""
+    database_file = tmp_path / "web_push_client_type.db"
+    config = get_alembic_config(
+        DatabaseConfig(
+            DRIVERNAME=DatabaseDrivers.SQLITE,
+            HOST=f"/{database_file}",
+        )
+    )
+    command.upgrade(config, revision="a7c9e1f3b5d2")
+    command.upgrade(config, revision="b4d8e2c6a910")
+
+    engine = sa.create_engine(f"sqlite:///{database_file}")
+    try:
+        with engine.connect() as connection:
+            cols = {
+                col["name"]: col
+                for col in sa.inspect(connection).get_columns("web_push_subscriptions")
+            }
+            assert "client_type" in cols
+            assert cols["client_type"]["nullable"] is True
+    finally:
+        engine.dispose()
+
+    command.downgrade(config, revision="a7c9e1f3b5d2")
+    engine = sa.create_engine(f"sqlite:///{database_file}")
+    try:
+        with engine.connect() as connection:
+            cols = {
+                col["name"]: col
+                for col in sa.inspect(connection).get_columns("web_push_subscriptions")
+            }
+            assert "client_type" not in cols
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, revision="b4d8e2c6a910")
+    with sqlite3.connect(database_file) as connection:
+        assert connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchall() == [("b4d8e2c6a910",)]

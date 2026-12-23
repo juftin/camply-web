@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 import structlog
@@ -17,7 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from camply.db.models import AccessRequest, WebPushSubscription
 from camply.db.models import User as UserDB
 from camply.db.models.access_request import AccessRequestStatus
-from camply.db.notification_config import ntfy_config
+from camply.db.notification_config import (
+    ntfy_config,
+    resolve_web_push_client_type,
+)
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
@@ -115,18 +119,64 @@ async def get_invitation_status(
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class ActiveWebPushCounts:
+    """Breakdown of non-expired Web Push subscriptions by resolved client runtime."""
+
+    total: int = 0
+    mobile_app: int = 0
+    pwa: int = 0
+    browser: int = 0
+
+
+async def get_active_web_push_counts(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> ActiveWebPushCounts:
+    """Count non-expired Web Push subscriptions owned by ``user_id`` by client type."""
+    rows = (
+        await session.execute(
+            select(
+                WebPushSubscription.endpoint,
+                WebPushSubscription.client_type,
+                WebPushSubscription.device_label,
+                WebPushSubscription.user_agent,
+            ).where(
+                WebPushSubscription.user_id == user_id,
+                WebPushSubscription.expired_at.is_(None),
+            )
+        )
+    ).all()
+    mobile_app = 0
+    pwa = 0
+    browser = 0
+    for endpoint, client_type, device_label, user_agent in rows:
+        resolved = resolve_web_push_client_type(
+            endpoint,
+            client_type=client_type,
+            device_label=device_label,
+            user_agent=user_agent,
+        )
+        if resolved == "mobile_app":
+            mobile_app += 1
+        elif resolved == "pwa":
+            pwa += 1
+        else:
+            browser += 1
+    return ActiveWebPushCounts(
+        total=mobile_app + pwa + browser,
+        mobile_app=mobile_app,
+        pwa=pwa,
+        browser=browser,
+    )
+
+
 async def count_active_web_push_subscriptions(
     session: AsyncSession,
     user_id: uuid.UUID,
 ) -> int:
     """Count non-expired Web Push subscriptions owned by ``user_id``."""
-    count = await session.scalar(
-        select(func.count(WebPushSubscription.id)).where(
-            WebPushSubscription.user_id == user_id,
-            WebPushSubscription.expired_at.is_(None),
-        )
-    )
-    return int(count or 0)
+    return (await get_active_web_push_counts(session=session, user_id=user_id)).total
 
 
 def is_notifications_configured(
@@ -147,6 +197,7 @@ def build_me_response(
     invitation_status: InvitationStatus | None,
     *,
     active_web_push_count: int = 0,
+    active_web_push_counts: ActiveWebPushCounts | None = None,
 ) -> MeResponse:
     """
     Build a ``MeResponse`` payload from a user record and invitation status.
@@ -159,15 +210,20 @@ def build_me_response(
         Latest matching access-request status for the user.
     active_web_push_count : int, default=0
         Count of non-expired Web Push subscriptions registered to the user.
+    active_web_push_counts : ActiveWebPushCounts or None, default=None
+        Optional per-client-type breakdown of active Web Push subscriptions.
 
     Returns
     -------
     MeResponse
         Serialized user profile response.
     """
-    configured = is_notifications_configured(
-        user, active_web_push_count=active_web_push_count
+    counts = (
+        active_web_push_counts
+        if active_web_push_counts is not None
+        else ActiveWebPushCounts(total=active_web_push_count)
     )
+    configured = is_notifications_configured(user, active_web_push_count=counts.total)
     onboarding_completed = (
         user.notification_onboarding_completed_at is not None or configured
     )
@@ -190,7 +246,10 @@ def build_me_response(
         ntfy_subscription_url=ntfy_config.subscription_server(user.ntfy_server_url),
         ntfy_access_token=user.ntfy_access_token,
         notifications_configured=configured,
-        active_web_push_count=active_web_push_count,
+        active_web_push_count=counts.total,
+        active_mobile_app_push_count=counts.mobile_app,
+        active_pwa_push_count=counts.pwa,
+        active_browser_push_count=counts.browser,
         notification_onboarding_completed=onboarding_completed,
         pushover_configured=bool(PushoverProvider.config.app_token),
         must_change_password=user.must_change_password,
@@ -208,14 +267,14 @@ async def serialize_me_response(
         user_id=user.id,
         email=user.email,
     )
-    active_web_push_count = await count_active_web_push_subscriptions(
+    active_web_push_counts = await get_active_web_push_counts(
         session=session,
         user_id=user.id,
     )
     return build_me_response(
         user=user,
         invitation_status=invitation_status,
-        active_web_push_count=active_web_push_count,
+        active_web_push_counts=active_web_push_counts,
     )
 
 
@@ -358,7 +417,7 @@ async def update_me(
 
     updates = _profile_updates(body, current_user)
     onboarding_flag = updates.pop("notification_onboarding_completed", None)
-    active_web_push_count = await count_active_web_push_subscriptions(
+    active_web_push_counts = await get_active_web_push_counts(
         session=session,
         user_id=user.id,
     )
@@ -368,7 +427,7 @@ async def update_me(
     if (
         onboarding_flag is True
         or is_notifications_configured(
-            user, active_web_push_count=active_web_push_count
+            user, active_web_push_count=active_web_push_counts.total
         )
     ) and user.notification_onboarding_completed_at is None:
         user.notification_onboarding_completed_at = dt.datetime.now(dt.timezone.utc)
@@ -581,6 +640,12 @@ def _serialize_subscription(row: WebPushSubscription) -> WebPushSubscriptionItem
         id=row.id,
         endpoint=row.endpoint,
         device_label=row.device_label,
+        client_type=resolve_web_push_client_type(
+            row.endpoint,
+            client_type=row.client_type,
+            device_label=row.device_label,
+            user_agent=row.user_agent,
+        ),
         user_agent=row.user_agent,
         created_at=row.created_at,
         last_used_at=row.last_used_at,
@@ -616,6 +681,25 @@ async def list_web_push_subscriptions(
     )
 
 
+def _update_existing_subscription(
+    existing: WebPushSubscription,
+    *,
+    body: WebPushSubscriptionCreateRequest,
+    device_label: str,
+    client_type: str,
+    user_agent: str | None,
+    now: dt.datetime,
+) -> None:
+    """Refresh an existing Web Push subscription row in place."""
+    existing.p256dh = body.p256dh
+    existing.auth = body.auth
+    existing.device_label = device_label
+    existing.client_type = client_type
+    existing.user_agent = user_agent
+    existing.updated_at = now
+    existing.expired_at = None
+
+
 @me_router.post(
     "/me/web-push/subscriptions",
     status_code=status.HTTP_201_CREATED,
@@ -631,6 +715,12 @@ async def register_web_push_subscription(
     raw_ua = request.headers.get("user-agent")
     truncated_ua = raw_ua[:512] if raw_ua else None
     label = body.device_label or _derive_device_label(truncated_ua)
+    resolved_client_type = resolve_web_push_client_type(
+        body.endpoint,
+        client_type=body.client_type,
+        device_label=label,
+        user_agent=truncated_ua,
+    )
     now = dt.datetime.now(dt.timezone.utc)
 
     if body.replace_subscription_id is not None:
@@ -669,12 +759,14 @@ async def register_web_push_subscription(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Subscription belongs to another account",
             )
-        existing.p256dh = body.p256dh
-        existing.auth = body.auth
-        existing.device_label = label
-        existing.user_agent = truncated_ua
-        existing.updated_at = now
-        existing.expired_at = None
+        _update_existing_subscription(
+            existing,
+            body=body,
+            device_label=label,
+            client_type=resolved_client_type,
+            user_agent=truncated_ua,
+            now=now,
+        )
         await _mark_web_push_onboarding_complete()
         await session.commit()
         await session.refresh(existing)
@@ -686,6 +778,7 @@ async def register_web_push_subscription(
         p256dh=body.p256dh,
         auth=body.auth,
         device_label=label,
+        client_type=resolved_client_type,
         user_agent=truncated_ua,
         created_at=now,
         updated_at=now,
@@ -713,12 +806,14 @@ async def register_web_push_subscription(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Subscription belongs to another account",
             ) from None
-        existing.p256dh = body.p256dh
-        existing.auth = body.auth
-        existing.device_label = label
-        existing.user_agent = truncated_ua
-        existing.updated_at = now
-        existing.expired_at = None
+        _update_existing_subscription(
+            existing,
+            body=body,
+            device_label=label,
+            client_type=resolved_client_type,
+            user_agent=truncated_ua,
+            now=now,
+        )
         await _mark_web_push_onboarding_complete()
         await session.commit()
         await session.refresh(existing)

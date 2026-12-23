@@ -5,6 +5,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 ## Notification onboarding & standalone configuration
 
 - [x] Specify, plan, task out, and implement post-signup notification onboarding (`/onboarding/notifications`), standalone notification configuration (`/notifications`), slimmed Profile summary card (redirecting `/profile#notifications`), top header Notifications icon with amber dot, per-account session-dismissible `NotificationBanner`, `users.notification_onboarding_completed_at` migration with existing-account backfill, derived `MeResponse` readiness metadata (`notifications_configured`, `active_web_push_count`, `notification_onboarding_completed`, `pushover_configured`), `/notifications` test push route, updated OpenAPI types, tests, snapshots, and documentation. [Spec](specs/20261223-200623-notification-onboarding/spec.md) | [Plan](specs/20261223-200623-notification-onboarding/plan.md) | [Tasks](specs/20261223-200623-notification-onboarding/tasks.md).
+- [x] Distinguish enrolled **Mobile App**, **PWA**, and **Browser** Web Push subscriptions with nullable `web_push_subscriptions.client_type` (server-authoritative classification, migration `b4d8e2c6a910`), per-type active counts on `MeResponse`, prominent enrolled status callouts, typed device rows and badges, context-aware extra-device CTAs, collapsed iOS install guidance when already enrolled, and updated visual baselines.
 
 ## Custom error pages
 

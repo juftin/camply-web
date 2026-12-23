@@ -209,6 +209,7 @@ async function registerNativePush(
       ...keys,
       endpoint,
       device_label: platform === "ios" ? "Camply on iOS" : "Camply on Android",
+      client_type: "mobile_app",
       ...(previous ? { replace_subscription_id: previous.id } : {}),
     });
     if (previous) await revokeOrQueue(previous);

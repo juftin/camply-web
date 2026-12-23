@@ -2,7 +2,7 @@
 
 import os
 import re
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, cast
 from urllib.parse import urlsplit
 
 from pydantic import Field, IPvAnyNetwork, field_validator, model_validator
@@ -10,6 +10,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Supported per-user notification channels.
 NotificationProviderName = Literal["pushover", "ntfy", "web_push"]
+
+# Supported client runtimes for Web Push subscriptions.
+WebPushClientType = Literal["mobile_app", "pwa", "browser"]
 
 # Fallback contact email used to build a default RFC 8292 VAPID subject.
 DEFAULT_VAPID_EMAIL = "admin@camply.local"
@@ -34,6 +37,30 @@ def is_native_web_push_endpoint(endpoint: str) -> bool:
         )
         is not None
     )
+
+
+def resolve_web_push_client_type(
+    endpoint: str,
+    *,
+    client_type: str | None = None,
+    device_label: str | None = None,
+    user_agent: str | None = None,
+) -> WebPushClientType:
+    """Resolve the authoritative client runtime for a Web Push subscription."""
+    if is_native_web_push_endpoint(endpoint):
+        return "mobile_app"
+    if client_type in {"pwa", "browser"}:
+        return cast(WebPushClientType, client_type)
+    label_lower = (device_label or "").lower()
+    ua_lower = (user_agent or "").lower()
+    if (
+        "iphone" in label_lower
+        or "ipad" in label_lower
+        or "iphone" in ua_lower
+        or "ipad" in ua_lower
+    ):
+        return "pwa"
+    return "browser"
 
 
 def validate_ntfy_url(value: str) -> str:

@@ -119,6 +119,7 @@ describe("native Web Push", () => {
       p256dh: "public",
       auth: "auth",
       device_label: "Camply on Android",
+      client_type: "mobile_app",
       replace_subscription_id: "old",
     });
     expect(mocks.request).toHaveBeenCalledWith(

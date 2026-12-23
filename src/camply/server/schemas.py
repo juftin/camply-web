@@ -20,6 +20,7 @@ from pydantic import (
 from camply.db.eligibility import ScanStatus
 from camply.db.notification_config import (
     NotificationProviderName,
+    WebPushClientType,
     validate_ntfy_url,
     validate_web_push_endpoint,
 )
@@ -184,6 +185,9 @@ class MeResponse(BaseModel):
     ntfy_access_token: str | None = Field(default=None, repr=False)
     notifications_configured: bool = False
     active_web_push_count: int = 0
+    active_mobile_app_push_count: int = 0
+    active_pwa_push_count: int = 0
+    active_browser_push_count: int = 0
     notification_onboarding_completed: bool = False
     pushover_configured: bool = False
     must_change_password: bool = False
@@ -274,6 +278,10 @@ class WebPushSubscriptionCreateRequest(BaseModel):
         max_length=120,
         description="Optional human-readable browser or device label.",
     )
+    client_type: WebPushClientType | None = Field(
+        default=None,
+        description="Client runtime enrolling this subscription (mobile_app, pwa, or browser).",
+    )
 
     replace_subscription_id: uuid.UUID | None = Field(
         default=None,
@@ -316,6 +324,10 @@ class WebPushSubscriptionItem(BaseModel):
     id: uuid.UUID
     endpoint: str
     device_label: str | None = None
+    client_type: WebPushClientType = Field(
+        default="browser",
+        description="Resolved client runtime for this push subscription.",
+    )
     user_agent: str | None = None
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None = None

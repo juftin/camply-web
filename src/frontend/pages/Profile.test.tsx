@@ -146,6 +146,55 @@ describe("Profile", () => {
     ).toHaveAttribute("href", "/notifications");
   });
 
+  it.each([
+    [
+      "Mobile App only",
+      {
+        active_web_push_count: 1,
+        active_mobile_app_push_count: 1,
+        active_pwa_push_count: 0,
+        active_browser_push_count: 0,
+      },
+      "Mobile App · 1 device enrolled",
+    ],
+    [
+      "PWA only",
+      {
+        active_web_push_count: 1,
+        active_mobile_app_push_count: 0,
+        active_pwa_push_count: 1,
+        active_browser_push_count: 0,
+      },
+      "PWA (Home Screen app) · 1 device enrolled",
+    ],
+    [
+      "Mobile App and PWA",
+      {
+        active_web_push_count: 2,
+        active_mobile_app_push_count: 1,
+        active_pwa_push_count: 1,
+        active_browser_push_count: 0,
+      },
+      "Mobile App (1) · PWA (1)",
+    ],
+  ])("shows %s enrollment breakdown on Profile", (_label, counts, expected) => {
+    renderProfile({
+      user: {
+        id: "test-user-id",
+        email: "test@example.com",
+        is_invited: true,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+        notification_provider: "web_push",
+        notifications_configured: true,
+        ...counts,
+      },
+    });
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
   it("redirects legacy /profile#notifications links to /notifications", () => {
     renderProfile({}, "/profile#notifications");
     expect(screen.getByText("Notifications Page")).toBeInTheDocument();

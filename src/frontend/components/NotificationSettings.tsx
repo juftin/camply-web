@@ -13,7 +13,11 @@ import {
   shouldRetryProtectedQuery,
   updateMe,
 } from "@/lib/api";
-import { getNotificationStatusSummary } from "@/lib/notifications";
+import {
+  countActiveWebPushByType,
+  getNotificationStatusSummary,
+  summarizeWebPushEnrollments,
+} from "@/lib/notifications";
 import type {
   MeResponse,
   MeUpdateRequest,
@@ -141,7 +145,23 @@ export const NotificationSettings = ({
     onConfigured?.();
   };
 
-  const statusSummary = getNotificationStatusSummary(user, nativeApp);
+  const liveWebPushSubscriptions = webPushQuery.isSuccess
+    ? webPushSubscriptions
+    : undefined;
+  const webPushCounts = liveWebPushSubscriptions
+    ? countActiveWebPushByType(liveWebPushSubscriptions)
+    : {
+        mobileApp: user.active_mobile_app_push_count ?? 0,
+        pwa: user.active_pwa_push_count ?? 0,
+        browser: user.active_browser_push_count ?? 0,
+        total: user.active_web_push_count ?? 0,
+      };
+  const webPushSummary = summarizeWebPushEnrollments(webPushCounts);
+  const statusSummary = getNotificationStatusSummary(
+    user,
+    nativeApp,
+    liveWebPushSubscriptions,
+  );
   const currentTest =
     JSON.stringify(testMutation.variables) === JSON.stringify(settings);
   const currentSave =
@@ -161,6 +181,7 @@ export const NotificationSettings = ({
     title: string;
     description: string;
     badge?: string;
+    badgeVariant?: "secondary" | "success";
     note?: string;
     icon: typeof Bell;
   }> = [
@@ -168,8 +189,11 @@ export const NotificationSettings = ({
       id: "web_push",
       title: nativeApp ? "Phone notifications" : "Browser & phone",
       description:
-        "Instant alerts in this browser or Home Screen app. No extra account needed.",
-      badge: "Recommended",
+        "Instant alerts in the Camply Mobile App, installed PWA, or browser. No extra account needed.",
+      badge: webPushSummary.hasAny
+        ? webPushSummary.compactBadge
+        : "Recommended",
+      badgeVariant: webPushSummary.hasAny ? "success" : "secondary",
       icon: Bell,
     },
     {
@@ -221,7 +245,15 @@ export const NotificationSettings = ({
           className="grid gap-2.5 sm:grid-cols-3"
         >
           {channels.map(
-            ({ id, title, description, badge, note, icon: Icon }) => {
+            ({
+              id,
+              title,
+              description,
+              badge,
+              badgeVariant,
+              note,
+              icon: Icon,
+            }) => {
               const selected = provider === id;
               return (
                 <label
@@ -265,7 +297,10 @@ export const NotificationSettings = ({
                     </span>
                   </span>
                   {badge && (
-                    <Badge variant="secondary" className="w-fit text-[11px]">
+                    <Badge
+                      variant={badgeVariant ?? "secondary"}
+                      className="w-fit text-[11px]"
+                    >
                       {badge}
                     </Badge>
                   )}
@@ -296,34 +331,36 @@ export const NotificationSettings = ({
               onEnabled={handleWebPushEnabled}
               onSubscriptionsChanged={refresh}
             />
-            {!nativeApp && supportState !== "ios_needs_install" && (
-              <details className="rounded-md border bg-muted/20 px-3">
-                <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-primary-ink">
-                  Get alerts on your phone
-                </summary>
-                <div className="space-y-2 pb-3 text-sm text-muted-foreground">
-                  <p>
-                    The Camply app for iPhone and Android is still in testing.
-                    Add this site to your Home Screen to get alerts on your
-                    phone today.
-                  </p>
-                  <ul className="list-disc space-y-1 pl-5">
-                    <li>
-                      iPhone or iPad: open this site in Safari, tap Share, then
-                      Add to Home Screen.
-                    </li>
-                    <li>
-                      Android: open this site in Chrome and choose Add to Home
-                      screen or Install app from the menu.
-                    </li>
-                  </ul>
-                  <p>
-                    Open Camply from your Home Screen, sign in, and enable
-                    notifications here.
-                  </p>
-                </div>
-              </details>
-            )}
+            {!nativeApp &&
+              supportState !== "ios_needs_install" &&
+              webPushCounts.mobileApp === 0 && (
+                <details className="rounded-md border bg-muted/20 px-3">
+                  <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-primary-ink">
+                    Get alerts on your phone
+                  </summary>
+                  <div className="space-y-2 pb-3 text-sm text-muted-foreground">
+                    <p>
+                      The Camply app for iPhone and Android is still in testing.
+                      Add this site to your Home Screen to get alerts on your
+                      phone today.
+                    </p>
+                    <ul className="list-disc space-y-1 pl-5">
+                      <li>
+                        iPhone or iPad: open this site in Safari, tap Share,
+                        then Add to Home Screen.
+                      </li>
+                      <li>
+                        Android: open this site in Chrome and choose Add to Home
+                        screen or Install app from the menu.
+                      </li>
+                    </ul>
+                    <p>
+                      Open Camply from your Home Screen, sign in, and enable
+                      notifications here.
+                    </p>
+                  </div>
+                </details>
+              )}
           </>
         )}
 

@@ -2641,6 +2641,21 @@ export interface components {
              */
             active_web_push_count: number;
             /**
+             * Active Mobile App Push Count
+             * @default 0
+             */
+            active_mobile_app_push_count: number;
+            /**
+             * Active Pwa Push Count
+             * @default 0
+             */
+            active_pwa_push_count: number;
+            /**
+             * Active Browser Push Count
+             * @default 0
+             */
+            active_browser_push_count: number;
+            /**
              * Notification Onboarding Completed
              * @default false
              */
@@ -3792,6 +3807,11 @@ export interface components {
              */
             device_label?: string | null;
             /**
+             * Client Type
+             * @description Client runtime enrolling this subscription (mobile_app, pwa, or browser).
+             */
+            client_type?: ("mobile_app" | "pwa" | "browser") | null;
+            /**
              * Replace Subscription Id
              * @description Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.
              */
@@ -3811,6 +3831,13 @@ export interface components {
             endpoint: string;
             /** Device Label */
             device_label?: string | null;
+            /**
+             * Client Type
+             * @description Resolved client runtime for this push subscription.
+             * @default browser
+             * @enum {string}
+             */
+            client_type: "mobile_app" | "pwa" | "browser";
             /** User Agent */
             user_agent?: string | null;
             /**
