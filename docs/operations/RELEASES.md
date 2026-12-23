@@ -97,60 +97,26 @@ Pin a full version or image digest when selecting an exact deployment version. T
 
 ## Helm chart
 
-The publisher uploads `oci://ghcr.io/juftin/charts/camply-web` after the
-corresponding images succeed. Each stable release publishes chart tags `vMAJOR`,
-`vMAJOR.MINOR.PATCH` and the seven-character checked-out Git SHA. The current main revision also publishes `latest`.
-Each chart variant defaults to the identically tagged upstream image, including
-`latest` selecting `ghcr.io/juftin/camply-web:latest`. The unprefixed semantic tag
-(`1.2.3`) is retained for existing consumers and selects `v1.2.3`. Successful main builds publish the SHA and, for the current main revision, `latest`.
+The publisher uploads `oci://ghcr.io/juftin/charts/camply-web` after the corresponding images succeed, using exact SemVer tags only:
 
-Chart metadata retains a valid semantic version (`1.2.3` for release variants,
-`0.0.0-sha-<short-sha>` for main builds), while appVersion records each variant's
-image tag. The chart name is `camply-web`; `nameOverride: camply` preserves resource
-names and selectors. Explicit `image.tag` and `image.digest` still override the
-packaged default. Source metadata is unchanged by packaging.
+| Build          | Chart tag                | Default `appVersion` / image tag |
+| -------------- | ------------------------ | -------------------------------- |
+| Stable release | `2.54.0`                 | `v2.54.0`                        |
+| Main branch    | `0.0.0-sha-<7-char-sha>` | `<7-char-sha>`                   |
 
-The publisher installs Helm and ORAS, reuses the Docker login with the runtime
-`GITHUB_TOKEN`, and runs `task helm:publish` after image publication. The task
-validates `CI=true`, `GITHUB_SHA`, and an optional stable `RELEASE_VERSION`, then
-packages separate variants under `dist/helm/TAG/` and uploads them with Helm OCI
-config/content media types. ORAS supplies the registry aliases that `helm push`
-restricts to semantic versions. Upload failures fail the workflow.
+`task helm:publish` validates `CI=true`, `GITHUB_SHA`, and an optional stable `RELEASE_VERSION`, packages one archive at `dist/helm/camply-web-<version>.tgz`, and pushes it with ORAS using Helm OCI config/content media types. Source `Chart.yaml` metadata stays untouched (`0.0.0` placeholders), and explicit `image.tag` or `image.digest` values override the packaged default.
 
-Provision the namespace and database Secret as described in the
-[chart guide](https://github.com/juftin/camply-web/blob/main/deploy/helm/README.md), then install a published release:
+Provision the namespace and database Secret as described in the [chart guide](https://github.com/juftin/camply-web/blob/main/deploy/helm/README.md), then install a published release:
 
 ```sh
 helm upgrade --install camply oci://ghcr.io/juftin/charts/camply-web \
-  --version v1.2.3 --namespace camply --create-namespace \
+  --version 2.54.0 --namespace camply --create-namespace \
   -f my-values.yaml --wait --wait-for-jobs --timeout 15m
 ```
 
-For `latest`, major, or SHA aliases, resolve the exact chart digest to bypass
-Helm's semantic version tag filtering:
+For a main build, pass `--version 0.0.0-sha-<short-sha>`. Use `image.digest` when the container image itself must be immutable.
 
-```sh
-helm upgrade --install camply \
-  "oci://ghcr.io/juftin/charts/camply-web@$(oras resolve ghcr.io/juftin/charts/camply-web:latest)" \
-  --namespace camply --create-namespace \
-  -f my-values.yaml --wait --wait-for-jobs --timeout 15m
-```
-
-Replace `latest` with another desired chart tag. This fixes chart content; use
-`image.digest` to fix a moving image tag as well. See the
-[Helm OCI rules](https://docs.helm.sh/docs/v3/topics/registries/) and
-[ORAS push reference](https://oras.land/docs/commands/oras_push/).
-
-`task helm:test` verifies real archive metadata/rendered images for every tag,
-invalid contexts, upload failure propagation, and workflow ordering. With ORAS
-installed, it also publishes to local OCI layouts and installs every alias by
-digest through a read-only test registry with Helm 3/4. Tests do not contact GHCR.
-`task helm:package` still creates a development archive, or accepts
-`-- --version 1.2.3 --app-version v1.2.3` to inspect a release locally. Hosted
-publication requires package write access to `juftin/charts/camply-web`; configure
-its Actions access and visibility separately from the image package. If chart
-publication fails after the image succeeds, rerun the same **publish** workflow
-to complete its tags. Do not create or delete release tags to retry an upload.
+`task helm:test` verifies packaged metadata, rendered images, upload failure propagation, and workflow ordering (with local OCI round trips when ORAS is installed, without contacting GHCR). `task helm:package` builds a development archive or accepts `-- --version 2.54.0 --app-version v2.54.0`. If chart publication fails after images succeed, rerun the **publish** workflow instead of deleting or recreating release tags.
 
 ## Repository setup
 

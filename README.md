@@ -24,33 +24,25 @@
   <a href="https://gitmoji.dev"><img src="https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg" alt="Gitmoji"></a>
 </p>
 
-**`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. Finding reservations at sold out campgrounds can be tough. That's where camply comes in. It searches thousands of campgrounds across the world via the APIs of booking services like [recreation.gov](https://recreation.gov). It continuously checks for cancellations and availabilities to pop up - once a campsite becomes available, camply sends you a notification to book your spot!
-
-Use it at [camply.rocks](https://camply.rocks), from the command line, or on your own server.
+`camply` monitors campsite cancellations across [26 booking providers](docs/providers.md)—including Recreation.gov, ReserveCalifornia, ReserveAmerica, and US, Canadian, and Australian park systems—and sends alerts when matching dates open up. Use it at [camply.rocks](https://camply.rocks), from the command line, or on your own server.
 
 > [!NOTE]
 > This repository hosts camply v2 development. When v2 reaches a stable release, it will move back to [github.com/juftin/camply](https://github.com/juftin/camply) and the package will be renamed from `camply-web` to `camply`. Version 2 introduces breaking changes to the CLI and configuration compared to v1.
 
 ## Quick start
 
-- **Web app.** Open [camply.rocks](https://camply.rocks) to browse campgrounds, save scans, and receive Pushover or ntfy alerts.
+- **Web app.** Open [camply.rocks](https://camply.rocks) to browse campgrounds, save scans, and receive browser/PWA push, Pushover, or ntfy alerts.
 - **Command line.** Install the CLI with [uv](https://docs.astral.sh/uv/) and search without a database or account:
 
   ```bash
   uv tool install git+https://github.com/juftin/camply-web
   ```
 
-  Search for campgrounds:
+  Discover campgrounds:
 
   ```bash
   camply recreation-areas --search "Glacier National Park"
-  ```
-
-  ```bash
   camply campgrounds --search "Fire Lookout Towers" --state CA
-  ```
-
-  ```bash
   camply --provider ReserveCalifornia campgrounds --search redwood
   ```
 
@@ -64,24 +56,19 @@ Use it at [camply.rocks](https://camply.rocks), from the command line, or on you
     --nights 3
   ```
 
-- **Self-hosted.** Install the server package with [uv](https://docs.astral.sh/uv/):
+- **Self-hosted.** Install the server package with [uv](https://docs.astral.sh/uv/) and start the app locally with SQLite:
 
   ```bash
   uv tool install "camply-web[server] @ git+https://github.com/juftin/camply-web"
-  ```
-
-  Start the web app locally with SQLite:
-
-  ```bash
   camply serve
   ```
 
-  Open <http://127.0.0.1:8000>, run **Sync Providers** in Admin Operations to load campgrounds, and configure Pushover or ntfy for alerts. Set up authentication before exposing your instance to other people.
+  Open <http://127.0.0.1:8000> and run **Sync Providers** in **Admin Operations** to load campgrounds. Browser/PWA push notifications work over HTTPS automatically; Pushover and ntfy are optional. Set up authentication before exposing your instance to other people.
 
 ## Documentation
 
 Read the full docs at [camply.rocks/docs](https://camply.rocks/docs/), or open `/docs/` on a self-hosted instance:
 
-- **Using camply.** [Web app guide](docs/using-camply.md) and [CLI guide](docs/cli.md).
+- **Using camply.** [Web app guide](docs/using-camply.md), [CLI guide](docs/cli.md), [CLI YAML configuration](docs/cli-yaml.md), and [supported providers](docs/providers.md).
 - **Self-hosting.** [Deployment options](docs/self-hosting/index.md), [standalone setup](docs/self-hosting/standalone.md), [Docker and Kubernetes](docs/self-hosting/containers.md), [configuration](docs/self-hosting/configuration.md), and [maintenance](docs/self-hosting/maintenance.md).
 - **Contributing.** [Technical docs](docs/technical/index.md), [technical reference](docs/reference.md), and [contributing guide](docs/CONTRIBUTING.md).
