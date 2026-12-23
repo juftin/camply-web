@@ -1063,8 +1063,9 @@ test("Check PR sees current labels and uses the proposed config when the base ha
   assert.match(workflow, /needs: labels/);
   assert.match(
     workflow,
-    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}[^\n]*\n\s+env:\s+GITHUB_EVENT_PATH: \$\{\{ steps\.context\.outputs\.event-path \}\}/,
+    /RELEASE_DRAFTER_SHA: [a-f0-9]{40}[\s\S]*?"GITHUB_EVENT_PATH=\$EVENT_PATH"[\s\S]*?node "\$action_dir\/dist\/actions\/check-pr\/run\.js"/,
   );
+  assert.doesNotMatch(workflow, /^\s+GITHUB_EVENT_PATH:/m);
   const script = workflow.match(
     /load current labels and select config[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
   )[1];
