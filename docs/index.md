@@ -1,20 +1,21 @@
 # Find your next campsite
 
-**`camply`**, the campsite finder ⛺️, is a tool to help you book a campsite online. Finding reservations at sold out campgrounds can be tough. That's where camply comes in. It searches thousands of campgrounds across the world via the APIs of booking services like [recreation.gov](https://recreation.gov). It continuously checks for cancellations and availabilities to pop up - once a campsite becomes available, camply sends you a notification to book your spot!
+`camply` monitors cancellations across [26 campground booking providers](providers.md)—including Recreation.gov, ReserveCalifornia, ReserveAmerica, and US, Canadian, and Australian park systems. It alerts you when matching dates open up; you complete the reservation on the booking provider's website.
 
-You can use the hosted app at [camply.rocks](https://camply.rocks), monitor from your terminal, or run your own instance. camply only tracks openings and sends alerts—you complete the reservation on the booking provider's site.
+## Choose how to use camply
 
-## Use camply
+| Option                                   | Setup                                            | Best for                                                    | Alerts                                            |
+| ---------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------- |
+| **[Web app](using-camply.md)**           | None — open [camply.rocks](https://camply.rocks) | Saving scans in a browser or on your phone's Home Screen    | Browser/PWA push, Pushover, ntfy                  |
+| **[Command line](cli.md)**               | Install with `uv` (no database)                  | Terminal searches, [YAML batches](cli-yaml.md), & scripting | Pushover, ntfy, Webhook, Discord, Slack, Telegram |
+| **[Self-hosted](self-hosting/index.md)** | Python/SQLite, Docker, or Kubernetes             | Running a private or shared instance                        | Browser/PWA push, Pushover, ntfy                  |
 
-- **Web app:** [Find campgrounds, save scans, and set up alerts](using-camply.md).
-- **Command line:** [Discover campgrounds and watch availability in your terminal](cli.md).
+## Jump right in
 
-## Self-host camply
-
-- **Choose a setup:** [Compare single-machine, Docker Compose, and Kubernetes](self-hosting/index.md).
-- **Run on one machine:** [Start standalone camply with Python and SQLite](self-hosting/standalone.md).
-- **Configure your instance:** [Set up login, alerts, and storage](self-hosting/configuration.md).
+- **Try the web app:** Open [camply.rocks](https://camply.rocks) and check **How It Works** to browse the Many Glacier example scan before signing in.
+- **Run one terminal search:** Install with `uv tool install git+https://github.com/juftin/camply-web`, then run `camply campgrounds --search Yosemite --state CA` to find IDs.
+- **Self-host locally:** Run `uvx --from "camply-web[server] @ git+https://github.com/juftin/camply-web" camply serve` and open <http://127.0.0.1:8000>.
 
 ## Technical docs
 
-If you are contributing code or looking up internal references, see [Technical & Architectural Documentation](technical/index.md) and [Technical Reference](reference.md).
+Contributing code or looking up internal references? See [Technical & Architectural Documentation](technical/index.md) and [Technical Reference](reference.md).

@@ -10,22 +10,16 @@ For checkout testing, `task standalone:install`, `task standalone:build`, and `t
 
 ## Destination photos and practical details
 
-Provider catalog syncs also refresh cached photos and practical information for Recreation.gov, the ten supported UseDirect park systems, and ReserveAmerica. Both **Sync Providers** and scheduled ingestion use this workflow. To refresh a provider from the CLI after upgrading the schema:
+Manual **Sync Providers** and scheduled catalog syncs refresh cached photos, captions, credits, and visitor info without adding requests during page reads or availability scans.
 
 ```bash
 camply db migrate
-camply db metadata --provider-id 1
+camply db metadata --provider all   # or --provider-id 1
 ```
 
-Use `--provider-id all` to refresh all registered provider catalogs. Each CLI invocation enriches at most 100 stale destinations per provider. Without a background runtime, repeat the command to continue the backlog.
-
-Each successful daily or manual catalog sync starts enrichment for that provider. Both runtimes reuse the catalog client for the first batch of up to 100 destinations. Distributed mode runs that batch after publication and queues `catalog.enrich_provider` when due work remains. Standalone mode hands the client to its enrichment consumer and completes the catalog job as soon as imports finish. Both runtimes can backfill existing records in bounded batches from a single catalog sync. Update the worker and beat roles together when deploying this scheduling change.
-
-Successful details remain fresh for 28 days. Newly discovered destinations are eligible as soon as their catalog is published. Unsuccessful attempts retain prior content and have a one-hour retry cooldown. Whole-batch failures stop immediate continuation, and the next successful catalog sync can resume eligible work. Distributed workers log a broker failure when they cannot queue a continuation after catalog publication. Photos can remain absent until their destination's background batch finishes or when the provider has no source photos. Check `catalog.enrich_provider` task outcomes and enrichment warnings when diagnosing missing content.
-
-Worker scans for California, Arizona, Missouri, Fairfax County, and Northern Territory retain facility map paths from their existing grid responses. A subsequent catalog-triggered enrichment batch can publish the provider campground map link. UseDirect enrichment caches confirmed HTTP 404 and 410 image misses for at least 90 days while park details retain their 28-day refresh window. Access errors and invalid images retain existing details and remain eligible for retry.
-
-Photos stay on upstream hosts, and coverage varies by destination. Detail pages display available captions/credits, source links, and the last successful update. Missing or broken images do not block descriptions, maps, booking links, or monitoring. GoingToCamp catalog syncs publish provider-supplied galleries, directions, and website links from the JSON responses already used for metadata. Campgrounds without photos can show a labeled parent park gallery. Page reads and availability scans make no additional enrichment requests.
+- **Refresh cadence:** Each catalog sync enriches up to 100 stale destinations per provider (continuing via `catalog.enrich_provider` in distributed mode or the standalone enrichment loop). Fresh details last 28 days; failed attempts retry after 1 hour; UseDirect caches confirmed `404`/`410` image misses for at least 90 days.
+- **Provider coverage:** Recreation.gov, UseDirect park systems, and ReserveAmerica run background enrichment batches. GoingToCamp publishes galleries, directions, and website links directly from its catalog JSON.
+- **Resilience:** Photos stay on upstream hosts; missing or broken images never block descriptions, maps, booking links, or scans. Check `catalog.enrich_provider` task outcomes when diagnosing missing details.
 
 ## Build and install the complete application
 
@@ -58,6 +52,7 @@ Substitute the artifact version and run the installed environment's `camply` exe
 | `camply-web[distributed]` | Celery worker/beat and Redis client                                                                                                                         |
 | `camply-web[postgres]`    | PostgreSQL driver                                                                                                                                           |
 | `camply-web[sentry]`      | Optional error reporting                                                                                                                                    |
+| `camply-web[push-bridge]` | Firebase Cloud Messaging bridge for the hosted mobile push relay                                                                                            |
 
 Extras select dependencies; all installations receive the same application files. The existing full stack selects `server,distributed,postgres,sentry`. API-only serving does not start scheduled scans unless standalone mode is selected.
 
@@ -91,7 +86,7 @@ Build the shared image with `task build`. The default command is `camply serve b
 | Worker     | `camply serve worker`             |
 | Scheduler  | `camply serve beat`               |
 
-`camply serve backend` applies database migrations unless `SKIP_MIGRATIONS=1`; frontend and worker commands do not migrate. Compose waits for the backend's post-migration health check before starting workers or beat. Its scheduler runs `camply serve beat --sync-providers` to enqueue the initial catalog sync before starting beat. Bare `camply serve beat` does not enqueue a startup sync; the option preserves the task's ten-minute expiry and exits on dispatch failure. Set `CAMPLY_VERSION` to select the image tag in Compose. PostgreSQL, Valkey, and Prometheus keep their upstream images.
+`camply serve backend` applies database migrations unless `SKIP_MIGRATIONS=1`; frontend and worker commands do not migrate. Compose waits for the backend's post-migration health check before starting workers or beat. Its scheduler runs `camply serve beat --sync-providers` to enqueue the initial catalog sync before starting beat. Bare `camply serve beat` does not enqueue a startup sync; the option preserves the task's ten-minute expiry and exits on dispatch failure. Set `CAMPLY_VERSION` to select the image tag in Compose. PostgreSQL, Valkey, and VictoriaMetrics keep their upstream images.
 
 Outside Docker, standalone and backend serving require `camply-web[server]`, and worker/beat require `camply-web[distributed]`. The frontend requires system Nginx and a prepared wheel with built assets. Launchers check dependencies before startup and use the CLI's Python environment. Help remains available with only the base package installed.
 

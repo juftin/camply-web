@@ -73,6 +73,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Capture additional roadmap work for notification onboarding, account/data deletion, provider enrichment and direct Recreation.gov links, stale availability messaging, documentation quality, app error pages, security and abuse protection, mobile releases, tooling, deployment integrations, and pre-cutover cleanup.
 - [x] Specify, clarify, plan, and task out the four-perspective documentation rework (`User Documentation`, `Self-Hosting`, `Technical and Architectural Documentation`, `Technical Reference`) with a collapsible sidebar (User and Self-Hosting expanded by default) and human-readable editorial standard in [the documentation rework spec](specs/20261116-171913-docs-rework/spec.md).
 - [x] Reorganize `docs/.vitepress/config.ts` with a 4-item navbar, unified collapsible sidebar, client-side Mermaid diagram rendering, dedicated [license](license.md) page, and search exclusion/ranking for internal specs/checklists/agent docs; consolidate and rewrite User Documentation, Self-Hosting, Technical & Architectural Documentation, Technical Reference, and `README.md`; verify link/editorial/search hygiene and bundled `/docs/` packaging checks.
+- [x] Overhaul user and self-hosting documentation: add dedicated [Supported providers](providers.md) and [CLI YAML configuration](cli-yaml.md) guides, rewrite web/CLI/self-hosting docs with verified desktop UI screenshots and copy-pasteable recipes, sync VictoriaMetrics/SemVer Helm/configuration references, tighten operations and architecture prose, enable VitePress `outline` and `editLink`, and add automated drift and paragraph-length guards in `tests/docs/test_docs.py`.
 
 ## Recreation-area monitoring
 
@@ -354,7 +355,6 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] T4.1.6 Complete a full mobile-responsive audit of the UI. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
 - [x] Build and verify Cloudflare Pages in GitHub Actions, update a dedicated PR comment with deployment status and preview links, and deploy the verified main bundle after CI. [Cutover instructions](operations/CONFIGURATION.md#switch-the-existing-project-to-github-actions).
 - [x] Route the main Cloudflare Pages site and PR previews to Camply Dev. [Pages API origin](operations/CONFIGURATION.md#cloudflare-pages-frontend).
-- [x] Support preview-only pull requests with the `skip-ci` label. [Release operations](operations/RELEASES.md#ci-test-reports).
 
 ### Documentation
 

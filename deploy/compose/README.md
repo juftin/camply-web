@@ -2,12 +2,12 @@
 
 Every Compose file in `deploy/compose/` is self-contained and pulls the published `ghcr.io/juftin/camply-web` image with no repository checkout or local Docker build required. For building from a local checkout during development, use the root `docker-compose.yaml`.
 
-| Flavor                    | File                                            | Containers                                                          | Database   | Auth default | Image source     | Best for                                                      |
-| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------------- | ---------- | ------------ | ---------------- | ------------------------------------------------------------- |
-| **Distributed (Default)** | `deploy/compose/docker-compose.yaml`            | 7 (`frontend`, `backend`, `worker`, `beat`, `db`, `valkey`, `prom`) | PostgreSQL | `none`       | Published (`v2`) | Quick-start distributed self-hosting without building locally |
-| **Standalone**            | `deploy/compose/docker-compose.standalone.yaml` | 1 (`camply`)                                                        | SQLite     | `none`       | Published (`v2`) | Personal or small-group Docker hosts with minimal setup       |
-| **Production**            | `deploy/compose/docker-compose.production.yaml` | 7 (`frontend`, `backend`, `worker`, `beat`, `db`, `valkey`, `prom`) | PostgreSQL | `session`    | Published (`v2`) | Hardened self-hosted production behind HTTPS                  |
-| **Local Development**     | `docker-compose.yaml` (root)                    | 7 (`frontend`, `backend`, `worker`, `beat`, `db`, `valkey`, `prom`) | PostgreSQL | `none`       | Local build      | Building and developing from a cloned repository              |
+| Flavor                    | File                                            | Containers                                                                      | Database   | Auth default | Image source     | Best for                                                      |
+| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- | ---------- | ------------ | ---------------- | ------------------------------------------------------------- |
+| **Distributed (Default)** | `deploy/compose/docker-compose.yaml`            | 7 (`frontend`, `backend`, `worker`, `beat`, `db`, `valkey`, `victoria-metrics`) | PostgreSQL | `none`       | Published (`v2`) | Quick-start distributed self-hosting without building locally |
+| **Standalone**            | `deploy/compose/docker-compose.standalone.yaml` | 1 (`camply`)                                                                    | SQLite     | `none`       | Published (`v2`) | Personal or small-group Docker hosts with minimal setup       |
+| **Production**            | `deploy/compose/docker-compose.production.yaml` | 7 (`frontend`, `backend`, `worker`, `beat`, `db`, `valkey`, `victoria-metrics`) | PostgreSQL | `session`    | Published (`v2`) | Hardened self-hosted production behind HTTPS                  |
+| **Local Development**     | `docker-compose.yaml` (root)                    | 7 (`frontend`, `backend`, `worker`, `beat`, `db`, `valkey`, `victoria-metrics`) | PostgreSQL | `none`       | Local build      | Building and developing from a cloned repository              |
 
 ## Distributed quick start (default)
 
@@ -46,7 +46,7 @@ Before exposing the container beyond localhost, create a `.env` file with `CAMPL
    docker compose -f deploy/compose/docker-compose.production.yaml up -d
    ```
 
-Only `frontend` publishes a host port (`127.0.0.1:8080` by default); PostgreSQL, Valkey, Prometheus, and the FastAPI backend remain internal to the Compose network. Point your HTTPS reverse proxy (Caddy, Nginx, Traefik, or Cloudflare Tunnel) at `http://127.0.0.1:8080`.
+Only `frontend` publishes a host port (`127.0.0.1:8080` by default); PostgreSQL, Valkey, VictoriaMetrics, and the FastAPI backend remain internal to the Compose network. Point your HTTPS reverse proxy (Caddy, Nginx, Traefik, or Cloudflare Tunnel) at `http://127.0.0.1:8080`.
 
 ## Local development (builds from source)
 

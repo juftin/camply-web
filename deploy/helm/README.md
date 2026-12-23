@@ -2,7 +2,7 @@
 
 This chart deploys the distributed application using one `camply-web` image for
 Nginx, Gunicorn, Celery worker, beat, and migrations. It includes optional single
-instance PostgreSQL 17, Valkey, and Prometheus services. Kubernetes 1.26+ and Helm
+instance PostgreSQL 18, Valkey, and VictoriaMetrics services. Kubernetes 1.26+ and Helm
 3 or 4 are supported. Gateway API resources additionally require the v1 CRDs and
 a compatible controller; Ingress needs an installed ingress controller.
 
@@ -15,46 +15,31 @@ and optionally `database.passwordKey`.
 
 Copy one of the examples into your own values file, replacing the example
 domain, secret references, and storage class. Charts are published to
-`oci://ghcr.io/juftin/charts/camply-web`, with image defaults matching each OCI tag:
+`oci://ghcr.io/juftin/charts/camply-web` using exact SemVer tags, with image
+defaults matching each published build:
 
-| Chart tag                   | Default upstream image tag  | Updated by                                                  |
-| --------------------------- | --------------------------- | ----------------------------------------------------------- |
-| `v1`                        | `v1`                        | Stable releases in major 1                                  |
-| `v1.2.3`                    | `v1.2.3`                    | Release 1.2.3                                               |
-| `<seven-character-git-sha>` | `<seven-character-git-sha>` | Successful builds or releases for the current main revision |
-| `latest`                    | `latest`                    | Releases and successful main builds                         |
+| Chart tag                | Default upstream image tag | Updated by                                      |
+| ------------------------ | -------------------------- | ----------------------------------------------- |
+| `2.54.0`                 | `v2.54.0`                  | Release 2.54.0                                  |
+| `0.0.0-sha-<7-char-sha>` | `<7-char-sha>`             | Successful builds for the current main revision |
 
-The original `1.2.3` chart tag remains available and selects `v1.2.3`.
 Install a specific release with:
 
 ```sh
 helm upgrade --install camply oci://ghcr.io/juftin/charts/camply-web \
-  --version v1.2.3 --namespace camply --create-namespace \
+  --version 2.54.0 --namespace camply --create-namespace \
   -f my-values.yaml --wait --wait-for-jobs --timeout 15m
 ```
 
-Helm 3/4 filter tags through semantic version rules. To reliably select any OCI
-alias, including `latest` and Git SHAs, resolve it with ORAS and install that chart
-digest. For example, to select the chart whose default image is `latest`:
-
-```sh
-helm upgrade --install camply \
-  "oci://ghcr.io/juftin/charts/camply-web@$(oras resolve ghcr.io/juftin/charts/camply-web:latest)" \
-  --namespace camply --create-namespace \
-  -f my-values.yaml --wait --wait-for-jobs --timeout 15m
-```
-
-Replace `latest` in the resolve command with `v1`, `v1.2.3`, or the short SHA to
-select another tag. For GitOps, use a client that supports arbitrary OCI tags
-or supply the resolved chart digest. The chart digest fixes the chart content;
-moving upstream image tags still move. Set `image.digest` when the container image must also be immutable.
+For a main build, pass `--version 0.0.0-sha-<short-sha>` instead. Pin
+`image.digest` when the container image itself must be immutable.
 
 For a source checkout, choose a published image tag or digest explicitly:
 
 ```sh
 helm upgrade --install camply ./deploy/helm \
   --namespace camply --create-namespace \
-  --set image.tag=v1.2.3 \
+  --set image.tag=v2.54.0 \
   -f my-values.yaml --wait --wait-for-jobs --timeout 15m
 ```
 
@@ -163,7 +148,7 @@ Gateways selected through parentRefs, or their CRDs.
 
 ## Persistent storage and external services
 
-PostgreSQL (10Gi), Valkey (2Gi), and Prometheus (5Gi) each have independent
+PostgreSQL (10Gi), Valkey (2Gi), and VictoriaMetrics (5Gi) each have independent
 `COMPONENT.persistence` settings:
 
 | Setting                              | Behavior                                                                      |
@@ -284,12 +269,12 @@ PR's image rather than a published image. Standard chart checks run against Helm
 
 Publication runs `task helm:publish` after the matching images are available.
 It requires `CI=true`, the checked-out `GITHUB_SHA`, Helm, ORAS, and an authenticated
-Docker registry session. Set `RELEASE_VERSION=1.2.3` for a stable release, or leave
-it empty for a successful main build. Each variant is packaged under
-`dist/helm/TAG/` with appVersion equal to its upstream image tag, without modifying
-source metadata. Chart.version remains semantic: `1.2.3` for release variants,
-`0.0.0-sha-<short-sha>` for main builds. ORAS publishes the registry aliases with
-Helm config/content media types, reusing Docker's GHCR credentials. See
+Docker registry session. Set `RELEASE_VERSION=2.54.0` for a stable release, or leave
+it empty for a successful main build. It packages a single chart at
+`dist/helm/camply-web-<version>.tgz` (version `2.54.0` with appVersion `v2.54.0`
+for releases, or `0.0.0-sha-<short-sha>` with appVersion `<short-sha>` for main
+builds) without modifying source metadata. ORAS publishes that exact SemVer tag
+with Helm config/content media types, reusing Docker's GHCR credentials. See
 [release operations](../../docs/operations/RELEASES.md#helm-chart) for permissions
 and recovery. Tests verify real packages and local OCI round trips without
 contacting GHCR.
