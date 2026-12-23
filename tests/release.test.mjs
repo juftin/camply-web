@@ -494,14 +494,12 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.match(release, /continue-on-error: true/);
   assert.match(release, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /github\.event_name == 'release'/);
-  assert.match(publish, /needs: \[android-release, ios-simulator\]/);
+  assert.match(publish, /needs: \[android-release\]/);
   assert.match(release, /name: camply-android-release/);
-  assert.match(release, /name: camply-ios/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
     "camply-android-release.apk",
     "camply-android-release.aab",
-    "camply-ios-simulator.zip",
   ]) {
     assert.ok(release.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
@@ -656,7 +654,7 @@ test("the final PR CI status comment includes both mobile builds", () => {
     /^  status-final:\n    name: ci - status \(final\)\n    needs: \[[^\n]+\bmobile\b[^\n]*\]$/m,
   );
   assert.match(build, /platform: android\n\s+description: .+/);
-  assert.match(build, /platform: ios\n\s+description: .+/);
+  assert.doesNotMatch(build, /^\s+- name: mobile - ios simulator app$/m);
   assert.ok(render.includes("mobile-build.yaml"));
 });
 
@@ -666,7 +664,7 @@ test("mobile release retries keep existing uploads and use the original release 
     "utf8",
   );
   const script = workflow.match(
-    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]*?)(?=\n  checksums:)/,
+    /release - attach Android builds[\s\S]*?script: \|\n([\s\S]*?)(?=\n  checksums:)/,
   )?.[1];
   assert.ok(script, "mobile release upload script");
   const execute = new Function(
@@ -684,12 +682,11 @@ test("mobile release retries keep existing uploads and use the original release 
   const target = { ...context.repo, release_id: 42 };
   const apk = "camply-android-release.apk";
   const aab = "camply-android-release.aab";
-  const zip = "camply-ios-simulator.zip";
   const existing = [];
   const uploads = [];
   let liveTag = "v2.3.4";
   let liveSha = context.sha;
-  let uploadFailure = zip;
+  let uploadFailure = aab;
   const github = {
     rest: {
       repos: {
@@ -729,14 +726,14 @@ test("mobile release retries keep existing uploads and use the original release 
     });
 
   await assert.rejects(run, /temporary upload failure/);
-  assert.deepEqual(uploads.splice(0), [apk, aab, zip]);
+  assert.deepEqual(uploads.splice(0), [apk, aab]);
   uploadFailure = undefined;
   await run();
-  assert.deepEqual(uploads.splice(0), [zip]);
+  assert.deepEqual(uploads.splice(0), [aab]);
   await run();
   assert.deepEqual(uploads, []);
 
-  existing.splice(0, 2, { name: apk, state: "starter", size: 0 });
+  existing.splice(0, 1, { name: apk, state: "starter", size: 0 });
   await assert.rejects(run, /camply-android-release\.apk.*starter/);
   assert.deepEqual(uploads, []);
   existing.length = 0;
@@ -956,7 +953,6 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
     "camply_web-2.3.4.tar.gz",
     "camply-android-release.apk",
     "camply-android-release.aab",
-    "camply-ios-simulator.zip",
   ];
   const assets = names.map((name) => ({
     name,
@@ -1015,7 +1011,7 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
     assert.equal(digest, "a".repeat(64));
   const crypto = await import("node:crypto");
   await run(github, context, () => crypto, { info() {} }, Buffer);
-  assert.equal(assets.length, 6);
+  assert.equal(assets.length, 5);
   assets.pop();
   assets[0].digest = null;
   await assert.rejects(execute, /missing a SHA-256 digest/);

@@ -400,6 +400,7 @@ jobs:
   ios-simulator:
     name: mobile - ios simulator app
     if: >-
+      false &&
       github.repository == 'juftin/camply-web' &&
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
@@ -440,7 +441,7 @@ jobs:
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
       !github.event.release.draft
-    needs: [android-release, ios-simulator]
+    needs: [android-release] # Re-add ios-simulator when re-enabling iOS
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     concurrency:
@@ -455,7 +456,7 @@ jobs:
           pattern: camply-*
           merge-multiple: true
           path: mobile-assets
-      - name: release - attach Android and iOS builds
+      - name: release - attach Android builds
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -471,7 +472,7 @@ jobs:
             const missing = [
               ['camply-android-release.apk', 'application/vnd.android.package-archive'],
               ['camply-android-release.aab', 'application/octet-stream'],
-              ['camply-ios-simulator.zip', 'application/zip'],
+              // ['camply-ios-simulator.zip', 'application/zip'],
             ].flatMap(([name, contentType]) => {
               const data = readFileSync(`mobile-assets/${name}`);
               if (!data.length) throw new Error(`Build asset ${name} is empty`);
@@ -532,7 +533,7 @@ jobs:
               `camply_web-${version}.tar.gz`,
               'camply-android-release.apk',
               'camply-android-release.aab',
-              'camply-ios-simulator.zip',
+              // 'camply-ios-simulator.zip',
             ].sort();
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
             const checksums = Object.fromEntries(names.map(name => {

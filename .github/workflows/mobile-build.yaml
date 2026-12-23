@@ -28,12 +28,12 @@ jobs:
             task: mobile:android:debug
             runner: ubuntu-26.04
             asset: camply-android-debug.apk
-          - name: mobile - ios simulator app
-            platform: ios
-            description: Build unsigned iOS Simulator app with Capacitor
-            task: mobile:ios:simulator
-            runner: macos-26
-            asset: camply-ios-simulator.zip
+          # - name: mobile - ios simulator app
+          #   platform: ios
+          #   description: Build unsigned iOS Simulator app with Capacitor
+          #   task: mobile:ios:simulator
+          #   runner: macos-26
+          #   asset: camply-ios-simulator.zip
     steps:
       - name: checkout - event revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

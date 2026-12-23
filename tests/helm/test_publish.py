@@ -85,30 +85,27 @@ def publish(directory: Path, env: dict[str, str]) -> subprocess.CompletedProcess
 
 
 @pytest.mark.parametrize(
-    "release,publish_latest,version,expected",
+    "release,version,app_version,expected",
     [
-        ("1.2.3", "true", "1.2.3", ["1.2.3,v1.2.3", "0123456", "v1", "latest"]),
-        ("2.0.0", "false", "2.0.0", ["2.0.0,v2.0.0", "0123456", "v2"]),
-        ("", "true", "0.0.0-sha-0123456", ["0123456", "latest"]),
-        ("", "false", "0.0.0-sha-0123456", ["0123456"]),
+        ("1.2.3", "1.2.3", "v1.2.3", ["1.2.3"]),
+        ("2.0.0", "2.0.0", "v2.0.0", ["2.0.0"]),
+        ("", "0.0.0-sha-0123456", "0123456", ["0.0.0-sha-0123456"]),
     ],
 )
 def test_publish_matching_chart_images(
     publisher: tuple[Path, dict[str, str]],
     release: str,
-    publish_latest: str,
     version: str,
+    app_version: str,
     expected: list[str],
 ) -> None:
-    """Each alias packages its matching image, including latest after main builds."""
+    """Each build pushes a single chart tagged with its exact SemVer version."""
     directory, env = publisher
     originals = {
         name: (directory / "deploy/helm" / name).read_text()
         for name in ("Chart.yaml", "values.yaml")
     }
-    result = publish(
-        directory, {**env, "RELEASE_VERSION": release, "PUBLISH_LATEST": publish_latest}
-    )
+    result = publish(directory, {**env, "RELEASE_VERSION": release})
     assert result.returncode == 0, result.stderr
     calls = [
         json.loads(line) for line in (directory / "push-args").read_text().splitlines()
@@ -120,14 +117,13 @@ def test_publish_matching_chart_images(
         reference = next(a for a in args if a.startswith("ghcr.io/"))
         tag = reference.removeprefix("ghcr.io/juftin/charts/camply-web:")
         tags.append(tag)
-        image_tag = tag.split(",")[-1]
         config_arg = args[args.index("--config") + 1]
         config_file, config_type = config_arg.split(":")
         assert config_type == "application/vnd.cncf.helm.config.v1+json"
         chart = json.loads((Path(call["cwd"]) / config_file).read_text())
         assert chart["name"] == "camply-web"
         assert chart["version"] == version
-        assert chart["appVersion"] == image_tag
+        assert chart["appVersion"] == app_version
         assert (
             "org.opencontainers.image.source=https://github.com/juftin/camply-web"
             in args
@@ -163,7 +159,7 @@ def test_publish_matching_chart_images(
             else:
                 continue
             for container in pod["containers"] + pod.get("initContainers", []):
-                assert container["image"] == f"ghcr.io/juftin/camply-web:{image_tag}"
+                assert container["image"] == f"ghcr.io/juftin/camply-web:{app_version}"
     assert tags == expected
     for name, original in originals.items():
         assert (directory / "deploy/helm" / name).read_text() == original
@@ -275,16 +271,14 @@ def test_oci_aliases_install_by_digest(
     thread.start()
     try:
         index = json.loads((layout / "index.json").read_text())
-        expected = (
-            {"v1.2.3": "v1.2.3", "1.2.3": "v1.2.3", "v1": "v1"} if release else {}
-        )
-        expected.update({"abcdef0": "abcdef0", "latest": "latest"})
+        image_tag = f"v{release}" if release else "abcdef0"
+        expected_tags = {release} if release else {"0.0.0-sha-abcdef0"}
         aliases = {
             m["annotations"]["org.opencontainers.image.ref.name"]: m["digest"]
             for m in index["manifests"]
         }
-        assert aliases.keys() == expected.keys()
-        for tag, image_tag in expected.items():
+        assert aliases.keys() == expected_tags
+        for tag in expected_tags:
             manifest = subprocess.run(
                 [
                     str(HELM),

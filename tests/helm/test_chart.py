@@ -70,7 +70,7 @@ def test_default_backend_does_not_require_firebase() -> None:
     """Ordinary installations use the standard image and need no Firebase secret."""
     pod = resource(render(), "Deployment", "-backend")["spec"]["template"]["spec"]
     container = pod["containers"][0]
-    assert container["image"] == "ghcr.io/juftin/camply-web:latest"
+    assert container["image"] == "ghcr.io/juftin/camply-web:0.0.0"
     assert all(volume["name"] != "firebase-credentials" for volume in pod["volumes"])
     assert all(
         env["name"] != "GOOGLE_APPLICATION_CREDENTIALS" for env in container["env"]
