@@ -647,7 +647,7 @@ test("the final PR CI status comment includes both mobile builds", () => {
   );
   assert.match(
     ci,
-    /^  mobile:\n(?:^    .*\n)*?^    if: false\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
+    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request' && !contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\)\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
   );
   assert.match(
     ci,
