@@ -11,16 +11,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import type { AuthState } from "@/hooks/useAuth";
 import { Profile } from "./Profile";
-import { listMySessions, revokeMySession, updateMe } from "@/lib/api";
+import { listMySessions, revokeMySession } from "@/lib/api";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    updateMe: vi.fn().mockResolvedValue({}),
-    sendTestNotification: vi
-      .fn()
-      .mockResolvedValue({ status: "sent", provider: "ntfy" }),
     listMySessions: vi.fn().mockResolvedValue({ items: [] }),
     revokeMySession: vi.fn().mockResolvedValue(undefined),
   };
@@ -40,7 +36,10 @@ vi.mock("@/hooks/useAuth", () => ({
   },
 }));
 
-function renderProfile(overrides: Partial<AuthState> = {}) {
+function renderProfile(
+  overrides: Partial<AuthState> = {},
+  initialEntry = "/profile",
+) {
   mockAuthState = {
     user: {
       id: "test-user-id",
@@ -49,6 +48,11 @@ function renderProfile(overrides: Partial<AuthState> = {}) {
       is_admin: false,
       scanning_enabled: true,
       pushover_token: "existing-token",
+      notification_provider: "pushover",
+      notifications_configured: true,
+      active_web_push_count: 0,
+      notification_onboarding_completed: true,
+      pushover_configured: true,
     },
     isLoading: false,
     error: null,
@@ -75,10 +79,14 @@ function renderProfile(overrides: Partial<AuthState> = {}) {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/profile"]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/" element={<div>Home Page</div>} />
           <Route path="/profile" element={<Profile />} />
+          <Route
+            path="/notifications"
+            element={<div>Notifications Page</div>}
+          />
           <Route path="/auth" element={<div>Sign In Page</div>} />
         </Routes>
       </MemoryRouter>
@@ -103,11 +111,44 @@ describe("Profile", () => {
     );
   });
 
-  it("renders the pushover key input", () => {
+  it("shows a compact Notifications summary linking to /notifications without embedding the form", () => {
     renderProfile();
-    const input = screen.getByPlaceholderText("Enter your Pushover user key");
-    expect(input).toBeInTheDocument();
-    expect(input).toHaveValue("existing-token");
+    expect(
+      screen.queryByPlaceholderText("Enter your Pushover user key"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Notification channel" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Pushover · User key saved")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Manage notifications" }),
+    ).toHaveAttribute("href", "/notifications");
+  });
+
+  it("shows unconfigured status and Set up notifications link when alerts are not set up", () => {
+    renderProfile({
+      user: {
+        id: "test-user-id",
+        email: "test@example.com",
+        is_invited: true,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+        notification_provider: "web_push",
+        notifications_configured: false,
+        active_web_push_count: 0,
+      },
+    });
+    expect(screen.getByText("Not set up")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Set up notifications" }),
+    ).toHaveAttribute("href", "/notifications");
+  });
+
+  it("redirects legacy /profile#notifications links to /notifications", () => {
+    renderProfile({}, "/profile#notifications");
+    expect(screen.getByText("Notifications Page")).toBeInTheDocument();
   });
 
   it("shows dashboard link when user is invited", () => {
@@ -135,19 +176,6 @@ describe("Profile", () => {
     renderProfile({ signOut });
     fireEvent.click(screen.getByText("Sign Out"));
     expect(signOut).toHaveBeenCalledOnce();
-  });
-
-  it("saves Pushover preferences together when save is clicked", async () => {
-    renderProfile();
-    const input = screen.getByPlaceholderText("Enter your Pushover user key");
-    fireEvent.change(input, { target: { value: "new-token" } });
-    fireEvent.click(screen.getByText("Save notification settings"));
-    await waitFor(() => {
-      expect(updateMe).toHaveBeenCalledWith({
-        notification_provider: "pushover",
-        pushover_token: "new-token",
-      });
-    });
   });
 
   it("shows loading state when isLoading is true", () => {
@@ -226,62 +254,6 @@ it("hides sign-out during automatic local login", () => {
   expect(
     screen.queryByRole("button", { name: "Sign Out" }),
   ).not.toBeInTheDocument();
-});
-
-it("immediately switches provider fields and saves an editable user ID topic", async () => {
-  renderProfile({
-    user: {
-      id: "1234567a-abcd-1234-1234-123456789abc",
-      email: "test@example.test",
-      is_invited: true,
-      is_admin: false,
-      scanning_enabled: true,
-      pushover_token: "saved-key",
-      notification_provider: "pushover",
-      ntfy_topic: null,
-      ntfy_subscription_url: "https://ntfy.sh",
-    },
-  });
-  expect(screen.getAllByLabelText("Pushover User Key")).toHaveLength(1);
-  expect(screen.queryByLabelText("Your ntfy topic")).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Notification provider"), {
-    target: { value: "ntfy" },
-  });
-  expect(screen.queryByLabelText("Pushover User Key")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Your ntfy topic")).toHaveValue(
-    "camply-1234567",
-  );
-  fireEvent.change(screen.getByLabelText("Your ntfy topic"), {
-    target: { value: "" },
-  });
-  expect(screen.getByText("Save notification settings")).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Your ntfy topic"), {
-    target: { value: "edited-topic" },
-  });
-  fireEvent.click(screen.getByText("Save notification settings"));
-  await waitFor(() =>
-    expect(updateMe).toHaveBeenLastCalledWith({
-      notification_provider: "ntfy",
-      ntfy_topic: "edited-topic",
-      ntfy_server_url: "https://ntfy.sh",
-      ntfy_access_token: null,
-    }),
-  );
-  fireEvent.change(screen.getByLabelText("Notification provider"), {
-    target: { value: "pushover" },
-  });
-  expect(screen.queryByLabelText("Your ntfy topic")).not.toBeInTheDocument();
-  expect(screen.getAllByLabelText("Pushover User Key")).toHaveLength(1);
-  fireEvent.change(screen.getByLabelText("Pushover User Key"), {
-    target: { value: "new-key" },
-  });
-  fireEvent.click(screen.getByText("Save notification settings"));
-  await waitFor(() =>
-    expect(updateMe).toHaveBeenLastCalledWith({
-      notification_provider: "pushover",
-      pushover_token: "new-key",
-    }),
-  );
 });
 
 describe("Profile account deletion", () => {

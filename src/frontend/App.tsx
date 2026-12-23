@@ -15,6 +15,8 @@ import { SearchPage } from "@/pages/SearchPage";
 import { Providers } from "@/pages/Providers";
 import { Auth } from "@/pages/Auth";
 import { Dashboard } from "@/pages/Dashboard";
+import { Notifications } from "@/pages/Notifications";
+import { NotificationOnboarding } from "@/pages/NotificationOnboarding";
 import { Profile } from "@/pages/Profile";
 import { PrivacyPolicy } from "@/pages/PrivacyPolicy";
 import { TermsOfService } from "@/pages/TermsOfService";
@@ -139,7 +141,7 @@ function AppRoutes() {
                 <Route
                   path="/profile/messages"
                   element={
-                    <ProtectedRoute requireInvite>
+                    <ProtectedRoute requireInvite skipOnboarding>
                       <MyMessages />
                     </ProtectedRoute>
                   }
@@ -151,7 +153,7 @@ function AppRoutes() {
                 <Route
                   path="/profile/messages/:messageId"
                   element={
-                    <ProtectedRoute requireInvite>
+                    <ProtectedRoute requireInvite skipOnboarding>
                       <MessageThread />
                     </ProtectedRoute>
                   }
@@ -159,7 +161,7 @@ function AppRoutes() {
                 <Route
                   path="/messages/:messageId"
                   element={
-                    <ProtectedRoute requireInvite>
+                    <ProtectedRoute requireInvite skipOnboarding>
                       <MessageThread />
                     </ProtectedRoute>
                   }
@@ -169,6 +171,22 @@ function AppRoutes() {
                   element={
                     <ProtectedRoute requireInvite>
                       <Dashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/notifications"
+                  element={
+                    <ProtectedRoute skipOnboarding>
+                      <Notifications />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/onboarding/notifications"
+                  element={
+                    <ProtectedRoute requireInvite skipOnboarding>
+                      <NotificationOnboarding />
                     </ProtectedRoute>
                   }
                 />

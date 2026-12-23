@@ -527,7 +527,16 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     (screenHint?: "login" | "signup") => {
       setSessionError(null);
       setSignedOut(false);
-      if (screenHint) {
+      if (screenHint === "signup") {
+        const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+        loginWithRedirect({
+          ...auth0BrowserOptions(),
+          appState: {
+            returnTo: `${base}/onboarding/notifications?from=signup`,
+          },
+          authorizationParams: { screen_hint: screenHint },
+        });
+      } else if (screenHint) {
         loginWithRedirect({
           ...auth0BrowserOptions(),
           authorizationParams: { screen_hint: screenHint },

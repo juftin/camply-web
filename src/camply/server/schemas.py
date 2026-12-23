@@ -182,6 +182,10 @@ class MeResponse(BaseModel):
         description="Effective public subscription server. The deployment publish URL is never exposed.",
     )
     ntfy_access_token: str | None = Field(default=None, repr=False)
+    notifications_configured: bool = False
+    active_web_push_count: int = 0
+    notification_onboarding_completed: bool = False
+    pushover_configured: bool = False
     must_change_password: bool = False
     invitation_status: Optional[Literal["pending", "approved", "rejected"]] = None
 
@@ -200,6 +204,10 @@ class MeUpdateRequest(BaseModel):
         description="Custom server used for publishing and subscribing; null restores deployment defaults.",
     )
     ntfy_access_token: str | None = Field(default=None, max_length=1024, repr=False)
+    notification_onboarding_completed: bool | None = Field(
+        default=None,
+        description="Set to true when the user completes or skips notification onboarding.",
+    )
 
     @field_validator("ntfy_topic")
     @classmethod

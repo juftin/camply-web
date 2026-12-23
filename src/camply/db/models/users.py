@@ -7,7 +7,7 @@ import uuid
 from functools import partial
 from typing import TYPE_CHECKING, Any, Literal
 
-from sqlalchemy import Boolean, String, func
+from sqlalchemy import Boolean, DateTime, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.engine.default import DefaultExecutionContext
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -68,6 +68,10 @@ class User(Base):
     ntfy_server_url: Mapped[str | None] = mapped_column(String(2048))
     """Optional user-selected custom server; absent means deployment defaults."""
     ntfy_access_token: Mapped[str | None] = mapped_column(String(1024))
+    notification_onboarding_completed_at: Mapped[datetime.datetime | None] = (
+        mapped_column(DateTime(timezone=True), nullable=True)
+    )
+    """UTC timestamp when post-signup notification onboarding was completed or skipped."""
     is_admin: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=func.false()
     )

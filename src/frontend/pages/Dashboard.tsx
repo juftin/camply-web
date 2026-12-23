@@ -5,7 +5,7 @@ import {
   Loader2,
   Frown,
   LogOut,
-  Settings,
+  Bell,
   AlertTriangle,
   ChevronDown,
 } from "lucide-react";
@@ -137,9 +137,9 @@ export function Dashboard() {
             </Button>
           )}
           <Button variant="outline" size="sm" asChild>
-            <Link to="/profile#notifications">
-              <Settings className="h-4 w-4 mr-1" />
-              Settings
+            <Link to="/notifications">
+              <Bell className="h-4 w-4 mr-1" />
+              Notifications
             </Link>
           </Button>
           {!autoLogin && (
@@ -255,12 +255,12 @@ export function Dashboard() {
               </Button>
             )}
             {user?.scanning_enabled !== false &&
-              (user?.notification_provider ?? "pushover") === "pushover" &&
-              !user?.pushover_token && (
+              (user?.notifications_configured === false ||
+                (user?.notifications_configured === undefined &&
+                  (user?.notification_provider ?? "pushover") === "pushover" &&
+                  !user?.pushover_token)) && (
                 <Button variant="link" className="mt-2 min-h-11" asChild>
-                  <Link to="/profile#notifications">
-                    Set up campsite alerts
-                  </Link>
+                  <Link to="/notifications">Set up campsite alerts</Link>
                 </Button>
               )}
           </CardContent>

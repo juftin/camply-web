@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Menu, LayoutDashboard, User, Shield } from "lucide-react";
+import { Bell, LayoutDashboard, Menu, Shield, User } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -12,6 +13,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/hooks/useAuth";
 import { communityPagesEnabled } from "@/lib/features";
+import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 import { CamplyLogo } from "@/components/CamplyLogo";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
 import { startMobileSessionLogin } from "@/lib/mobile-auth";
@@ -37,11 +39,17 @@ export function Header({
     authMode,
     login,
     nativeBrowserLogin,
+    inviteOnly,
+    isInvited,
   } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const mobileServer = getMobileServer();
 
   const isAuthenticated = user !== null;
+  const needsNotificationSetup = shouldShowUnconfiguredBanner(user, {
+    inviteOnly,
+    isInvited,
+  });
   const isEthos = location.pathname === "/ethos";
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
@@ -208,6 +216,21 @@ export function Header({
                   <Button
                     variant="ghost"
                     size="icon"
+                    onClick={() => navigate("/notifications")}
+                    aria-label="Notifications"
+                    className="relative"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {needsNotificationSetup && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand ring-2 ring-background"
+                      />
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     onClick={() => navigate("/profile")}
                     aria-label="Profile"
                   >
@@ -317,6 +340,21 @@ export function Header({
                   >
                     <LayoutDashboard className="h-4 w-4 mr-1" />
                     My Scans
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      navigate("/notifications");
+                    }}
+                  >
+                    <Bell className="h-4 w-4 mr-1" />
+                    Notifications
+                    {needsNotificationSetup && (
+                      <Badge variant="warning" className="ml-2">
+                        Set up
+                      </Badge>
+                    )}
                   </Button>
                   <Button
                     variant="outline"

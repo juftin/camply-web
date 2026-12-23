@@ -141,8 +141,31 @@ describe("Header", () => {
     await user.click(screen.getByRole("button", { name: "My Scans" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
 
+    await user.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/notifications");
+
     await user.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/profile");
+  });
+
+  it("shows an indicator dot on Notifications when an eligible user is unconfigured", () => {
+    mockAuthState = {
+      ...mockAuthState,
+      inviteOnly: false,
+      isInvited: true,
+      user: {
+        id: "unconf-1",
+        email: "unconf@example.test",
+        is_invited: true,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+        notifications_configured: false,
+      },
+    };
+    renderHeader("/");
+    const bellBtn = screen.getByRole("button", { name: "Notifications" });
+    expect(bellBtn.querySelector(".bg-brand")).toBeInTheDocument();
   });
 
   it("opens mobile sheet navigation, executes mobile actions, and closes on desktop breakpoint change", async () => {
@@ -220,6 +243,18 @@ describe("Header", () => {
         ).getByRole("button", { name: "My Scans" }),
       );
       expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
+
+      await user.click(
+        screen.getByRole("button", { name: "Toggle mobile menu" }),
+      );
+      await user.click(
+        within(
+          screen.getByRole("navigation", { name: "Mobile navigation" }),
+        ).getByRole("button", { name: "Notifications" }),
+      );
+      expect(screen.getByTestId("location")).toHaveTextContent(
+        "/notifications",
+      );
 
       await user.click(
         screen.getByRole("button", { name: "Toggle mobile menu" }),

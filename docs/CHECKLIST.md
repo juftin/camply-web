@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
+## Notification onboarding & standalone configuration
+
+- [x] Specify, plan, task out, and implement post-signup notification onboarding (`/onboarding/notifications`), standalone notification configuration (`/notifications`), slimmed Profile summary card (redirecting `/profile#notifications`), top header Notifications icon with amber dot, per-account session-dismissible `NotificationBanner`, `users.notification_onboarding_completed_at` migration with existing-account backfill, derived `MeResponse` readiness metadata (`notifications_configured`, `active_web_push_count`, `notification_onboarding_completed`, `pushover_configured`), `/notifications` test push route, updated OpenAPI types, tests, snapshots, and documentation. [Spec](specs/20261223-200623-notification-onboarding/spec.md) | [Plan](specs/20261223-200623-notification-onboarding/plan.md) | [Tasks](specs/20261223-200623-notification-onboarding/tasks.md).
+
 ## Custom error pages
 
 - [x] Add Trailhead Field Guide custom error pages (`ErrorPage`, `ErrorBoundary`, `NotFound`) for 404, 403, 500, 503/offline, and missing-destination states across app routes, `AdminRoute`, `Campground`, `RecreationArea`, and `ScanDetail`, with full unit test coverage.

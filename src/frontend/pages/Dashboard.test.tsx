@@ -344,7 +344,7 @@ describe("Dashboard campground groups", () => {
     expect(screen.getByText("No scans yet")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Set up campsite alerts" }),
-    ).toHaveAttribute("href", "/profile#notifications");
+    ).toHaveAttribute("href", "/notifications");
   });
 
   it("handles scan actions, suspension, notification settings navigation, and sign out", async () => {
@@ -364,10 +364,9 @@ describe("Dashboard campground groups", () => {
     await user.click(screen.getByRole("button", { name: /Sign Out/i }));
     expect(mockAuth.signOut).toHaveBeenCalledOnce();
 
-    expect(screen.getByRole("link", { name: /^Settings$/ })).toHaveAttribute(
-      "href",
-      "/profile#notifications",
-    );
+    expect(
+      screen.getByRole("link", { name: /^Notifications$/ }),
+    ).toHaveAttribute("href", "/notifications");
 
     // Expand group and exercise toggle success, toggle error + dismiss, and delete
     await user.click(screen.getByText("Synthetic Pines"));

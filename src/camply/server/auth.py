@@ -409,6 +409,7 @@ class CurrentUser(BaseModel):
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = None
     ntfy_access_token: str | None = Field(default=None, repr=False)
+    notification_onboarding_completed_at: datetime.datetime | None = None
     must_change_password: bool = False
     session_id: uuid.UUID | None = None
     native_session: bool = False
@@ -976,6 +977,7 @@ async def resolve_current_user(
             ntfy_topic=user.ntfy_topic,
             ntfy_server_url=user.ntfy_server_url,
             ntfy_access_token=user.ntfy_access_token,
+            notification_onboarding_completed_at=user.notification_onboarding_completed_at,
             must_change_password=(
                 backend_config.auth_mode == AuthMode.SESSION
                 and user.must_change_password
@@ -997,6 +999,7 @@ async def resolve_current_user(
         ntfy_topic=auth0_user.ntfy_topic,
         ntfy_server_url=auth0_user.ntfy_server_url,
         ntfy_access_token=auth0_user.ntfy_access_token,
+        notification_onboarding_completed_at=auth0_user.notification_onboarding_completed_at,
         must_change_password=False,
     )
 

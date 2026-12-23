@@ -71,6 +71,7 @@ interface Scenario {
   theme: "light" | "dark";
   description: string;
   emptyScans?: boolean;
+  unconfiguredNotifications?: boolean;
   areaScans?: boolean;
   partialOperations?: boolean;
   missingMeasurements?: boolean;
@@ -686,9 +687,9 @@ const SCENARIOS: Scenario[] = [
     viewport: { width: 1280, height: 800 },
     theme: "light",
     description:
-      "User profile settings and Pushover notification config (Desktop, Light)",
+      "User profile settings with compact notifications summary link (Desktop, Light)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").waitFor();
+      await page.getByRole("link", { name: /notifications$/i }).waitFor();
     },
   },
   {
@@ -711,37 +712,78 @@ const SCENARIOS: Scenario[] = [
     viewport: { width: 1280, height: 800 },
     theme: "dark",
     description:
-      "User profile settings and Pushover notification config (Desktop, Dark)",
+      "User profile settings with compact notifications summary link (Desktop, Dark)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").waitFor();
+      await page.getByRole("link", { name: /notifications$/i }).waitFor();
     },
   },
   {
     name: "profile-ntfy-desktop-dark",
-    route: "/profile",
+    route: "/notifications",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
     description:
-      "ntfy server/topic copying and notification testing (Desktop, Dark)",
+      "Standalone notifications workspace with ntfy server/topic copying (Desktop, Dark)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").selectOption("ntfy");
+      await page.getByRole("radio", { name: /ntfy/i }).check();
     },
   },
   {
     name: "profile-ntfy-mobile-light",
-    route: "/profile",
+    route: "/notifications",
     viewport: { width: 390, height: 844 },
     theme: "light",
     description:
-      "Custom ntfy server, topic copying and notification testing (Mobile, Light)",
+      "Standalone notifications workspace with custom ntfy server (Mobile, Light)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").selectOption("ntfy");
+      await page.getByRole("radio", { name: /ntfy/i }).check();
       await page
         .getByLabel("ntfy server", { exact: true })
         .selectOption("custom");
       await page
         .getByLabel("Your ntfy server URL")
         .fill("https://ntfy.example.test");
+    },
+  },
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `notifications-desktop-${theme}`,
+    route: "/notifications",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    description: `Standalone Notification Settings workspace (Desktop, ${theme})`,
+    action: async (page: Page) => {
+      await page
+        .getByRole("radiogroup", { name: "Notification channel" })
+        .waitFor();
+    },
+  })),
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `onboarding-notifications-mobile-${theme}`,
+    route: "/onboarding/notifications",
+    viewport: { width: 390, height: 844 },
+    theme,
+    unconfiguredNotifications: true,
+    description: `Post-signup notification onboarding flow (Mobile, ${theme})`,
+    action: async (page: Page) => {
+      await page
+        .getByRole("heading", {
+          name: /Set up campsite alerts|Your alerts are ready/i,
+        })
+        .waitFor();
+    },
+  })),
+  {
+    name: "dashboard-unconfigured-banner-desktop-light",
+    route: "/dashboard",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    unconfiguredNotifications: true,
+    description:
+      "My Scans showing slim unconfigured notifications reminder banner and header dot (Desktop, Light)",
+    action: async (page: Page) => {
+      await page
+        .getByRole("region", { name: "Notification setup reminder" })
+        .waitFor();
     },
   },
   {
@@ -1428,7 +1470,9 @@ const AUDIT_ROUTES = [
   ["/invite-only", "Request Access", "button"],
   ["/dashboard", "Upper Pines Campground"],
   ["/dashboard/scans/scan-mock-1", "Found campsites"],
-  ["/profile", "Notification provider", "combobox"],
+  ["/profile", "Profile", "heading"],
+  ["/notifications", "Notification Settings"],
+  ["/onboarding/notifications", "Set up campsite alerts"],
   ["/campground/1/232447", "Upper Pines Campground"],
   ["/rec-area/1/2991", "Yosemite National Park"],
   ["/admin", "Shared Targets"],
@@ -1885,6 +1929,11 @@ const MOCK_USER = {
   is_admin: false,
   scanning_enabled: true,
   pushover_token: "mock-token-xyz",
+  notification_provider: "pushover",
+  notifications_configured: true,
+  active_web_push_count: 0,
+  notification_onboarding_completed: true,
+  pushover_configured: true,
 };
 
 const MOCK_SCANS = [
@@ -2335,6 +2384,16 @@ async function setupPageMocks(
       contentType: "application/json",
       body: JSON.stringify({
         ...MOCK_USER,
+        ...(scenario.unconfiguredNotifications
+          ? {
+              pushover_token: null,
+              notification_provider: "pushover",
+              notifications_configured: false,
+              active_web_push_count: 0,
+              notification_onboarding_completed:
+                !scenario.route.startsWith("/onboarding"),
+            }
+          : {}),
         ...(scenario.longValues
           ? {
               email: `${"synthetic".repeat(24)}@example.test`,
@@ -2349,6 +2408,14 @@ async function setupPageMocks(
         is_admin: scenario.route.startsWith("/admin"),
         invitation_status: null,
       }),
+    });
+  });
+
+  await page.route("**/api/me/web-push/subscriptions", (route) => {
+    route.fulfill({
+      status: signedOut ? 401 : 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [] }),
     });
   });
 

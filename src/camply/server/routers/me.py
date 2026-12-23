@@ -10,7 +10,7 @@ from typing import Any, Literal, cast
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -115,9 +115,38 @@ async def get_invitation_status(
     return None
 
 
+async def count_active_web_push_subscriptions(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> int:
+    """Count non-expired Web Push subscriptions owned by ``user_id``."""
+    count = await session.scalar(
+        select(func.count(WebPushSubscription.id)).where(
+            WebPushSubscription.user_id == user_id,
+            WebPushSubscription.expired_at.is_(None),
+        )
+    )
+    return int(count or 0)
+
+
+def is_notifications_configured(
+    user: CurrentUser | UserDB,
+    *,
+    active_web_push_count: int,
+) -> bool:
+    """Return True when the user's selected notification channel can deliver alerts."""
+    if user.notification_provider == "web_push":
+        return active_web_push_count > 0
+    if user.notification_provider == "ntfy":
+        return bool(user.ntfy_topic and user.ntfy_topic.strip())
+    return bool(user.pushover_token and user.pushover_token.strip())
+
+
 def build_me_response(
     user: CurrentUser | UserDB,
     invitation_status: InvitationStatus | None,
+    *,
+    active_web_push_count: int = 0,
 ) -> MeResponse:
     """
     Build a ``MeResponse`` payload from a user record and invitation status.
@@ -128,12 +157,20 @@ def build_me_response(
         Authenticated user model or ORM instance.
     invitation_status : Literal["pending", "approved", "rejected"] or None
         Latest matching access-request status for the user.
+    active_web_push_count : int, default=0
+        Count of non-expired Web Push subscriptions registered to the user.
 
     Returns
     -------
     MeResponse
         Serialized user profile response.
     """
+    configured = is_notifications_configured(
+        user, active_web_push_count=active_web_push_count
+    )
+    onboarding_completed = (
+        user.notification_onboarding_completed_at is not None or configured
+    )
     return MeResponse(
         id=user.id,
         email=user.email,
@@ -152,8 +189,33 @@ def build_me_response(
         ntfy_server_url=user.ntfy_server_url,
         ntfy_subscription_url=ntfy_config.subscription_server(user.ntfy_server_url),
         ntfy_access_token=user.ntfy_access_token,
+        notifications_configured=configured,
+        active_web_push_count=active_web_push_count,
+        notification_onboarding_completed=onboarding_completed,
+        pushover_configured=bool(PushoverProvider.config.app_token),
         must_change_password=user.must_change_password,
         invitation_status=invitation_status,
+    )
+
+
+async def serialize_me_response(
+    session: AsyncSession,
+    user: CurrentUser | UserDB,
+) -> MeResponse:
+    """Load derived invitation and Web Push readiness data for ``MeResponse``."""
+    invitation_status = await get_invitation_status(
+        session=session,
+        user_id=user.id,
+        email=user.email,
+    )
+    active_web_push_count = await count_active_web_push_subscriptions(
+        session=session,
+        user_id=user.id,
+    )
+    return build_me_response(
+        user=user,
+        invitation_status=invitation_status,
+        active_web_push_count=active_web_push_count,
     )
 
 
@@ -262,12 +324,7 @@ async def get_me(
     session: SessionDep,
 ) -> MeResponse:
     """Return the authenticated user's profile."""
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=current_user.id,
-        email=current_user.email,
-    )
-    return build_me_response(user=current_user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=current_user)
 
 
 # ---------------------------------------------------------------------------
@@ -299,8 +356,22 @@ async def update_me(
             detail="User not found",
         )
 
-    for field, value in _profile_updates(body, current_user).items():
+    updates = _profile_updates(body, current_user)
+    onboarding_flag = updates.pop("notification_onboarding_completed", None)
+    active_web_push_count = await count_active_web_push_subscriptions(
+        session=session,
+        user_id=user.id,
+    )
+    for field, value in updates.items():
         setattr(user, field, (value or None) if field == "pushover_token" else value)
+
+    if (
+        onboarding_flag is True
+        or is_notifications_configured(
+            user, active_web_push_count=active_web_push_count
+        )
+    ) and user.notification_onboarding_completed_at is None:
+        user.notification_onboarding_completed_at = dt.datetime.now(dt.timezone.utc)
 
     try:
         await session.commit()
@@ -314,12 +385,7 @@ async def update_me(
         ) from exc
     await session.refresh(user)
 
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 async def _prepare_test_notification(
@@ -407,6 +473,8 @@ async def test_notification(
         raise HTTPException(
             status_code=403, detail="Notifications are disabled for this account."
         )
+    test_updates = _profile_updates(body, current_user)
+    test_updates.pop("notification_onboarding_completed", None)
     settings = MeUpdateRequest.model_validate(
         {
             "notification_provider": current_user.notification_provider,
@@ -418,7 +486,7 @@ async def test_notification(
                 if current_user.ntfy_topic
                 else {}
             ),
-            **_profile_updates(body, current_user),
+            **test_updates,
         }
     )
     topic, web_push_targets, vapid_keys = await _prepare_test_notification(
@@ -437,7 +505,7 @@ async def test_notification(
         campsite_name="Test",
         start_date=today,
         end_date=today + dt.timedelta(days=1),
-        metadata={"route": "/profile"}
+        metadata={"route": "/notifications"}
         if settings.notification_provider == "web_push"
         else {},
     )
@@ -580,6 +648,18 @@ async def register_web_push_subscription(
                 detail="Web Push subscription was removed",
             )
 
+    async def _mark_web_push_onboarding_complete() -> None:
+        with session.no_autoflush:
+            await session.execute(
+                update(UserDB)
+                .where(
+                    UserDB.id == current_user.id,
+                    UserDB.notification_provider == "web_push",
+                    UserDB.notification_onboarding_completed_at.is_(None),
+                )
+                .values(notification_onboarding_completed_at=now)
+            )
+
     existing = await session.scalar(
         select(WebPushSubscription).where(WebPushSubscription.endpoint == body.endpoint)
     )
@@ -595,6 +675,7 @@ async def register_web_push_subscription(
         existing.user_agent = truncated_ua
         existing.updated_at = now
         existing.expired_at = None
+        await _mark_web_push_onboarding_complete()
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)
@@ -611,6 +692,7 @@ async def register_web_push_subscription(
     )
     session.add(subscription)
     try:
+        await _mark_web_push_onboarding_complete()
         await session.commit()
     except IntegrityError:
         await session.rollback()
@@ -637,6 +719,7 @@ async def register_web_push_subscription(
         existing.user_agent = truncated_ua
         existing.updated_at = now
         existing.expired_at = None
+        await _mark_web_push_onboarding_complete()
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)

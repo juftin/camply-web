@@ -126,6 +126,7 @@ export function WebPushSettings({
   loadError,
   savedProvider,
   onEnabled,
+  onSubscriptionsChanged,
 }: {
   subscriptions: WebPushSubscriptionItem[];
   nativeAccount?: string;
@@ -133,6 +134,7 @@ export function WebPushSettings({
   loadError: unknown;
   savedProvider?: NotificationProvider;
   onEnabled?: () => Promise<void>;
+  onSubscriptionsChanged?: () => Promise<void> | void;
 }) {
   const queryClient = useQueryClient();
   const [env] = useState<WebPushEnvironment>(() => detectWebPushEnvironment());
@@ -243,6 +245,8 @@ export function WebPushSettings({
         } catch {
           return;
         }
+      } else {
+        await onSubscriptionsChanged?.();
       }
       setFeedback(
         savedProvider === "web_push" || onEnabled
@@ -278,6 +282,7 @@ export function WebPushSettings({
       await queryClient.invalidateQueries({
         queryKey: ["me", "web-push", "subscriptions"],
       });
+      await onSubscriptionsChanged?.();
       setFeedback("Device removed.");
     },
     onError: async (err) => {
@@ -310,7 +315,7 @@ export function WebPushSettings({
   };
 
   return (
-    <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+    <div className="space-y-4">
       <div className="space-y-1">
         <p className="text-sm font-medium flex items-center gap-2">
           <Bell className="h-4 w-4 text-muted-foreground" />
@@ -324,7 +329,7 @@ export function WebPushSettings({
       {supportState === "ios_needs_install" && (
         <div
           role="note"
-          className="space-y-1.5 rounded-md border bg-background p-3 text-xs"
+          className="space-y-1.5 rounded-md border bg-muted/30 p-3 text-xs"
         >
           <p className="font-medium flex items-center gap-1.5 text-sm">
             <Share className="h-4 w-4 text-primary" />
@@ -351,8 +356,13 @@ export function WebPushSettings({
       {nativeEnabled && (
         <Button
           type="button"
-          variant="secondary"
+          variant={
+            subscriptions.some((item) => item.id === nativeSubscriptionId)
+              ? "secondary"
+              : "default"
+          }
           size="sm"
+          className="min-h-11 sm:min-h-0"
           disabled={subscribeMutation.isPending}
           onClick={() => subscribeMutation.mutate()}
         >
@@ -409,7 +419,7 @@ export function WebPushSettings({
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="default"
                   size="sm"
                   className="min-h-11 sm:min-h-0"
                   disabled={subscribeMutation.isPending}
@@ -493,7 +503,7 @@ export function WebPushSettings({
               return (
                 <li
                   key={item.id}
-                  className="flex min-w-0 flex-col gap-2 rounded-md border bg-background p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex min-w-0 flex-col gap-2 rounded-md border bg-muted/20 p-2.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">

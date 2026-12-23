@@ -126,7 +126,7 @@ it("retains a private application's default when subscriptions use ntfy.sh", asy
   );
 });
 
-it.each(["Your ntfy topic", "Notification provider"])(
+it.each(["Your ntfy topic", "Pushover"])(
   "hides saved feedback after editing %s",
   async (field) => {
     renderReviewSettings();
@@ -134,11 +134,13 @@ it.each(["Your ntfy topic", "Notification provider"])(
       screen.getByRole("button", { name: "Save notification settings" }),
     );
     await screen.findByText("Notification settings updated.");
-    fireEvent.change(screen.getByLabelText(field), {
-      target: {
-        value: field === "Your ntfy topic" ? "unsaved-topic" : "pushover",
-      },
-    });
+    if (field === "Your ntfy topic") {
+      fireEvent.change(screen.getByLabelText(field), {
+        target: { value: "unsaved-topic" },
+      });
+    } else {
+      fireEvent.click(screen.getByRole("radio", { name: /Pushover/i }));
+    }
     expect(
       screen.queryByText("Notification settings updated."),
     ).not.toBeInTheDocument();
@@ -157,9 +159,7 @@ it("does not confirm edits made while a save is pending", async () => {
     screen.getByRole("button", { name: "Save notification settings" }),
   );
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Save notification settings" }),
-    ).toBeDisabled(),
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled(),
   );
   fireEvent.change(screen.getByLabelText("Your ntfy topic"), {
     target: { value: "unsaved-during-request" },
@@ -212,9 +212,7 @@ describe("NotificationSettings", () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByLabelText("Your ntfy topic")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Notification provider"), {
-      target: { value: "ntfy" },
-    });
+    fireEvent.click(screen.getByRole("radio", { name: /ntfy/i }));
     expect(screen.getByLabelText("Your ntfy topic")).toHaveValue(
       "camply-random",
     );
@@ -540,7 +538,6 @@ it("requires a Pushover key for testing and shows a failed test without saving",
       />
     </QueryClientProvider>,
   );
-  await user.click(screen.getByText("Other notification options"));
   expect(
     screen.getByRole("button", { name: "Send test notification" }),
   ).toBeDisabled();
@@ -704,9 +701,7 @@ describe("Browser / PWA Web Push settings", () => {
     });
 
     renderReviewSettings({ notification_provider: "pushover" });
-    fireEvent.change(screen.getByLabelText("Notification provider"), {
-      target: { value: "web_push" },
-    });
+    fireEvent.click(screen.getByRole("radio", { name: /Browser & phone/i }));
 
     const installBtn = await screen.findByRole("button", {
       name: /Install Camply app/i,
@@ -793,8 +788,9 @@ describe("Browser / PWA Web Push settings", () => {
     );
   });
 
-  it("offers phone setup and saves browser alerts after enrollment", async () => {
+  it("defaults unconfigured accounts to Browser & phone and saves after enrollment", async () => {
     const user = userEvent.setup();
+    const onConfigured = vi.fn();
     vi.mocked(updateMe).mockClear();
     vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue("supported");
     vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
@@ -805,17 +801,38 @@ describe("Browser / PWA Web Push settings", () => {
       device_label: "Chrome",
     });
 
-    renderReviewSettings({ notification_provider: "pushover" });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NotificationSettings
+          refresh={vi.fn().mockResolvedValue(undefined)}
+          onConfigured={onConfigured}
+          user={{
+            id: "1234567a-abcd-1234-1234-123456789abc",
+            email: "review@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: null,
+            notification_provider: "pushover",
+            notifications_configured: false,
+            active_web_push_count: 0,
+            pushover_configured: false,
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
     expect(
-      screen.getByText("Other notification options").closest("details"),
-    ).not.toHaveAttribute("open");
+      screen.getByRole("radio", { name: /Browser & phone/i }),
+    ).toBeChecked();
+    expect(
+      screen.getByText("Not configured on this server"),
+    ).toBeInTheDocument();
+
     await user.click(screen.getByText("Get alerts on your phone"));
     expect(screen.getByText(/open this site in Safari/i)).toBeVisible();
     expect(screen.getByText(/open this site in Chrome/i)).toBeVisible();
-    await user.click(
-      screen.getByRole("button", { name: "Browser notifications" }),
-    );
-    expect(updateMe).not.toHaveBeenCalled();
+
     await user.click(
       screen.getByRole("button", {
         name: "Enable notifications on this device",
@@ -826,19 +843,97 @@ describe("Browser / PWA Web Push settings", () => {
         notification_provider: "web_push",
       }),
     );
+    await waitFor(() => expect(onConfigured).toHaveBeenCalledOnce());
   });
 
-  it("saves web_push as the selected notification provider", async () => {
+  it("refreshes readiness when removing a device and hides duplicate iOS install details", async () => {
+    const user = userEvent.setup();
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue(
+      "ios_needs_install",
+    );
+    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValue({
+      browser: "safari",
+      platform: "ios",
+      deviceLabel: "Safari on iPhone",
+      isStandalone: false,
+    });
+    vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
+    vi.mocked(listWebPushSubscriptions).mockResolvedValue({
+      items: [
+        {
+          id: "sub-ios",
+          endpoint: "https://push.example.test/ios",
+          device_label: "Safari on iPhone",
+          user_agent: "Safari",
+          created_at: "2026-12-01T12:00:00Z",
+          last_used_at: null,
+        },
+      ],
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NotificationSettings
+          refresh={refresh}
+          user={{
+            id: "u-ios",
+            email: "ios@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: null,
+            notification_provider: "web_push",
+            notifications_configured: true,
+            active_web_push_count: 1,
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.queryByText("Get alerts on your phone"),
+    ).not.toBeInTheDocument();
+    await user.click(
+      await screen.findByRole("button", { name: "Remove Safari on iPhone" }),
+    );
+    await waitFor(() => {
+      expect(deleteWebPushSubscription).toHaveBeenCalledWith("sub-ios");
+      expect(refresh).toHaveBeenCalled();
+    });
+  });
+
+  it("saves web_push as the selected notification provider and respects canTest=false", async () => {
     const user = userEvent.setup();
     vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue("supported");
     vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
     vi.mocked(listWebPushSubscriptions).mockResolvedValue({ items: [] });
     vi.mocked(updateMe).mockClear();
 
-    renderReviewSettings({ notification_provider: "pushover" });
-    fireEvent.change(screen.getByLabelText("Notification provider"), {
-      target: { value: "web_push" },
-    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NotificationSettings
+          refresh={vi.fn().mockResolvedValue(undefined)}
+          canTest={false}
+          testDisabledReason="Testing is paused."
+          user={{
+            id: "u-wp",
+            email: "wp@example.test",
+            is_invited: true,
+            is_admin: false,
+            scanning_enabled: true,
+            pushover_token: null,
+            notification_provider: "pushover",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Testing is paused.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Send test notification" }),
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Browser & phone/i }));
     await user.click(
       screen.getByRole("button", { name: "Save notification settings" }),
     );

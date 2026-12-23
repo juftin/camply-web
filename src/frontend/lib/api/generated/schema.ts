@@ -2631,6 +2631,26 @@ export interface components {
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
             /**
+             * Notifications Configured
+             * @default false
+             */
+            notifications_configured: boolean;
+            /**
+             * Active Web Push Count
+             * @default 0
+             */
+            active_web_push_count: number;
+            /**
+             * Notification Onboarding Completed
+             * @default false
+             */
+            notification_onboarding_completed: boolean;
+            /**
+             * Pushover Configured
+             * @default false
+             */
+            pushover_configured: boolean;
+            /**
              * Must Change Password
              * @default false
              */
@@ -2660,6 +2680,11 @@ export interface components {
             ntfy_server_url?: string | null;
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
+            /**
+             * Notification Onboarding Completed
+             * @description Set to true when the user completes or skips notification onboarding.
+             */
+            notification_onboarding_completed?: boolean | null;
         };
         /**
          * MonitoringCampground

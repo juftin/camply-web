@@ -291,7 +291,7 @@ def test_me_update_and_web_push_test_notification(test_client: TestClient) -> No
         assert res.status_code == 200
         assert res.json() == {"status": "sent", "provider": "web_push"}
         send.assert_awaited_once()
-        assert send.call_args.kwargs["payload"].metadata["route"] == "/profile"
+        assert send.call_args.kwargs["payload"].metadata["route"] == "/notifications"
 
         # Unsaved provider did not change on /api/me; stale subscription was pruned.
         assert (

@@ -1,13 +1,17 @@
-import { useNavigate, useLocation, Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeft,
+  Bell,
+  LayoutDashboard,
   Loader2,
   LogOut,
   Mail,
   MessageSquare,
-  ArrowLeft,
-  LayoutDashboard,
 } from "lucide-react";
+import { ActiveSessions } from "@/components/ActiveSessions";
+import { DeleteAccountSection } from "@/components/DeleteAccountSection";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,17 +22,15 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NotificationSettings } from "@/components/NotificationSettings";
-import { ActiveSessions } from "@/components/ActiveSessions";
-import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
+import { getNotificationStatusSummary } from "@/lib/notifications";
+import { isCapacitorNative } from "@/lib/web-push";
 
 export function Profile() {
   const {
     user,
     isLoading,
-    refresh,
     signOut,
     authMode,
     autoLogin,
@@ -37,14 +39,12 @@ export function Profile() {
   } = useAuth();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const userId = user?.id;
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
-  useEffect(() => {
-    if (hash === "#notifications" && userId && !isLoading) {
-      document.getElementById("notifications")?.focus();
-    }
-  }, [hash, userId, isLoading]);
+
+  if (hash === "#notifications") {
+    return <Navigate to="/notifications" replace />;
+  }
 
   if (isLoading) {
     return (
@@ -61,6 +61,11 @@ export function Profile() {
       </div>
     );
   }
+
+  const notificationSummary = getNotificationStatusSummary(
+    user,
+    isCapacitorNative(),
+  );
 
   const handleSignOut = async () => {
     setSignOutError(null);
@@ -102,7 +107,7 @@ export function Profile() {
         <CardHeader>
           <CardTitle className="text-xl">Profile</CardTitle>
           <CardDescription>
-            Manage your account and notification preferences
+            Manage your account, sessions, and privacy settings
           </CardDescription>
         </CardHeader>
         <CardContent className="min-w-0 break-words space-y-6">
@@ -118,7 +123,41 @@ export function Profile() {
             </p>
           </div>
 
-          <NotificationSettings key={user.id} user={user} refresh={refresh} />
+          {/* Notifications summary */}
+          <section className="space-y-3 border-t pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                    <Bell className="h-4 w-4 text-muted-foreground" />
+                    Notifications
+                  </h2>
+                  <Badge
+                    variant={
+                      notificationSummary.configured ? "success" : "warning"
+                    }
+                  >
+                    {notificationSummary.badgeLabel}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground break-words">
+                  {notificationSummary.detail}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="min-h-11 shrink-0 sm:min-h-0"
+              >
+                <Link to="/notifications">
+                  {notificationSummary.configured
+                    ? "Manage notifications"
+                    : "Set up notifications"}
+                </Link>
+              </Button>
+            </div>
+          </section>
 
           {authMode === "session" &&
             !autoLogin &&

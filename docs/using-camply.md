@@ -25,14 +25,15 @@ Save the scan to monitor openings from **My Scans**. Select **With openings** to
 
 ## Receive alerts
 
-From **My Scans**, select **Set up campsite alerts** or **Settings** to open your alert preferences.
+After creating a new account, camply walks you through setting up alerts right away. You can pick a delivery channel and send a test alert, or choose **Skip for now** and finish later.
 
-- Choose **Browser notifications**, select **Enable notifications on this device**, and allow notifications when prompted.
-- Choose **Get alerts on your phone** for iPhone and Android Home Screen instructions. Open Camply from your Home Screen, sign in, and enable notifications on that device.
+Anytime you need to update alerts, select **Notifications** in the header, in **My Scans**, or from your **Profile**. If alerts are not configured yet, a slim reminder banner appears across user-facing pages until you set them up or dismiss it for your session.
 
-Open **Other notification options** to use Pushover or ntfy. Pushover uses your user key and, on self-hosted servers, an application token from your instance maintainer. With ntfy, choose a server and subscribe to your topic in the ntfy app. Enter an access token when your ntfy server requires one.
+- **Browser & phone:** Choose **Browser & phone** (the default for unconfigured accounts), select **Enable notifications on this device**, and allow notifications when prompted. Select **Get alerts on your phone** for iPhone and Android Home Screen instructions.
+- **ntfy:** Choose **ntfy**, pick a server, subscribe to your topic in the ntfy app, and add an access token if your server requires one.
+- **Pushover:** Choose **Pushover** and enter your user key (on self-hosted servers, your instance maintainer supplies the application token).
 
-Use **Send test notification** in account settings to confirm delivery before relying on a scan.
+Use **Send test notification** to confirm delivery before relying on a scan.
 
 By default, camply sends one summary alert per scan when new matching openings appear, linking directly to your scan results. Campsites disappear quickly—open the provider's booking link in the results to reserve your spot.
 

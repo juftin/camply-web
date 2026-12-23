@@ -133,6 +133,10 @@ export interface MeResponse {
   ntfy_subscription_url?: string;
   ntfy_default_subscription_url?: string | null;
   ntfy_access_token?: string | null;
+  notifications_configured?: boolean;
+  active_web_push_count?: number;
+  notification_onboarding_completed?: boolean;
+  pushover_configured?: boolean;
   must_change_password?: boolean;
   invitation_status?: InvitationStatus | null;
 }
@@ -166,6 +170,7 @@ export interface MeUpdateRequest {
   notification_provider?: NotificationProvider;
   ntfy_server_url?: string | null;
   ntfy_access_token?: string | null;
+  notification_onboarding_completed?: boolean;
 }
 
 // ---- Scans ----

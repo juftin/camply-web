@@ -3,6 +3,7 @@ import * as React from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
+import { NotificationBanner } from "@/components/NotificationBanner";
 import { Button } from "@/components/ui/button";
 import {
   ACCOUNT_DELETED_EVENT,
@@ -45,6 +46,7 @@ export function Layout({ children }: LayoutProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <Header />
+      <NotificationBanner />
 
       {deletedNotice && (
         <div
