@@ -137,6 +137,10 @@ sharing a database. Beat uses one replica and `Recreate` to avoid overlapping
 schedulers. Its default `--sync-providers` argument queues an initial catalog
 sync; replace `beat.args` with `[camply, serve, beat]` to omit it.
 
+Backend, worker, and beat pods initialize a private data directory as the Camply
+user before startup. Recreation.gov catalog downloads use the directory as a
+cache for the lifetime of the pod.
+
 ## Ingress and gateways
 
 | Configuration                           | Controller support                                                       | Example                                   |
