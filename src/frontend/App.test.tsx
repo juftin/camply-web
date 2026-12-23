@@ -353,10 +353,9 @@ describe("Community pages feature flag", () => {
       "href",
       appPath("/search"),
     );
-    expect(guide.getByRole("link", { name: "your profile" })).toHaveAttribute(
-      "href",
-      appPath("/profile"),
-    );
+    expect(
+      guide.getByRole("link", { name: "Notification Settings" }),
+    ).toHaveAttribute("href", appPath("/notifications"));
     expect(
       screen.getByRole("link", { name: "Built in Public" }),
     ).toHaveAttribute("href", "https://github.com/juftin/camply-web");
@@ -874,7 +873,9 @@ describe("Application authentication", () => {
     renderApp(auth0Config, "/auth?mode=signup");
     await waitFor(() =>
       expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
-        appState: { returnTo: appPath("/dashboard") },
+        appState: {
+          returnTo: appPath("/onboarding/notifications?from=signup"),
+        },
         authorizationParams: { screen_hint: "signup" },
       }),
     );

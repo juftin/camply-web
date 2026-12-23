@@ -546,3 +546,55 @@ def test_deliver_area_outbox_increments_metric(
     )
     assert deliver_area_outbox() == {"delivered": 1}
     assert NOTIFICATIONS_SENT_TOTAL._value.get() == before + 1
+
+
+@pytest.mark.anyio
+async def test_multi_provider_area_scan_enqueues_and_delivers_per_channel(
+    local_data: tuple,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Area coalescing creates independent outbox rows and delivers to every enabled channel."""
+    from camply.notifications.ntfy import NtfyProvider
+
+    database, _, _ = local_data
+    user, scan, targets = await _seed_area_scan(database)
+    opening = _opening(
+        "Park", target_id=str(targets[0].id), campground_id=targets[0].campground_id
+    )
+    past = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=10)
+
+    async with database.get_session() as session:
+        user_row = await session.get(User, user.id)
+        assert user_row is not None
+        user_row.notification_providers = ["ntfy", "pushover"]
+        user_row.pushover_token = "po-area-key"
+        await enqueue_area(
+            session, scan, targets[0], [opening], channel="ntfy", now=past
+        )
+        await enqueue_area(
+            session, scan, targets[0], [opening], channel="pushover", now=past
+        )
+        await session.commit()
+
+        rows = (
+            await session.scalars(
+                select(NotificationOutbox)
+                .where(NotificationOutbox.scan_id == scan.id)
+                .order_by(NotificationOutbox.channel)
+            )
+        ).all()
+        assert [row.channel for row in rows] == ["ntfy", "pushover"]
+        assert all(row.payload_kind == "area" for row in rows)
+
+    ntfy_send = AsyncMock(return_value=True)
+    pushover_send = AsyncMock(return_value=True)
+    monkeypatch.setattr(NtfyProvider, "send_accepted", ntfy_send)
+    outcomes = []
+    while (
+        res := await deliver_next(database, area_only=True, send=pushover_send)
+    ) is not None:
+        outcomes.append(res["outcome"])
+
+    assert outcomes == ["success", "success"]
+    ntfy_send.assert_awaited_once()
+    pushover_send.assert_awaited_once()

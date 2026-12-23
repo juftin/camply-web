@@ -209,6 +209,7 @@ async function registerNativePush(
       ...keys,
       endpoint,
       device_label: platform === "ios" ? "Camply on iOS" : "Camply on Android",
+      client_type: "mobile_app",
       ...(previous ? { replace_subscription_id: previous.id } : {}),
     });
     if (previous) await revokeOrQueue(previous);
@@ -341,7 +342,7 @@ export function clearNativePush(): Promise<void> {
 
 export function notificationRoute(value?: string): string | undefined {
   if (!value || value !== value.trim()) return undefined;
-  return /^\/dashboard(?:\/scans\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\?(?:campsite_id|campground_id)=[^&#\s]+(?:&(?:campsite_id|campground_id)=[^&#\s]+)?)?(?:#results)?)?$/i.test(
+  return /^(?:\/notifications|\/dashboard(?:\/scans\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\?(?:campsite_id|campground_id)=[^&#\s]+(?:&(?:campsite_id|campground_id)=[^&#\s]+)?)?(?:#results)?)?)$/i.test(
     value,
   )
     ? value

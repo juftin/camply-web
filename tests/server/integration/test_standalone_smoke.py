@@ -81,7 +81,10 @@ def _exercise_scans(
     _login(client, "synthetic-admin", "synthetic-password")
     assert client.post("/api/admin/operations/sync-providers").is_success
     _wait(lambda: bool(client.get("/api/search", params={"query": "Synthetic"}).json()))
-    assert client.patch("/api/me", json={"pushover_token": "synthetic"}).is_success
+    assert client.patch(
+        "/api/me",
+        json={"notification_providers": ["pushover"], "pushover_token": "synthetic"},
+    ).is_success
     tomorrow = dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1)
     scan = {
         "provider_id": 1,
@@ -109,7 +112,10 @@ def _exercise_scans(
         httpx2.Client(base_url=origin, headers={"Origin": origin})
     )
     _login(second, "second@example.test", "synthetic-password")
-    assert second.patch("/api/me", json={"pushover_token": "synthetic"}).is_success
+    assert second.patch(
+        "/api/me",
+        json={"notification_providers": ["pushover"], "pushover_token": "synthetic"},
+    ).is_success
     response = second.post("/api/scans", json=scan)
     assert response.is_success, response.text
     availability_gate.set()

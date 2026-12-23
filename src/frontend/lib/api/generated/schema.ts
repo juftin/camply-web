@@ -2605,11 +2605,10 @@ export interface components {
             /** Pushover Token */
             pushover_token?: string | null;
             /**
-             * Notification Provider
-             * @default pushover
-             * @enum {string}
+             * Notification Providers
+             * @description Enabled notification methods delivering campsite alerts.
              */
-            notification_provider: "pushover" | "ntfy" | "web_push";
+            notification_providers?: ("pushover" | "ntfy" | "web_push")[];
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2631,6 +2630,41 @@ export interface components {
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
             /**
+             * Notifications Configured
+             * @default false
+             */
+            notifications_configured: boolean;
+            /**
+             * Active Web Push Count
+             * @default 0
+             */
+            active_web_push_count: number;
+            /**
+             * Active Mobile App Push Count
+             * @default 0
+             */
+            active_mobile_app_push_count: number;
+            /**
+             * Active Pwa Push Count
+             * @default 0
+             */
+            active_pwa_push_count: number;
+            /**
+             * Active Browser Push Count
+             * @default 0
+             */
+            active_browser_push_count: number;
+            /**
+             * Notification Onboarding Completed
+             * @default false
+             */
+            notification_onboarding_completed: boolean;
+            /**
+             * Pushover Configured
+             * @default false
+             */
+            pushover_configured: boolean;
+            /**
              * Must Change Password
              * @default false
              */
@@ -2648,11 +2682,10 @@ export interface components {
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
-             * Notification Provider
-             * @default pushover
-             * @enum {string}
+             * Notification Providers
+             * @description Enabled notification methods (any combination of web_push, ntfy, and pushover).
              */
-            notification_provider: "pushover" | "ntfy" | "web_push";
+            notification_providers?: ("pushover" | "ntfy" | "web_push")[] | null;
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2660,6 +2693,11 @@ export interface components {
             ntfy_server_url?: string | null;
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
+            /**
+             * Notification Onboarding Completed
+             * @description Set to true when the user completes or skips notification onboarding.
+             */
+            notification_onboarding_completed?: boolean | null;
         };
         /**
          * MonitoringCampground
@@ -2728,6 +2766,28 @@ export interface components {
             code: string;
             /** Code Verifier */
             code_verifier: string;
+        };
+        /**
+         * NotificationTestRequest
+         * @description Payload for ``POST /me/notifications/test``; never persists preferences.
+         */
+        NotificationTestRequest: {
+            /**
+             * Notification Provider
+             * @description Specific notification method to test without saving preferences.
+             */
+            notification_provider?: ("pushover" | "ntfy" | "web_push") | null;
+            /** Pushover Token */
+            pushover_token?: string | null;
+            /** Ntfy Topic */
+            ntfy_topic?: string | null;
+            /**
+             * Ntfy Server Url
+             * @description Custom server used for publishing and subscribing; null restores deployment defaults.
+             */
+            ntfy_server_url?: string | null;
+            /** Ntfy Access Token */
+            ntfy_access_token?: string | null;
         };
         /**
          * NotificationTestResponse
@@ -3767,6 +3827,11 @@ export interface components {
              */
             device_label?: string | null;
             /**
+             * Client Type
+             * @description Client runtime enrolling this subscription (mobile_app, pwa, or browser).
+             */
+            client_type?: ("mobile_app" | "pwa" | "browser") | null;
+            /**
              * Replace Subscription Id
              * @description Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.
              */
@@ -3786,6 +3851,13 @@ export interface components {
             endpoint: string;
             /** Device Label */
             device_label?: string | null;
+            /**
+             * Client Type
+             * @description Resolved client runtime for this push subscription.
+             * @default browser
+             * @enum {string}
+             */
+            client_type: "mobile_app" | "pwa" | "browser";
             /** User Agent */
             user_agent?: string | null;
             /**
@@ -4910,7 +4982,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MeUpdateRequest"];
+                "application/json": components["schemas"]["NotificationTestRequest"];
             };
         };
         responses: {

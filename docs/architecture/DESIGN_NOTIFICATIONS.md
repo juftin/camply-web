@@ -13,7 +13,7 @@ All notification channels implement `BaseNotificationProvider` under `camply.not
 
 ## Supported channels
 
-Each user chooses **Pushover** (default), **ntfy**, or **Browser / PWA notifications** (`web_push`) in account settings:
+Each user enables one or more channels simultaneously via `users.notification_providers` (`web_push`, `ntfy`, and/or `pushover`):
 
 - **Pushover:** Requires a deployment `PUSHOVER_APP_TOKEN` and the user's Pushover user key.
 - **ntfy:** Assigns each user an editable unique topic (`camply-<7-char-id>`), using `CAMPLY_NTFY_SUBSCRIPTION_URL` (default `https://ntfy.sh`) for user subscriptions and optional `CAMPLY_NTFY_PUBLISH_URL` for private server-side publishing. Users can also supply a custom server URL and optional bearer token.
@@ -23,7 +23,9 @@ Each user chooses **Pushover** (default), **ntfy**, or **Browser / PWA notificat
   - Displays notifications via a lightweight `sw.js` service worker (no `fetch` interception; skipped inside Capacitor WebViews) that routes clicks to validated same-origin paths.
 - **Native mobile push relay:** Capacitor devices register an attested bridge URL through `/api/me/web-push/subscriptions`. The server encrypts and sends directly to the subscription URL; the [hosted push relay](https://github.com/juftin/camply-web/tree/main/deploy/push-bridge) forwards opaque ciphertext via FCM to Android or APNs. Self-hosted servers need no mobile push credentials.
 
-`POST /api/me/notifications/test` validates unsaved settings and sends a single test message without creating a scan or outbox record.
+`POST /api/me/notifications/test` validates unsaved settings and sends a single test message for the target method without creating a scan, outbox record, or altering onboarding state. Web Push test alerts route taps to `/notifications`.
+
+Account responses (`GET /api/me`, `PATCH /api/me`, `POST /api/login`, `POST /api/login/exchange`, and `POST /api/change-password`) expose `notification_providers` (canonical list of enabled channels) plus derived readiness metadata: `notifications_configured` (True when any enabled channel is deliverable), `active_web_push_count` (with per-runtime breakdowns `active_mobile_app_push_count`, `active_pwa_push_count`, and `active_browser_push_count`, excluding expired subscriptions), `notification_onboarding_completed`, and `pushover_configured`. Fresh device enrollment auto-enables `web_push` without clearing other enabled methods, while background renewal preserves paused channels. Each subscription resolves a server-authoritative `client_type` (`mobile_app`, `pwa`, or `browser`) stored on `web_push_subscriptions.client_type`: hosted relay endpoints always classify as `mobile_app`, non-native endpoints accept `pwa` or `browser`, and legacy rows default iOS labels/user-agents to `pwa`. Scanner fan-out enqueues one independent `notification_outbox` row (unique per `(detection_id, scan_id, channel, delivery_key)`) or Celery task per enabled channel, and admin access-request alerts notify every enabled method.
 
 ## Pre-send revalidation and delivery paths
 

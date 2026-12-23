@@ -30,7 +30,7 @@ from camply.server.auth import (
 )
 from camply.server.config import NATIVE_WEBVIEW_ORIGINS, AuthMode, backend_config
 from camply.server.dependencies import SessionDep
-from camply.server.routers.me import build_me_response, get_invitation_status
+from camply.server.routers.me import serialize_me_response
 from camply.server.schemas import (
     ChangePasswordRequest,
     MeResponse,
@@ -215,18 +215,13 @@ async def login(
     session_id = db_session.id
     await session.commit()
     await session.refresh(user)
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
     _issue_password_session(
         response,
         user=user,
         session_id=session_id,
         native=transport == "bearer",
     )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 @session_router.post("/login/native-code")
@@ -331,18 +326,13 @@ async def exchange_native_login_code(
     session_id = db_session.id
     await session.commit()
     await session.refresh(user)
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
     _issue_password_session(
         response,
         user=user,
         session_id=session_id,
         native=True,
     )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 @session_router.post("/change-password", responses=_SESSION_RESPONSE)
@@ -391,18 +381,13 @@ async def change_password(
     new_session_id = new_db_session.id
     await session.commit()
     await session.refresh(user)
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
     _issue_password_session(
         response,
         user=user,
         session_id=new_session_id,
         native=current_user.native_session,
     )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 @session_router.post("/logout", status_code=204)

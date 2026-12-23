@@ -261,3 +261,40 @@ async def test_heartbeat_recovers_overdue_area_outbox(
         name="notifications.send_area_alerts",
         queue="celery",
     )
+
+
+@pytest.mark.anyio
+async def test_multi_provider_dispatches_all_enabled_celery_tasks(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One detection fans out to every enabled channel in distributed mode."""
+    database, target, scan = local_data
+    async with database.get_session() as session:
+        user = await session.get(User, scan.user_id)
+        assert user is not None
+        user.notification_providers = ["web_push", "ntfy", "pushover"]
+        await session.commit()
+
+    provider = fake_provider(target)
+    monkeypatch.setattr(scanner, "db", database)
+    monkeypatch.setattr(scanner, "PROVIDERS", {1: provider})
+    monkeypatch.setattr(worker_config, "notification_mode", "summary")
+    lock = AsyncMock()
+    lock.acquire.return_value = True
+    task = MagicMock()
+
+    with (
+        patch.object(heartbeat.celery_app, "send_task") as publish,
+        patch.object(scanner, "ValkeyLock", return_value=lock),
+    ):
+        result = await scanner._check_target_availability_async(task, str(target.id))
+
+    assert result is not None
+    assert result["notifications_sent"] == 3
+    dispatched_names = [call.kwargs["name"] for call in publish.call_args_list]
+    assert dispatched_names == [
+        "notifications.send_web_push",
+        "notifications.send_ntfy",
+        "notifications.send_pushover",
+    ]

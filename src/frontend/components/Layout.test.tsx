@@ -8,8 +8,15 @@ import {
   storeAccountDeletedNotice,
 } from "@/lib/account-deletion-notice";
 
+const mockAuth = {
+  user: null as Record<string, unknown> | null,
+  signupEnabled: true,
+  autoLogin: false,
+  inviteOnly: false,
+  isInvited: true,
+};
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: null, signupEnabled: true, autoLogin: false }),
+  useAuth: () => mockAuth,
 }));
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 vi.stubGlobal("scrollTo", vi.fn());
@@ -92,6 +99,38 @@ describe("Layout", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /Camply deleted your account, data, and Auth0 login\./i,
     );
+  });
+
+  it("shows and dismisses the unconfigured notifications reminder banner", async () => {
+    const user = userEvent.setup();
+    mockAuth.user = {
+      id: "camper-unconf",
+      email: "camper@example.test",
+      is_invited: true,
+      is_admin: false,
+      scanning_enabled: true,
+      pushover_token: null,
+      notification_providers: [],
+      notifications_configured: false,
+    };
+    try {
+      render(
+        <MemoryRouter initialEntries={["/dashboard"]}>
+          <Layout>Content</Layout>
+        </MemoryRouter>,
+      );
+      expect(
+        screen.getByRole("region", { name: "Notification setup reminder" }),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Dismiss notifications reminder" }),
+      );
+      expect(
+        screen.queryByRole("region", { name: "Notification setup reminder" }),
+      ).not.toBeInTheDocument();
+    } finally {
+      mockAuth.user = null;
+    }
   });
 });
 

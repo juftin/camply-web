@@ -41,15 +41,16 @@ Select **View on provider** to jump to the booking site and reserve your spot.
 
 ## Set up alerts
 
-Open **Profile** (the user icon in the top bar) or click **Settings** in **My Scans**.
+After creating a new account, camply walks you through setting up alerts right away. Pick a channel and send a test alert, or choose **Skip for now** and finish later.
 
-- **Browser notifications (recommended):** Select **Browser notifications**, click **Enable notifications on this device**, allow permission in your browser, and click **Save notification settings** if switching from another channel. Repeat on each device you want notified, and remove old devices anytime.
-- **Phone alerts (Home Screen app):** Expand **Get alerts on your phone** for install steps. On iPhone or iPad, open Safari and tap **Share → Add to Home Screen**; on Android, open Chrome and choose **Add to Home screen** or **Install app**. Open Camply from your Home Screen, sign in, and enable notifications in **Profile**. (The native iOS/Android app is still in testing.)
-- **Pushover and ntfy:** Expand **Other notification options**:
-  - **Pushover:** Enter your user key from [pushover.net](https://pushover.net).
-  - **ntfy:** Pick the instance's configured server (if shown), `ntfy.sh`, or **Enter your own server**. Copy the server URL and topic (1–64 letters, digits, `_`, or `-`) into the ntfy app, and add an access token if required. Keep public `ntfy.sh` topics private—anyone who knows the topic can subscribe or publish.
+To update alerts later, open **Notifications** from the bell icon in the top bar, **My Scans**, or **Profile**. You can enable one or more methods—**Browser & phone**, **ntfy**, and **Pushover**—and camply alerts every active channel and device at once. Until at least one method is configured, a slim reminder banner appears across user-facing pages until you finish setup or dismiss it for your session.
 
-Click **Send test notification** to verify your settings before saving, then click **Save notification settings**. By default, camply sends one summary alert per scan when new matching openings appear, linking straight to your results.
+- **Browser & phone (recommended):** Click **Enable notifications on this device**, allow permission in your browser, and camply turns on delivery automatically. Repeat on each device you want notified—enrolled devices clearly show whether they use the **Mobile App**, installed **PWA**, or **Browser**, and you can pause delivery or remove old devices anytime.
+- **Phone alerts (Home Screen app):** Expand **Get alerts on your phone** for install steps. On iPhone or iPad, open Safari and tap **Share → Add to Home Screen**; on Android, open Chrome and choose **Add to Home screen** or **Install app**. Open Camply from your Home Screen, sign in, and enable alerts in **Notifications**. (The native iOS/Android app is still in testing.)
+- **ntfy:** Toggle **ntfy** on (or click **Configure**), then pick the instance's configured server (if shown), `ntfy.sh`, or **Enter your own server**. Copy the server URL and topic (1–64 letters, digits, `_`, or `-`) into the ntfy app, and add an access token if required. Keep public `ntfy.sh` topics private—anyone who knows the topic can subscribe or publish.
+- **Pushover:** Toggle **Pushover** on (or click **Configure**) and enter your user key from [pushover.net](https://pushover.net). On self-hosted servers, your instance maintainer supplies the application token.
+
+Each section includes **Send test notification** so you can verify delivery before relying on a scan. By default, camply sends one summary alert per scan when new matching openings appear, linking straight to your results.
 
 ## Common questions
 

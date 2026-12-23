@@ -10,7 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.eligibility import local_today
 from camply.db.models import Campground, UniqueTarget, User, UserScan
-from camply.db.notification_config import ntfy_config as ntfy_defaults
+from camply.db.notification_config import (
+    normalize_notification_providers,
+)
+from camply.db.notification_config import (
+    ntfy_config as ntfy_defaults,
+)
 from camply.worker.config import worker_config
 from camply.worker.notifications.base import NotificationDTO
 from camply.worker.notifications.ntfy import NtfyProvider
@@ -131,7 +136,7 @@ async def send_notification(  # noqa: C901, PLR0912
             if scan_error is not None:
                 return scan_error
 
-        if channel != user.notification_provider:
+        if channel not in normalize_notification_providers(user.notification_providers):
             return {"status": "skipped", "reason": "provider_changed"}
         ntfy_config = {
             "topic": user.ntfy_topic,

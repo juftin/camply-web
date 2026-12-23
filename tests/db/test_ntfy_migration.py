@@ -29,7 +29,7 @@ def test_upgrade_from_either_notification_or_provider_head(
     with sqlite3.connect(database.HOST) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("8f9b0edc2a71",)]
+        ).fetchall() == [("c9e3a5b7d102",)]
         assert connection.execute(
             "SELECT email, pushover_token, ntfy_topic FROM users"
         ).fetchone() == (
@@ -59,7 +59,7 @@ def test_existing_user_topics_and_downgrade(tmp_path: Path) -> None:
                     "preserve-me",
                 ),
             )
-    command.upgrade(config, "head")
+    command.upgrade(config, "b4d8e2c6a910")
     with sqlite3.connect(database.HOST) as connection:
         rows = connection.execute(
             "SELECT ntfy_topic, notification_provider, ntfy_server_url, pushover_token FROM users"
@@ -68,6 +68,12 @@ def test_existing_user_topics_and_downgrade(tmp_path: Path) -> None:
         assert {row[0] for row in rows} == {"camply-aaaaaaa", "camply-bbbbbbb"}
         assert all(row[1:] == ("pushover", None, "preserve-me") for row in rows)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    command.upgrade(config, "head")
+    with sqlite3.connect(database.HOST) as connection:
+        rows = connection.execute(
+            "SELECT ntfy_topic, notification_providers, ntfy_server_url, pushover_token FROM users"
+        ).fetchall()
+        assert all(row[1:] == ('["pushover"]', None, "preserve-me") for row in rows)
     command.downgrade(config, "c2f84b9d1a3e")
     with sqlite3.connect(database.HOST) as connection:
         assert connection.execute("SELECT COUNT(*) FROM users").fetchone() == (2,)

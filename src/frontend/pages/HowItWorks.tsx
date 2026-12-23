@@ -54,8 +54,11 @@ export function HowItWorks() {
               <h2 className="text-lg font-semibold">Set up alerts</h2>
               <p className="mt-1 text-muted-foreground">
                 Choose a notification method in{" "}
-                <Link to="/profile" className="text-primary-ink underline">
-                  your profile
+                <Link
+                  to="/notifications"
+                  className="text-primary-ink underline"
+                >
+                  Notification Settings
                 </Link>
                 . Checks run on this instance's schedule. My Scans shows the
                 last check and any matching openings, even if you haven’t set up

@@ -20,6 +20,8 @@ from pydantic import (
 from camply.db.eligibility import ScanStatus
 from camply.db.notification_config import (
     NotificationProviderName,
+    WebPushClientType,
+    normalize_notification_providers,
     validate_ntfy_url,
     validate_web_push_endpoint,
 )
@@ -167,7 +169,10 @@ class MeResponse(BaseModel):
     is_admin: bool = False
     scanning_enabled: bool = True
     pushover_token: Optional[str] = None
-    notification_provider: NotificationProviderName = "pushover"
+    notification_providers: list[NotificationProviderName] = Field(
+        default_factory=list,
+        description="Enabled notification methods delivering campsite alerts.",
+    )
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = Field(
         default=None,
@@ -182,6 +187,13 @@ class MeResponse(BaseModel):
         description="Effective public subscription server. The deployment publish URL is never exposed.",
     )
     ntfy_access_token: str | None = Field(default=None, repr=False)
+    notifications_configured: bool = False
+    active_web_push_count: int = 0
+    active_mobile_app_push_count: int = 0
+    active_pwa_push_count: int = 0
+    active_browser_push_count: int = 0
+    notification_onboarding_completed: bool = False
+    pushover_configured: bool = False
     must_change_password: bool = False
     invitation_status: Optional[Literal["pending", "approved", "rejected"]] = None
 
@@ -193,7 +205,65 @@ class MeUpdateRequest(BaseModel):
     ntfy_topic: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
-    notification_provider: NotificationProviderName = "pushover"
+    notification_providers: list[NotificationProviderName] | None = Field(
+        default=None,
+        description="Enabled notification methods (any combination of web_push, ntfy, and pushover).",
+    )
+    ntfy_server_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description="Custom server used for publishing and subscribing; null restores deployment defaults.",
+    )
+    ntfy_access_token: str | None = Field(default=None, max_length=1024, repr=False)
+    notification_onboarding_completed: bool | None = Field(
+        default=None,
+        description="Set to true when the user completes or skips notification onboarding.",
+    )
+
+    @field_validator("notification_providers")
+    @classmethod
+    def validate_notification_providers(
+        cls, value: list[NotificationProviderName] | None
+    ) -> list[NotificationProviderName] | None:
+        """Deduplicate and order enabled notification methods canonically."""
+        return normalize_notification_providers(value) if value is not None else None
+
+    @field_validator("ntfy_topic")
+    @classmethod
+    def validate_ntfy_topic(cls, value: str | None) -> str:
+        """Omit the field to preserve a topic; explicit null is not a topic."""
+        if value is None:
+            raise ValueError("Topic cannot be null")
+        return value
+
+    @field_validator("ntfy_server_url")
+    @classmethod
+    def validate_ntfy_server(cls, value: str | None) -> str | None:
+        """Validate an optional custom server without exposing deployment internals."""
+        return validate_ntfy_url(value) if value is not None else None
+
+    @field_validator("ntfy_access_token")
+    @classmethod
+    def validate_ntfy_token(cls, value: str | None) -> str | None:
+        """Reject header control characters."""
+        if value and any(
+            not char.isprintable() or not char.isascii() for char in value
+        ):
+            raise ValueError("Access token must contain printable ASCII characters")
+        return value or None
+
+
+class NotificationTestRequest(BaseModel):
+    """Payload for ``POST /me/notifications/test``; never persists preferences."""
+
+    notification_provider: NotificationProviderName | None = Field(
+        default=None,
+        description="Specific notification method to test without saving preferences.",
+    )
+    pushover_token: Optional[str] = None
+    ntfy_topic: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
+    )
     ntfy_server_url: str | None = Field(
         default=None,
         max_length=2048,
@@ -266,6 +336,10 @@ class WebPushSubscriptionCreateRequest(BaseModel):
         max_length=120,
         description="Optional human-readable browser or device label.",
     )
+    client_type: WebPushClientType | None = Field(
+        default=None,
+        description="Client runtime enrolling this subscription (mobile_app, pwa, or browser).",
+    )
 
     replace_subscription_id: uuid.UUID | None = Field(
         default=None,
@@ -308,6 +382,10 @@ class WebPushSubscriptionItem(BaseModel):
     id: uuid.UUID
     endpoint: str
     device_label: str | None = None
+    client_type: WebPushClientType = Field(
+        default="browser",
+        description="Resolved client runtime for this push subscription.",
+    )
     user_agent: str | None = None
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None = None

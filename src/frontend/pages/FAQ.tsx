@@ -82,8 +82,19 @@ const faqs: FAQItem[] = [
   {
     id: "notification-types",
     question: "What types of notifications do you send?",
-    answer:
-      "Open Notification Settings in your profile to see the available options. You can also check for matches in My Scans.",
+    answer: (
+      <>
+        Open{" "}
+        <Link
+          to="/notifications"
+          className="text-primary-ink hover:text-primary-ink/80 underline"
+        >
+          Notification Settings
+        </Link>{" "}
+        to choose browser and phone notifications, ntfy, or Pushover. You can
+        also check for matches in My Scans.
+      </>
+    ),
   },
   {
     id: "how-often-check",

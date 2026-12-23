@@ -163,6 +163,7 @@ def test_subscription_crud_ownership_and_secret_redaction(
     deleted = test_client.delete(f"/api/me/web-push/subscriptions/{item['id']}")
     assert deleted.status_code == 204
     assert test_client.get("/api/me/web-push/subscriptions").json()["items"] == []
+    test_client.patch("/api/me", json={"notification_providers": []})
 
 
 def test_expired_native_subscription_renews_only_while_enrolled(
@@ -291,25 +292,24 @@ def test_me_update_and_web_push_test_notification(test_client: TestClient) -> No
         assert res.status_code == 200
         assert res.json() == {"status": "sent", "provider": "web_push"}
         send.assert_awaited_once()
-        assert send.call_args.kwargs["payload"].metadata["route"] == "/profile"
+        assert send.call_args.kwargs["payload"].metadata["route"] == "/notifications"
 
-        # Unsaved provider did not change on /api/me; stale subscription was pruned.
-        assert (
-            test_client.get("/api/me").json()["notification_provider"]
-            == before["notification_provider"]
-        )
+        # Enrolling fresh devices auto-enabled web_push; stale subscription was pruned.
+        assert "web_push" in test_client.get("/api/me").json()["notification_providers"]
         remaining = test_client.get("/api/me/web-push/subscriptions").json()["items"]
         assert [item["id"] for item in remaining] == [sub_ok["id"]]
         assert remaining[0]["last_used_at"] is not None
 
-        # Persisting web_push provider succeeds.
-        saved = test_client.patch("/api/me", json={"notification_provider": "web_push"})
+        # Persisting web_push alongside ntfy succeeds and keeps canonical order.
+        saved = test_client.patch(
+            "/api/me", json={"notification_providers": ["ntfy", "web_push"]}
+        )
         assert saved.status_code == 200
-        assert saved.json()["notification_provider"] == "web_push"
+        assert saved.json()["notification_providers"] == ["web_push", "ntfy"]
     finally:
         test_client.patch(
             "/api/me",
-            json={"notification_provider": before["notification_provider"]},
+            json={"notification_providers": before["notification_providers"]},
         )
 
 
@@ -433,3 +433,81 @@ def test_web_push_device_label_fallbacks_and_concurrent_integrity_recovery(
     assert raced.status_code == 201
     assert raced.json()["id"] == existing_id
     assert raced.json()["device_label"] == "Recovered Device"
+
+
+def test_web_push_client_type_classification_is_server_authoritative(
+    test_client: TestClient,
+) -> None:
+    """Native relay endpoints always resolve to mobile_app; non-native cannot spoof mobile_app."""
+    _clear_web_push_tables()
+    p256dh, auth = _synthetic_keys()
+    relay = "https://relay.example.test/api/push/v1/push"
+
+    # Native relay without client_type -> mobile_app.
+    native_omitted = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={
+            "endpoint": f"{relay}/{uuid.uuid4().hex}",
+            "p256dh": p256dh,
+            "auth": auth,
+            "device_label": "Camply on iOS",
+        },
+    )
+    assert native_omitted.status_code == 201
+    assert native_omitted.json()["client_type"] == "mobile_app"
+
+    # Native relay claiming browser -> still mobile_app.
+    native_spoofed = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={
+            "endpoint": f"{relay}/{uuid.uuid4().hex}",
+            "p256dh": p256dh,
+            "auth": auth,
+            "client_type": "browser",
+        },
+    )
+    assert native_spoofed.status_code == 201
+    assert native_spoofed.json()["client_type"] == "mobile_app"
+
+    # Non-native endpoint claiming mobile_app -> cannot spoof, falls back to browser.
+    browser_spoofed = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={
+            "endpoint": f"https://push.example.test/spoof/{uuid.uuid4().hex}",
+            "p256dh": p256dh,
+            "auth": auth,
+            "device_label": "Chrome on macOS",
+            "client_type": "mobile_app",
+        },
+    )
+    assert browser_spoofed.status_code == 201
+    assert browser_spoofed.json()["client_type"] == "browser"
+
+    # Explicit pwa on non-native endpoint -> pwa.
+    pwa_sub = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={
+            "endpoint": f"https://push.example.test/pwa/{uuid.uuid4().hex}",
+            "p256dh": p256dh,
+            "auth": auth,
+            "device_label": "Chrome on Android",
+            "client_type": "pwa",
+        },
+    )
+    assert pwa_sub.status_code == 201
+    assert pwa_sub.json()["client_type"] == "pwa"
+
+    # Legacy row with omitted client_type and iPhone UA -> pwa.
+    legacy_ios = test_client.post(
+        "/api/me/web-push/subscriptions",
+        json={
+            "endpoint": f"https://push.example.test/ios/{uuid.uuid4().hex}",
+            "p256dh": p256dh,
+            "auth": auth,
+        },
+        headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1"
+        },
+    )
+    assert legacy_ios.status_code == 201
+    assert legacy_ios.json()["client_type"] == "pwa"

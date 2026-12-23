@@ -879,7 +879,7 @@ describe("Token acquisition classification and bounded 401 renewal", () => {
 
     await api.fetchAuthConfig();
     await api.listProviders();
-    await api.updateMe({ notification_provider: "pushover" });
+    await api.updateMe({ notification_providers: ["pushover"] });
     await api.createScan({
       provider_id: 1,
       campground_id: "cg-1",

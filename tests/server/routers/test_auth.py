@@ -564,12 +564,12 @@ class TestNtfySettings:
     def test_defaults_and_partial_updates(self, test_client: TestClient) -> None:
         user = test_client.get("/api/me").json()
         assert user["ntfy_topic"] == f"camply-{user['id'][:7]}"
-        assert user["notification_provider"] == "pushover"
+        assert user["notification_providers"] == []
         test_client.patch("/api/me", json={"pushover_token": "keep-me"})
         response = test_client.patch(
             "/api/me",
             json={
-                "notification_provider": "ntfy",
+                "notification_providers": ["ntfy"],
                 "ntfy_server_url": "http://ntfy.internal/prefix/",
                 "ntfy_access_token": "synthetic",
             },
@@ -580,7 +580,7 @@ class TestNtfySettings:
         assert data["ntfy_server_url"] == "http://ntfy.internal/prefix"
         assert data["pushover_token"] == "keep-me"
         data = test_client.patch("/api/me", json={"pushover_token": None}).json()
-        assert data["notification_provider"] == "ntfy"
+        assert data["notification_providers"] == ["ntfy"]
         assert data["ntfy_access_token"] == "synthetic"
 
     @pytest.mark.parametrize(
@@ -656,7 +656,7 @@ class TestNtfySettings:
     def test_invalid_notification_provider(self, test_client: TestClient) -> None:
         assert (
             test_client.patch(
-                "/api/me", json={"notification_provider": "unknown"}
+                "/api/me", json={"notification_providers": ["unknown"]}
             ).status_code
             == 422
         )
@@ -675,7 +675,7 @@ class TestNtfySettings:
         test_client.patch("/api/me", json={"ntfy_server_url": None})
         for response in [
             test_client.get("/api/me"),
-            test_client.patch("/api/me", json={"notification_provider": "ntfy"}),
+            test_client.patch("/api/me", json={"notification_providers": ["ntfy"]}),
         ]:
             assert response.status_code == 200
             assert response.json()["ntfy_server_url"] is None

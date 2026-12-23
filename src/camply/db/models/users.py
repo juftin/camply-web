@@ -5,14 +5,18 @@ User Model
 import datetime
 import uuid
 from functools import partial
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Boolean, String, func
+from sqlalchemy import JSON, Boolean, DateTime, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.engine.default import DefaultExecutionContext
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from camply.db.models.base import Base
+from camply.db.notification_config import (
+    NotificationProviderName,
+    normalize_notification_providers,
+)
 
 if TYPE_CHECKING:
     from camply.db.models.admin_audit import AdminAuditEvent
@@ -38,7 +42,22 @@ class User(Base):
         if kwargs.get("id") is None:
             kwargs["id"] = uuid.uuid4()
         kwargs.setdefault("ntfy_topic", f"camply-{str(kwargs['id'])[:7]}")
-        kwargs.setdefault("notification_provider", "pushover")
+        legacy_provider = kwargs.pop("notification_provider", None)
+        if "notification_providers" in kwargs:
+            kwargs["notification_providers"] = normalize_notification_providers(
+                kwargs["notification_providers"]
+            )
+        elif legacy_provider is not None:
+            kwargs["notification_providers"] = normalize_notification_providers(
+                [legacy_provider]
+            )
+        elif (
+            isinstance(kwargs.get("pushover_token"), str)
+            and kwargs["pushover_token"].strip()
+        ):
+            kwargs["notification_providers"] = ["pushover"]
+        else:
+            kwargs["notification_providers"] = []
         kwargs.setdefault("is_admin", False)
         kwargs.setdefault("scanning_enabled", True)
         kwargs.setdefault("is_invited", False)
@@ -62,12 +81,31 @@ class User(Base):
         default=default_ntfy_topic,
         server_default="",
     )
-    notification_provider: Mapped[Literal["pushover", "ntfy", "web_push"]] = (
-        mapped_column(String(16), default="pushover", server_default="pushover")
+    notification_providers: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
     )
+    """Enabled notification methods receiving campsite alerts simultaneously."""
+
+    @property
+    def notification_provider(self) -> NotificationProviderName:
+        """Compatibility accessor returning the primary enabled provider."""
+        enabled = normalize_notification_providers(self.notification_providers)
+        return enabled[0] if enabled else "pushover"
+
+    @notification_provider.setter
+    def notification_provider(self, value: NotificationProviderName) -> None:
+        """Compatibility setter replacing enabled methods with a single provider."""
+        self.notification_providers = [
+            str(item) for item in normalize_notification_providers([value])
+        ]
+
     ntfy_server_url: Mapped[str | None] = mapped_column(String(2048))
     """Optional user-selected custom server; absent means deployment defaults."""
     ntfy_access_token: Mapped[str | None] = mapped_column(String(1024))
+    notification_onboarding_completed_at: Mapped[datetime.datetime | None] = (
+        mapped_column(DateTime(timezone=True), nullable=True)
+    )
+    """UTC timestamp when post-signup notification onboarding was completed or skipped."""
     is_admin: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=func.false()
     )

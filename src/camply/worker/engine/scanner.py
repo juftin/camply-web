@@ -26,7 +26,10 @@ from camply.db.models import (
     User,
     UserScan,
 )
-from camply.db.notification_config import NotificationProviderName
+from camply.db.notification_config import (
+    NotificationProviderName,
+    normalize_notification_providers,
+)
 from camply.providers.base import BaseProvider
 from camply.providers.dto import CampsiteDTO
 from camply.providers.usedirect.provider import UseDirectProvider
@@ -336,48 +339,53 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                 if not matching:
                     continue
                 recipient = await session.get(User, scan.user_id)
-                channel: NotificationProviderName = (
-                    recipient.notification_provider if recipient else "pushover"
+                channels = (
+                    normalize_notification_providers(recipient.notification_providers)
+                    if recipient
+                    else []
                 )
-                if scan.destination_type == "recreation_area":
-                    area_due_times.update(
-                        await enqueue_area(
-                            session,
-                            scan,
-                            target,
-                            matching,
-                            channel=channel,
-                            now=checked_at,
-                            direct=notification_mode == "direct",
-                        )
-                    )
-                    notifications_sent += 1
+                if not channels:
                     continue
-                notifications = (
-                    [summarize_openings(matching, scan, target, app_url=app_url)]
-                    if notification_mode == "summary"
-                    else matching
-                )
-                for notification in notifications:
-                    if persistent:
-                        session.add(
-                            NotificationOutbox(
-                                detection_id=detection_id,
-                                user_id=scan.user_id,
-                                scan_id=scan.id,
-                                target_id=target_uuid,
+                for channel in channels:
+                    if scan.destination_type == "recreation_area":
+                        area_due_times.update(
+                            await enqueue_area(
+                                session,
+                                scan,
+                                target,
+                                matching,
                                 channel=channel,
-                                delivery_key="summary"
-                                if notification_mode == "summary"
-                                else notification.metadata["campsite_id"],
-                                payload=notification.model_dump(mode="json"),
-                                created_at=target.last_checked_at,
-                                next_attempt_at=target.last_checked_at,
+                                now=checked_at,
+                                direct=notification_mode == "direct",
                             )
                         )
-                    else:
-                        dispatches.append((scan, notification, channel))
-                    notifications_sent += 1
+                        notifications_sent += 1
+                        continue
+                    notifications = (
+                        [summarize_openings(matching, scan, target, app_url=app_url)]
+                        if notification_mode == "summary"
+                        else matching
+                    )
+                    for notification in notifications:
+                        if persistent:
+                            session.add(
+                                NotificationOutbox(
+                                    detection_id=detection_id,
+                                    user_id=scan.user_id,
+                                    scan_id=scan.id,
+                                    target_id=target_uuid,
+                                    channel=channel,
+                                    delivery_key="summary"
+                                    if notification_mode == "summary"
+                                    else notification.metadata["campsite_id"],
+                                    payload=notification.model_dump(mode="json"),
+                                    created_at=target.last_checked_at,
+                                    next_attempt_at=target.last_checked_at,
+                                )
+                            )
+                        else:
+                            dispatches.append((scan, notification, channel))
+                        notifications_sent += 1
 
             logger.info(
                 "New openings detected and fanned out",

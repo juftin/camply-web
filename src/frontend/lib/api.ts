@@ -15,6 +15,7 @@ import type {
   MessageInboxParams,
   MeResponse,
   MeUpdateRequest,
+  NotificationTestRequest,
   NotificationTestResponse,
   WebPushConfigResponse,
   WebPushSubscriptionCreateRequest,
@@ -808,7 +809,7 @@ export async function updateMe(payload: MeUpdateRequest): Promise<MeResponse> {
 }
 
 export async function sendTestNotification(
-  payload: MeUpdateRequest,
+  payload: NotificationTestRequest,
 ): Promise<NotificationTestResponse> {
   try {
     const response = await api.post<NotificationTestResponse>(

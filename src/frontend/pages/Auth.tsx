@@ -52,10 +52,14 @@ function Auth0Content() {
     setBrowserError(null);
     setOpeningBrowser(true);
     try {
+      const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+      const postAuthReturnTo = isSignUp
+        ? `${base}/onboarding/notifications?from=signup${returnTo !== "/dashboard" ? `&returnTo=${encodeURIComponent(returnTo)}` : ""}`
+        : `${base}${returnTo}`;
       await loginWithRedirect({
         ...auth0BrowserOptions(),
         appState: {
-          returnTo: `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
+          returnTo: postAuthReturnTo,
         },
         authorizationParams: { screen_hint: isSignUp ? "signup" : "login" },
       });

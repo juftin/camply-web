@@ -1,40 +1,68 @@
-import { nativePushAvailable } from "@/lib/native-web-push";
-import { isCapacitorNative } from "@/lib/web-push";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  Bell,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Radio,
+  Smartphone,
+} from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
 import { WebPushSettings } from "@/components/WebPushSettings";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
+import { Switch } from "@/components/ui/switch";
 import {
   listWebPushSubscriptions,
   sendTestNotification,
   shouldRetryProtectedQuery,
   updateMe,
 } from "@/lib/api";
+import {
+  countActiveWebPushByType,
+  getEnabledProviders,
+  getNotificationStatusSummary,
+  summarizeWebPushEnrollments,
+  toggleNotificationProvider,
+} from "@/lib/notifications";
 import type {
   MeResponse,
   MeUpdateRequest,
   NotificationProvider,
+  NotificationTestRequest,
 } from "@/lib/structs";
+import { getWebPushSupportState, isCapacitorNative } from "@/lib/web-push";
+
+export interface NotificationSettingsProps {
+  user: MeResponse;
+  refresh: () => Promise<void>;
+  mode?: "manage" | "onboarding";
+  canTest?: boolean;
+  testDisabledReason?: string;
+  onConfigured?: () => void;
+}
 
 export const NotificationSettings = ({
   user,
   refresh,
-}: {
-  user: MeResponse;
-  refresh: () => Promise<void>;
-}) => {
-  const [provider, setProvider] = useState<NotificationProvider>(
-    user.notification_provider ?? "pushover",
-  );
-  const [advancedOpen, setAdvancedOpen] = useState(
-    Boolean(user.pushover_token) || user.notification_provider === "ntfy",
-  );
-  const [saveOnEnable, setSaveOnEnable] = useState(false);
+  mode = "manage",
+  canTest = true,
+  testDisabledReason,
+  onConfigured,
+}: NotificationSettingsProps) => {
   const nativeApp = isCapacitorNative();
+  const [supportState] = useState(() => getWebPushSupportState());
+  const enabledProviders = getEnabledProviders(user);
+  const webPushEnabled = enabledProviders.includes("web_push");
+  const ntfyEnabled = enabledProviders.includes("ntfy");
+  const pushoverEnabled = enabledProviders.includes("pushover");
+
+  const [ntfyExpanded, setNtfyExpanded] = useState(ntfyEnabled);
+  const [pushoverExpanded, setPushoverExpanded] = useState(pushoverEnabled);
+
   const [pushoverKey, setPushoverKey] = useState(user.pushover_token ?? "");
   const [topic, setTopic] = useState(
     user.ntfy_topic || `camply-${user.id.slice(0, 7)}`,
@@ -66,184 +94,394 @@ export const NotificationSettings = ({
   const webPushQuery = useQuery({
     queryKey: ["me", "web-push", "subscriptions"],
     queryFn: listWebPushSubscriptions,
-    enabled: provider === "web_push",
     retry: shouldRetryProtectedQuery,
   });
   const webPushSubscriptions = webPushQuery.data?.items ?? [];
+  const liveWebPushSubscriptions = webPushQuery.isSuccess
+    ? webPushSubscriptions
+    : undefined;
+  const webPushCounts = liveWebPushSubscriptions
+    ? countActiveWebPushByType(liveWebPushSubscriptions)
+    : {
+        mobileApp: user.active_mobile_app_push_count ?? 0,
+        pwa: user.active_pwa_push_count ?? 0,
+        browser: user.active_browser_push_count ?? 0,
+        total: user.active_web_push_count ?? 0,
+      };
+  const webPushSummary = summarizeWebPushEnrollments(webPushCounts);
+  const statusSummary = getNotificationStatusSummary(
+    user,
+    nativeApp,
+    liveWebPushSubscriptions,
+  );
 
-  const settings: MeUpdateRequest =
-    provider === "ntfy"
-      ? {
-          notification_provider: "ntfy",
-          ntfy_topic: topic.trim(),
-          ntfy_server_url:
-            serverChoice === "default"
-              ? null
-              : serverChoice === "ntfy.sh"
-                ? publicServer
-                : server.trim(),
-          ntfy_access_token: token.trim() || null,
+  const ntfySettings: NotificationTestRequest = {
+    notification_provider: "ntfy",
+    ntfy_topic: topic.trim(),
+    ntfy_server_url:
+      serverChoice === "default"
+        ? null
+        : serverChoice === "ntfy.sh"
+          ? publicServer
+          : server.trim(),
+    ntfy_access_token: token.trim() || null,
+  };
+  const pushoverSettings: NotificationTestRequest = {
+    notification_provider: "pushover",
+    pushover_token: pushoverKey.trim() || null,
+  };
+
+  const toggleMutation = useMutation({
+    mutationFn: ({
+      provider,
+      enabled,
+    }: {
+      provider: NotificationProvider;
+      enabled: boolean;
+    }) =>
+      updateMe({
+        notification_providers: toggleNotificationProvider(
+          enabledProviders,
+          provider,
+          enabled,
+        ),
+      }),
+    onSuccess: async (_data, vars) => {
+      await refresh();
+      if (vars.enabled) {
+        if (
+          vars.provider === "ntfy" &&
+          Boolean(user.ntfy_topic?.trim() || topic.trim())
+        ) {
+          onConfigured?.();
+        } else if (
+          vars.provider === "pushover" &&
+          Boolean(user.pushover_token?.trim())
+        ) {
+          onConfigured?.();
         }
-      : provider === "web_push"
-        ? { notification_provider: "web_push" }
-        : {
-            notification_provider: "pushover",
-            pushover_token: pushoverKey.trim() || null,
-          };
+      }
+    },
+  });
 
-  const mutation = useMutation({
+  const ntfySaveMutation = useMutation({
     mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
-    onSuccess: refresh,
+    onSuccess: async (_data, payload) => {
+      await refresh();
+      if (payload.ntfy_topic?.trim()) {
+        onConfigured?.();
+      }
+    },
   });
-  const testMutation = useMutation({
-    mutationFn: (payload: MeUpdateRequest) => sendTestNotification(payload),
+
+  const pushoverSaveMutation = useMutation({
+    mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
+    onSuccess: async (_data, payload) => {
+      await refresh();
+      if (payload.pushover_token?.trim()) {
+        onConfigured?.();
+      }
+    },
   });
-  const currentTest =
-    JSON.stringify(testMutation.variables) === JSON.stringify(settings);
-  const currentSave =
-    JSON.stringify(mutation.variables) === JSON.stringify(settings);
+
+  const webPushTestMutation = useMutation({
+    mutationFn: () =>
+      sendTestNotification({ notification_provider: "web_push" }),
+  });
+  const ntfyTestMutation = useMutation({
+    mutationFn: (payload: NotificationTestRequest) =>
+      sendTestNotification(payload),
+  });
+  const pushoverTestMutation = useMutation({
+    mutationFn: (payload: NotificationTestRequest) =>
+      sendTestNotification(payload),
+  });
+
+  const handleWebPushEnabled = async () => {
+    await refresh();
+    onConfigured?.();
+  };
+
   const invalidNtfy =
-    provider === "ntfy" &&
-    (!topic.trim() || (serverChoice === "custom" && !server.trim()));
-  const missingWebPushDevice =
-    provider === "web_push" &&
-    !webPushSubscriptions.some((item) => !item.expired_at);
+    !topic.trim() || (serverChoice === "custom" && !server.trim());
+  const currentNtfySave =
+    JSON.stringify(ntfySaveMutation.variables) ===
+    JSON.stringify({
+      notification_providers: toggleNotificationProvider(
+        enabledProviders,
+        "ntfy",
+        true,
+      ),
+      ntfy_topic: topic.trim(),
+      ntfy_server_url: ntfySettings.ntfy_server_url,
+      ntfy_access_token: ntfySettings.ntfy_access_token,
+    });
+  const currentNtfyTest =
+    JSON.stringify(ntfyTestMutation.variables) === JSON.stringify(ntfySettings);
+
+  const currentPushoverSavePayload: MeUpdateRequest = {
+    notification_providers: toggleNotificationProvider(
+      enabledProviders,
+      "pushover",
+      Boolean(pushoverKey.trim()),
+    ),
+    pushover_token: pushoverKey.trim() || null,
+  };
+  const currentPushoverSave =
+    JSON.stringify(pushoverSaveMutation.variables) ===
+    JSON.stringify(currentPushoverSavePayload);
+  const currentPushoverTest =
+    JSON.stringify(pushoverTestMutation.variables) ===
+    JSON.stringify(pushoverSettings);
+
+  const handleNtfyToggle = (checked: boolean) => {
+    if (checked) setNtfyExpanded(true);
+    toggleMutation.mutate({ provider: "ntfy", enabled: checked });
+  };
+
+  const handlePushoverToggle = (checked: boolean) => {
+    if (checked) {
+      setPushoverExpanded(true);
+      if (!user.pushover_token?.trim()) {
+        return;
+      }
+    }
+    toggleMutation.mutate({ provider: "pushover", enabled: checked });
+  };
 
   return (
     <section
       id="notifications"
       tabIndex={-1}
-      className="min-w-0 scroll-mt-24 space-y-3 break-words"
+      className="min-w-0 scroll-mt-24 space-y-5 break-words"
     >
-      <h2 className="text-lg font-semibold">Campsite alerts</h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={provider === "web_push"}
-          className="min-h-11"
-          onClick={() => {
-            setProvider("web_push");
-            setSaveOnEnable(true);
-            setAdvancedOpen(false);
-          }}
-        >
-          {nativeApp ? "Phone notifications" : "Browser notifications"}
-        </Button>
-        {!nativeApp && (
-          <details className="w-full">
-            <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary-ink">
-              Get alerts on your phone
-            </summary>
-            <div className="space-y-2 pb-2 text-sm text-muted-foreground">
-              <p>
-                The Camply app for iPhone and Android is still in testing. Add
-                this site to your Home Screen to get alerts on your phone today.
-              </p>
-              <ul className="list-disc space-y-1 pl-5">
-                <li>
-                  iPhone or iPad: open this site in Safari, tap Share, then Add
-                  to Home Screen.
-                </li>
-                <li>
-                  Android: open this site in Chrome and choose Add to Home
-                  screen or Install app from the menu.
-                </li>
-              </ul>
-              <p>
-                Open Camply from your Home Screen, sign in, and enable
-                notifications in your profile.
-              </p>
-            </div>
-          </details>
-        )}
-      </div>
-      <details
-        className="space-y-2"
-        open={advancedOpen}
-        onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
-      >
-        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary-ink">
-          Other notification options
-        </summary>
-        <Label htmlFor="notification-provider">Notification provider</Label>
-        <select
-          id="notification-provider"
-          className="w-full rounded-md border border-input bg-background min-h-11 px-3 py-2 text-base sm:min-h-0 sm:text-sm"
-          value={provider}
-          onChange={(event) => {
-            setProvider(event.target.value as NotificationProvider);
-            setSaveOnEnable(false);
-            setAdvancedOpen(true);
-          }}
-        >
-          <option value="pushover">Pushover</option>
-          <option value="ntfy">ntfy</option>
-          <option value="web_push">
-            {nativePushAvailable()
-              ? "Push notifications"
-              : "Browser notifications"}
-          </option>
-        </select>
-        <p className="text-xs text-muted-foreground">
-          Alerts are sent through your selected provider.
-        </p>
-        {provider === "pushover" && (
-          <>
-            <Label htmlFor="pushover-key">Pushover User Key</Label>
-            <Input
-              id="pushover-key"
-              type="password"
-              value={pushoverKey}
-              onChange={(event) => setPushoverKey(event.target.value)}
-              placeholder="Enter your Pushover user key"
-            />
-            <p className="text-xs text-muted-foreground">
-              Find your user key in the Pushover app or at{" "}
-              <a
-                href="https://pushover.net"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary-ink hover:underline"
-              >
-                pushover.net
-              </a>
-              .
+      {(mode === "manage" || statusSummary.configured) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-4 py-3 text-sm">
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-medium text-foreground">Current delivery</p>
+            <p className="text-xs text-muted-foreground break-words">
+              {statusSummary.detail}
             </p>
-          </>
-        )}
-        {provider === "ntfy" && (
-          <>
-            <Label htmlFor="ntfy-server-choice">ntfy server</Label>
-            <div className="flex min-w-0 items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11 sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
-              <select
-                id="ntfy-server-choice"
-                className="min-w-0 flex-1 rounded-md border border-input bg-background min-h-11 px-3 py-2 text-base sm:min-h-0 sm:text-sm"
-                value={serverChoice}
-                onChange={(event) => {
-                  setToken("");
-                  setServerChoice(
-                    event.target.value as "default" | "ntfy.sh" | "custom",
-                  );
-                }}
-              >
-                {user.ntfy_default_subscription_url && (
-                  <option value="default">
-                    Configured server ({user.ntfy_default_subscription_url})
-                  </option>
-                )}
-                <option value="ntfy.sh">ntfy.sh</option>
-                <option value="custom">Enter your own server</option>
-              </select>
-              {serverChoice !== "custom" && (
-                <CopyButton
-                  label="Copy ntfy server URL"
-                  value={subscriptionServer.replace(/\/+$/, "")}
+          </div>
+          <Badge
+            variant={
+              statusSummary.configured
+                ? "success"
+                : statusSummary.badgeLabel === "Paused"
+                  ? "secondary"
+                  : "warning"
+            }
+          >
+            {statusSummary.badgeLabel}
+          </Badge>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground">
+        Enable one or more methods — camply alerts all active channels and
+        devices at once.
+      </p>
+
+      {toggleMutation.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not update notification methods. Try again.
+        </p>
+      )}
+
+      {/* Browser, PWA & Mobile App */}
+      <section
+        aria-label="Browser & phone notifications"
+        className="min-w-0 space-y-4 rounded-md border p-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Bell
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-primary-ink"
                 />
+                {nativeApp ? "Phone notifications" : "Browser & phone"}
+              </h2>
+              {webPushSummary.hasAny ? (
+                <Badge variant={webPushEnabled ? "success" : "secondary"}>
+                  {webPushEnabled ? webPushSummary.compactBadge : "Paused"}
+                </Badge>
+              ) : (
+                <Badge variant="secondary">Recommended</Badge>
               )}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Instant alerts in the Camply Mobile App, installed PWA, or
+              browser. No extra account needed.
+            </p>
+          </div>
+          {webPushCounts.total > 0 && (
+            <div className="flex min-h-11 items-center sm:min-h-0">
+              <Switch
+                aria-label="Enable Browser & phone notifications"
+                checked={webPushEnabled}
+                disabled={toggleMutation.isPending}
+                onCheckedChange={(checked) =>
+                  toggleMutation.mutate({
+                    provider: "web_push",
+                    enabled: checked,
+                  })
+                }
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4 border-t pt-4">
+          <WebPushSettings
+            subscriptions={webPushSubscriptions}
+            nativeAccount={user.id}
+            isLoading={webPushQuery.isLoading}
+            loadError={webPushQuery.error}
+            isEnabled={webPushEnabled}
+            onEnabled={handleWebPushEnabled}
+            onSubscriptionsChanged={refresh}
+            canTest={canTest}
+            testDisabledReason={testDisabledReason}
+            onSendTest={() => webPushTestMutation.mutate()}
+            isTesting={webPushTestMutation.isPending}
+            testSuccess={webPushTestMutation.isSuccess}
+            testError={
+              webPushTestMutation.isError
+                ? webPushTestMutation.error.message
+                : null
+            }
+          />
+          {!nativeApp &&
+            supportState !== "ios_needs_install" &&
+            webPushCounts.mobileApp === 0 && (
+              <details className="rounded-md border bg-muted/20 px-3">
+                <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-primary-ink">
+                  Get alerts on your phone
+                </summary>
+                <div className="space-y-2 pb-3 text-sm text-muted-foreground">
+                  <p>
+                    The Camply app for iPhone and Android is still in testing.
+                    Add this site to your Home Screen to get alerts on your
+                    phone today.
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    <li>
+                      iPhone or iPad: open this site in Safari, tap Share, then
+                      Add to Home Screen.
+                    </li>
+                    <li>
+                      Android: open this site in Chrome and choose Add to Home
+                      screen or Install app from the menu.
+                    </li>
+                  </ul>
+                  <p>
+                    Open Camply from your Home Screen, sign in, and enable
+                    notifications here.
+                  </p>
+                </div>
+              </details>
+            )}
+        </div>
+      </section>
+
+      {/* ntfy */}
+      <section
+        aria-label="ntfy notifications"
+        className="min-w-0 rounded-md border"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 p-4">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Radio
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-primary-ink"
+                />
+                ntfy
+              </h2>
+              {ntfyEnabled && Boolean(user.ntfy_topic?.trim()) && (
+                <Badge variant="success">Active</Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Free, open-source push alerts via the ntfy app or your own server.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 sm:min-h-0"
+              aria-expanded={ntfyExpanded}
+              aria-label={
+                ntfyExpanded ? "Hide ntfy settings" : "Configure ntfy"
+              }
+              onClick={() => setNtfyExpanded((prev) => !prev)}
+            >
+              {ntfyExpanded ? (
+                <>
+                  Hide
+                  <ChevronUp aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
+                </>
+              ) : (
+                <>
+                  Configure
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="ml-1 h-3.5 w-3.5"
+                  />
+                </>
+              )}
+            </Button>
+            <div className="flex min-h-11 items-center sm:min-h-0">
+              <Switch
+                aria-label="Enable ntfy notifications"
+                checked={ntfyEnabled}
+                disabled={toggleMutation.isPending}
+                onCheckedChange={handleNtfyToggle}
+              />
+            </div>
+          </div>
+        </div>
+
+        {ntfyExpanded && (
+          <div className="space-y-3 border-t p-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="ntfy-server-choice">ntfy server</Label>
+              <div className="flex min-w-0 items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11 sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
+                <select
+                  id="ntfy-server-choice"
+                  className="min-w-0 flex-1 rounded-md border border-input bg-background min-h-11 px-3 py-2 text-base sm:min-h-0 sm:text-sm"
+                  value={serverChoice}
+                  onChange={(event) => {
+                    setToken("");
+                    setServerChoice(
+                      event.target.value as "default" | "ntfy.sh" | "custom",
+                    );
+                  }}
+                >
+                  {user.ntfy_default_subscription_url && (
+                    <option value="default">
+                      Configured server ({user.ntfy_default_subscription_url})
+                    </option>
+                  )}
+                  <option value="ntfy.sh">ntfy.sh</option>
+                  <option value="custom">Enter your own server</option>
+                </select>
+                {serverChoice !== "custom" && (
+                  <CopyButton
+                    label="Copy ntfy server URL"
+                    value={subscriptionServer.replace(/\/+$/, "")}
+                  />
+                )}
+              </div>
+            </div>
+
             {serverChoice === "custom" && (
-              <>
+              <div className="space-y-1.5">
                 <Label htmlFor="ntfy-server">Your ntfy server URL</Label>
                 <div className="flex min-w-0 items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11 sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
                   <Input
@@ -262,112 +500,293 @@ export const NotificationSettings = ({
                     value={subscriptionServer.replace(/\/+$/, "")}
                   />
                 </div>
-              </>
+              </div>
             )}
-            <Label htmlFor="ntfy-topic">Your ntfy topic</Label>
-            <div className="flex min-w-0 items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11 sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ntfy-topic">Your ntfy topic</Label>
+              <div className="flex min-w-0 items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11 sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
+                <Input
+                  id="ntfy-topic"
+                  className="min-w-0 flex-1"
+                  value={topic}
+                  onChange={(event) => setTopic(event.target.value)}
+                  maxLength={64}
+                />
+                <CopyButton label="Copy ntfy topic" value={topic.trim()} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Defaults to camply- followed by the first seven characters of
+                your user ID, with a suffix if already taken. You can change it.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                In the ntfy app, subscribe using this server and topic, then
+                send a test.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ntfy-token">Access token (optional)</Label>
               <Input
-                id="ntfy-topic"
-                className="min-w-0 flex-1"
-                value={topic}
-                onChange={(event) => setTopic(event.target.value)}
-                maxLength={64}
+                id="ntfy-token"
+                type="password"
+                autoComplete="off"
+                value={token}
+                onChange={(event) => setToken(event.target.value)}
               />
-              <CopyButton label="Copy ntfy topic" value={topic.trim()} />
+              <p className="text-xs text-muted-foreground">
+                Use a token with publish permission for your selected server.
+                Changing servers clears the token.
+              </p>
+            </div>
+
+            <div className="space-y-2 border-t pt-3">
+              <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={
+                    ntfySaveMutation.isPending ||
+                    ntfyTestMutation.isPending ||
+                    invalidNtfy
+                  }
+                  onClick={() =>
+                    ntfySaveMutation.mutate({
+                      notification_providers: toggleNotificationProvider(
+                        enabledProviders,
+                        "ntfy",
+                        true,
+                      ),
+                      ntfy_topic: topic.trim(),
+                      ntfy_server_url: ntfySettings.ntfy_server_url,
+                      ntfy_access_token: ntfySettings.ntfy_access_token,
+                    })
+                  }
+                >
+                  {ntfySaveMutation.isPending
+                    ? "Saving…"
+                    : "Save ntfy settings"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    ntfySaveMutation.isPending ||
+                    ntfyTestMutation.isPending ||
+                    !canTest ||
+                    invalidNtfy
+                  }
+                  onClick={() => ntfyTestMutation.mutate(ntfySettings)}
+                >
+                  {ntfyTestMutation.isPending
+                    ? "Sending test…"
+                    : "Send test notification"}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {!canTest && testDisabledReason
+                  ? testDisabledReason
+                  : "Send a test using these ntfy settings without saving them."}
+              </p>
+              {currentNtfyTest && ntfyTestMutation.isSuccess && (
+                <p role="status" className="text-sm text-foreground">
+                  Test notification sent. Check your device.
+                </p>
+              )}
+              {currentNtfyTest && ntfyTestMutation.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {ntfyTestMutation.error.message}
+                </p>
+              )}
+              {currentNtfySave && ntfySaveMutation.isSuccess && (
+                <p role="status" className="text-sm text-foreground">
+                  ntfy settings updated.
+                </p>
+              )}
+              {currentNtfySave && ntfySaveMutation.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Could not save ntfy settings. Check your settings and choose
+                  an unused topic.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Pushover */}
+      <section
+        aria-label="Pushover notifications"
+        className="min-w-0 rounded-md border"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 p-4">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Smartphone
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-primary-ink"
+                />
+                Pushover
+              </h2>
+              {pushoverEnabled && Boolean(user.pushover_token?.trim()) && (
+                <Badge variant="success">Active</Badge>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Defaults to camply- followed by the first seven characters of your
-              user ID, with a suffix if already taken. You can change it.
+              Push alerts delivered to your Pushover account.
             </p>
-            <p className="text-xs text-muted-foreground">
-              In the ntfy app, subscribe using this server and topic, then send
-              a test.
-            </p>
-            <Label htmlFor="ntfy-token">Access token (optional)</Label>
-            <Input
-              id="ntfy-token"
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Use a token with publish permission for your selected server.
-              Changing servers clears the token.
-            </p>
-          </>
-        )}
-      </details>
-      {provider === "web_push" && (
-        <WebPushSettings
-          subscriptions={webPushSubscriptions}
-          nativeAccount={user.id}
-          isLoading={webPushQuery.isLoading}
-          loadError={webPushQuery.error}
-          savedProvider={user.notification_provider ?? "pushover"}
-          onEnabled={
-            saveOnEnable && user.notification_provider !== "web_push"
-              ? async () => {
-                  await mutation.mutateAsync({
-                    notification_provider: "web_push",
-                  });
-                }
-              : undefined
-          }
-        />
-      )}
-      <div
-        className="space-y-2"
-        hidden={!advancedOpen && provider !== "web_push"}
-      >
-        <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">
-          <Button
-            size="sm"
-            disabled={
-              mutation.isPending || testMutation.isPending || invalidNtfy
-            }
-            onClick={() => mutation.mutate(settings)}
-          >
-            Save notification settings
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={
-              mutation.isPending ||
-              testMutation.isPending ||
-              invalidNtfy ||
-              missingWebPushDevice ||
-              (provider === "pushover" && !pushoverKey.trim())
-            }
-            onClick={() => testMutation.mutate(settings)}
-          >
-            {testMutation.isPending
-              ? "Sending test…"
-              : "Send test notification"}
-          </Button>
+            {user.pushover_configured === false && (
+              <p className="text-xs font-medium text-muted-foreground">
+                Not configured on this server
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 sm:min-h-0"
+              aria-expanded={pushoverExpanded}
+              aria-label={
+                pushoverExpanded
+                  ? "Hide Pushover settings"
+                  : "Configure Pushover"
+              }
+              onClick={() => setPushoverExpanded((prev) => !prev)}
+            >
+              {pushoverExpanded ? (
+                <>
+                  Hide
+                  <ChevronUp aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
+                </>
+              ) : (
+                <>
+                  Configure
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="ml-1 h-3.5 w-3.5"
+                  />
+                </>
+              )}
+            </Button>
+            <div className="flex min-h-11 items-center sm:min-h-0">
+              <Switch
+                aria-label="Enable Pushover notifications"
+                checked={pushoverEnabled}
+                disabled={toggleMutation.isPending}
+                onCheckedChange={handlePushoverToggle}
+              />
+            </div>
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Send a test using the settings above without saving them.
-        </p>
-        {currentTest && testMutation.isSuccess && (
-          <p role="status">Test notification sent. Check your device.</p>
+
+        {pushoverExpanded && (
+          <div className="space-y-3 border-t p-4">
+            {user.pushover_configured === false && (
+              <div
+                role="note"
+                className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground"
+              >
+                <Info
+                  aria-hidden="true"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink"
+                />
+                <p>
+                  Pushover is not configured on this server. Choose Browser
+                  &amp; phone or ntfy, or ask your instance administrator to add
+                  a Pushover application token.
+                </p>
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="pushover-key">Pushover User Key</Label>
+              <Input
+                id="pushover-key"
+                type="password"
+                value={pushoverKey}
+                onChange={(event) => setPushoverKey(event.target.value)}
+                placeholder="Enter your Pushover user key"
+              />
+              <p className="text-xs text-muted-foreground">
+                Find your user key in the Pushover app or at{" "}
+                <a
+                  href="https://pushover.net"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-ink underline underline-offset-2"
+                >
+                  pushover.net
+                </a>
+                .
+              </p>
+            </div>
+
+            <div className="space-y-2 border-t pt-3">
+              <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:whitespace-normal sm:[&>button]:min-h-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={
+                    pushoverSaveMutation.isPending ||
+                    pushoverTestMutation.isPending
+                  }
+                  onClick={() =>
+                    pushoverSaveMutation.mutate(currentPushoverSavePayload)
+                  }
+                >
+                  {pushoverSaveMutation.isPending
+                    ? "Saving…"
+                    : "Save Pushover settings"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    pushoverSaveMutation.isPending ||
+                    pushoverTestMutation.isPending ||
+                    !canTest ||
+                    !pushoverKey.trim()
+                  }
+                  onClick={() => pushoverTestMutation.mutate(pushoverSettings)}
+                >
+                  {pushoverTestMutation.isPending
+                    ? "Sending test…"
+                    : "Send test notification"}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {!canTest && testDisabledReason
+                  ? testDisabledReason
+                  : "Send a test using this Pushover key without saving it."}
+              </p>
+              {currentPushoverTest && pushoverTestMutation.isSuccess && (
+                <p role="status" className="text-sm text-foreground">
+                  Test notification sent. Check your device.
+                </p>
+              )}
+              {currentPushoverTest && pushoverTestMutation.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {pushoverTestMutation.error.message}
+                </p>
+              )}
+              {currentPushoverSave && pushoverSaveMutation.isSuccess && (
+                <p role="status" className="text-sm text-foreground">
+                  Pushover settings updated.
+                </p>
+              )}
+              {currentPushoverSave && pushoverSaveMutation.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Could not save Pushover settings. Try saving again.
+                </p>
+              )}
+            </div>
+          </div>
         )}
-        {currentTest && testMutation.isError && (
-          <p role="alert">{testMutation.error.message}</p>
-        )}
-        {currentSave && mutation.isSuccess && (
-          <p role="status">Notification settings updated.</p>
-        )}
-        {currentSave && mutation.isError && (
-          <p role="alert">
-            {provider === "ntfy"
-              ? "Could not save notification settings. Check your settings and choose an unused topic."
-              : "Could not save notification settings. Try saving again."}
-          </p>
-        )}
-      </div>
+      </section>
     </section>
   );
 };

@@ -98,3 +98,5 @@ This catalog indexes all feature specifications, technical implementation plans,
   - [Plan](20261214-034800-provider-cooldown/plan.md) | [Tasks](20261214-034800-provider-cooldown/tasks.md)
 - **[20261217-000000: Roadmap Quick Wins](20261217-000000-roadmap-quick-wins/spec.md)**
   - [Plan](20261217-000000-roadmap-quick-wins/plan.md) | [Tasks](20261217-000000-roadmap-quick-wins/tasks.md)
+- **[20261223-200623: Notification Onboarding & Standalone Configuration](20261223-200623-notification-onboarding/spec.md)**
+  - [Plan](20261223-200623-notification-onboarding/plan.md) | [Tasks](20261223-200623-notification-onboarding/tasks.md) | [Data Model](20261223-200623-notification-onboarding/data-model.md) | [Contracts](20261223-200623-notification-onboarding/contracts/api-and-ui.md) | [Quickstart](20261223-200623-notification-onboarding/quickstart.md)

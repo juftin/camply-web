@@ -23,7 +23,12 @@ from camply.db.models import (
     User,
     UserScan,
 )
-from camply.db.notification_config import ntfy_config as ntfy_defaults
+from camply.db.notification_config import (
+    normalize_notification_providers,
+)
+from camply.db.notification_config import (
+    ntfy_config as ntfy_defaults,
+)
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
@@ -236,7 +241,7 @@ async def _resolve_delivery_candidate(
             row.payload_kind == "area"
             or (target is not None and scan.target_id == target.id)
         )
-        and user.notification_provider == row.channel
+        and row.channel in normalize_notification_providers(user.notification_providers)
         and user.scanning_enabled
         and scan.is_active
         and (not invite_only or user.is_invited)
@@ -284,7 +289,11 @@ async def _resolve_delivery_candidate(
         else:
             token = None
     elif user and row.channel == "ntfy":
-        token = user.ntfy_topic if user.notification_provider == "ntfy" else None
+        token = (
+            user.ntfy_topic
+            if "ntfy" in normalize_notification_providers(user.notification_providers)
+            else None
+        )
     else:
         token = user.pushover_token if user else None
     if payload is not None and not token:
