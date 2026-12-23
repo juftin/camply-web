@@ -51,7 +51,8 @@ jobs:
             const { join } = require('node:path');
             const { number, pull_request: pullRequest } = context.payload;
             const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
-            // Check PR reads GITHUB_EVENT_PATH; write a dedicated copy so the runner cannot reset it.
+            // Check PR reads GITHUB_EVENT_PATH; write a dedicated copy for the child process
+            // because the runner resets the default file and ignores step env overrides for GITHUB_*.
             pullRequest.labels = data.labels;
             const eventPath = join(process.env.RUNNER_TEMP, 'release-labels-event.json');
             writeFileSync(eventPath, JSON.stringify(context.payload));
@@ -69,11 +70,22 @@ jobs:
             }
             core.setOutput('config-name', configName);
       - name: release - validate category
-        uses: release-drafter/release-drafter/check-pr@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         env:
-          GITHUB_EVENT_PATH: ${{ steps.context.outputs.event-path }}
-        with:
-          config-name: ${{ steps.context.outputs.config-name }}
+          EVENT_PATH: ${{ steps.context.outputs.event-path }}
+          CONFIG_NAME: ${{ steps.context.outputs.config-name }}
+          ACTION_TOKEN: ${{ github.token }}
+          RELEASE_DRAFTER_SHA: d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        run: |
+          action_dir="$RUNNER_TEMP/release-drafter-check-pr"
+          rm -rf "$action_dir"
+          mkdir -p "$action_dir"
+          curl -fsSL "https://codeload.github.com/release-drafter/release-drafter/tar.gz/${RELEASE_DRAFTER_SHA}" \
+            | tar -xz -C "$action_dir" --strip-components=1
+          env \
+            "GITHUB_EVENT_PATH=$EVENT_PATH" \
+            "INPUT_CONFIG-NAME=$CONFIG_NAME" \
+            "INPUT_TOKEN=$ACTION_TOKEN" \
+            node "$action_dir/dist/actions/check-pr/run.js"
 
   status:
     name: ci - status (release labels)

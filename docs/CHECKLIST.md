@@ -351,7 +351,6 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] T4.1.6 Complete a full mobile-responsive audit of the UI. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
 - [x] Build and verify Cloudflare Pages in GitHub Actions, update a dedicated PR comment with deployment status and preview links, and deploy the verified main bundle after CI. [Cutover instructions](operations/CONFIGURATION.md#switch-the-existing-project-to-github-actions).
 - [x] Route the main Cloudflare Pages site and PR previews to Camply Dev. [Pages API origin](operations/CONFIGURATION.md#cloudflare-pages-frontend).
-- [x] Support preview-only pull requests with the `skip-ci` label. [Release operations](operations/RELEASES.md#ci-test-reports).
 
 ### Documentation
 
