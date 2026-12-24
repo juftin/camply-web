@@ -56,27 +56,26 @@ export function NotificationBanner() {
       aria-label="Notification setup reminder"
       className="border-b bg-secondary/70"
     >
-      <div className="container mx-auto flex items-center justify-between gap-3 px-4 py-2 text-sm sm:px-6">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="flex min-w-0 items-center gap-2 text-foreground">
-            <Bell
-              aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-primary-ink"
-            />
-            <span>
-              Notifications aren&apos;t set up yet. Turn on alerts so you
-              don&apos;t miss openings.
-            </span>
-          </span>
-          <Button size="sm" asChild className="h-8 min-h-9 sm:min-h-0">
-            <Link to="/notifications">Set up alerts</Link>
-          </Button>
-        </div>
+      <div className="container relative mx-auto px-12 py-2 text-center text-[13px] leading-snug sm:px-14 sm:text-sm">
+        <p className="text-foreground">
+          <Bell
+            aria-hidden="true"
+            className="mr-1.5 inline-block h-4 w-4 -translate-y-px text-primary-ink"
+          />
+          Notifications aren&apos;t set up yet. Turn on alerts so you don&apos;t
+          miss openings.{" "}
+          <Link
+            to="/notifications"
+            className="whitespace-nowrap font-semibold text-primary-ink underline decoration-brand underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:ml-2 sm:inline-flex sm:h-8 sm:items-center sm:rounded-md sm:bg-primary sm:px-3 sm:text-xs sm:font-medium sm:text-primary-foreground sm:no-underline sm:hover:bg-primary/90 sm:hover:text-primary-foreground"
+          >
+            Set up alerts
+          </Link>
+        </p>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="min-h-11 min-w-11 shrink-0 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+          className="absolute right-2 top-1/2 min-h-11 min-w-11 -translate-y-1/2 text-muted-foreground hover:text-foreground sm:right-6 sm:h-8 sm:w-8 sm:min-h-0 sm:min-w-0"
           aria-label="Dismiss notifications reminder"
           onClick={handleDismiss}
         >

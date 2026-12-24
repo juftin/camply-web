@@ -803,6 +803,20 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "home-unconfigured-banner-mobile-dark",
+    route: "/",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    unconfiguredNotifications: true,
+    description:
+      "Home page showing stacked notification reminder and development banners (Mobile, Dark)",
+    action: async (page: Page) => {
+      await page
+        .getByRole("region", { name: "Notification setup reminder" })
+        .waitFor();
+    },
+  },
+  {
     name: "scan-detail-desktop-light",
     route: "/dashboard/scans/scan-mock-1",
     viewport: { width: 1280, height: 800 },
