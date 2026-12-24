@@ -169,6 +169,111 @@ function currentDeviceHeading(kind: WebPushClientType): string {
   return "Enrolled in browser notifications on this device";
 }
 
+function SubscriptionList({
+  items,
+  emptyLabel,
+  currentEndpoint,
+  nativeSubscriptionId,
+  pendingDeleteId,
+  isLoading,
+  loadError,
+  onRemove,
+}: {
+  items: WebPushSubscriptionItem[];
+  emptyLabel: string;
+  currentEndpoint: string | null;
+  nativeSubscriptionId: string | null;
+  pendingDeleteId: string | null;
+  isLoading: boolean;
+  loadError: unknown;
+  onRemove: (item: WebPushSubscriptionItem) => void;
+}) {
+  if (isLoading) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <span>Loading registered devices…</span>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <p role="alert" className="text-xs text-destructive">
+        {getApiErrorMessage(loadError)}
+      </p>
+    );
+  }
+  if (items.length === 0) {
+    return <p className="text-xs text-muted-foreground">{emptyLabel}</p>;
+  }
+  return (
+    <ul className="space-y-2">
+      {items.map((item) => {
+        const kind = resolveSubscriptionClientType(item);
+        const isCurrent =
+          Boolean(currentEndpoint && item.endpoint === currentEndpoint) ||
+          item.id === nativeSubscriptionId;
+        const isRemoving = pendingDeleteId === item.id;
+        return (
+          <li
+            key={item.id}
+            className="flex min-w-0 flex-col gap-2 rounded-md border bg-muted/20 p-2.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex min-w-0 items-start gap-2.5">
+              <ClientTypeIconTile kind={kind} />
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className="text-sm font-medium break-words"
+                    title={item.user_agent ?? undefined}
+                  >
+                    {item.device_label || formatWebPushClientType(kind)}
+                  </span>
+                  <ClientTypeBadge kind={kind} />
+                  {item.expired_at ? (
+                    <Badge variant="warning">Expired</Badge>
+                  ) : (
+                    isCurrent && <Badge variant="success">This device</Badge>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                  <span>
+                    Added {formatSubscriptionTimestamp(item.created_at)}
+                  </span>
+                  {item.last_used_at && (
+                    <span>
+                      Last alert{" "}
+                      {formatSubscriptionTimestamp(item.last_used_at)}
+                    </span>
+                  )}
+                </div>
+                {item.expired_at && (
+                  <p className="text-xs text-muted-foreground">
+                    Registration expired — re-enable notifications on this
+                    device to resume alerts.
+                  </p>
+                )}
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0 self-start sm:min-h-0 sm:self-center"
+              disabled={isRemoving}
+              aria-label={`Remove ${item.device_label || "Browser"}`}
+              onClick={() => onRemove(item)}
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1" />
+              {isRemoving ? "Removing…" : "Remove"}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function formatDeviceBreakdown(counts: {
   mobileApp: number;
   pwa: number;
@@ -232,6 +337,7 @@ export function WebPushSettings({
   isLoading,
   loadError,
   isEnabled = true,
+  scope = "all",
   onEnabled,
   onSubscriptionsChanged,
   canTest = true,
@@ -246,6 +352,7 @@ export function WebPushSettings({
   isLoading: boolean;
   loadError: unknown;
   isEnabled?: boolean;
+  scope?: "all" | "mobile_app" | "web_push";
   onEnabled?: () => Promise<void>;
   onSubscriptionsChanged?: () => Promise<void> | void;
   canTest?: boolean;
@@ -323,8 +430,14 @@ export function WebPushSettings({
   }, [nativeEnabled, subscriptions]);
 
   const activeSubscriptions = subscriptions.filter((item) => !item.expired_at);
+  const mobileAppSubscriptions = subscriptions.filter(
+    (item) => resolveSubscriptionClientType(item) === "mobile_app",
+  );
+  const browserPwaSubscriptions = subscriptions.filter(
+    (item) => resolveSubscriptionClientType(item) !== "mobile_app",
+  );
   const clientTypeCounts = countActiveWebPushByType(subscriptions);
-  const enrollmentSummary = summarizeWebPushEnrollments(clientTypeCounts);
+  const browserPwaActiveCount = clientTypeCounts.pwa + clientTypeCounts.browser;
   const currentClientType: WebPushClientType = nativeEnabled
     ? "mobile_app"
     : env.isStandalone
@@ -348,6 +461,27 @@ export function WebPushSettings({
     currentRegistered,
   );
   const breakdownLabel = formatDeviceBreakdown(clientTypeCounts);
+
+  const scopedSubscriptions =
+    scope === "mobile_app"
+      ? mobileAppSubscriptions
+      : scope === "web_push"
+        ? browserPwaSubscriptions
+        : subscriptions;
+  const scopedActiveSubscriptions = scopedSubscriptions.filter(
+    (item) => !item.expired_at,
+  );
+  const showMobileSection = scope === "all" || scope === "mobile_app";
+  const showBrowserSection = scope === "all" || scope === "web_push";
+  const isCurrentInScope =
+    scope === "all"
+      ? currentRegistered
+      : scope === "mobile_app"
+        ? nativeEnabled && currentRegistered
+        : !nativeEnabled && currentRegistered;
+  const scopedEnrollmentSummary = summarizeWebPushEnrollments(
+    countActiveWebPushByType(scopedSubscriptions),
+  );
 
   const subscribeMutation = useMutation({
     mutationFn: async () => {
@@ -453,20 +587,7 @@ export function WebPushSettings({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <p className="text-sm font-medium flex items-center gap-2">
-          <Bell className="h-4 w-4 text-muted-foreground" />
-          {nativeEnabled
-            ? "Mobile App notifications"
-            : "Mobile App, PWA & browser notifications"}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Receive campsite alerts in the Camply Mobile App, an installed Home
-          Screen PWA, or your browser.
-        </p>
-      </div>
-
-      {activeSubscriptions.length > 0 &&
+      {scopedActiveSubscriptions.length > 0 &&
         (isEnabled ? (
           <div
             role="status"
@@ -480,38 +601,40 @@ export function WebPushSettings({
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="space-y-1.5">
                   <p className="text-sm font-medium text-foreground">
-                    {currentRegistered
+                    {isCurrentInScope
                       ? currentDeviceHeading(currentClientType)
-                      : `Already enrolled in ${enrollmentSummary.headline}`}
+                      : `Already enrolled in ${scopedEnrollmentSummary.headline}`}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {currentRegistered ? (
+                    {isCurrentInScope ? (
                       <>
                         <ClientTypeBadge kind={currentClientType} />
                         <Badge variant="success">This device</Badge>
                       </>
                     ) : (
-                      enrollmentSummary.activeTypes.map((kind) => (
+                      scopedEnrollmentSummary.activeTypes.map((kind) => (
                         <ClientTypeBadge key={kind} kind={kind} />
                       ))
                     )}
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {currentRegistered
+                  {isCurrentInScope
                     ? nativeEnabled
                       ? "Alerts arrive in the Camply app on this phone, even when it’s closed."
                       : backgroundDeliveryNote(env)
                     : supportState === "ios_needs_install"
-                      ? `Active on ${formatEnrolledDeviceList(activeSubscriptions)}. You don’t need to install the Home Screen PWA unless you also want web alerts on this device.`
-                      : `Active on ${formatEnrolledDeviceList(activeSubscriptions)}. Adding this device is optional.`}
+                      ? `Active on ${formatEnrolledDeviceList(scopedActiveSubscriptions)}. You don’t need to install the Home Screen PWA unless you also want web alerts on this device.`
+                      : `Active on ${formatEnrolledDeviceList(scopedActiveSubscriptions)}. Adding this device is optional.`}
                 </p>
-                {currentRegistered && otherEnrollmentsNote && (
-                  <p className="text-xs text-muted-foreground">
-                    {otherEnrollmentsNote}
-                  </p>
-                )}
-                {currentRegistered && (nativeEnabled || canInstallApp) && (
+                {scope === "all" &&
+                  isCurrentInScope &&
+                  otherEnrollmentsNote && (
+                    <p className="text-xs text-muted-foreground">
+                      {otherEnrollmentsNote}
+                    </p>
+                  )}
+                {isCurrentInScope && (nativeEnabled || canInstallApp) && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {nativeEnabled && (
                       <Button
@@ -558,133 +681,19 @@ export function WebPushSettings({
               Devices enrolled (paused)
             </p>
             <p className="text-muted-foreground">
-              Turn on Browser &amp; phone alerts above to resume delivery to{" "}
-              {formatEnrolledDeviceList(activeSubscriptions)}.
+              Turn on{" "}
+              {scope === "mobile_app"
+                ? "Mobile App"
+                : scope === "web_push"
+                  ? "Browser & PWA"
+                  : "Browser & phone"}{" "}
+              alerts above to resume delivery to{" "}
+              {formatEnrolledDeviceList(scopedActiveSubscriptions)}.
             </p>
           </div>
         ))}
 
-      {supportState === "ios_needs_install" &&
-        (alreadyActiveElsewhere ? (
-          <details className="rounded-md border bg-muted/20 px-3">
-            <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-primary-ink">
-              Also want Home Screen PWA notifications on this device?
-            </summary>
-            <ol className="list-decimal space-y-1 pb-3 pl-5 text-xs text-muted-foreground">
-              <li>
-                <IosInstallStepOne env={env} />
-              </li>
-              <li>
-                Open <strong className="text-foreground">Camply</strong> from
-                your Home Screen, then return here to enable notifications.
-              </li>
-            </ol>
-          </details>
-        ) : (
-          <div
-            role="note"
-            className="space-y-1.5 rounded-md border bg-muted/30 p-3 text-xs"
-          >
-            <p className="font-medium flex items-center gap-1.5 text-sm">
-              <Share className="h-4 w-4 text-primary" />
-              Install Camply on iOS to enable notifications
-            </p>
-            <ol className="list-decimal pl-5 space-y-1 text-muted-foreground">
-              <li>
-                <IosInstallStepOne env={env} />
-              </li>
-              <li>
-                Open <strong className="text-foreground">Camply</strong> from
-                your Home Screen, then return here to enable notifications.
-              </li>
-            </ol>
-          </div>
-        ))}
-
-      {supportState === "native_app" && !nativeEnabled && (
-        <p className="text-xs text-muted-foreground">
-          Native notifications are unavailable in this build.
-        </p>
-      )}
-
-      {nativeEnabled && !currentRegistered && (
-        <Button
-          type="button"
-          variant={alreadyActiveElsewhere ? "outline" : "default"}
-          size="sm"
-          className="min-h-11 sm:min-h-0"
-          disabled={subscribeMutation.isPending}
-          onClick={() => subscribeMutation.mutate()}
-        >
-          {subscribeMutation.isPending
-            ? "Registering…"
-            : alreadyActiveElsewhere
-              ? "Also enable notifications on this device"
-              : "Enable notifications on this device"}
-        </Button>
-      )}
-
-      {supportState === "unsupported" && (
-        <p className="text-xs text-muted-foreground">
-          This browser does not support Web Push notifications, or this page is
-          not served over HTTPS.
-        </p>
-      )}
-
-      {supportState === "denied" && <DeniedGuidance env={env} />}
-
-      {supportState === "supported" && !currentRegistered && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            {alreadyActiveElsewhere
-              ? "Optional: add this browser or Home Screen app if you also want alerts here."
-              : permissionState === "granted"
-                ? `Notifications are allowed in this browser (${env.deviceLabel}), but this device isn't registered for your account yet.`
-                : env.platform === "ios" && env.isStandalone
-                  ? "Camply is installed on your Home Screen. Tap below to allow alerts — they arrive even when Camply is closed."
-                  : `On ${env.deviceLabel}, clicking below asks your browser for permission. Once allowed, alerts arrive even when this tab is closed.`}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={alreadyActiveElsewhere ? "outline" : "default"}
-              size="sm"
-              className="min-h-11 sm:min-h-0"
-              disabled={subscribeMutation.isPending}
-              onClick={() => subscribeMutation.mutate()}
-            >
-              {subscribeMutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                  Enabling…
-                </>
-              ) : (
-                <>
-                  <Bell className="h-4 w-4 mr-1.5" />
-                  {alreadyActiveElsewhere
-                    ? "Also enable notifications on this device"
-                    : "Enable notifications on this device"}
-                </>
-              )}
-            </Button>
-            {canInstallApp && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:min-h-0"
-                disabled={installingApp}
-                onClick={() => void handleInstallApp()}
-              >
-                <Download className="h-4 w-4 mr-1.5" />
-                {installingApp ? "Installing…" : "Install Camply app"}
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {onSendTest && activeSubscriptions.length > 0 && (
+      {onSendTest && scopedActiveSubscriptions.length > 0 && (
         <div className="space-y-1.5">
           <Button
             type="button"
@@ -714,105 +723,227 @@ export function WebPushSettings({
         </div>
       )}
 
-      <div className="space-y-2 pt-2 border-t">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium flex items-center gap-1.5 text-muted-foreground">
-            <Smartphone className="h-3.5 w-3.5" />
-            Enrolled devices
-          </p>
-          {breakdownLabel && (
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {breakdownLabel}
-            </span>
-          )}
-        </div>
+      {scope === "all" && breakdownLabel && (
+        <p className="text-xs tabular-nums text-muted-foreground">
+          {breakdownLabel}
+        </p>
+      )}
 
-        {isLoading && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span>Loading registered devices…</span>
-          </div>
+      <div
+        className={scope === "all" ? "grid gap-3 md:grid-cols-2" : "space-y-3"}
+      >
+        {showMobileSection && (
+          <section
+            aria-label={
+              scope === "all" ? "Mobile App notifications" : undefined
+            }
+            className={
+              scope === "all"
+                ? "min-w-0 space-y-3 rounded-md border bg-background/60 p-3.5"
+                : "min-w-0 space-y-3"
+            }
+          >
+            {scope === "all" && (
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <Smartphone
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-primary-ink"
+                    />
+                    Mobile App
+                  </h3>
+                  {clientTypeCounts.mobileApp > 0 && (
+                    <Badge variant="secondary" className="tabular-nums">
+                      {clientTypeCounts.mobileApp} active
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Push alerts delivered in the Camply iOS or Android app.
+                </p>
+              </div>
+            )}
+
+            {supportState === "native_app" && !nativeEnabled && (
+              <p className="text-xs text-muted-foreground">
+                Native notifications are unavailable in this build.
+              </p>
+            )}
+
+            {nativeEnabled && !currentRegistered && (
+              <Button
+                type="button"
+                variant={alreadyActiveElsewhere ? "outline" : "default"}
+                size="sm"
+                className="min-h-11 sm:min-h-0"
+                disabled={subscribeMutation.isPending}
+                onClick={() => subscribeMutation.mutate()}
+              >
+                {subscribeMutation.isPending
+                  ? "Registering…"
+                  : alreadyActiveElsewhere
+                    ? "Also enable notifications on this device"
+                    : "Enable notifications on this device"}
+              </Button>
+            )}
+
+            <SubscriptionList
+              items={mobileAppSubscriptions}
+              emptyLabel="No mobile app devices registered yet."
+              currentEndpoint={currentEndpoint}
+              nativeSubscriptionId={nativeSubscriptionId}
+              pendingDeleteId={pendingDeleteId}
+              isLoading={isLoading}
+              loadError={loadError}
+              onRemove={(item) => deleteMutation.mutate(item)}
+            />
+          </section>
         )}
 
-        {loadError ? (
-          <p role="alert" className="text-xs text-destructive">
-            {getApiErrorMessage(loadError)}
-          </p>
-        ) : null}
+        {showBrowserSection && (
+          <section
+            aria-label={
+              scope === "all" ? "Browser & PWA notifications" : undefined
+            }
+            className={
+              scope === "all"
+                ? "min-w-0 space-y-3 rounded-md border bg-background/60 p-3.5"
+                : "min-w-0 space-y-3"
+            }
+          >
+            {scope === "all" && (
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <Globe
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-primary-ink"
+                    />
+                    Browser &amp; PWA
+                  </h3>
+                  {browserPwaActiveCount > 0 && (
+                    <Badge variant="secondary" className="tabular-nums">
+                      {browserPwaActiveCount} active
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Web Push alerts in a browser or installed Home Screen app.
+                </p>
+              </div>
+            )}
 
-        {!isLoading && !loadError && subscriptions.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No browsers or devices registered yet.
-          </p>
-        )}
-
-        {!isLoading && !loadError && subscriptions.length > 0 && (
-          <ul className="space-y-2">
-            {subscriptions.map((item) => {
-              const kind = resolveSubscriptionClientType(item);
-              const isCurrent =
-                Boolean(currentEndpoint && item.endpoint === currentEndpoint) ||
-                item.id === nativeSubscriptionId;
-              const isRemoving = pendingDeleteId === item.id;
-              return (
-                <li
-                  key={item.id}
-                  className="flex min-w-0 flex-col gap-2 rounded-md border bg-muted/20 p-2.5 sm:flex-row sm:items-center sm:justify-between"
+            {supportState === "ios_needs_install" &&
+              (alreadyActiveElsewhere ? (
+                <details className="rounded-md border bg-muted/20 px-3">
+                  <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-primary-ink">
+                    Also want Home Screen PWA notifications on this device?
+                  </summary>
+                  <ol className="list-decimal space-y-1 pb-3 pl-5 text-xs text-muted-foreground">
+                    <li>
+                      <IosInstallStepOne env={env} />
+                    </li>
+                    <li>
+                      Open <strong className="text-foreground">Camply</strong>{" "}
+                      from your Home Screen, then return here to enable
+                      notifications.
+                    </li>
+                  </ol>
+                </details>
+              ) : (
+                <div
+                  role="note"
+                  className="space-y-1.5 rounded-md border bg-muted/30 p-3 text-xs"
                 >
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <ClientTypeIconTile kind={kind} />
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className="text-sm font-medium break-words"
-                          title={item.user_agent ?? undefined}
-                        >
-                          {item.device_label || formatWebPushClientType(kind)}
-                        </span>
-                        <ClientTypeBadge kind={kind} />
-                        {item.expired_at ? (
-                          <Badge variant="warning">Expired</Badge>
-                        ) : (
-                          isCurrent && (
-                            <Badge variant="success">This device</Badge>
-                          )
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                        <span>
-                          Added {formatSubscriptionTimestamp(item.created_at)}
-                        </span>
-                        {item.last_used_at && (
-                          <span>
-                            Last alert{" "}
-                            {formatSubscriptionTimestamp(item.last_used_at)}
-                          </span>
-                        )}
-                      </div>
-                      {item.expired_at && (
-                        <p className="text-xs text-muted-foreground">
-                          Registration expired — re-enable notifications on this
-                          device to resume alerts.
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                  <p className="font-medium flex items-center gap-1.5 text-sm">
+                    <Share className="h-4 w-4 text-primary" />
+                    Install Camply on iOS to enable notifications
+                  </p>
+                  <ol className="list-decimal pl-5 space-y-1 text-muted-foreground">
+                    <li>
+                      <IosInstallStepOne env={env} />
+                    </li>
+                    <li>
+                      Open <strong className="text-foreground">Camply</strong>{" "}
+                      from your Home Screen, then return here to enable
+                      notifications.
+                    </li>
+                  </ol>
+                </div>
+              ))}
+
+            {supportState === "unsupported" && (
+              <p className="text-xs text-muted-foreground">
+                This browser does not support Web Push notifications, or this
+                page is not served over HTTPS.
+              </p>
+            )}
+
+            {supportState === "denied" && <DeniedGuidance env={env} />}
+
+            {supportState === "supported" && !currentRegistered && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  {alreadyActiveElsewhere
+                    ? "Optional: add this browser or Home Screen app if you also want alerts here."
+                    : permissionState === "granted"
+                      ? `Notifications are allowed in this browser (${env.deviceLabel}), but this device isn't registered for your account yet.`
+                      : env.platform === "ios" && env.isStandalone
+                        ? "Camply is installed on your Home Screen. Tap below to allow alerts — they arrive even when Camply is closed."
+                        : `On ${env.deviceLabel}, clicking below asks your browser for permission. Once allowed, alerts arrive even when this tab is closed.`}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant={alreadyActiveElsewhere ? "outline" : "default"}
                     size="sm"
-                    className="min-h-11 shrink-0 self-start sm:min-h-0 sm:self-center"
-                    disabled={isRemoving}
-                    aria-label={`Remove ${item.device_label || "Browser"}`}
-                    onClick={() => deleteMutation.mutate(item)}
+                    className="min-h-11 sm:min-h-0"
+                    disabled={subscribeMutation.isPending}
+                    onClick={() => subscribeMutation.mutate()}
                   >
-                    <Trash2 className="h-3.5 w-3.5 mr-1" />
-                    {isRemoving ? "Removing…" : "Remove"}
+                    {subscribeMutation.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                        Enabling…
+                      </>
+                    ) : (
+                      <>
+                        <Bell className="h-4 w-4 mr-1.5" />
+                        {alreadyActiveElsewhere
+                          ? "Also enable notifications on this device"
+                          : "Enable notifications on this device"}
+                      </>
+                    )}
                   </Button>
-                </li>
-              );
-            })}
-          </ul>
+                  {canInstallApp && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-11 sm:min-h-0"
+                      disabled={installingApp}
+                      onClick={() => void handleInstallApp()}
+                    >
+                      <Download className="h-4 w-4 mr-1.5" />
+                      {installingApp ? "Installing…" : "Install Camply app"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <SubscriptionList
+              items={browserPwaSubscriptions}
+              emptyLabel="No browsers or Home Screen apps registered yet."
+              currentEndpoint={currentEndpoint}
+              nativeSubscriptionId={nativeSubscriptionId}
+              pendingDeleteId={pendingDeleteId}
+              isLoading={isLoading}
+              loadError={loadError}
+              onRemove={(item) => deleteMutation.mutate(item)}
+            />
+          </section>
         )}
       </div>
 

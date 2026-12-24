@@ -163,7 +163,9 @@ describe("WebPushSettings", () => {
         />
       </QueryClientProvider>,
     );
-    expect(screen.getByText(/Loading registered devices/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Loading registered devices/i).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it.each([

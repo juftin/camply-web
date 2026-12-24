@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import getproxies, proxy_bypass
 
@@ -509,7 +509,10 @@ def build_web_push_payload(
 
 
 async def load_user_web_push_targets(
-    session: AsyncSession, user_id: uuid.UUID
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    client_scope: Literal["mobile_app", "web_push"] | None = None,
 ) -> list[WebPushTarget]:
     """Load plain subscription snapshots for one user ordered newest first."""
     rows = (
@@ -522,6 +525,10 @@ async def load_user_web_push_targets(
             .order_by(WebPushSubscription.created_at.desc())
         )
     ).all()
+    if client_scope == "mobile_app":
+        rows = [row for row in rows if is_native_web_push_endpoint(row.endpoint)]
+    elif client_scope == "web_push":
+        rows = [row for row in rows if not is_native_web_push_endpoint(row.endpoint)]
     return [
         WebPushTarget(
             id=row.id,

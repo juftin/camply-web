@@ -10,10 +10,11 @@ from pydantic import Field, IPvAnyNetwork, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Supported per-user notification channels.
-NotificationProviderName = Literal["pushover", "ntfy", "web_push"]
+NotificationProviderName = Literal["mobile_app", "web_push", "ntfy", "pushover"]
 
 # Canonical display and dispatch order for enabled notification methods.
 NOTIFICATION_PROVIDER_ORDER: tuple[NotificationProviderName, ...] = (
+    "mobile_app",
     "web_push",
     "ntfy",
     "pushover",

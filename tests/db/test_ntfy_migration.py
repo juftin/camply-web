@@ -29,7 +29,7 @@ def test_upgrade_from_either_notification_or_provider_head(
     with sqlite3.connect(database.HOST) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("c9e3a5b7d102",)]
+        ).fetchall() == [("d4f8b2a1c903",)]
         assert connection.execute(
             "SELECT email, pushover_token, ntfy_topic FROM users"
         ).fetchone() == (

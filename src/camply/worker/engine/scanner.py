@@ -398,7 +398,9 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
         for scan, notification, channel in dispatches:
             if channel == "ntfy" and dispatch_ntfy is not None:
                 dispatch_ntfy(scan, notification)
-            elif channel == "web_push" and dispatch_web_push is not None:
+            elif (
+                channel in {"mobile_app", "web_push"} and dispatch_web_push is not None
+            ):
                 dispatch_web_push(scan, notification)
             elif channel == "pushover" and dispatch is not None:
                 dispatch(scan, notification)

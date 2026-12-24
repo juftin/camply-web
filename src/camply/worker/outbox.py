@@ -274,9 +274,11 @@ async def _resolve_delivery_candidate(
         else {}
     )
     token: str | None
-    if user and row.channel == "web_push":
+    if user and row.channel in {"mobile_app", "web_push"}:
         if payload is not None:
-            targets = await load_user_web_push_targets(session, user.id)
+            targets = await load_user_web_push_targets(
+                session, user.id, client_scope=row.channel
+            )
             if targets:
                 vapid_keys = await get_or_create_vapid_keys(session)
                 ntfy_config = {
@@ -313,7 +315,7 @@ async def _deliver_outbox_payload(
     send: Callable[[str, NotificationDTO], Awaitable[bool]],
 ) -> tuple[str, str]:
     """Dispatch one claimed outbox payload through its selected channel."""
-    if channel == "web_push":
+    if channel in {"mobile_app", "web_push"}:
         targets: list[WebPushTarget] = config.get("targets", [])
         vapid_keys: VapidKeyPair = config["vapid_keys"]
         try:

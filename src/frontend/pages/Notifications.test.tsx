@@ -71,7 +71,10 @@ describe("Notifications page", () => {
       "/profile",
     );
     expect(
-      screen.getByRole("region", { name: "Browser & phone notifications" }),
+      screen.getByRole("region", { name: "Mobile App notifications" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Browser & PWA notifications" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "ntfy notifications" }),
