@@ -144,8 +144,8 @@ const faqs: FAQItem[] = [
         >
           Account and Data Deletion
         </Link>{" "}
-        for details on what Camply deletes, how Auth0 logins work, and how to
-        request manual removal.
+        for details on what Camply deletes, how sign-in accounts work, and how
+        to request manual removal.
       </>
     ),
   },

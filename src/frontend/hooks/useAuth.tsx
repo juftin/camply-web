@@ -605,7 +605,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
         <div role="alert" className="space-y-2 border-b p-4 text-center">
           <p>
             Signed out of Camply. Could not open the browser to finish signing
-            out of Auth0.
+            out.
           </p>
           <Button
             variant="outline"

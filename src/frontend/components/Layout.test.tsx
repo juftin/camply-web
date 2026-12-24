@@ -69,7 +69,7 @@ describe("Layout", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("renders Auth0-retained notice on event when Auth0 login stays active", () => {
+  it("renders login-retained notice on event when external login stays active", () => {
     render(
       <MemoryRouter>
         <Layout>Content</Layout>
@@ -86,7 +86,7 @@ describe("Layout", () => {
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent(
-      /Camply deleted your account and data\. Your Auth0 login stays active\. Signing in again creates a new empty account\./i,
+      /Camply deleted your account and data\. Your login stays active\. Signing in again creates a new empty account\./i,
     );
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
 
@@ -97,7 +97,7 @@ describe("Layout", () => {
       });
     });
     expect(screen.getByRole("status")).toHaveTextContent(
-      /Camply deleted your account, data, and Auth0 login\./i,
+      /Camply deleted your account, data, and login\./i,
     );
   });
 
