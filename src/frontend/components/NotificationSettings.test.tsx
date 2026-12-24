@@ -371,7 +371,7 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     );
     vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
 
-    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValueOnce({
+    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValue({
       browser: "safari",
       platform: "ios",
       deviceLabel: "Safari on iPhone",
@@ -382,7 +382,7 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     expect(screen.getByText(/^Add to Home Screen$/i)).toBeInTheDocument();
     first.unmount();
 
-    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValueOnce({
+    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValue({
       browser: "chrome",
       platform: "ios",
       deviceLabel: "Chrome on iPhone",
@@ -392,7 +392,7 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     expect(await screen.findByText(/in the address bar/i)).toBeInTheDocument();
     second.unmount();
 
-    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValueOnce({
+    vi.spyOn(webPush, "detectWebPushEnvironment").mockReturnValue({
       browser: "other",
       platform: "ios",
       deviceLabel: "Browser on iPhone",
@@ -495,7 +495,7 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     expect(screen.getAllByText("This device").length).toBeGreaterThanOrEqual(1);
 
     const wpRegion = screen.getByRole("region", {
-      name: "Browser & phone notifications",
+      name: "Browser & PWA notifications",
     });
     await user.click(
       within(wpRegion).getByRole("button", { name: "Send test notification" }),
@@ -540,7 +540,7 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     });
 
     renderSettings({
-      notification_providers: ["web_push", "ntfy"],
+      notification_providers: ["mobile_app", "web_push", "ntfy"],
       ntfy_topic: "camply-multi",
       ntfy_server_url: "https://ntfy.sh",
       notifications_configured: true,
@@ -550,13 +550,20 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
       active_browser_push_count: 0,
     });
 
-    expect(await screen.findByText("2 methods active")).toBeInTheDocument();
+    expect(await screen.findByText("3 methods active")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Mobile App (1) · PWA (1) · ntfy (camply-multi · ntfy.sh)",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("Mobile App & PWA")).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Enable Mobile App notifications" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("switch", {
+        name: "Enable Browser & PWA notifications",
+      }),
+    ).toBeChecked();
     expect(
       screen.queryByText("Get alerts on your phone"),
     ).not.toBeInTheDocument();
@@ -637,7 +644,7 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
 
     await user.click(
       await screen.findByRole("switch", {
-        name: "Enable Browser & phone notifications",
+        name: "Enable Browser & PWA notifications",
       }),
     );
     await waitFor(() =>

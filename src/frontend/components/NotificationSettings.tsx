@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  Bell,
   ChevronDown,
   ChevronUp,
+  Globe,
   Info,
   Radio,
   Smartphone,
@@ -56,6 +56,7 @@ export const NotificationSettings = ({
   const nativeApp = isCapacitorNative();
   const [supportState] = useState(() => getWebPushSupportState());
   const enabledProviders = getEnabledProviders(user);
+  const mobileAppEnabled = enabledProviders.includes("mobile_app");
   const webPushEnabled = enabledProviders.includes("web_push");
   const ntfyEnabled = enabledProviders.includes("ntfy");
   const pushoverEnabled = enabledProviders.includes("pushover");
@@ -108,7 +109,12 @@ export const NotificationSettings = ({
         browser: user.active_browser_push_count ?? 0,
         total: user.active_web_push_count ?? 0,
       };
-  const webPushSummary = summarizeWebPushEnrollments(webPushCounts);
+  const browserPwaCount = webPushCounts.pwa + webPushCounts.browser;
+  const browserPwaSummary = summarizeWebPushEnrollments({
+    mobileApp: 0,
+    pwa: webPushCounts.pwa,
+    browser: webPushCounts.browser,
+  });
   const statusSummary = getNotificationStatusSummary(
     user,
     nativeApp,
@@ -184,6 +190,10 @@ export const NotificationSettings = ({
     },
   });
 
+  const mobileAppTestMutation = useMutation({
+    mutationFn: () =>
+      sendTestNotification({ notification_provider: "mobile_app" }),
+  });
   const webPushTestMutation = useMutation({
     mutationFn: () =>
       sendTestNotification({ notification_provider: "web_push" }),
@@ -288,53 +298,118 @@ export const NotificationSettings = ({
         </p>
       )}
 
-      {/* Browser, PWA & Mobile App */}
+      {/* Mobile App */}
       <section
-        aria-label="Browser & phone notifications"
+        aria-label="Mobile App notifications"
         className="min-w-0 space-y-4 rounded-md border p-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Bell
+                <Smartphone
                   aria-hidden="true"
                   className="h-4 w-4 shrink-0 text-primary-ink"
                 />
-                {nativeApp ? "Phone notifications" : "Browser & phone"}
+                Mobile App
               </h2>
-              {webPushSummary.hasAny ? (
+              {webPushCounts.mobileApp > 0 && (
+                <Badge variant={mobileAppEnabled ? "success" : "secondary"}>
+                  {mobileAppEnabled
+                    ? `${webPushCounts.mobileApp} enrolled`
+                    : "Paused"}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Push alerts delivered in the Camply iOS or Android app.
+            </p>
+          </div>
+          <div className="flex min-h-11 items-center sm:min-h-0">
+            <Switch
+              aria-label="Enable Mobile App notifications"
+              checked={mobileAppEnabled}
+              disabled={toggleMutation.isPending}
+              onCheckedChange={(checked) =>
+                toggleMutation.mutate({
+                  provider: "mobile_app",
+                  enabled: checked,
+                })
+              }
+            />
+          </div>
+        </div>
+
+        <div className="space-y-4 border-t pt-4">
+          <WebPushSettings
+            scope="mobile_app"
+            subscriptions={webPushSubscriptions}
+            nativeAccount={user.id}
+            isLoading={webPushQuery.isLoading}
+            loadError={webPushQuery.error}
+            isEnabled={mobileAppEnabled}
+            onEnabled={handleWebPushEnabled}
+            onSubscriptionsChanged={refresh}
+            canTest={canTest}
+            testDisabledReason={testDisabledReason}
+            onSendTest={() => mobileAppTestMutation.mutate()}
+            isTesting={mobileAppTestMutation.isPending}
+            testSuccess={mobileAppTestMutation.isSuccess}
+            testError={
+              mobileAppTestMutation.isError
+                ? mobileAppTestMutation.error.message
+                : null
+            }
+          />
+        </div>
+      </section>
+
+      {/* Browser & PWA */}
+      <section
+        aria-label="Browser & PWA notifications"
+        className="min-w-0 space-y-4 rounded-md border p-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Globe
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-primary-ink"
+                />
+                Browser &amp; PWA
+              </h2>
+              {browserPwaCount > 0 ? (
                 <Badge variant={webPushEnabled ? "success" : "secondary"}>
-                  {webPushEnabled ? webPushSummary.compactBadge : "Paused"}
+                  {webPushEnabled ? browserPwaSummary.compactBadge : "Paused"}
                 </Badge>
               ) : (
                 <Badge variant="secondary">Recommended</Badge>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Instant alerts in the Camply Mobile App, installed PWA, or
-              browser. No extra account needed.
+              Instant Web Push alerts in your browser or installed Home Screen
+              app. No extra account needed.
             </p>
           </div>
-          {webPushCounts.total > 0 && (
-            <div className="flex min-h-11 items-center sm:min-h-0">
-              <Switch
-                aria-label="Enable Browser & phone notifications"
-                checked={webPushEnabled}
-                disabled={toggleMutation.isPending}
-                onCheckedChange={(checked) =>
-                  toggleMutation.mutate({
-                    provider: "web_push",
-                    enabled: checked,
-                  })
-                }
-              />
-            </div>
-          )}
+          <div className="flex min-h-11 items-center sm:min-h-0">
+            <Switch
+              aria-label="Enable Browser & PWA notifications"
+              checked={webPushEnabled}
+              disabled={toggleMutation.isPending}
+              onCheckedChange={(checked) =>
+                toggleMutation.mutate({
+                  provider: "web_push",
+                  enabled: checked,
+                })
+              }
+            />
+          </div>
         </div>
 
         <div className="space-y-4 border-t pt-4">
           <WebPushSettings
+            scope="web_push"
             subscriptions={webPushSubscriptions}
             nativeAccount={user.id}
             isLoading={webPushQuery.isLoading}

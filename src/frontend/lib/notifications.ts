@@ -7,6 +7,7 @@ import type {
 } from "@/lib/structs";
 
 export const NOTIFICATION_PROVIDER_ORDER: readonly NotificationProvider[] = [
+  "mobile_app",
   "web_push",
   "ntfy",
   "pushover",
@@ -301,8 +302,12 @@ export function isProviderDeliverable(
   provider: NotificationProvider,
   subscriptions?: WebPushSubscriptionItem[],
 ): boolean {
+  if (provider === "mobile_app") {
+    return getWebPushCountsForSummary(user, subscriptions).mobileApp > 0;
+  }
   if (provider === "web_push") {
-    return getWebPushCountsForSummary(user, subscriptions).total > 0;
+    const counts = getWebPushCountsForSummary(user, subscriptions);
+    return counts.pwa + counts.browser > 0;
   }
   if (provider === "ntfy") {
     return Boolean(user.ntfy_topic?.trim());
@@ -358,15 +363,30 @@ function formatSingleProviderLabel(
   nativeApp: boolean,
   subscriptions?: WebPushSubscriptionItem[],
 ): { providerLabel: string; detail: string } {
+  if (provider === "mobile_app") {
+    const counts = getWebPushCountsForSummary(user, subscriptions);
+    const deviceWord = counts.mobileApp === 1 ? "device" : "devices";
+    return {
+      providerLabel: "Mobile App notifications",
+      detail:
+        counts.mobileApp > 0
+          ? `Mobile App · ${counts.mobileApp} ${deviceWord} enrolled`
+          : "Mobile App · No devices registered yet",
+    };
+  }
   if (provider === "web_push") {
     const counts = getWebPushCountsForSummary(user, subscriptions);
-    const summary = summarizeWebPushEnrollments(counts);
+    const summary = summarizeWebPushEnrollments({
+      mobileApp: 0,
+      pwa: counts.pwa,
+      browser: counts.browser,
+    });
     return {
       providerLabel: summary.hasAny
         ? summary.headline
         : nativeApp
-          ? "Phone notifications"
-          : "Browser & phone",
+          ? "Browser & PWA"
+          : "Browser & PWA notifications",
       detail: summary.detail,
     };
   }
@@ -449,21 +469,28 @@ export function getNotificationStatusSummary(
     const parts: string[] = [];
     const labels: string[] = [];
     for (const provider of deliverable) {
-      if (provider === "web_push") {
-        const summary = summarizeWebPushEnrollments(
-          getWebPushCountsForSummary(user, subscriptions),
-        );
+      if (provider === "mobile_app") {
+        const counts = getWebPushCountsForSummary(user, subscriptions);
+        labels.push("Mobile App");
+        parts.push(`Mobile App (${counts.mobileApp})`);
+      } else if (provider === "web_push") {
+        const counts = getWebPushCountsForSummary(user, subscriptions);
+        const summary = summarizeWebPushEnrollments({
+          mobileApp: 0,
+          pwa: counts.pwa,
+          browser: counts.browser,
+        });
         labels.push(
           summary.activeTypes.length > 0
             ? summary.headline.replace(/ notifications$/, "")
-            : "Browser & phone",
+            : "Browser & PWA",
         );
         parts.push(
           summary.activeTypes.length > 1
             ? summary.detail
             : summary.activeTypes.length === 1
               ? `${formatWebPushClientType(summary.activeTypes[0])} (${summary.total})`
-              : `Browser & phone (${summary.total})`,
+              : `Browser & PWA (${summary.total})`,
         );
       } else if (provider === "ntfy") {
         labels.push("ntfy");

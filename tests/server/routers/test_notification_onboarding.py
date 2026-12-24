@@ -439,7 +439,7 @@ def test_enrolling_web_push_preserves_other_methods_and_renewal_respects_pause(
 
         after_enroll = test_client.get("/api/me").json()
         assert after_enroll["notification_providers"] == [
-            "web_push",
+            "mobile_app",
             "ntfy",
             "pushover",
         ]

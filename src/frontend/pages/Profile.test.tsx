@@ -150,52 +150,61 @@ describe("Profile", () => {
     [
       "Mobile App only",
       {
+        notification_providers: ["mobile_app"] as const,
         active_web_push_count: 1,
         active_mobile_app_push_count: 1,
         active_pwa_push_count: 0,
         active_browser_push_count: 0,
       },
+      "Active",
       "Mobile App · 1 device enrolled",
     ],
     [
       "PWA only",
       {
+        notification_providers: ["web_push"] as const,
         active_web_push_count: 1,
         active_mobile_app_push_count: 0,
         active_pwa_push_count: 1,
         active_browser_push_count: 0,
       },
+      "Active",
       "PWA (Home Screen app) · 1 device enrolled",
     ],
     [
       "Mobile App and PWA",
       {
+        notification_providers: ["mobile_app", "web_push"] as const,
         active_web_push_count: 2,
         active_mobile_app_push_count: 1,
         active_pwa_push_count: 1,
         active_browser_push_count: 0,
       },
+      "2 methods active",
       "Mobile App (1) · PWA (1)",
     ],
-  ])("shows %s enrollment breakdown on Profile", (_label, counts, expected) => {
-    renderProfile({
-      user: {
-        id: "test-user-id",
-        email: "test@example.com",
-        is_invited: true,
-        is_admin: false,
-        scanning_enabled: true,
-        pushover_token: null,
-        notification_providers: ["web_push"],
-        notifications_configured: true,
-        ...counts,
-      },
-    });
-    expect(screen.getByText("Active")).toBeInTheDocument();
-    expect(screen.getByText(expected)).toBeInTheDocument();
-  });
+  ])(
+    "shows %s enrollment breakdown on Profile",
+    (_label, overrides, expectedBadge, expected) => {
+      renderProfile({
+        user: {
+          id: "test-user-id",
+          email: "test@example.com",
+          is_invited: true,
+          is_admin: false,
+          scanning_enabled: true,
+          pushover_token: null,
+          notifications_configured: true,
+          ...overrides,
+          notification_providers: [...overrides.notification_providers],
+        },
+      });
+      expect(screen.getByText(expectedBadge)).toBeInTheDocument();
+      expect(screen.getByText(expected)).toBeInTheDocument();
+    },
+  );
 
-  it("shows multi-method summary when Web Push and ntfy are both enabled", () => {
+  it("shows multi-method summary when Mobile App, Web Push, and ntfy are enabled", () => {
     renderProfile({
       user: {
         id: "test-user-id",
@@ -204,7 +213,7 @@ describe("Profile", () => {
         is_admin: false,
         scanning_enabled: true,
         pushover_token: null,
-        notification_providers: ["web_push", "ntfy"],
+        notification_providers: ["mobile_app", "web_push", "ntfy"],
         ntfy_topic: "camply-multi",
         ntfy_server_url: "https://ntfy.sh",
         notifications_configured: true,
@@ -214,7 +223,7 @@ describe("Profile", () => {
         active_browser_push_count: 0,
       },
     });
-    expect(screen.getByText("2 methods active")).toBeInTheDocument();
+    expect(screen.getByText("3 methods active")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Mobile App (1) · PWA (1) · ntfy (camply-multi · ntfy.sh)",

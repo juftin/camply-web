@@ -118,7 +118,11 @@ export type InvitationStatus = NonNullable<
   components["schemas"]["MeResponse"]["invitation_status"]
 >;
 
-export type NotificationProvider = "pushover" | "ntfy" | "web_push";
+export type NotificationProvider =
+  | "mobile_app"
+  | "web_push"
+  | "ntfy"
+  | "pushover";
 
 export type WebPushClientType = "mobile_app" | "pwa" | "browser";
 

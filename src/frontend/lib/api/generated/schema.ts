@@ -2608,7 +2608,7 @@ export interface components {
              * Notification Providers
              * @description Enabled notification methods delivering campsite alerts.
              */
-            notification_providers?: ("pushover" | "ntfy" | "web_push")[];
+            notification_providers?: ("mobile_app" | "web_push" | "ntfy" | "pushover")[];
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2685,7 +2685,7 @@ export interface components {
              * Notification Providers
              * @description Enabled notification methods (any combination of web_push, ntfy, and pushover).
              */
-            notification_providers?: ("pushover" | "ntfy" | "web_push")[] | null;
+            notification_providers?: ("mobile_app" | "web_push" | "ntfy" | "pushover")[] | null;
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2776,7 +2776,7 @@ export interface components {
              * Notification Provider
              * @description Specific notification method to test without saving preferences.
              */
-            notification_provider?: ("pushover" | "ntfy" | "web_push") | null;
+            notification_provider?: ("mobile_app" | "web_push" | "ntfy" | "pushover") | null;
             /** Pushover Token */
             pushover_token?: string | null;
             /** Ntfy Topic */
@@ -2804,7 +2804,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pushover" | "ntfy" | "web_push";
+            provider: "mobile_app" | "web_push" | "ntfy" | "pushover";
         };
         /**
          * ProviderFilterCapabilitiesResponse

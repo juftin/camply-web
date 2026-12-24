@@ -78,19 +78,22 @@ async def _load_admin_notification_targets(
                     },
                 }
             )
-        if "web_push" in enabled:
-            subscriptions = await load_user_web_push_targets(session, admin.id)
-            if subscriptions:
-                if vapid_keys is None:
-                    vapid_keys = await get_or_create_vapid_keys(session)
-                targets.append(
-                    {
-                        "provider": "web_push",
-                        "user_id": str(admin.id),
-                        "subscriptions": subscriptions,
-                        "vapid_keys": vapid_keys,
-                    }
+        for push_provider in ("mobile_app", "web_push"):
+            if push_provider in enabled:
+                subscriptions = await load_user_web_push_targets(
+                    session, admin.id, client_scope=push_provider
                 )
+                if subscriptions:
+                    if vapid_keys is None:
+                        vapid_keys = await get_or_create_vapid_keys(session)
+                    targets.append(
+                        {
+                            "provider": push_provider,
+                            "user_id": str(admin.id),
+                            "subscriptions": subscriptions,
+                            "vapid_keys": vapid_keys,
+                        }
+                    )
         if "pushover" in enabled and admin.pushover_token and has_pushover_app_token:
             targets.append(
                 {
@@ -157,7 +160,7 @@ async def _notify_admins_of_access_request(
         try:
             if provider_name == "ntfy":
                 accepted = await ntfy_provider.send_accepted(target["config"], payload)
-            elif provider_name == "web_push":
+            elif provider_name in {"mobile_app", "web_push"}:
                 delivery = await web_push_provider.send_to_subscriptions(
                     subscriptions=target["subscriptions"],
                     vapid_keys=target["vapid_keys"],

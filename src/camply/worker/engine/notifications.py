@@ -153,8 +153,10 @@ async def send_notification(  # noqa: C901, PLR0912
         pushover_token = user.pushover_token
         web_push_targets: list[WebPushTarget] = []
         vapid_keys: VapidKeyPair | None = None
-        if channel == "web_push":
-            web_push_targets = await load_user_web_push_targets(session, user_uuid)
+        if channel in {"mobile_app", "web_push"}:
+            web_push_targets = await load_user_web_push_targets(
+                session, user_uuid, client_scope=channel
+            )
             if not web_push_targets:
                 logger.info(
                     "User has no Web Push subscriptions, skipping",
@@ -192,7 +194,7 @@ async def send_notification(  # noqa: C901, PLR0912
             )
             return {"status": "error", "reason": "invalid_payload"}
 
-    if channel == "web_push":
+    if channel in {"mobile_app", "web_push"}:
         assert vapid_keys is not None
         return await _deliver_web_push(
             user_id=user_id,

@@ -186,11 +186,23 @@ def is_notifications_configured(
     user: CurrentUser | UserDB,
     *,
     active_web_push_count: int,
+    active_mobile_app_count: int | None = None,
 ) -> bool:
     """Return True when any enabled notification method can deliver alerts."""
     enabled = normalize_notification_providers(user.notification_providers)
+    if active_mobile_app_count is None:
+        push_configured = (
+            "mobile_app" in enabled or "web_push" in enabled
+        ) and active_web_push_count > 0
+    else:
+        active_browser_pwa_count = max(
+            active_web_push_count - active_mobile_app_count, 0
+        )
+        push_configured = ("mobile_app" in enabled and active_mobile_app_count > 0) or (
+            "web_push" in enabled and active_browser_pwa_count > 0
+        )
     return (
-        ("web_push" in enabled and active_web_push_count > 0)
+        push_configured
         or ("ntfy" in enabled and bool(user.ntfy_topic and user.ntfy_topic.strip()))
         or (
             "pushover" in enabled
@@ -230,7 +242,11 @@ def build_me_response(
         if active_web_push_counts is not None
         else ActiveWebPushCounts(total=active_web_push_count)
     )
-    configured = is_notifications_configured(user, active_web_push_count=counts.total)
+    configured = is_notifications_configured(
+        user,
+        active_web_push_count=counts.total,
+        active_mobile_app_count=counts.mobile_app,
+    )
     onboarding_completed = (
         user.notification_onboarding_completed_at is not None or configured
     )
@@ -443,7 +459,9 @@ async def update_me(
     if (
         onboarding_flag is True
         or is_notifications_configured(
-            user, active_web_push_count=active_web_push_counts.total
+            user,
+            active_web_push_count=active_web_push_counts.total,
+            active_mobile_app_count=active_web_push_counts.mobile_app,
         )
     ) and user.notification_onboarding_completed_at is None:
         user.notification_onboarding_completed_at = dt.datetime.now(dt.timezone.utc)
@@ -484,13 +502,17 @@ async def _prepare_test_notification(
                 detail="That ntfy topic is already in use. Choose another topic.",
             )
         return topic, [], None
-    if target_provider == "web_push":
-        web_push_targets = await load_user_web_push_targets(session, current_user.id)
+    if target_provider in {"mobile_app", "web_push"}:
+        web_push_targets = await load_user_web_push_targets(
+            session, current_user.id, client_scope=target_provider
+        )
         if not web_push_targets:
-            raise HTTPException(
-                status_code=400,
-                detail="Enable browser notifications on at least one device before testing.",
+            detail = (
+                "Enable notifications in the Camply mobile app on at least one device before testing."
+                if target_provider == "mobile_app"
+                else "Enable browser or PWA notifications on at least one device before testing."
             )
+            raise HTTPException(status_code=400, detail=detail)
         vapid_keys = await get_or_create_vapid_keys(session)
         return topic, web_push_targets, vapid_keys
     if not settings.pushover_token:
@@ -524,7 +546,7 @@ async def _deliver_test_notification(
             },
             payload,
         )
-    if target_provider == "web_push":
+    if target_provider in {"mobile_app", "web_push"}:
         assert vapid_keys is not None
         delivery = await WebPushProvider().send_to_subscriptions(
             subscriptions=web_push_targets,
@@ -599,7 +621,11 @@ async def test_notification(
         campsite_name="Test",
         start_date=today,
         end_date=today + dt.timedelta(days=1),
-        metadata={"route": "/notifications"} if target_provider == "web_push" else {},
+        metadata=(
+            {"route": "/notifications"}
+            if target_provider in {"mobile_app", "web_push"}
+            else {}
+        ),
     )
     try:
         accepted = await _deliver_test_notification(
@@ -740,8 +766,9 @@ async def _enable_web_push_on_user(
     *,
     now: dt.datetime,
     add_provider: bool,
+    provider: Literal["mobile_app", "web_push"] = "web_push",
 ) -> None:
-    """Enable ``web_push`` on fresh enrollment and stamp onboarding completion."""
+    """Enable ``mobile_app`` or ``web_push`` on fresh enrollment and stamp onboarding completion."""
     with session.no_autoflush:
         user_row = (
             await session.execute(select(UserDB).where(UserDB.id == user_id))
@@ -749,11 +776,11 @@ async def _enable_web_push_on_user(
         if user_row is None:
             return
         enabled = normalize_notification_providers(user_row.notification_providers)
-        if add_provider and "web_push" not in enabled:
-            enabled = normalize_notification_providers([*enabled, "web_push"])
+        if add_provider and provider not in enabled:
+            enabled = normalize_notification_providers([*enabled, provider])
             user_row.notification_providers = [str(item) for item in enabled]
         if (
-            "web_push" in enabled
+            provider in enabled
             and user_row.notification_onboarding_completed_at is None
         ):
             user_row.notification_onboarding_completed_at = now
@@ -816,7 +843,13 @@ async def register_web_push_subscription(
             now=now,
         )
         await _enable_web_push_on_user(
-            session, current_user.id, now=now, add_provider=add_provider
+            session,
+            current_user.id,
+            now=now,
+            add_provider=add_provider,
+            provider="mobile_app"
+            if resolved_client_type == "mobile_app"
+            else "web_push",
         )
         await session.commit()
         await session.refresh(existing)
@@ -836,7 +869,13 @@ async def register_web_push_subscription(
     session.add(subscription)
     try:
         await _enable_web_push_on_user(
-            session, current_user.id, now=now, add_provider=add_provider
+            session,
+            current_user.id,
+            now=now,
+            add_provider=add_provider,
+            provider="mobile_app"
+            if resolved_client_type == "mobile_app"
+            else "web_push",
         )
         await session.commit()
     except IntegrityError:
