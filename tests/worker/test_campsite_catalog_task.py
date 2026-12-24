@@ -130,3 +130,44 @@ async def test_standalone_runner_bootstraps_when_enabled_and_empty() -> None:
             await runner.start()
             assert (runner.catalog_job is not None) is expected_queued
             await runner.close()
+
+
+@pytest.mark.asyncio
+async def test_standalone_catalog_drains_campsite_batches_until_done() -> None:
+    """LocalRunner._catalog loops bounded campsite batches while has_more is True."""
+    import asyncio
+    from unittest.mock import MagicMock
+
+    from camply.worker.runtime import LocalRunner
+
+    database = MagicMock()
+    runner = LocalRunner(database, heartbeat=300, cooldown=55)
+    mock_batch = AsyncMock(
+        side_effect=[
+            {"status": "success", "has_more": True},
+            {"status": "success", "has_more": False},
+        ]
+    )
+    fake_cls = MagicMock(__name__="FakeProvider")
+    with (
+        patch.dict("camply.worker.runtime.PROVIDERS", {1: fake_cls}, clear=True),
+        patch("camply.worker.runtime.populate_provider", new=AsyncMock()),
+        patch(
+            "camply.worker.runtime.ingest_provider_campsites_batch",
+            new=mock_batch,
+        ),
+        patch("camply.worker.runtime.asyncio.sleep", new=AsyncMock()),
+    ):
+        task = asyncio.create_task(runner._catalog())
+        runner.request_sync()
+        await asyncio.wait_for(runner.catalog_queue.join(), timeout=5)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert mock_batch.await_count == 2
+    records = [
+        entry
+        for entry in runner.history
+        if entry["task_name"] == "catalog.ingest_campsites"
+    ]
+    assert len(records) == 2

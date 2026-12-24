@@ -195,13 +195,14 @@ def campsites_cmd(
     from camply.providers.campsite_catalog import (
         DEFAULT_REFRESH_DAYS,
         DEFAULT_RETRY_HOURS,
+        CatalogIngestionSummary,
         ingest_provider_campsites,
     )
 
     selected_provider_id = provider_id if provider_id is not None else "all"
     target_ids = _resolve_metadata_provider_ids(selected_provider_id, provider)
 
-    async def run() -> dict[str, object]:
+    async def run() -> CatalogIngestionSummary:
         """Process selected providers up to ``limit`` total campgrounds."""
         remaining = limit
         providers_processed = 0
@@ -236,23 +237,23 @@ def campsites_cmd(
             has_more = has_more or summary.has_more
             remaining -= summary.campgrounds_processed
 
-        return {
-            "status": "success",
-            "providers_processed": providers_processed,
-            "campgrounds_processed": campgrounds_processed,
-            "campgrounds_succeeded": campgrounds_succeeded,
-            "campgrounds_failed": campgrounds_failed,
-            "campsites_upserted": campsites_upserted,
-            "campsites_deactivated": campsites_deactivated,
-            "has_more": has_more,
-        }
+        return CatalogIngestionSummary(
+            status="success",
+            providers_processed=providers_processed,
+            campgrounds_processed=campgrounds_processed,
+            campgrounds_succeeded=campgrounds_succeeded,
+            campgrounds_failed=campgrounds_failed,
+            campsites_upserted=campsites_upserted,
+            campsites_deactivated=campsites_deactivated,
+            has_more=has_more,
+        )
 
     result = asyncio.run(run())
     if as_json:
-        click.echo(json.dumps(result, indent=2, sort_keys=True))
+        click.echo(json.dumps(result.to_dict(), indent=2, sort_keys=True))
     else:
         click.echo(
-            f"Ingested {result['campsites_upserted']} campsites across "
-            f"{result['campgrounds_succeeded']}/{result['campgrounds_processed']} campgrounds "
-            f"(deactivated: {result['campsites_deactivated']}, failed: {result['campgrounds_failed']})."
+            f"Ingested {result.campsites_upserted} campsites across "
+            f"{result.campgrounds_succeeded}/{result.campgrounds_processed} campgrounds "
+            f"(deactivated: {result.campsites_deactivated}, failed: {result.campgrounds_failed})."
         )

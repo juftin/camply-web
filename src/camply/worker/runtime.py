@@ -331,7 +331,7 @@ class LocalRunner:
                         provider_id=provider_id,
                         provider_name=provider_cls.__name__,
                     )
-                    if outcome == "success" and not self.stopping:
+                    while outcome == "success" and not self.stopping:
                         site_started = time.monotonic()
                         self.active += 1
                         try:
@@ -348,6 +348,13 @@ class LocalRunner:
                             provider_id=provider_id,
                             provider_name=provider_cls.__name__,
                         )
+                        if (
+                            site_result["status"] != "success"
+                            or not site_result.get("has_more")
+                            or self.stopping
+                        ):
+                            break
+                        await asyncio.sleep(1)
             finally:
                 self.catalog_job = None
                 self.catalog_queue.task_done()

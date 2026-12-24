@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -57,7 +58,7 @@ def _mock_provider(provider_id: int, sites: list[CampsiteDTO]) -> MagicMock:
 
 
 @pytest_asyncio.fixture
-async def isolated_db(tmp_path: Path):
+async def isolated_db(tmp_path: Path) -> AsyncIterator[DatabaseConfig]:
     """Initialize an isolated SQLite database patched into ``campsite_catalog.db``."""
     db_file = tmp_path / "catalog.db"
     test_db = DatabaseConfig(DRIVERNAME=DatabaseDrivers.SQLITE, HOST=f"/{db_file}")
@@ -76,7 +77,9 @@ async def isolated_db(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_ingest_idempotent_update_and_soft_deactivate(isolated_db) -> None:
+async def test_ingest_idempotent_update_and_soft_deactivate(
+    isolated_db: DatabaseConfig,
+) -> None:
     """Upserts are idempotent, update changed fields, and soft-deactivate omitted sites."""
     t0 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
     async with isolated_db.get_session() as session:
@@ -166,7 +169,9 @@ async def test_ingest_idempotent_update_and_soft_deactivate(isolated_db) -> None
 
 
 @pytest.mark.asyncio
-async def test_ingest_failure_preserves_existing_sites_and_facets(isolated_db) -> None:
+async def test_ingest_failure_preserves_existing_sites_and_facets(
+    isolated_db: DatabaseConfig,
+) -> None:
     """Upstream failures keep existing campsites and verified facets intact."""
     t0 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
     async with isolated_db.get_session() as session:
@@ -205,7 +210,9 @@ async def test_ingest_failure_preserves_existing_sites_and_facets(isolated_db) -
 
 
 @pytest.mark.asyncio
-async def test_due_campgrounds_bounded_ordering_and_backoff(isolated_db) -> None:
+async def test_due_campgrounds_bounded_ordering_and_backoff(
+    isolated_db: DatabaseConfig,
+) -> None:
     """Batching prioritizes never-attempted first, excludes disabled/fresh, and backs off failures."""
     now = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
     async with isolated_db.get_session() as session:
@@ -271,6 +278,35 @@ async def test_due_campgrounds_bounded_ordering_and_backoff(isolated_db) -> None
     assert summary.campgrounds_succeeded == 1
     assert summary.has_more is True
     assert await catalog_is_empty() is False
+
+
+@pytest.mark.asyncio
+async def test_due_campgrounds_excludes_disabled_providers(
+    isolated_db: DatabaseConfig,
+) -> None:
+    """Campgrounds belonging to disabled providers are excluded from ingestion."""
+    async with isolated_db.get_session() as session:
+        session.add(
+            Provider(
+                id=99,
+                name="Disabled Provider",
+                url="https://disabled.example",
+                enabled=False,
+            )
+        )
+        session.add(
+            Campground(
+                id="cg-disabled-prov",
+                provider_id=99,
+                name="Should Skip",
+                enabled=True,
+                reservable=True,
+            )
+        )
+        await session.commit()
+
+    assert await due_campgrounds(99, limit=10) == []
+    assert await due_campgrounds(None, limit=10, force=True) == []
 
 
 def test_all_registered_providers_implement_list_campsites() -> None:

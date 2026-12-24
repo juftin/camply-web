@@ -7,22 +7,22 @@
 
 Model file: `src/camply/db/models/campsites.py` (exported in `src/camply/db/models/__init__.py`).
 
-| Column                | Type (PG / SQLite) | Nullable | Default | Constraints / Notes                                                      |
-| --------------------- | ------------------ | -------- | ------- | ------------------------------------------------------------------------ |
-| `provider_id`         | `Integer`          | No       | —       | PK (part 1), FK via composite key to `campgrounds.provider_id`           |
-| `campground_id`       | `String(128)`      | No       | —       | PK (part 2), FK via composite key to `campgrounds.id`                    |
-| `campsite_id`         | `String(128)`      | No       | —       | PK (part 3), provider-scoped site identifier                             |
-| `name`                | `String(255)`      | No       | `""`    | Provider-supplied display label (`server_default=""`)                    |
-| `campsite_type`       | `String(32)`       | Yes      | `None`  | Standardized `CampsiteType` value (`TENT`, `RV`, `CABIN`, `OTHER`)       |
-| `capacity`            | `Integer`          | Yes      | `None`  | Normalized: `>= 0` or `NULL` (`CheckConstraint`)                         |
-| `is_electric`         | `Boolean`          | No       | `False` | `server_default=false()`                                                 |
-| `is_accessible`       | `Boolean`          | No       | `False` | `server_default=false()`                                                 |
-| `permitted_equipment` | `JSONB` / `JSON`   | Yes      | `None`  | Normalized list of equipment strings                                     |
-| `max_vehicle_length`  | `Integer`          | Yes      | `None`  | Whole feet; `NULL` or `> 0` (`CheckConstraint`)                          |
-| `enabled`             | `Boolean`          | No       | `True`  | `server_default=true()`; soft-deactivation flag                          |
-| `site_metadata`       | `JSONB` / `JSON`   | Yes      | `None`  | Raw provider metadata dict (`CampsiteDTO.metadata`, `none_as_null=True`) |
-| `created_at`          | `DateTime(tz)`     | No       | UTC now | `server_default=func.CURRENT_TIMESTAMP()`                                |
-| `updated_at`          | `DateTime(tz)`     | No       | UTC now | `onupdate=func.CURRENT_TIMESTAMP()`                                      |
+| Column                | Type (PG / SQLite) | Nullable | Default | Constraints / Notes                                                           |
+| --------------------- | ------------------ | -------- | ------- | ----------------------------------------------------------------------------- |
+| `provider_id`         | `Integer`          | No       | —       | PK (part 1), FK via composite key to `campgrounds.provider_id`                |
+| `campground_id`       | `String(128)`      | No       | —       | PK (part 2), FK via composite key to `campgrounds.id`                         |
+| `campsite_id`         | `String(128)`      | No       | —       | PK (part 3), provider-scoped site identifier                                  |
+| `name`                | `String(255)`      | No       | `""`    | Provider-supplied display label (`server_default=""`)                         |
+| `campsite_type`       | `String(32)`       | Yes      | `None`  | Standardized `CampsiteType` value (`TENT`, `RV`, `CABIN`, `OTHER`)            |
+| `capacity`            | `Integer`          | Yes      | `None`  | Normalized: `>= 0` or `NULL` (`CheckConstraint`)                              |
+| `is_electric`         | `Boolean`          | No       | `False` | `server_default=false()`                                                      |
+| `is_accessible`       | `Boolean`          | No       | `False` | `server_default=false()`                                                      |
+| `permitted_equipment` | `JSONB` / `JSON`   | Yes      | `None`  | Normalized list of equipment strings                                          |
+| `max_vehicle_length`  | `Integer`          | Yes      | `None`  | Whole feet; `NULL` or `> 0` (`CheckConstraint`)                               |
+| `enabled`             | `Boolean`          | No       | `True`  | `server_default=true()`; soft-deactivation flag                               |
+| `site_metadata`       | `JSONB` / `JSON`   | Yes      | `None`  | Raw provider metadata dict (`CampsiteDTO.metadata`, `none_as_null=True`)      |
+| `created_at`          | `DateTime`         | No       | UTC now | `server_default=func.CURRENT_TIMESTAMP()` (naive UTC, matching `campgrounds`) |
+| `updated_at`          | `DateTime`         | No       | UTC now | `onupdate=func.CURRENT_TIMESTAMP()` (naive UTC, matching `campgrounds`)       |
 
 ### Indexes & Constraints
 
@@ -37,10 +37,10 @@ Model file: `src/camply/db/models/campsites.py` (exported in `src/camply/db/mode
 
 Add two nullable columns in `src/camply/db/models/campgrounds.py`:
 
-| Column                   | Type           | Nullable | Purpose                                                                 |
-| ------------------------ | -------------- | -------- | ----------------------------------------------------------------------- |
-| `campsites_attempted_at` | `DateTime(tz)` | Yes      | Last ingestion attempt timestamp (advances on both success and failure) |
-| `campsites_synced_at`    | `DateTime(tz)` | Yes      | Last **successful** complete ingestion timestamp                        |
+| Column                   | Type       | Nullable | Purpose                                                                 |
+| ------------------------ | ---------- | -------- | ----------------------------------------------------------------------- |
+| `campsites_attempted_at` | `DateTime` | Yes      | Last ingestion attempt timestamp (advances on both success and failure) |
+| `campsites_synced_at`    | `DateTime` | Yes      | Last **successful** complete ingestion timestamp                        |
 
 - **Index**: `ix_campgrounds_campsites_due` on `(provider_id, enabled, reservable, campsites_attempted_at)` to keep bounded candidate selection fast.
 

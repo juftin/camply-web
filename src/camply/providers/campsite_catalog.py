@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import structlog
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import db
-from camply.db.models import Campground, Campsite
+from camply.db.models import Campground, Campsite, Provider
 
 if TYPE_CHECKING:
     from camply.providers.base import BaseProvider
@@ -29,7 +30,7 @@ class CampgroundIngestionResult:
 
     provider_id: int
     campground_id: str
-    status: str
+    status: Literal["success", "error", "skipped"]
     campsites_upserted: int = 0
     campsites_deactivated: int = 0
     error: str | None = None
@@ -39,7 +40,7 @@ class CampgroundIngestionResult:
 class CatalogIngestionSummary:
     """Aggregate summary across one bounded ingestion pass."""
 
-    status: str
+    status: Literal["success", "error"]
     providers_processed: int
     campgrounds_processed: int
     campgrounds_succeeded: int
@@ -122,9 +123,14 @@ async def due_campgrounds(
     refresh_cutoff = current - timedelta(days=refresh_days)
     retry_cutoff = current - timedelta(hours=retry_hours)
 
-    query = select(Campground).where(
-        Campground.enabled.is_(True),
-        Campground.reservable.is_(True),
+    query = (
+        select(Campground)
+        .join(Provider, Provider.id == Campground.provider_id)
+        .where(
+            Provider.enabled.is_(True),
+            Campground.enabled.is_(True),
+            Campground.reservable.is_(True),
+        )
     )
     if provider_id is not None:
         query = query.where(Campground.provider_id == provider_id)
@@ -183,7 +189,7 @@ def _apply_campground_rollup(campground: Campground, sites: list[Campsite]) -> N
 
 
 def _upsert_campsite_row(
-    session: Any,
+    session: AsyncSession,
     existing: Campsite | None,
     *,
     provider_id: int,
@@ -192,56 +198,34 @@ def _upsert_campsite_row(
     current: datetime,
 ) -> tuple[Campsite, bool]:
     """Insert or update one campsite row; return ``(row, changed)``."""
-    name = (dto.campsite_name or "").strip()[:255]
-    site_type = _site_type_value(dto)
-    capacity = _normalize_capacity(dto.capacity)
-    equipment = _normalize_equipment(dto.permitted_equipment)
-    max_len = _normalize_vehicle_length(dto.max_vehicle_length)
-    metadata = dto.metadata if dto.metadata else None
-    is_electric = bool(dto.is_electric)
-    is_accessible = bool(dto.is_accessible)
+    values: dict[str, Any] = {
+        "name": (dto.campsite_name or "").strip()[:255],
+        "campsite_type": _site_type_value(dto),
+        "capacity": _normalize_capacity(dto.capacity),
+        "is_electric": bool(dto.is_electric),
+        "is_accessible": bool(dto.is_accessible),
+        "permitted_equipment": _normalize_equipment(dto.permitted_equipment),
+        "max_vehicle_length": _normalize_vehicle_length(dto.max_vehicle_length),
+        "site_metadata": dto.metadata if dto.metadata else None,
+        "enabled": True,
+    }
 
     if existing is None:
         row = Campsite(
             provider_id=provider_id,
             campground_id=campground_id,
             campsite_id=dto.campsite_id,
-            name=name,
-            campsite_type=site_type,
-            capacity=capacity,
-            is_electric=is_electric,
-            is_accessible=is_accessible,
-            permitted_equipment=equipment,
-            max_vehicle_length=max_len,
-            enabled=True,
-            site_metadata=metadata,
             created_at=current,
             updated_at=current,
+            **values,
         )
         session.add(row)
         return row, True
 
-    changed = (
-        existing.name != name
-        or existing.campsite_type != site_type
-        or existing.capacity != capacity
-        or existing.is_electric != is_electric
-        or existing.is_accessible != is_accessible
-        or existing.permitted_equipment != equipment
-        or existing.max_vehicle_length != max_len
-        or existing.site_metadata != metadata
-        or not existing.enabled
-    )
+    changed = any(getattr(existing, field) != value for field, value in values.items())
     if changed:
-        existing.name = name
-        existing.campsite_type = site_type
-        existing.capacity = capacity
-        existing.is_electric = is_electric
-        existing.is_accessible = is_accessible
-        existing.permitted_equipment = equipment
-        existing.max_vehicle_length = max_len
-        existing.site_metadata = metadata
-        existing.enabled = True
+        for field, value in values.items():
+            setattr(existing, field, value)
         existing.updated_at = current
     return existing, changed
 
