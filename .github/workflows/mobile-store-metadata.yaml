@@ -3,6 +3,12 @@
 name: mobile store metadata
 
 on:
+  pull_request:
+    paths:
+      - "deploy/store/android/**"
+      - "src/android/fastlane/**"
+      - "src/android/Gemfile*"
+      - ".github/workflows/mobile-store-metadata.yaml"
   workflow_dispatch:
     inputs:
       validate_only:
@@ -25,7 +31,10 @@ env:
 jobs:
   android-store-metadata:
     name: mobile - sync android store metadata
-    if: github.repository == 'juftin/camply-web'
+    if: >-
+      github.repository == 'juftin/camply-web' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -55,10 +64,11 @@ jobs:
         working-directory: src/android
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           VALIDATE_ONLY: ${{ inputs.validate_only }}
           SEND_FOR_REVIEW: ${{ inputs.send_for_review }}
         run: |
-          if [[ "$VALIDATE_ONLY" == "true" ]]; then
+          if [[ "$EVENT_NAME" != "workflow_dispatch" || "$VALIDATE_ONLY" == "true" ]]; then
             bundle exec fastlane android validate_metadata
           else
             if [[ "$SEND_FOR_REVIEW" == "true" ]]; then
