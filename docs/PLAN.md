@@ -99,7 +99,7 @@ PyPI publication remains separate work.
 - [x] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
 - [x] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
 - [x] **Validation**: Ensure strict schema validation for all user-provided scan parameters.
-- [ ] **Login Notice & Redirect on Scan Creation**: Give users advance notice that they need to log in to create a scan, and redirect them back to their intended destination after logging in.
+- [x] **Login Notice & Redirect on Scan Creation**: Give users advance notice that they need to log in to create a scan, and redirect them back to their intended destination after logging in.
 - [ ] **Simplify User-Facing Auth0 Messaging**: Reduce the amount of internal Auth0 context exposed to users (especially when M2M is enabled), keeping behind-the-scenes authentication details out of user-facing copy.
 - [x] **User-to-Admin Messaging**: Implement a user messaging feature allowing users to send messages to admins (`#542`).
 
