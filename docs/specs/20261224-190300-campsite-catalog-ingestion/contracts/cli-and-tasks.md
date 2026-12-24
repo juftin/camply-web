@@ -1,6 +1,6 @@
 # Interface Contracts: Campsite Catalog & Metadata Ingestion
 
-**Feature**: [spec.md](spec.md)
+**Feature**: [spec.md](../spec.md)
 **Date**: 2026-12-24
 
 ## 1. CLI Contract: `camply db campsites`

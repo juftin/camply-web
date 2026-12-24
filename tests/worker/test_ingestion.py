@@ -103,9 +103,10 @@ def test_successful_catalog_sync_dispatches_enrichment(
         "status": "success",
         "provider_id": 1,
     }
-    send.assert_called_once_with(
-        name="catalog.enrich_provider", kwargs={"provider_id": 1}, countdown=1
-    )
+    assert send.call_args_list == [
+        call(name="catalog.enrich_provider", kwargs={"provider_id": 1}, countdown=1),
+        call(name="catalog.ingest_campsites", kwargs={"provider_id": 1}, countdown=1),
+    ]
 
 
 @pytest.mark.parametrize(

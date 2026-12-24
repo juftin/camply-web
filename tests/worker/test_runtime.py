@@ -131,6 +131,11 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
             new_callable=AsyncMock,
             side_effect=[ValueError("synthetic"), None],
         ) as populate,
+        patch(
+            "camply.worker.runtime.ingest_provider_campsites_batch",
+            new_callable=AsyncMock,
+            return_value={"status": "success", "has_more": False},
+        ),
     ):
         catalog = asyncio.create_task(runner._catalog())
         try:
@@ -138,7 +143,11 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
             await asyncio.wait_for(runner.catalog_queue.join(), timeout=1)
             assert populate.await_count == 2
             assert runner.catalog_job is None
-            assert [row["outcome"] for row in runner.recent()[:2]] == [
+            assert [
+                row["outcome"]
+                for row in runner.recent()
+                if row["task_name"] == "catalog.sync_provider"
+            ][:2] == [
                 "success",
                 "error",
             ]
