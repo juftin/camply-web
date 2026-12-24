@@ -754,7 +754,10 @@ const SCENARIOS: Scenario[] = [
     description: `Standalone Notification Settings workspace (Desktop, ${theme})`,
     action: async (page: Page) => {
       await page
-        .getByRole("region", { name: "Browser & phone notifications" })
+        .getByRole("region", { name: "Mobile App notifications" })
+        .waitFor();
+      await page
+        .getByRole("region", { name: "Browser & PWA notifications" })
         .waitFor();
     },
   })),
@@ -767,9 +770,10 @@ const SCENARIOS: Scenario[] = [
     description: `Notification Settings showing multiple devices (Mobile App, PWA, Browser) and multiple active methods (Desktop, ${theme})`,
     action: async (page: Page) => {
       await page
-        .getByText(
-          /Already enrolled in Mobile App, PWA & Browser notifications/i,
-        )
+        .getByText(/Already enrolled in Mobile App notifications/i)
+        .waitFor();
+      await page
+        .getByText(/Already enrolled in PWA & Browser notifications/i)
         .waitFor();
     },
   })),
@@ -2437,7 +2441,7 @@ async function setupPageMocks(
         ...(scenario.enrolledWebPush
           ? {
               pushover_token: null,
-              notification_providers: ["web_push", "ntfy"],
+              notification_providers: ["mobile_app", "web_push", "ntfy"],
               ntfy_topic: "camply-demo",
               ntfy_server_url: "https://ntfy.sh",
               notifications_configured: true,
