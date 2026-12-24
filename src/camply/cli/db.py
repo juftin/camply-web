@@ -150,3 +150,109 @@ def metadata_cmd(
                 await provider_instance.async_client.aclose()
 
     asyncio.run(populate())
+
+
+@db_group.command(
+    name="campsites",
+    help="Ingest individual campsite metadata for due campgrounds in bounded batches.",
+)
+@click.option(
+    "--provider-id",
+    default=None,
+    help="Provider ID or canonical name to ingest, or 'all' (default: all).",
+)
+@click.option(
+    "--provider",
+    default=None,
+    help="Canonical provider name, ID, or 'all' to ingest.",
+)
+@click.option(
+    "--limit",
+    default=25,
+    show_default=True,
+    type=click.IntRange(min=1),
+    help="Maximum number of campgrounds to ingest in this run.",
+)
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Ignore refresh and retry timestamps when selecting campgrounds.",
+)
+@click.option(
+    "--json",
+    "as_json",
+    is_flag=True,
+    help="Emit a machine-readable JSON summary to stdout.",
+)
+def campsites_cmd(
+    provider_id: str | None = None,
+    provider: str | None = None,
+    limit: int = 25,
+    force: bool = False,
+    as_json: bool = False,
+) -> None:
+    """Ingest individual campsite metadata and site-level attributes."""
+    from camply.providers.campsite_catalog import (
+        DEFAULT_REFRESH_DAYS,
+        DEFAULT_RETRY_HOURS,
+        ingest_provider_campsites,
+    )
+
+    selected_provider_id = provider_id if provider_id is not None else "all"
+    target_ids = _resolve_metadata_provider_ids(selected_provider_id, provider)
+
+    async def run() -> dict[str, object]:
+        """Process selected providers up to ``limit`` total campgrounds."""
+        remaining = limit
+        providers_processed = 0
+        campgrounds_processed = 0
+        campgrounds_succeeded = 0
+        campgrounds_failed = 0
+        campsites_upserted = 0
+        campsites_deactivated = 0
+        has_more = False
+
+        for pid in target_ids:
+            if remaining <= 0:
+                has_more = True
+                break
+            provider_instance = PROVIDERS[pid]()
+            try:
+                summary = await ingest_provider_campsites(
+                    provider_instance,
+                    limit=remaining,
+                    refresh_days=DEFAULT_REFRESH_DAYS,
+                    retry_hours=DEFAULT_RETRY_HOURS,
+                    force=force,
+                )
+            finally:
+                await provider_instance.async_client.aclose()
+            providers_processed += 1
+            campgrounds_processed += summary.campgrounds_processed
+            campgrounds_succeeded += summary.campgrounds_succeeded
+            campgrounds_failed += summary.campgrounds_failed
+            campsites_upserted += summary.campsites_upserted
+            campsites_deactivated += summary.campsites_deactivated
+            has_more = has_more or summary.has_more
+            remaining -= summary.campgrounds_processed
+
+        return {
+            "status": "success",
+            "providers_processed": providers_processed,
+            "campgrounds_processed": campgrounds_processed,
+            "campgrounds_succeeded": campgrounds_succeeded,
+            "campgrounds_failed": campgrounds_failed,
+            "campsites_upserted": campsites_upserted,
+            "campsites_deactivated": campsites_deactivated,
+            "has_more": has_more,
+        }
+
+    result = asyncio.run(run())
+    if as_json:
+        click.echo(json.dumps(result, indent=2, sort_keys=True))
+    else:
+        click.echo(
+            f"Ingested {result['campsites_upserted']} campsites across "
+            f"{result['campgrounds_succeeded']}/{result['campgrounds_processed']} campgrounds "
+            f"(deactivated: {result['campsites_deactivated']}, failed: {result['campgrounds_failed']})."
+        )
