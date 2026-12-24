@@ -221,6 +221,15 @@ The Python model and API use `is_invited`; its existing database column remains 
 
 ## Notifications
 
+### Token encryption at rest (optional)
+
+Stored per-user notification tokens (`pushover_token` and `ntfy_access_token`) are always masked in `GET /api/me` responses. When `CAMPLY_ENCRYPTION_KEY` or `CAMPLY_ENCRYPTION_KEY_FILE` is set (set only one), tokens are encrypted at rest using authenticated Fernet encryption (`enc:v1:`). When neither is set, tokens are stored as plaintext with no warnings.
+
+| Variable                     | Description                                                                           | Default |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ------- |
+| `CAMPLY_ENCRYPTION_KEY`      | URL-safe base64-encoded 32-byte Fernet key for stored notification tokens             | `None`  |
+| `CAMPLY_ENCRYPTION_KEY_FILE` | Path to a file containing the Fernet key (e.g. a mounted Kubernetes or Docker Secret) | `None`  |
+
 ### Pushover
 
 | Variable             | Description                                    |

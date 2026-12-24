@@ -29,6 +29,7 @@ from camply.db.notification_config import (
 from camply.db.notification_config import (
     ntfy_config as ntfy_defaults,
 )
+from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
@@ -264,11 +265,16 @@ async def _resolve_delivery_candidate(
             )
         except (ValidationError, ValueError, KeyError, TypeError):
             outcome, reason = "failure", "invalid_payload"
+    ntfy_access_token = (
+        decrypt_notification_token(user.ntfy_access_token)
+        if user and row.channel == "ntfy" and payload is not None
+        else None
+    )
     ntfy_config: dict[str, Any] = (
         {
             "topic": user.ntfy_topic,
             "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
-            "access_token": user.ntfy_access_token,
+            "access_token": ntfy_access_token,
         }
         if user
         else {}
@@ -297,7 +303,11 @@ async def _resolve_delivery_candidate(
             else None
         )
     else:
-        token = user.pushover_token if user else None
+        token = (
+            decrypt_notification_token(user.pushover_token)
+            if user and payload is not None
+            else None
+        )
     if payload is not None and not token:
         payload = None
         reason = "missing_user_credentials"

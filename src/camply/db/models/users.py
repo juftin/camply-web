@@ -73,7 +73,7 @@ class User(Base):
         "is_early_access_user", Boolean, default=False
     )
     """Invitation eligibility, backed by the existing access column."""
-    pushover_token: Mapped[str | None] = mapped_column(String(255))
+    pushover_token: Mapped[str | None] = mapped_column(String(512))
     ntfy_topic: Mapped[str] = mapped_column(
         String(64),
         unique=True,
@@ -101,7 +101,7 @@ class User(Base):
 
     ntfy_server_url: Mapped[str | None] = mapped_column(String(2048))
     """Optional user-selected custom server; absent means deployment defaults."""
-    ntfy_access_token: Mapped[str | None] = mapped_column(String(1024))
+    ntfy_access_token: Mapped[str | None] = mapped_column(String(2048))
     notification_onboarding_completed_at: Mapped[datetime.datetime | None] = (
         mapped_column(DateTime(timezone=True), nullable=True)
     )

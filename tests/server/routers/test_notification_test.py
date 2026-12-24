@@ -40,7 +40,9 @@ def test_server_draft_does_not_inherit_saved_token(
             response = test_client.post(PATH, json={"ntfy_server_url": server})
         assert response.status_code == 200
         assert send.call_args.args[0]["access_token"] is None
-        assert test_client.get("/api/me").json()["ntfy_access_token"] == "synthetic-old"
+        me_after = test_client.get("/api/me").json()
+        assert me_after["ntfy_access_token"] is None
+        assert me_after["ntfy_access_token_configured"] is True
     finally:
         test_client.patch(
             "/api/me",

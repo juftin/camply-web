@@ -25,6 +25,8 @@ import {
   countActiveWebPushByType,
   getEnabledProviders,
   getNotificationStatusSummary,
+  hasNtfyAccessToken,
+  hasPushoverToken,
   summarizeWebPushEnrollments,
   toggleNotificationProvider,
 } from "@/lib/notifications";
@@ -64,23 +66,25 @@ export const NotificationSettings = ({
   const [ntfyExpanded, setNtfyExpanded] = useState(ntfyEnabled);
   const [pushoverExpanded, setPushoverExpanded] = useState(pushoverEnabled);
 
-  const [pushoverKey, setPushoverKey] = useState(user.pushover_token ?? "");
+  const pushoverTokenSaved = hasPushoverToken(user);
+  const ntfyTokenSaved = hasNtfyAccessToken(user);
+  const [pushoverKey, setPushoverKey] = useState("");
+  const [pushoverKeyCleared, setPushoverKeyCleared] = useState(false);
   const [topic, setTopic] = useState(
     user.ntfy_topic || `camply-${user.id.slice(0, 7)}`,
   );
   const publicServer = "https://ntfy.sh";
   const savedServer = user.ntfy_server_url?.replace(/\/+$/, "");
+  const initialServerChoice: "default" | "ntfy.sh" | "custom" = savedServer
+    ? savedServer === publicServer
+      ? "ntfy.sh"
+      : "custom"
+    : user.ntfy_default_subscription_url
+      ? "default"
+      : "ntfy.sh";
   const [serverChoice, setServerChoice] = useState<
     "default" | "ntfy.sh" | "custom"
-  >(
-    savedServer
-      ? savedServer === publicServer
-        ? "ntfy.sh"
-        : "custom"
-      : user.ntfy_default_subscription_url
-        ? "default"
-        : "ntfy.sh",
-  );
+  >(initialServerChoice);
   const [server, setServer] = useState(
     savedServer && savedServer !== publicServer ? savedServer : "",
   );
@@ -90,7 +94,15 @@ export const NotificationSettings = ({
       : serverChoice === "ntfy.sh"
         ? publicServer
         : server.trim();
-  const [token, setToken] = useState(user.ntfy_access_token ?? "");
+  const [token, setToken] = useState("");
+  const [ntfyTokenCleared, setNtfyTokenCleared] = useState(false);
+  const serverChanged =
+    serverChoice !== initialServerChoice ||
+    (serverChoice === "custom" &&
+      server.trim().replace(/\/+$/, "") !== (savedServer ?? ""));
+  const hasSavedNtfyToken =
+    ntfyTokenSaved && !ntfyTokenCleared && !serverChanged;
+  const hasSavedPushoverKey = pushoverTokenSaved && !pushoverKeyCleared;
 
   const webPushQuery = useQuery({
     queryKey: ["me", "web-push", "subscriptions"],
@@ -130,11 +142,15 @@ export const NotificationSettings = ({
         : serverChoice === "ntfy.sh"
           ? publicServer
           : server.trim(),
-    ntfy_access_token: token.trim() || null,
+    ...(token.trim()
+      ? { ntfy_access_token: token.trim() }
+      : ntfyTokenCleared || serverChanged
+        ? { ntfy_access_token: null }
+        : {}),
   };
   const pushoverSettings: NotificationTestRequest = {
     notification_provider: "pushover",
-    pushover_token: pushoverKey.trim() || null,
+    ...(pushoverKey.trim() ? { pushover_token: pushoverKey.trim() } : {}),
   };
 
   const toggleMutation = useMutation({
@@ -160,10 +176,7 @@ export const NotificationSettings = ({
           Boolean(user.ntfy_topic?.trim() || topic.trim())
         ) {
           onConfigured?.();
-        } else if (
-          vars.provider === "pushover" &&
-          Boolean(user.pushover_token?.trim())
-        ) {
+        } else if (vars.provider === "pushover" && pushoverTokenSaved) {
           onConfigured?.();
         }
       }
@@ -173,6 +186,8 @@ export const NotificationSettings = ({
   const ntfySaveMutation = useMutation({
     mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
     onSuccess: async (_data, payload) => {
+      setToken("");
+      setNtfyTokenCleared(false);
       await refresh();
       if (payload.ntfy_topic?.trim()) {
         onConfigured?.();
@@ -183,8 +198,13 @@ export const NotificationSettings = ({
   const pushoverSaveMutation = useMutation({
     mutationFn: (payload: MeUpdateRequest) => updateMe(payload),
     onSuccess: async (_data, payload) => {
+      setPushoverKey("");
+      setPushoverKeyCleared(false);
       await refresh();
-      if (payload.pushover_token?.trim()) {
+      if (
+        payload.pushover_token?.trim() ||
+        (!("pushover_token" in payload) && hasSavedPushoverKey)
+      ) {
         onConfigured?.();
       }
     },
@@ -214,28 +234,38 @@ export const NotificationSettings = ({
 
   const invalidNtfy =
     !topic.trim() || (serverChoice === "custom" && !server.trim());
+  const currentNtfySavePayload: MeUpdateRequest = {
+    notification_providers: toggleNotificationProvider(
+      enabledProviders,
+      "ntfy",
+      true,
+    ),
+    ntfy_topic: topic.trim(),
+    ntfy_server_url: ntfySettings.ntfy_server_url,
+    ...(token.trim()
+      ? { ntfy_access_token: token.trim() }
+      : ntfyTokenCleared || serverChanged
+        ? { ntfy_access_token: null }
+        : {}),
+  };
   const currentNtfySave =
     JSON.stringify(ntfySaveMutation.variables) ===
-    JSON.stringify({
-      notification_providers: toggleNotificationProvider(
-        enabledProviders,
-        "ntfy",
-        true,
-      ),
-      ntfy_topic: topic.trim(),
-      ntfy_server_url: ntfySettings.ntfy_server_url,
-      ntfy_access_token: ntfySettings.ntfy_access_token,
-    });
+    JSON.stringify(currentNtfySavePayload);
   const currentNtfyTest =
     JSON.stringify(ntfyTestMutation.variables) === JSON.stringify(ntfySettings);
 
+  const hasNextPushoverKey = Boolean(pushoverKey.trim()) || hasSavedPushoverKey;
   const currentPushoverSavePayload: MeUpdateRequest = {
     notification_providers: toggleNotificationProvider(
       enabledProviders,
       "pushover",
-      Boolean(pushoverKey.trim()),
+      hasNextPushoverKey,
     ),
-    pushover_token: pushoverKey.trim() || null,
+    ...(pushoverKey.trim()
+      ? { pushover_token: pushoverKey.trim() }
+      : pushoverKeyCleared || !pushoverTokenSaved
+        ? { pushover_token: null }
+        : {}),
   };
   const currentPushoverSave =
     JSON.stringify(pushoverSaveMutation.variables) ===
@@ -252,7 +282,7 @@ export const NotificationSettings = ({
   const handlePushoverToggle = (checked: boolean) => {
     if (checked) {
       setPushoverExpanded(true);
-      if (!user.pushover_token?.trim()) {
+      if (!pushoverTokenSaved) {
         return;
       }
     }
@@ -533,6 +563,7 @@ export const NotificationSettings = ({
                   value={serverChoice}
                   onChange={(event) => {
                     setToken("");
+                    setNtfyTokenCleared(false);
                     setServerChoice(
                       event.target.value as "default" | "ntfy.sh" | "custom",
                     );
@@ -566,6 +597,7 @@ export const NotificationSettings = ({
                     value={server}
                     onChange={(event) => {
                       setToken("");
+                      setNtfyTokenCleared(false);
                       setServer(event.target.value);
                     }}
                     placeholder="https://ntfy.example.com"
@@ -601,13 +633,36 @@ export const NotificationSettings = ({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ntfy-token">Access token (optional)</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="ntfy-token">Access token (optional)</Label>
+                {hasSavedNtfyToken && !token.trim() && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-destructive"
+                    onClick={() => setNtfyTokenCleared(true)}
+                  >
+                    Clear saved token
+                  </Button>
+                )}
+              </div>
               <Input
                 id="ntfy-token"
                 type="password"
                 autoComplete="off"
                 value={token}
-                onChange={(event) => setToken(event.target.value)}
+                placeholder={
+                  hasSavedNtfyToken
+                    ? "Saved (leave blank to keep)"
+                    : ntfyTokenCleared
+                      ? "Will be cleared on save"
+                      : undefined
+                }
+                onChange={(event) => {
+                  setToken(event.target.value);
+                  setNtfyTokenCleared(false);
+                }}
               />
               <p className="text-xs text-muted-foreground">
                 Use a token with publish permission for your selected server.
@@ -626,16 +681,7 @@ export const NotificationSettings = ({
                     invalidNtfy
                   }
                   onClick={() =>
-                    ntfySaveMutation.mutate({
-                      notification_providers: toggleNotificationProvider(
-                        enabledProviders,
-                        "ntfy",
-                        true,
-                      ),
-                      ntfy_topic: topic.trim(),
-                      ntfy_server_url: ntfySettings.ntfy_server_url,
-                      ntfy_access_token: ntfySettings.ntfy_access_token,
-                    })
+                    ntfySaveMutation.mutate(currentNtfySavePayload)
                   }
                 >
                   {ntfySaveMutation.isPending
@@ -705,7 +751,7 @@ export const NotificationSettings = ({
                 />
                 Pushover
               </h2>
-              {pushoverEnabled && Boolean(user.pushover_token?.trim()) && (
+              {pushoverEnabled && pushoverTokenSaved && (
                 <Badge variant="success">Active</Badge>
               )}
             </div>
@@ -777,13 +823,36 @@ export const NotificationSettings = ({
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="pushover-key">Pushover User Key</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="pushover-key">Pushover User Key</Label>
+                {hasSavedPushoverKey && !pushoverKey.trim() && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-destructive"
+                    onClick={() => setPushoverKeyCleared(true)}
+                  >
+                    Clear saved key
+                  </Button>
+                )}
+              </div>
               <Input
                 id="pushover-key"
                 type="password"
+                autoComplete="off"
                 value={pushoverKey}
-                onChange={(event) => setPushoverKey(event.target.value)}
-                placeholder="Enter your Pushover user key"
+                onChange={(event) => {
+                  setPushoverKey(event.target.value);
+                  setPushoverKeyCleared(false);
+                }}
+                placeholder={
+                  hasSavedPushoverKey
+                    ? "Saved (leave blank to keep)"
+                    : pushoverKeyCleared
+                      ? "Will be cleared on save"
+                      : "Enter your Pushover user key"
+                }
               />
               <p className="text-xs text-muted-foreground">
                 Find your user key in the Pushover app or at{" "}
@@ -824,7 +893,7 @@ export const NotificationSettings = ({
                     pushoverSaveMutation.isPending ||
                     pushoverTestMutation.isPending ||
                     !canTest ||
-                    !pushoverKey.trim()
+                    !hasNextPushoverKey
                   }
                   onClick={() => pushoverTestMutation.mutate(pushoverSettings)}
                 >

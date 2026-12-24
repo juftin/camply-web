@@ -295,6 +295,22 @@ function getWebPushCountsForSummary(
 }
 
 /**
+ * Return True when the account has a stored Pushover user key.
+ */
+export function hasPushoverToken(user: MeResponse): boolean {
+  return Boolean(user.pushover_token_configured ?? user.pushover_token?.trim());
+}
+
+/**
+ * Return True when the account has a stored ntfy access token.
+ */
+export function hasNtfyAccessToken(user: MeResponse): boolean {
+  return Boolean(
+    user.ntfy_access_token_configured ?? user.ntfy_access_token?.trim(),
+  );
+}
+
+/**
  * Return True when a single notification method has what it needs to deliver alerts.
  */
 export function isProviderDeliverable(
@@ -312,7 +328,7 @@ export function isProviderDeliverable(
   if (provider === "ntfy") {
     return Boolean(user.ntfy_topic?.trim());
   }
-  return Boolean(user.pushover_token?.trim());
+  return hasPushoverToken(user);
 }
 
 /**
@@ -403,7 +419,7 @@ function formatSingleProviderLabel(
       detail: topic ? `ntfy · ${topic} (${host})` : "ntfy · No topic saved yet",
     };
   }
-  const hasKey = Boolean(user.pushover_token?.trim());
+  const hasKey = hasPushoverToken(user);
   return {
     providerLabel: "Pushover",
     detail: hasKey

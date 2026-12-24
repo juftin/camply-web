@@ -95,7 +95,7 @@ PyPI publication remains separate work.
 - [x] **Frontend Refactor**: Update `package.json` scripts and dependency management with pnpm, Oxlint, Oxfmt, Vite 8, Vitest 5, and native TypeScript 7.
 - [x] **Dockerization**: Update `docker-compose.yaml` and `Dockerfile` for optimized frontend builds.
 - [x] **User Config**: Secure storage for user-specific Pushover keys and notification preferences.
-- [ ] **Encrypt User Notification Tokens**: Encrypt stored `pushover_token` and `ntfy_access_token` at rest and mask them in `GET /me` responses.
+- [x] **Encrypt User Notification Tokens**: Encrypt stored `pushover_token` and `ntfy_access_token` at rest and mask them in `GET /me` responses.
 - [x] **Notification Onboarding UX**: Clean up notification setup and guide new users toward the mobile apps and through enabling Camply notifications.
 - [x] **Account and Data Deletion**: Define and implement a process for users to delete their accounts and associated data.
 - [x] **Validation**: Ensure strict schema validation for all user-provided scan parameters.

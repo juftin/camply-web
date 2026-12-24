@@ -27,6 +27,11 @@ from camply.db.notification_config import (
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.token_crypto import (
+    decrypt_notification_token,
+    encrypt_notification_token,
+    has_token,
+)
 from camply.notifications.web_push import (
     VapidKeyPair,
     WebPushProvider,
@@ -256,7 +261,8 @@ def build_me_response(
         is_invited=user.is_invited,
         is_admin=user.is_admin,
         scanning_enabled=user.scanning_enabled,
-        pushover_token=user.pushover_token,
+        pushover_token=None,
+        pushover_token_configured=has_token(user.pushover_token),
         notification_providers=normalize_notification_providers(
             user.notification_providers
         ),
@@ -269,7 +275,8 @@ def build_me_response(
         ntfy_topic=user.ntfy_topic,
         ntfy_server_url=user.ntfy_server_url,
         ntfy_subscription_url=ntfy_config.subscription_server(user.ntfy_server_url),
-        ntfy_access_token=user.ntfy_access_token,
+        ntfy_access_token=None,
+        ntfy_access_token_configured=has_token(user.ntfy_access_token),
         notifications_configured=configured,
         active_web_push_count=counts.total,
         active_mobile_app_push_count=counts.mobile_app,
@@ -447,8 +454,8 @@ async def update_me(
         user_id=user.id,
     )
     for field, value in updates.items():
-        if field == "pushover_token":
-            setattr(user, field, value or None)
+        if field in {"pushover_token", "ntfy_access_token"}:
+            setattr(user, field, encrypt_notification_token(value or None))
         elif field == "notification_providers":
             user.notification_providers = [
                 str(item) for item in normalize_notification_providers(value)
@@ -590,18 +597,28 @@ async def test_notification(
     target_provider = _infer_test_provider(body, current_user)
     test_updates = _profile_updates(body, current_user)
     test_updates.pop("notification_onboarding_completed", None)
+    resolved_pushover_token = (
+        test_updates["pushover_token"]
+        if "pushover_token" in test_updates
+        else decrypt_notification_token(current_user.pushover_token)
+    )
+    resolved_ntfy_token = (
+        test_updates["ntfy_access_token"]
+        if "ntfy_access_token" in test_updates
+        else decrypt_notification_token(current_user.ntfy_access_token)
+    )
     settings = NotificationTestRequest.model_validate(
         {
             "notification_provider": target_provider,
-            "pushover_token": current_user.pushover_token,
             "ntfy_server_url": current_user.ntfy_server_url,
-            "ntfy_access_token": current_user.ntfy_access_token,
             **(
                 {"ntfy_topic": current_user.ntfy_topic}
                 if current_user.ntfy_topic
                 else {}
             ),
             **test_updates,
+            "pushover_token": resolved_pushover_token,
+            "ntfy_access_token": resolved_ntfy_token,
         }
     )
     topic, web_push_targets, vapid_keys = await _prepare_test_notification(

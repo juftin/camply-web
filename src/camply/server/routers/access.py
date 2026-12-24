@@ -22,6 +22,7 @@ from camply.db.notification_config import (
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import (
     VapidKeyPair,
     WebPushProvider,
@@ -67,6 +68,7 @@ async def _load_admin_notification_targets(
     for admin in admins:
         enabled = normalize_notification_providers(admin.notification_providers)
         if "ntfy" in enabled and admin.ntfy_topic and admin.ntfy_topic.strip():
+            ntfy_token = decrypt_notification_token(admin.ntfy_access_token)
             targets.append(
                 {
                     "provider": "ntfy",
@@ -74,7 +76,7 @@ async def _load_admin_notification_targets(
                     "config": {
                         "topic": admin.ntfy_topic,
                         "server_url": ntfy_config.publish_server(admin.ntfy_server_url),
-                        "access_token": admin.ntfy_access_token,
+                        "access_token": ntfy_token,
                     },
                 }
             )
@@ -95,13 +97,15 @@ async def _load_admin_notification_targets(
                         }
                     )
         if "pushover" in enabled and admin.pushover_token and has_pushover_app_token:
-            targets.append(
-                {
-                    "provider": "pushover",
-                    "user_id": str(admin.id),
-                    "pushover_token": admin.pushover_token,
-                }
-            )
+            pushover_token = decrypt_notification_token(admin.pushover_token)
+            if pushover_token:
+                targets.append(
+                    {
+                        "provider": "pushover",
+                        "user_id": str(admin.id),
+                        "pushover_token": pushover_token,
+                    }
+                )
     return targets
 
 

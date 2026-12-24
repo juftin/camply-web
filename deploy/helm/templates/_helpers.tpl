@@ -85,6 +85,9 @@ Always
 {{- if $root.Values.victoriaMetrics.queryFilter -}}
 {{- $_ := set $env "CAMPLY_PROMETHEUS_EXTRA_FILTER" $root.Values.victoriaMetrics.queryFilter -}}
 {{- end -}}
+{{- if $root.Values.encryption.existingSecret -}}
+{{- $_ := set $env "CAMPLY_ENCRYPTION_KEY_FILE" "/var/run/camply-encryption/encryption.key" -}}
+{{- end -}}
 {{- $_ := set $env "PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- $_ := set $env "CAMPLY_PROMETHEUS_MULTIPROC_DIR" "/tmp/prometheus_multiproc" -}}
 {{- if eq .role "backend" -}}
