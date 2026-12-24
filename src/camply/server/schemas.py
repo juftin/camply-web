@@ -168,7 +168,12 @@ class MeResponse(BaseModel):
     is_invited: bool
     is_admin: bool = False
     scanning_enabled: bool = True
-    pushover_token: Optional[str] = None
+    pushover_token: Optional[str] = Field(
+        default=None,
+        repr=False,
+        description="Always null in responses; use pushover_token_configured to check whether a key is saved.",
+    )
+    pushover_token_configured: bool = False
     notification_providers: list[NotificationProviderName] = Field(
         default_factory=list,
         description="Enabled notification methods delivering campsite alerts.",
@@ -186,7 +191,12 @@ class MeResponse(BaseModel):
         default="https://ntfy.sh",
         description="Effective public subscription server. The deployment publish URL is never exposed.",
     )
-    ntfy_access_token: str | None = Field(default=None, repr=False)
+    ntfy_access_token: str | None = Field(
+        default=None,
+        repr=False,
+        description="Always null in responses; use ntfy_access_token_configured to check whether a token is saved.",
+    )
+    ntfy_access_token_configured: bool = False
     notifications_configured: bool = False
     active_web_push_count: int = 0
     active_mobile_app_push_count: int = 0

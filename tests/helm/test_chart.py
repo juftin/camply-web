@@ -78,6 +78,59 @@ def test_default_backend_does_not_require_firebase() -> None:
     assert all(env["name"] != "CAMPLY_PUSH_BRIDGE_ORIGIN" for env in container["env"])
 
 
+def test_encryption_key_secret_is_mounted_as_file_on_python_roles() -> None:
+    """Mount encryption.existingSecret read-only on backend, worker, and beat only."""
+    items = render(
+        "--set",
+        "encryption.existingSecret=camply-encryption",
+        "--set",
+        "encryption.secretKey=fernet-key",
+    )
+    for role in ("frontend", "backend", "worker", "beat"):
+        pod = resource(items, "Deployment", f"-{role}")["spec"]["template"]["spec"]
+        volumes = {volume["name"]: volume for volume in pod["volumes"]}
+        mounts = {
+            mount["name"]: mount for mount in pod["containers"][0]["volumeMounts"]
+        }
+        env = {
+            entry["name"]: entry.get("value") for entry in pod["containers"][0]["env"]
+        }
+        if role == "frontend":
+            assert "encryption-key" not in volumes
+            assert "encryption-key" not in mounts
+            assert "CAMPLY_ENCRYPTION_KEY_FILE" not in env
+            assert "CAMPLY_ENCRYPTION_KEY" not in env
+        else:
+            assert (
+                volumes["encryption-key"]["secret"]["secretName"] == "camply-encryption"
+            )
+            assert volumes["encryption-key"]["secret"]["items"] == [
+                {"key": "fernet-key", "path": "encryption.key"}
+            ]
+            assert mounts["encryption-key"]["mountPath"] == "/var/run/camply-encryption"
+            assert mounts["encryption-key"]["readOnly"] is True
+            assert (
+                env["CAMPLY_ENCRYPTION_KEY_FILE"]
+                == "/var/run/camply-encryption/encryption.key"
+            )
+            assert "CAMPLY_ENCRYPTION_KEY" not in env
+            assert all(
+                m["name"] != "encryption-key"
+                for m in pod["initContainers"][0]["volumeMounts"]
+            )
+
+
+def test_default_deployment_omits_encryption_key_mount() -> None:
+    """Default renders omit the encryption secret volume and env var."""
+    for role in ("frontend", "backend", "worker", "beat"):
+        pod = resource(render(), "Deployment", f"-{role}")["spec"]["template"]["spec"]
+        assert all(volume["name"] != "encryption-key" for volume in pod["volumes"])
+        assert all(
+            entry["name"] != "CAMPLY_ENCRYPTION_KEY_FILE"
+            for entry in pod["containers"][0]["env"]
+        )
+
+
 def test_default_stack_and_migration_barrier() -> None:
     """All database consumers wait on the exact migration Job, with limited RBAC."""
     items = render()

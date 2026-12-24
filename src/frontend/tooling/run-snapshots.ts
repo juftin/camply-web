@@ -1734,14 +1734,15 @@ const overlayChecks: Omit<Scenario, "viewport" | "theme">[] = [
       const server = page.getByLabel("Your ntfy server URL");
       await server.scrollIntoViewIfNeeded();
       await assertViewportBounds(server);
-      for (const field of [
-        server,
-        page.getByLabel("Your ntfy topic"),
-        page.getByLabel("Access token (optional)"),
-      ]) {
+      for (const field of [server, page.getByLabel("Your ntfy topic")]) {
         if ((await field.inputValue()).length < 100)
           throw new Error("Expected a long notification fixture");
       }
+      if (
+        (await page.getByLabel("Access token (optional)").inputValue())
+          .length !== 0
+      )
+        throw new Error("Expected saved ntfy access token to remain masked");
       for (const name of [
         "Copy ntfy server URL",
         "Copy ntfy topic",

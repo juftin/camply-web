@@ -202,6 +202,12 @@ beat:
     requests: { cpu: 20m, memory: 128Mi }
     limits: { memory: 512Mi }
 
+# Optional Secret containing a Fernet key to encrypt stored notification tokens at rest.
+# Mounted as a read-only file in backend, worker, and beat (not exposed as an env var).
+encryption:
+  existingSecret: ""
+  secretKey: CAMPLY_ENCRYPTION_KEY
+
 # Connection settings apply to both bundled and external PostgreSQL.
 database:
   host: "" # Required when postgresql.enabled=false.

@@ -135,7 +135,14 @@ describe("ntfy independent method panel", () => {
   it("keeps a server token when editing only its topic and preserves other enabled methods", async () => {
     renderSettings({
       notification_providers: ["web_push", "ntfy", "pushover"],
+      ntfy_access_token: null,
+      ntfy_access_token_configured: true,
     });
+    expect(screen.getByLabelText("Access token (optional)")).toHaveValue("");
+    expect(screen.getByLabelText("Access token (optional)")).toHaveAttribute(
+      "placeholder",
+      "Saved (leave blank to keep)",
+    );
     fireEvent.change(screen.getByLabelText("Your ntfy topic"), {
       target: { value: "edited-topic" },
     });
@@ -145,10 +152,63 @@ describe("ntfy independent method panel", () => {
         notification_providers: ["web_push", "ntfy", "pushover"],
         ntfy_topic: "edited-topic",
         ntfy_server_url: "https://old.example.test",
-        ntfy_access_token: "synthetic-old-token",
       }),
     );
     expect(await screen.findByText("ntfy settings updated.")).toBeVisible();
+  });
+
+  it("supports clearing a saved ntfy access token explicitly", async () => {
+    renderSettings({
+      notification_providers: ["ntfy"],
+      ntfy_access_token: null,
+      ntfy_access_token_configured: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clear saved token" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save ntfy settings" }));
+    await waitFor(() =>
+      expect(updateMe).toHaveBeenCalledWith({
+        notification_providers: ["ntfy"],
+        ntfy_topic: "camply-1234567",
+        ntfy_server_url: "https://old.example.test",
+        ntfy_access_token: null,
+      }),
+    );
+  });
+
+  it("masks saved Pushover key, preserves it on save, and clears explicitly", async () => {
+    renderSettings({
+      notification_providers: ["pushover"],
+      pushover_token: null,
+      pushover_token_configured: true,
+    });
+    const input = screen.getByLabelText("Pushover User Key");
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("placeholder", "Saved (leave blank to keep)");
+
+    // Test button works using the saved key without typing it again
+    const poRegion = screen.getByRole("region", {
+      name: "Pushover notifications",
+    });
+    fireEvent.click(
+      within(poRegion).getByRole("button", { name: "Send test notification" }),
+    );
+    await waitFor(() =>
+      expect(sendTestNotification).toHaveBeenCalledWith({
+        notification_provider: "pushover",
+      }),
+    );
+
+    // Clear saved key explicitly sends null
+    fireEvent.click(screen.getByRole("button", { name: "Clear saved key" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save Pushover settings" }),
+    );
+    await waitFor(() =>
+      expect(updateMe).toHaveBeenCalledWith({
+        notification_providers: [],
+        pushover_token: null,
+      }),
+    );
   });
 
   it("hides saved feedback after editing the ntfy topic", async () => {

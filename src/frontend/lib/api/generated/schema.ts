@@ -2602,8 +2602,16 @@ export interface components {
              * @default true
              */
             scanning_enabled: boolean;
-            /** Pushover Token */
+            /**
+             * Pushover Token
+             * @description Always null in responses; use pushover_token_configured to check whether a key is saved.
+             */
             pushover_token?: string | null;
+            /**
+             * Pushover Token Configured
+             * @default false
+             */
+            pushover_token_configured: boolean;
             /**
              * Notification Providers
              * @description Enabled notification methods delivering campsite alerts.
@@ -2627,8 +2635,16 @@ export interface components {
              * @default https://ntfy.sh
              */
             ntfy_subscription_url: string;
-            /** Ntfy Access Token */
+            /**
+             * Ntfy Access Token
+             * @description Always null in responses; use ntfy_access_token_configured to check whether a token is saved.
+             */
             ntfy_access_token?: string | null;
+            /**
+             * Ntfy Access Token Configured
+             * @default false
+             */
+            ntfy_access_token_configured: boolean;
             /**
              * Notifications Configured
              * @default false

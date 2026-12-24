@@ -1249,14 +1249,17 @@ class TestSignedTokenApi:
         assert me_res.status_code == 200
         assert me_res.json()["email"] == "new.address@example.test"
         assert me_res.json()["id"] == str(user_before.id)
-        assert me_res.json()["pushover_token"] == "token_xyz123"
+        assert me_res.json()["pushover_token"] is None
+        assert me_res.json()["pushover_token_configured"] is True
+        assert "token_xyz123" not in me_res.text
         assert me_res.json()["is_invited"] is True
 
         user_after = _fetch_user(auth0_id=subject)
         assert user_after is not None
         assert user_after.id == user_before.id
         assert user_after.email == "new.address@example.test"
-        assert user_after.pushover_token == "token_xyz123"
+        assert user_after.pushover_token == user_before.pushover_token
+        assert user_after.pushover_token is not None
         assert user_after.is_invited is True
 
         scans_res = test_client.get(API_SCANS, headers=headers_new)

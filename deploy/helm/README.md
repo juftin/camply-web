@@ -59,6 +59,18 @@ the public origin for notification links, and `CAMPLY_CORS_ORIGINS` to a JSON
 array of trusted origins for login and CSRF. HTTPS cookies are enabled by
 default; local HTTP password sessions require `CAMPLY_SESSION_COOKIE_SECURE=false`.
 
+To encrypt stored notification tokens (`pushover_token` and `ntfy_access_token`)
+at rest, create a Secret containing a URL-safe base64 32-byte Fernet key and
+reference it under `encryption`. The chart mounts it read-only at
+`/var/run/camply-encryption/encryption.key` on `backend`, `worker`, and `beat`
+and sets `CAMPLY_ENCRYPTION_KEY_FILE` (the key itself is not exposed as an env var):
+
+```yaml
+encryption:
+  existingSecret: camply-encryption
+  secretKey: CAMPLY_ENCRYPTION_KEY
+```
+
 ## Migration ordering and upgrades
 
 A regular Job runs the packaged Alembic migrations through a checkpoint wrapper

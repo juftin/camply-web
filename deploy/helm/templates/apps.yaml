@@ -110,6 +110,9 @@ spec:
             {{- if and (eq $role "backend") $config.firebaseCredentialsSecret }}
             - {name: firebase-credentials, mountPath: /var/run/camply-firebase, readOnly: true}
             {{- end }}
+            {{- if and (ne $role "frontend") $root.Values.encryption.existingSecret }}
+            - {name: encryption-key, mountPath: /var/run/camply-encryption, readOnly: true}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -121,6 +124,13 @@ spec:
             secretName: {{ $config.firebaseCredentialsSecret | quote }}
             items:
               - {key: credentials.json, path: credentials.json}
+        {{- end }}
+        {{- if and (ne $role "frontend") $root.Values.encryption.existingSecret }}
+        - name: encryption-key
+          secret:
+            secretName: {{ $root.Values.encryption.existingSecret | quote }}
+            items:
+              - {key: {{ $root.Values.encryption.secretKey | quote }}, path: encryption.key}
         {{- end }}
         {{- if ne $role "frontend" }}
         - name: startup
