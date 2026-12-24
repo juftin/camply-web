@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: mobile store metadata
+
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Dry-run validation against Google Play without saving changes
+        required: true
+        type: boolean
+        default: true
+      send_for_review:
+        description: Automatically submit uploaded listing changes for Google Play review
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  android-store-metadata:
+    name: mobile - sync android store metadata
+    if: github.repository == 'juftin/camply-web'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout - repository source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ruby - setup Ruby and Fastlane
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: src/android
+      - name: android - restore Google Play service account key
+        shell: bash
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [[ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]]; then
+            echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not configured"
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-service-account.json"
+          chmod 600 "$RUNNER_TEMP/play-service-account.json"
+          echo "GOOGLE_PLAY_JSON_KEY_FILE=$RUNNER_TEMP/play-service-account.json" >> "$GITHUB_ENV"
+      - name: fastlane - validate or upload Google Play metadata
+        working-directory: src/android
+        shell: bash
+        env:
+          VALIDATE_ONLY: ${{ inputs.validate_only }}
+          SEND_FOR_REVIEW: ${{ inputs.send_for_review }}
+        run: |
+          if [[ "$VALIDATE_ONLY" == "true" ]]; then
+            bundle exec fastlane android validate_metadata
+          else
+            if [[ "$SEND_FOR_REVIEW" == "true" ]]; then
+              GOOGLE_PLAY_CHANGES_NOT_SENT_FOR_REVIEW=false bundle exec fastlane android upload_metadata
+            else
+              GOOGLE_PLAY_CHANGES_NOT_SENT_FOR_REVIEW=true bundle exec fastlane android upload_metadata
+            fi
+          fi

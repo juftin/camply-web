@@ -122,8 +122,8 @@ def generate_store_icon() -> None:
 
 
 def generate_feature_graphic() -> None:
-    """Generate the 1024x512 Google Play feature graphic in Camply's Trailhead Field Guide palette."""
-    width, height = 1024, 512
+    """Generate the 1024x500 Google Play feature graphic in Camply's Trailhead Field Guide palette."""
+    width, height = 1024, 500
     canvas = Image.new("RGBA", (width, height), (*PINE_INK, 255))
     draw = ImageDraw.Draw(canvas)
 
@@ -133,7 +133,7 @@ def generate_feature_graphic() -> None:
     line_height = 72
 
     # Reuse the homepage headline treatment: "Find Campsites at [Sold-Out] Campgrounds"
-    top_y = 148
+    top_y = 142
     draw.text(
         (left_x, top_y), "Find Campsites", font=headline_font, fill=TWILIGHT_CREAM
     )

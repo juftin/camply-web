@@ -99,8 +99,10 @@ Google Play automation starts only after the app exists in Play Console and its 
 One-time setup:
 
 1. In **Google Cloud**, create a service account, enable the **Google Play Android Developer API**, and download a JSON key.
-2. In **Play Console → Settings → Users and permissions**, invite the service account email and grant app-level **Release to testing tracks** (and **Release to production** if you later move beyond internal).
+2. In **Play Console → Settings → Users and permissions**, invite the service account email and grant app-level **Release to testing tracks** (and **Release to production** if you later move beyond internal), plus **Manage store presence** if you want Fastlane to sync store listing metadata and graphics.
 3. In GitHub, add the JSON key as the `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` repository secret.
+
+To validate or upload store listing copy, icon, feature graphic, and screenshots from `deploy/store/android/` via Fastlane, run `task mobile:android:store:validate` or `task mobile:android:store:upload` with `GOOGLE_PLAY_JSON_KEY_FILE` set, or trigger the **mobile store metadata** GitHub Actions workflow. See [deploy/store/README.md](../../deploy/store/README.md) for the full checklist.
 
 Google Play requires a higher `versionCode` for every upload; the release-tag mapping above provides that. The first release of a new app or track still needs a manual console upload. To promote beyond internal testing, change `track` and optionally set `status` or `userFraction` in `.github/workflows/publish.yaml`. [Google Play Developer API](https://developers.google.com/android-publisher)
 

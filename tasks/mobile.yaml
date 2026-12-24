@@ -69,6 +69,32 @@ tasks:
           CLI_ARGS: android
       - ./gradlew :app:testDebugUnitTest
 
+  android:store:assets:
+    desc: Regenerate Google Play store text metadata and images from deploy/store/metadata.yaml
+    cmd: >-
+      uv run --with pillow --with resvg-py --with pyyaml --with fonttools --with brotli
+      python deploy/store/generate_assets.py
+
+  android:store:install:
+    desc: Install Fastlane Ruby dependencies for Google Play store sync
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmd: bundle install
+
+  android:store:validate:
+    desc: Validate Google Play store metadata and graphics with Fastlane (dry run)
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmd: bundle exec fastlane android validate_metadata
+
+  android:store:upload:
+    desc: Upload Google Play store metadata and graphics with Fastlane
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmd: bundle exec fastlane android upload_metadata
+
+  android:store:pull:
+    desc: Download current Google Play store metadata into deploy/store/android
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmd: bundle exec fastlane android pull_metadata
+
   ios:push:test:
     desc: Run the RFC 8291 vector against the iOS decryptor on macOS
     cmds:

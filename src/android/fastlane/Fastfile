@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+default_platform(:android)
+
+METADATA_PATH = File.expand_path("../../../deploy/store/android", __dir__)
+
+def require_json_key_file!
+  path = ENV.fetch("GOOGLE_PLAY_JSON_KEY_FILE", "").strip
+  if path.empty?
+    UI.user_error!(
+      "Set GOOGLE_PLAY_JSON_KEY_FILE to the path of your Google Play service account JSON key."
+    )
+  end
+  unless File.exist?(path)
+    UI.user_error!("GOOGLE_PLAY_JSON_KEY_FILE does not exist: #{path}")
+  end
+  path
+end
+
+platform :android do
+  desc "Validate Google Play store listing metadata and images without publishing"
+  lane :validate_metadata do
+    json_key = require_json_key_file!
+    upload_to_play_store(
+      json_key: json_key,
+      metadata_path: METADATA_PATH,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      skip_upload_metadata: false,
+      skip_upload_images: false,
+      skip_upload_screenshots: false,
+      validate_only: true
+    )
+  end
+
+  desc "Upload Google Play store listing metadata, icon, feature graphic, and screenshots"
+  lane :upload_metadata do |options|
+    json_key = require_json_key_file!
+    changes_not_sent_for_review = options.fetch(
+      :changes_not_sent_for_review,
+      ENV.fetch("GOOGLE_PLAY_CHANGES_NOT_SENT_FOR_REVIEW", "true") == "true"
+    )
+    upload_to_play_store(
+      json_key: json_key,
+      metadata_path: METADATA_PATH,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      skip_upload_metadata: false,
+      skip_upload_images: false,
+      skip_upload_screenshots: false,
+      changes_not_sent_for_review: changes_not_sent_for_review
+    )
+  end
+
+  desc "Download current Google Play store listing metadata into deploy/store/android"
+  lane :pull_metadata do
+    json_key = require_json_key_file!
+    sh(
+      "bundle", "exec", "fastlane", "supply", "init",
+      "--package_name", "com.juftin.camply",
+      "--json_key", json_key,
+      "--metadata_path", METADATA_PATH
+    )
+  end
+end
