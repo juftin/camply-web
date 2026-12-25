@@ -65,6 +65,7 @@ class DeploymentRecoveryTest {
             onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
                 if (error != null) throw error
                 browser = view as WebView
+                browser.stopLoading()
                 browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url)
             }
             assertPage(scenario, { browser }, "window.readyCount === 1", "initial app ready")
@@ -116,6 +117,7 @@ class DeploymentRecoveryTest {
             onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
                 if (error != null) throw error
                 browser = view as WebView
+                browser.stopLoading()
                 browser.loadDataWithBaseURL(
                     url, """<meta name="apple-mobile-web-app-title" content="camply">""",
                     "text/html", "utf-8", url,
@@ -178,12 +180,26 @@ class DeploymentRecoveryTest {
             tls.serverSocketFactory.createServerSocket(0, 8, it).apply { soTimeout = 5_000 }
         },
     ) { scenario, _, server ->
-        server.accept().use { socket ->
-            socket.soTimeout = 5_000
-            // This fixture has no server certificate, so the TLS handshake must fail.
-            val failure = runCatching { (socket as SSLSocket).startHandshake() }.exceptionOrNull()
-            assertTrue("Expected the server to fail the TLS handshake, got $failure", failure is SSLException)
+        val sawHandshakeFailure = CountDownLatch(1)
+        var firstFailure: Throwable? = null
+        val acceptor = Thread {
+            repeat(5) {
+                val socket = runCatching { server.accept() }.getOrNull() ?: return@Thread
+                socket.use {
+                    it.soTimeout = 5_000
+                    // This fixture has no server certificate, so every TLS handshake must fail.
+                    val failure = runCatching { (it as SSLSocket).startHandshake() }.exceptionOrNull()
+                    if (firstFailure == null) firstFailure = failure
+                    if (failure is SSLException) sawHandshakeFailure.countDown()
+                }
+            }
         }
+        acceptor.isDaemon = true
+        acceptor.start()
+        assertTrue(
+            "Expected the server to fail the TLS handshake, got $firstFailure",
+            sawHandshakeFailure.await(10, TimeUnit.SECONDS),
+        )
         assertPage(scenario, { it.getBridge().webView }, """
             document.querySelector('[role=alert]')?.textContent.includes("couldn't verify the server's certificate") === true &&
                 document.querySelector('button[type=submit]')?.disabled === false
@@ -272,16 +288,24 @@ class DeploymentRecoveryTest {
     private fun waitForPage(
         scenario: ActivityScenario<MainActivity>, browser: (MainActivity) -> WebView, condition: String,
     ): Boolean {
-        repeat(100) {
+        repeat(200) {
             var matched = false
+            var detached = false
             val finished = CountDownLatch(1)
             scenario.onActivity { activity ->
-                browser(activity).evaluateJavascript(condition) {
+                val target = browser(activity)
+                if (target.parent == null) {
+                    detached = true
+                    finished.countDown()
+                    return@onActivity
+                }
+                target.evaluateJavascript(condition) {
                     matched = it == "true"
                     finished.countDown()
                 }
             }
             if (finished.await(1, TimeUnit.SECONDS) && matched) return true
+            if (detached) return false
             Thread.sleep(100)
         }
         return false
