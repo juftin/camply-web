@@ -217,9 +217,11 @@ class DeploymentRecoveryTest {
 
     private class LocalPageLoader(private val browser: WebView, val delegate: WebViewClient) {
         @Volatile var currentUrl: String? = null
+        @Volatile var started = false
         val events = mutableListOf<String>()
         fun load(url: String, html: String) {
             currentUrl = url
+            started = false
             events.add("load($url)")
             browser.loadDataWithBaseURL(url, html, "text/html", "utf-8", url)
         }
@@ -235,6 +237,7 @@ class DeploymentRecoveryTest {
                 delegate.shouldOverrideUrlLoading(view, request)
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 val mapped = normalized(url)
+                loader.started = true
                 loader.events.add("start(raw=${url.take(40)},mapped=$mapped,view=${view.url})")
                 delegate.onPageStarted(view, mapped, favicon)
             }
@@ -243,6 +246,10 @@ class DeploymentRecoveryTest {
             }
             override fun onPageFinished(view: WebView, url: String) {
                 val mapped = normalized(url)
+                if (!loader.started) {
+                    loader.events.add("skip-aborted-finish($mapped)")
+                    return
+                }
                 loader.events.add("finish(raw=${url.take(40)},mapped=$mapped,view=${view.url})")
                 delegate.onPageFinished(view, mapped)
             }
