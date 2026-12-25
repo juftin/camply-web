@@ -71,6 +71,7 @@ jobs:
           install-task: "false"
           install-deps: "false"
       - name: android - test native push and hosted relay
+        id: android-tests
         if: matrix.platform == 'android'
         run: |
           task mobile:android:test
@@ -79,10 +80,17 @@ jobs:
         if: matrix.platform == 'android' && github.event_name == 'workflow_dispatch'
         run: |
           image='system-images;android-36;google_apis;x86_64'
-          sdkmanager emulator "$image"
-          avdmanager create avd --name camply-hosted-tests --package "$image" <<< no
+          android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(command -v sdkmanager || find "$android_sdk/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          avdmanager="$(command -v avdmanager || find "$android_sdk/cmdline-tools" -name avdmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [[ -z "$sdkmanager" || -z "$avdmanager" ]]; then
+            echo "Android cmdline-tools not found under $android_sdk" >&2
+            exit 1
+          fi
+          "$sdkmanager" emulator "$image"
+          "$avdmanager" create avd --name camply-hosted-tests --package "$image" <<< no
           sudo chown "$(id -u)" /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd camply-hosted-tests -accel on \
+          "$android_sdk/emulator/emulator" -avd camply-hosted-tests -accel on \
             -no-window -no-audio -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/camply-emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -113,12 +121,13 @@ jobs:
         if: matrix.platform == 'ios'
         run: task mobile:ios:push:test
       - name: android - stage debug APK
-        if: matrix.platform == 'android'
+        if: matrix.platform == 'android' && !cancelled() && steps.android-tests.outcome == 'success'
         run: cp src/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/${{ matrix.asset }}"
       - name: ios - archive simulator app
         if: matrix.platform == 'ios'
         run: ditto -c -k --keepParent build/mobile-ios/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/${{ matrix.asset }}"
       - name: artifacts - upload mobile build
+        if: "!cancelled() && ((matrix.platform == 'android' && steps.android-tests.outcome == 'success') || (matrix.platform != 'android' && success()))"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: camply-${{ matrix.platform }}

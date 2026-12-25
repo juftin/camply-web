@@ -94,7 +94,7 @@ private final class RejectAuthConfigRedirects: NSObject, URLSessionTaskDelegate 
 final class CamplyDeploymentPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "CamplyDeploymentPlugin"
     let jsName = "CamplyDeployment"
-    let pluginMethods = [
+    let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "replyHostedPush", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "signalHostedPushTap", returnType: CAPPluginReturnPromise),
