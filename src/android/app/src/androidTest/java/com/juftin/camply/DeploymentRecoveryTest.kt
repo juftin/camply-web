@@ -259,30 +259,43 @@ class DeploymentRecoveryTest {
     ) {
         if (waitForPage(scenario, browser, condition)) return
         var snapshot = "unavailable"
-        val finished = CountDownLatch(1)
+        var hostAlert = "unavailable"
+        val finished = CountDownLatch(2)
         scenario.onActivity { activity ->
-            browser(activity).evaluateJavascript(
-                """
-                JSON.stringify({
-                  url: location.href,
-                  title: document.title,
-                  readyState: document.readyState,
-                  readyCount: window.readyCount,
-                  staleValidationIgnored: window.staleValidationIgnored,
-                  hasDocumentId: typeof window.camplyNativeDocument === 'string',
-                  replies: window.replies,
-                  frameResults: window.frameResults,
-                  alert: document.querySelector('[role=alert]')?.textContent ?? null,
-                  submitDisabled: document.querySelector('button[type=submit]')?.disabled ?? null
-                })
-                """.trimIndent(),
+            val target = browser(activity)
+            if (target.parent == null) {
+                snapshot = "detached"
+                finished.countDown()
+            } else {
+                target.evaluateJavascript(
+                    """
+                    JSON.stringify({
+                      url: location.href,
+                      title: document.title,
+                      readyState: document.readyState,
+                      readyCount: window.readyCount,
+                      staleValidationIgnored: window.staleValidationIgnored,
+                      hasDocumentId: typeof window.camplyNativeDocument === 'string',
+                      replies: window.replies,
+                      frameResults: window.frameResults,
+                      alert: document.querySelector('[role=alert]')?.textContent ?? null,
+                      submitDisabled: document.querySelector('button[type=submit]')?.disabled ?? null
+                    })
+                    """.trimIndent(),
+                ) {
+                    snapshot = it
+                    finished.countDown()
+                }
+            }
+            activity.getBridge().webView.evaluateJavascript(
+                "document.querySelector('[role=alert]')?.textContent ?? 'none'",
             ) {
-                snapshot = it
+                hostAlert = it
                 finished.countDown()
             }
         }
         finished.await(2, TimeUnit.SECONDS)
-        throw AssertionError("Timed out waiting for $label. Snapshot: $snapshot")
+        throw AssertionError("Timed out waiting for $label. Snapshot: $snapshot, hostAlert: $hostAlert")
     }
 
     private fun waitForPage(
