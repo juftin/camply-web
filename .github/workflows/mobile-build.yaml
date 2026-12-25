@@ -12,6 +12,7 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   CAMPLY_HOSTED_MOBILE_SHELL: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+  VITE_CAMPLY_DEFAULT_SERVER_URL: ${{ startsWith(github.ref_name, 'staging/') && 'https://camply.juftin.dev/' || '' }}
 
 jobs:
   build:

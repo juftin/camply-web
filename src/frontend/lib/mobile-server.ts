@@ -1,7 +1,9 @@
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
 
-export const defaultMobileServerUrl = "https://camply.rocks/";
+export const defaultMobileServerUrl = normalizeServerUrl(
+  import.meta.env.VITE_CAMPLY_DEFAULT_SERVER_URL || "https://camply.rocks/",
+);
 const storageKey = "camply-mobile-server";
 
 export interface MobileServer {

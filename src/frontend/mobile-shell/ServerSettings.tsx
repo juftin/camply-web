@@ -136,7 +136,7 @@ export function ServerSettings({
               onClick={() => void connect(defaultMobileServerUrl)}
               disabled={busy}
             >
-              Restore camply.rocks
+              Restore {new URL(defaultMobileServerUrl).host}
             </Button>
           )}
           {error && (
