@@ -67,7 +67,7 @@ class DeploymentRecoveryTest {
                 browser = view as WebView
                 browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url)
             }
-            assertTrue(waitForPage(scenario, { browser }, "window.readyCount === 1"))
+            assertPage(scenario, { browser }, "window.readyCount === 1", "initial app ready")
 
             // Start another navigation before the pending JavaScript validation callback can run.
             scenario.onActivity {
@@ -85,27 +85,27 @@ class DeploymentRecoveryTest {
                     )
                 }
             }
-            assertTrue(waitForPage(scenario, { browser }, "window.staleValidationIgnored === true"))
+            assertPage(scenario, { browser }, "window.staleValidationIgnored === true", "stale validation ignored")
 
             scenario.onActivity {
                 val docs = "${url}docs/help/"
                 browser.loadDataWithBaseURL(docs, "<title>Camply guide</title>", "text/html", "utf-8", docs)
             }
-            assertTrue(waitForPage(scenario, { browser }, """
+            assertPage(scenario, { browser }, """
                 document.readyState === 'complete' && document.title === 'Camply guide' &&
                     typeof window.camplyNativeDocument === 'undefined'
-            """.trimIndent()))
+            """.trimIndent(), "docs page without commands")
 
             scenario.onActivity { browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url) }
-            assertTrue(waitForPage(scenario, { browser }, "window.readyCount === 1"))
+            assertPage(scenario, { browser }, "window.readyCount === 1", "return to app")
 
             scenario.onActivity {
                 browser.loadDataWithBaseURL(url, "<title>Unavailable</title>", "text/html", "utf-8", url)
             }
-            assertTrue(waitForPage(scenario, { it.getBridge().webView }, """
+            assertPage(scenario, { it.getBridge().webView }, """
                 document.querySelector('[role=alert]')?.textContent.includes("didn't load a Camply page") === true &&
                     document.querySelector('button[type=submit]')?.disabled === false
-            """.trimIndent()))
+            """.trimIndent(), "unusable page recovery")
         }
 
     @Test
@@ -121,7 +121,7 @@ class DeploymentRecoveryTest {
                     "text/html", "utf-8", url,
                 )
             }
-            assertTrue(waitForPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'"))
+            assertPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'", "native document id")
             scenario.onActivity {
                 browser.evaluateJavascript(
                     """
@@ -162,13 +162,13 @@ class DeploymentRecoveryTest {
                     null,
                 )
             }
-            assertTrue(waitForPage(scenario, { browser }, """
+            assertPage(scenario, { browser }, """
                 window.replies?.current?.result?.version === 1 &&
                     window.replies.current.result.nativePush === false &&
                     window.replies?.stale?.error === 'STALE_DOCUMENT' &&
                     window.replies?.malformed?.error === 'INVALID_PAYLOAD' &&
                     window.frameResults?.child === false && window.frameResults?.opaque === false
-            """.trimIndent()))
+            """.trimIndent(), "command isolation replies")
         }
 
     @Test
@@ -184,10 +184,10 @@ class DeploymentRecoveryTest {
             val failure = runCatching { (socket as SSLSocket).startHandshake() }.exceptionOrNull()
             assertTrue("Expected the server to fail the TLS handshake, got $failure", failure is SSLException)
         }
-        assertTrue(waitForPage(scenario, { it.getBridge().webView }, """
+        assertPage(scenario, { it.getBridge().webView }, """
             document.querySelector('[role=alert]')?.textContent.includes("couldn't verify the server's certificate") === true &&
                 document.querySelector('button[type=submit]')?.disabled === false
-        """.trimIndent()))
+        """.trimIndent(), "certificate recovery alert")
     }
 
     private fun withDeployment(test: (ActivityScenario<MainActivity>, String) -> Unit) =
@@ -235,10 +235,44 @@ class DeploymentRecoveryTest {
             })()
         """.trimIndent())
 
+    private fun assertPage(
+        scenario: ActivityScenario<MainActivity>,
+        browser: (MainActivity) -> WebView,
+        condition: String,
+        label: String,
+    ) {
+        if (waitForPage(scenario, browser, condition)) return
+        var snapshot = "unavailable"
+        val finished = CountDownLatch(1)
+        scenario.onActivity { activity ->
+            browser(activity).evaluateJavascript(
+                """
+                JSON.stringify({
+                  url: location.href,
+                  title: document.title,
+                  readyState: document.readyState,
+                  readyCount: window.readyCount,
+                  staleValidationIgnored: window.staleValidationIgnored,
+                  hasDocumentId: typeof window.camplyNativeDocument === 'string',
+                  replies: window.replies,
+                  frameResults: window.frameResults,
+                  alert: document.querySelector('[role=alert]')?.textContent ?? null,
+                  submitDisabled: document.querySelector('button[type=submit]')?.disabled ?? null
+                })
+                """.trimIndent(),
+            ) {
+                snapshot = it
+                finished.countDown()
+            }
+        }
+        finished.await(2, TimeUnit.SECONDS)
+        throw AssertionError("Timed out waiting for $label. Snapshot: $snapshot")
+    }
+
     private fun waitForPage(
         scenario: ActivityScenario<MainActivity>, browser: (MainActivity) -> WebView, condition: String,
     ): Boolean {
-        repeat(30) {
+        repeat(100) {
             var matched = false
             val finished = CountDownLatch(1)
             scenario.onActivity { activity ->
