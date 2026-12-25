@@ -24,7 +24,6 @@ import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 import { CamplyLogo } from "@/components/CamplyLogo";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
 import {
-  claimHostedServerSettings,
   hasHostedNativeShell,
   openHostedServerSettings,
 } from "@/lib/hosted-native";
@@ -55,19 +54,8 @@ export function Header({
     isInvited,
   } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
-  const [hostedServerSettings, setHostedServerSettings] = React.useState(false);
   const mobileServer = getMobileServer();
-
-  React.useEffect(() => {
-    if (mobileServer || !hasHostedNativeShell()) return;
-    let active = true;
-    void claimHostedServerSettings().then((claimed) => {
-      if (active && claimed) setHostedServerSettings(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [mobileServer]);
+  const hostedServerSettings = !mobileServer && hasHostedNativeShell();
 
   const isAuthenticated = user !== null;
   const needsNotificationSetup = shouldShowUnconfiguredBanner(user, {
