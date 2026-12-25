@@ -1,8 +1,15 @@
 package com.juftin.camply
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.http.SslError
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -55,6 +62,7 @@ class DeploymentRecoveryTest {
         withDeployment { scenario, url ->
             assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
             lateinit var browser: WebView
+            lateinit var localPages: LocalPageLoader
             val camply = """
                 <meta name="apple-mobile-web-app-title" content="camply">
                 <script>
@@ -66,15 +74,16 @@ class DeploymentRecoveryTest {
                 if (error != null) throw error
                 browser = view as WebView
                 browser.stopLoading()
-                browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url)
+                localPages = installLocalPages(browser)
+                localPages.load(url, camply)
             }
             assertPage(scenario, { browser }, "window.readyCount === 1", "initial app ready")
 
             // Start another navigation before the pending JavaScript validation callback can run.
             scenario.onActivity {
                 browser.evaluateJavascript("window.previousDocumentId = window.camplyNativeDocument;") {
-                    browser.webViewClient.onPageFinished(browser, url)
-                    browser.webViewClient.onPageStarted(browser, url, null)
+                    localPages.delegate.onPageFinished(browser, url)
+                    localPages.delegate.onPageStarted(browser, url, null)
                     browser.evaluateJavascript(
                         """
                         setTimeout(() => {
@@ -89,19 +98,18 @@ class DeploymentRecoveryTest {
             assertPage(scenario, { browser }, "window.staleValidationIgnored === true", "stale validation ignored")
 
             scenario.onActivity {
-                val docs = "${url}docs/help/"
-                browser.loadDataWithBaseURL(docs, "<title>Camply guide</title>", "text/html", "utf-8", docs)
+                localPages.load("${url}docs/help/", "<title>Camply guide</title>")
             }
             assertPage(scenario, { browser }, """
                 document.readyState === 'complete' && document.title === 'Camply guide' &&
                     typeof window.camplyNativeDocument === 'undefined'
             """.trimIndent(), "docs page without commands")
 
-            scenario.onActivity { browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url) }
+            scenario.onActivity { localPages.load(url, camply) }
             assertPage(scenario, { browser }, "window.readyCount === 1", "return to app")
 
             scenario.onActivity {
-                browser.loadDataWithBaseURL(url, "<title>Unavailable</title>", "text/html", "utf-8", url)
+                localPages.load(url, "<title>Unavailable</title>")
             }
             assertPage(scenario, { it.getBridge().webView }, """
                 document.querySelector('[role=alert]')?.textContent.includes("didn't load a Camply page") === true &&
@@ -118,9 +126,8 @@ class DeploymentRecoveryTest {
                 if (error != null) throw error
                 browser = view as WebView
                 browser.stopLoading()
-                browser.loadDataWithBaseURL(
+                installLocalPages(browser).load(
                     url, """<meta name="apple-mobile-web-app-title" content="camply">""",
-                    "text/html", "utf-8", url,
                 )
             }
             assertPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'", "native document id")
@@ -204,6 +211,46 @@ class DeploymentRecoveryTest {
             document.querySelector('[role=alert]')?.textContent.includes("couldn't verify the server's certificate") === true &&
                 document.querySelector('button[type=submit]')?.disabled === false
         """.trimIndent(), "certificate recovery alert")
+    }
+
+    private class LocalPageLoader(private val browser: WebView, val delegate: WebViewClient) {
+        @Volatile var currentUrl: String? = null
+        fun load(url: String, html: String) {
+            currentUrl = url
+            browser.loadDataWithBaseURL(url, html, "text/html", "utf-8", url)
+        }
+    }
+
+    private fun installLocalPages(browser: WebView): LocalPageLoader {
+        val delegate = browser.webViewClient
+        val loader = LocalPageLoader(browser, delegate)
+        fun normalized(url: String): String =
+            if (url.startsWith("data:")) loader.currentUrl ?: url else url
+        browser.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                delegate.shouldOverrideUrlLoading(view, request)
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                delegate.onPageStarted(view, normalized(url), favicon)
+            }
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                delegate.onPageCommitVisible(view, normalized(url))
+            }
+            override fun onPageFinished(view: WebView, url: String) {
+                delegate.onPageFinished(view, normalized(url))
+            }
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                delegate.onReceivedError(view, request, error)
+            }
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, error: WebResourceResponse) {
+                delegate.onReceivedHttpError(view, request, error)
+            }
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                delegate.onReceivedSslError(view, handler, error)
+            }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =
+                delegate.onRenderProcessGone(view, detail)
+        }
+        return loader
     }
 
     private fun withDeployment(test: (ActivityScenario<MainActivity>, String) -> Unit) =
