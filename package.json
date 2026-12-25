@@ -84,7 +84,7 @@
     "vite": "8.4.1",
     "vitepress": "1.6.4",
     "vitest": "5.1.2",
-    "wrangler": "4.171.0"
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": ">=24"
