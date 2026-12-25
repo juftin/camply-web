@@ -13,10 +13,12 @@ from sqlalchemy.exc import OperationalError
 from camply.db.config import DatabaseConfig
 from camply.providers import PROVIDERS
 from camply.providers.base import BaseProvider
+from camply.providers.campsite_catalog import catalog_is_empty
 from camply.worker.config import worker_config
 from camply.worker.engine.catalog import (
     close_provider,
     enrich_provider_details,
+    ingest_provider_campsites_batch,
     populate_provider,
 )
 from camply.worker.engine.coverage import recover_interrupted_attempts
@@ -136,6 +138,17 @@ class LocalRunner:
         await recover_interrupted_attempts(self.database.get_session)
         await recover_deliveries(self.database)
         await prune_finished(self.database)
+        if worker_config.bootstrap_catalog_on_start:
+            try:
+                if await catalog_is_empty():
+                    self.request_sync()
+                    logger.info(
+                        "Triggered standalone initial catalog bootstrap on empty database"
+                    )
+            except Exception:
+                logger.exception(
+                    "Failed to trigger optional standalone catalog bootstrap"
+                )
         self.tasks = [
             asyncio.create_task(loop(), name=f"camply-{loop.__name__}")
             for loop in (
@@ -318,6 +331,30 @@ class LocalRunner:
                         provider_id=provider_id,
                         provider_name=provider_cls.__name__,
                     )
+                    while outcome == "success" and not self.stopping:
+                        site_started = time.monotonic()
+                        self.active += 1
+                        try:
+                            site_result = await ingest_provider_campsites_batch(
+                                provider_id, provider_cls
+                            )
+                        finally:
+                            self.active -= 1
+                        self.record(
+                            "catalog.ingest_campsites",
+                            outcome=site_result["status"],
+                            task_id=job,
+                            duration_ms=(time.monotonic() - site_started) * 1000,
+                            provider_id=provider_id,
+                            provider_name=provider_cls.__name__,
+                        )
+                        if (
+                            site_result["status"] != "success"
+                            or not site_result.get("has_more")
+                            or self.stopping
+                        ):
+                            break
+                        await asyncio.sleep(1)
             finally:
                 self.catalog_job = None
                 self.catalog_queue.task_done()

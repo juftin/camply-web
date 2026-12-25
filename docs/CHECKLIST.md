@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
+## Campsite catalog & metadata ingestion
+
+- [x] Specify, plan, task out, and implement the `campsites` database schema and bounded incremental ingestion across all 26 providers (reusing `list_campsites()`), soft deactivation on complete responses, failure preservation, verified campground facet rollups, `camply db campsites` CLI command, and opt-in non-blocking startup bootstrap (`CAMPLY_BOOTSTRAP_CATALOG_ON_START`). Explicitly excludes any campsite selection UI. [Spec](specs/20261224-190300-campsite-catalog-ingestion/spec.md) | [Plan](specs/20261224-190300-campsite-catalog-ingestion/plan.md) | [Tasks](specs/20261224-190300-campsite-catalog-ingestion/tasks.md).
+
 ## Notification onboarding & standalone configuration
 
 - [x] Specify, plan, task out, and implement post-signup notification onboarding (`/onboarding/notifications`), standalone notification configuration (`/notifications`), slimmed Profile summary card (redirecting `/profile#notifications`), top header Notifications icon with amber dot, per-account session-dismissible `NotificationBanner`, `users.notification_onboarding_completed_at` migration with existing-account backfill, derived `MeResponse` readiness metadata (`notifications_configured`, `active_web_push_count`, `notification_onboarding_completed`, `pushover_configured`), `/notifications` test push route, updated OpenAPI types, tests, snapshots, and documentation. [Spec](specs/20261223-200623-notification-onboarding/spec.md) | [Plan](specs/20261223-200623-notification-onboarding/plan.md) | [Tasks](specs/20261223-200623-notification-onboarding/tasks.md).

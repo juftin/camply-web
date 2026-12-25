@@ -216,6 +216,7 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
                 'catalog.sync_all',
                 'catalog.sync_provider',
                 'catalog.enrich_provider',
+                'catalog.ingest_campsites',
                 'notifications.send_pushover',
                 'notifications.prune_native_push',
                 'notifications.send_ntfy',
