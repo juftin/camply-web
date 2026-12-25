@@ -54,9 +54,11 @@ import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
+import { hasHostedAuth0, openHostedBrowserSignIn } from "@/lib/hosted-native";
 import {
   mobileAuthCallback,
-  resolveMobileAuthCallback,
+  resolveAppAuthCallback,
+  resolveHostedAuthCallback,
 } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
 import { MobileSessionCallback } from "@/components/MobileSessionCallback";
@@ -231,6 +233,9 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [mobileServer] = useState(getMobileServer);
+  const [hostedAuth] = useState(hasHostedAuth0);
+  const [openingBrowser, setOpeningBrowser] = useState(false);
+  const [browserError, setBrowserError] = useState(false);
 
   useEffect(() => {
     fetchAuthConfig()
@@ -262,13 +267,55 @@ function App() {
   }, [connectionAttempt]);
 
   const isAuth0 = config?.auth_mode === "auth0" && !config.auto_login;
+  if (
+    hostedAuth &&
+    isAuth0 &&
+    (!config.auth0_mobile_client_id ||
+      !resolveHostedAuthCallback(config.auth0_mobile_callback_url))
+  ) {
+    return (
+      <main className="min-h-dvh bg-background flex items-center justify-center">
+        <ErrorPage
+          variant="ranger-gate"
+          title="Continue in your browser"
+          description={
+            <>
+              Sign in to this deployment from your browser.
+              {browserError && (
+                <span role="alert" className="mt-2 block text-destructive">
+                  Could not open the browser. Please try again.
+                </span>
+              )}
+            </>
+          }
+          actions={
+            <Button
+              className="min-h-11"
+              disabled={openingBrowser}
+              onClick={() => {
+                setOpeningBrowser(true);
+                setBrowserError(false);
+                void openHostedBrowserSignIn()
+                  .catch(() => setBrowserError(true))
+                  .finally(() => setOpeningBrowser(false));
+              }}
+            >
+              {openingBrowser ? "Opening browser…" : "Open browser to sign in"}
+            </Button>
+          }
+        />
+      </main>
+    );
+  }
   const clientId = mobileServer
     ? mobileServer.auth0ClientId ||
       config?.auth0_mobile_client_id ||
       (mobileServer.url === defaultMobileServerUrl
         ? import.meta.env.VITE_MOBILE_AUTH0_CLIENT_ID
         : undefined)
-    : config?.auth0_client_id;
+    : hostedAuth
+      ? config?.auth0_mobile_client_id
+      : config?.auth0_client_id;
   let message = error;
   if (mobileServer) {
     if (error) {
@@ -331,9 +378,9 @@ function App() {
   }
 
   if (isAuth0 && clientId) {
-    const native = mobileServer !== null;
+    const native = mobileServer !== null || hostedAuth;
     const redirectUri = native
-      ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
+      ? resolveAppAuthCallback(config.auth0_mobile_callback_url)
       : new URL(import.meta.env.BASE_URL, window.location.origin).href;
 
     return (

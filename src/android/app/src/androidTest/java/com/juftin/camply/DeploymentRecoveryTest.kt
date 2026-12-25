@@ -1,0 +1,255 @@
+package com.juftin.camply
+
+import android.content.Context
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLSocket
+
+@RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 26)
+class DeploymentRecoveryTest {
+    @Test
+    fun rendererExitDismissesOnlyTheFailedDeploymentAndRetryCreatesAnotherView() =
+        withDeployment { scenario, _ ->
+            lateinit var failed: WebView
+            onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+                if (error != null) throw error
+                failed = view as WebView
+                val detail = object : RenderProcessGoneDetail() {
+                    override fun didCrash() = true
+                    override fun rendererPriorityAtExit() = WebView.RENDERER_PRIORITY_BOUND
+                }
+                assertTrue(failed.webViewClient.onRenderProcessGone(failed, detail))
+                assertNull(failed.parent)
+            }
+            assertTrue("Local recovery should let the user retry", clickRetryWhenReady(scenario))
+            onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+                if (error != null) throw error
+                assertNotSame(failed, view)
+            }
+        }
+
+    @Test
+    fun replacingAnAppDocumentChecksTheNewPageAndPreservesLocalRecovery() =
+        withDeployment { scenario, url ->
+            assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            lateinit var browser: WebView
+            val camply = """
+                <meta name="apple-mobile-web-app-title" content="camply">
+                <script>
+                  window.readyCount = 0;
+                  window.addEventListener('camply-native-ready', () => window.readyCount++);
+                </script>
+            """.trimIndent()
+            onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+                if (error != null) throw error
+                browser = view as WebView
+                browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url)
+            }
+            assertTrue(waitForPage(scenario, { browser }, "window.readyCount === 1"))
+
+            // Start another navigation before the pending JavaScript validation callback can run.
+            scenario.onActivity {
+                browser.evaluateJavascript("window.previousDocumentId = window.camplyNativeDocument;") {
+                    browser.webViewClient.onPageFinished(browser, url)
+                    browser.webViewClient.onPageStarted(browser, url, null)
+                    browser.evaluateJavascript(
+                        """
+                        setTimeout(() => {
+                          window.staleValidationIgnored = window.readyCount === 1 &&
+                            window.camplyNativeDocument !== window.previousDocumentId;
+                        }, 200);
+                        """.trimIndent(),
+                        null,
+                    )
+                }
+            }
+            assertTrue(waitForPage(scenario, { browser }, "window.staleValidationIgnored === true"))
+
+            scenario.onActivity {
+                val docs = "${url}docs/help/"
+                browser.loadDataWithBaseURL(docs, "<title>Camply guide</title>", "text/html", "utf-8", docs)
+            }
+            assertTrue(waitForPage(scenario, { browser }, """
+                document.readyState === 'complete' && document.title === 'Camply guide' &&
+                    typeof window.camplyNativeDocument === 'undefined'
+            """.trimIndent()))
+
+            scenario.onActivity { browser.loadDataWithBaseURL(url, camply, "text/html", "utf-8", url) }
+            assertTrue(waitForPage(scenario, { browser }, "window.readyCount === 1"))
+
+            scenario.onActivity {
+                browser.loadDataWithBaseURL(url, "<title>Unavailable</title>", "text/html", "utf-8", url)
+            }
+            assertTrue(waitForPage(scenario, { it.getBridge().webView }, """
+                document.querySelector('[role=alert]')?.textContent.includes("didn't load a Camply page") === true &&
+                    document.querySelector('button[type=submit]')?.disabled === false
+            """.trimIndent()))
+        }
+
+    @Test
+    fun deploymentCommandsReachTheCurrentMainFrameOnly() =
+        withDeployment { scenario, url ->
+            assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            lateinit var browser: WebView
+            onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+                if (error != null) throw error
+                browser = view as WebView
+                browser.loadDataWithBaseURL(
+                    url, """<meta name="apple-mobile-web-app-title" content="camply">""",
+                    "text/html", "utf-8", url,
+                )
+            }
+            assertTrue(waitForPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'"))
+            scenario.onActivity {
+                browser.evaluateJavascript(
+                    """
+                    (() => {
+                      const port = window.camplyNative;
+                      const documentId = window.camplyNativeDocument;
+                      const request = (requestId, id, payload) => JSON.stringify({
+                        requestId, version: 1, operation: 'capabilities', documentId: id, payload
+                      });
+                      window.replies = {};
+                      port.addEventListener('message', ({data}) => {
+                        const reply = JSON.parse(data);
+                        window.replies[reply.requestId] = reply;
+                      });
+                      port.postMessage(request('current', documentId, {}));
+                      port.postMessage(request('stale', 'retired', {}));
+                      port.postMessage(request('malformed', documentId, null));
+                      window.frameResults = {};
+                      window.addEventListener('message', ({data}) => {
+                        if (data?.frame) window.frameResults[data.frame] = data.reply;
+                      });
+                      for (const [frame, external] of [['child', false], ['opaque', true]]) {
+                        const html = '<script>(' + function(frame, message) {
+                          const port = window.camplyNative;
+                          let reply = false;
+                          port?.addEventListener('message', () => { reply = true; });
+                          port?.postMessage(message);
+                          setTimeout(() => parent.postMessage({frame, reply}, '*'), 250);
+                        } + ')(' + JSON.stringify(frame) + ',' +
+                          JSON.stringify(request(frame, documentId, {})) + ');</script>';
+                        const iframe = document.createElement('iframe');
+                        if (external) iframe.src = 'data:text/html,' + encodeURIComponent(html);
+                        else iframe.srcdoc = html;
+                        document.body.append(iframe);
+                      }
+                    })();
+                    """.trimIndent(),
+                    null,
+                )
+            }
+            assertTrue(waitForPage(scenario, { browser }, """
+                window.replies?.current?.result?.version === 1 &&
+                    window.replies.current.result.nativePush === false &&
+                    window.replies?.stale?.error === 'STALE_DOCUMENT' &&
+                    window.replies?.malformed?.error === 'INVALID_PAYLOAD' &&
+                    window.frameResults?.child === false && window.frameResults?.opaque === false
+            """.trimIndent()))
+        }
+
+    @Test
+    fun mainFrameHandshakeFailureShowsCertificateRecovery() = withDeployment(
+        createServer = {
+            val tls = SSLContext.getInstance("TLS").apply { init(emptyArray(), null, null) }
+            tls.serverSocketFactory.createServerSocket(0, 8, it).apply { soTimeout = 5_000 }
+        },
+    ) { scenario, _, server ->
+        server.accept().use { socket ->
+            socket.soTimeout = 5_000
+            // This fixture has no server certificate, so the TLS handshake must fail.
+            val failure = runCatching { (socket as SSLSocket).startHandshake() }.exceptionOrNull()
+            assertTrue("Expected the server to fail the TLS handshake, got $failure", failure is SSLException)
+        }
+        assertTrue(waitForPage(scenario, { it.getBridge().webView }, """
+            document.querySelector('[role=alert]')?.textContent.includes("couldn't verify the server's certificate") === true &&
+                document.querySelector('button[type=submit]')?.disabled === false
+        """.trimIndent()))
+    }
+
+    private fun withDeployment(test: (ActivityScenario<MainActivity>, String) -> Unit) =
+        withDeployment(createServer = { ServerSocket(0, 8, it) }) { scenario, url, _ ->
+            test(scenario, url)
+        }
+
+    private fun withDeployment(
+        createServer: (InetAddress) -> ServerSocket,
+        test: (ActivityScenario<MainActivity>, String, ServerSocket) -> Unit,
+    ) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.assets.open("public/index.html").bufferedReader().use {
+            it.readText().contains("Camply server settings")
+        })
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+        val preferences = context.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE)
+        val preferenceKey = "camply-mobile-server"
+        val previous = preferences.getString(preferenceKey, null)
+
+        createServer(InetAddress.getByName("127.0.0.1")).use { server ->
+            val url = "https://127.0.0.1:${server.localPort}/camp/trips/"
+            val selection = JSONObject().put("url", url).put("auth0ClientId", "")
+            preferences.edit().putString(preferenceKey, selection.toString()).commit()
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    test(scenario, url, server)
+                }
+            } finally {
+                preferences.edit().putString(preferenceKey, previous).commit()
+            }
+        }
+    }
+
+    private fun clickRetryWhenReady(scenario: ActivityScenario<MainActivity>): Boolean =
+        waitForPage(scenario, { it.getBridge().webView }, """
+            (() => {
+              const alert = document.querySelector('[role=alert]');
+              const retry = document.querySelector('button[type=submit]');
+              if (!alert?.textContent.includes('closed unexpectedly') || !retry || retry.disabled) {
+                return false;
+              }
+              retry.click();
+              return true;
+            })()
+        """.trimIndent())
+
+    private fun waitForPage(
+        scenario: ActivityScenario<MainActivity>, browser: (MainActivity) -> WebView, condition: String,
+    ): Boolean {
+        repeat(30) {
+            var matched = false
+            val finished = CountDownLatch(1)
+            scenario.onActivity { activity ->
+                browser(activity).evaluateJavascript(condition) {
+                    matched = it == "true"
+                    finished.countDown()
+                }
+            }
+            if (finished.await(1, TimeUnit.SECONDS) && matched) return true
+            Thread.sleep(100)
+        }
+        return false
+    }
+}

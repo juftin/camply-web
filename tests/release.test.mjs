@@ -22,8 +22,116 @@ import {
   upsertPagesPreviewComment,
 } from "../.github/actions/cloudflare-pages/preview.mjs";
 import { waitForPagesArtifact } from "../.github/actions/github-pages/wait-artifact.mjs";
+import { verifyHostedRelease } from "../scripts/verify-hosted-release.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("hosted release task passes command-line variables to the verifier", () => {
+  const env = { ...process.env };
+  delete env.CAMPLY_CANDIDATE_URL;
+  delete env.CAMPLY_EXPECTED_REVISION;
+  const result = spawnSync(
+    "task",
+    [
+      "release:verify-hosted",
+      "CAMPLY_CANDIDATE_URL=http://stage.example.invalid/",
+      "CAMPLY_EXPECTED_REVISION=" + "a".repeat(40),
+    ],
+    { cwd: root, encoding: "utf8", env },
+  );
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Expected an HTTPS deployment URL/);
+});
+
+test("hosted release verification checks both revisions under the candidate path", async () => {
+  const revision = "a".repeat(40);
+  const urls = [];
+  await verifyHostedRelease(
+    "https://stage.example.invalid/camp/trips",
+    revision,
+    async (url, options) => {
+      urls.push(url.href);
+      assert.equal(options.redirect, "error");
+      assert.equal(options.cache, "no-store");
+      return url.pathname.endsWith("/trips/")
+        ? hostedEntry(revision)
+        : Response.json({ revision });
+    },
+  );
+  assert.deepEqual(urls, [
+    "https://stage.example.invalid/camp/trips/",
+    "https://stage.example.invalid/camp/trips/release.json",
+    "https://stage.example.invalid/camp/trips/api/release",
+  ]);
+});
+
+function hostedEntry(revision) {
+  return new Response(
+    `<!doctype html><html><head><meta name="camply-release-revision" content="${revision}"></head></html>`,
+    { headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+}
+
+test("hosted release verification rejects stale entry HTML with current release files", async () => {
+  const revision = "a".repeat(40);
+  await assert.rejects(
+    verifyHostedRelease(
+      "https://stage.example.invalid",
+      revision,
+      async (url) =>
+        url.pathname === "/"
+          ? hostedEntry("b".repeat(40))
+          : Response.json({ revision }),
+    ),
+    /Entry HTML does not match/,
+  );
+});
+
+test("hosted release verification rejects a stale or missing candidate part", async () => {
+  const revision = "a".repeat(40);
+  const candidate = "https://stage.example.invalid";
+  await assert.rejects(
+    verifyHostedRelease(candidate, revision, async (url) =>
+      url.pathname === "/"
+        ? hostedEntry(revision)
+        : Response.json({
+            revision:
+              url.pathname === "/api/release" ? "b".repeat(40) : revision,
+          }),
+    ),
+    /api\/release does not match/,
+  );
+  await assert.rejects(
+    verifyHostedRelease(candidate, revision, async (url) =>
+      url.pathname === "/"
+        ? hostedEntry(revision)
+        : url.pathname === "/release.json"
+          ? new Response(null, { status: 404 })
+          : Response.json({ revision }),
+    ),
+    /release\.json returned HTTP 404/,
+  );
+});
+
+test("manual publication workflow verifies a hosted candidate without release writes", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const job = workflow.match(
+    /^  verify-hosted-candidate:\n([\s\S]*?)\n\n/m,
+  )?.[1];
+  assert.ok(job);
+  assert.match(job, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(job, /permissions:\s+contents: read/);
+  assert.match(job, /run: task release:verify-hosted\b/);
+  assert.match(
+    job,
+    /CAMPLY_EXPECTED_REVISION: \$\{\{ inputs\.candidate_revision \}\}/,
+  );
+  assert.doesNotMatch(job, /secrets\.|write/);
+});
 
 function fixture(t, { sources = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "camply-release-"));
@@ -273,7 +381,7 @@ for (const [version, major] of [
     const result = task(directory, ["publish", "--", "--print"], {
       CI: "true",
       RELEASE_VERSION: version,
-      GITHUB_SHA: "0123456789abcdef",
+      GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
     });
     assert.equal(result.status, 0, result.stderr);
     const plan = JSON.parse(result.stdout);
@@ -288,7 +396,11 @@ for (const [version, major] of [
     assert.equal(target.labels["org.opencontainers.image.version"], version);
     assert.equal(
       target.labels["org.opencontainers.image.revision"],
-      "0123456789abcdef",
+      "0123456789abcdef0123456789abcdef01234567",
+    );
+    assert.equal(
+      target.args.CAMPLY_BUILD_REVISION,
+      target.labels["org.opencontainers.image.revision"],
     );
     assert.equal(
       target.labels["org.opencontainers.image.source"],
@@ -303,7 +415,7 @@ for (const [version, major] of [
 test("main builds publish SHA and latest without changing numbered release tags", (t) => {
   const result = task(fixture(t), ["publish:latest", "--", "--print"], {
     CI: "true",
-    GITHUB_SHA: "0123456789abcdef",
+    GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
     RELEASE_VERSION: "2.3.4",
   });
   assert.equal(result.status, 0, result.stderr);
@@ -315,18 +427,18 @@ test("main builds publish SHA and latest without changing numbered release tags"
   ]);
   assert.equal(
     target.labels["org.opencontainers.image.version"],
-    "sha-0123456789abcdef",
+    "sha-0123456789abcdef0123456789abcdef01234567",
   );
   assert.equal(
     target.labels["org.opencontainers.image.revision"],
-    "0123456789abcdef",
+    "0123456789abcdef0123456789abcdef01234567",
   );
 });
 
 test("main publication requires CI and a source revision", (t) => {
   const directory = fixture(t);
   for (const env of [
-    { GITHUB_SHA: "0123456789abcdef" },
+    { GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567" },
     { CI: "true", GITHUB_SHA: "" },
   ]) {
     const result = task(directory, ["publish:latest", "--", "--print"], env);
@@ -340,6 +452,7 @@ test("release publication requires a valid Git revision for its SHA tag", (t) =>
   for (const revision of [
     "",
     "123456",
+    "0123456789abcdef",
     "not-a-git-sha",
     "0123456; touch unexpected-file",
   ]) {
@@ -363,7 +476,7 @@ test("publication requires CI and a stable release version", (t) => {
     { CI: "true", RELEASE_VERSION: "2.3.4-beta.1" },
   ]) {
     const result = task(directory, ["publish", "--", "--print"], {
-      GITHUB_SHA: "0123456789abcdef",
+      GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
       ...env,
     });
     assert.notEqual(result.status, 0, JSON.stringify(env));
@@ -504,6 +617,53 @@ test("mobile release builds use the event revision and publish both assets only 
     assert.ok(release.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("a stable web release skips Android publication and still publishes its assets and checksums", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const github = {
+    repository: "juftin/camply-web",
+    event_name: "release",
+    event: { release: { body: "Server release notes" } },
+  };
+  const needs = {
+    publish: { result: "success" },
+    "mobile-publish": { result: "skipped" },
+  };
+  const startsWith = (value, prefix) =>
+    (value ?? "").toLowerCase().startsWith(prefix.toLowerCase());
+  function runs(job) {
+    const block = workflow.split(`\n  ${job}:\n`)[1].split(/\n  \S/)[0];
+    const condition = block
+      .match(/    if: >-\n([\s\S]*?)\n    \S/)[1]
+      .replace(/\$\{\{|\}\}/g, "")
+      .replace(/needs\.mobile-publish/g, 'needs["mobile-publish"]');
+    return new Function(
+      "github",
+      "needs",
+      "startsWith",
+      "cancelled",
+      `return (${condition})`,
+    )(github, needs, startsWith, () => false);
+  }
+  assert.equal(runs("publish"), true);
+  assert.equal(runs("android-release"), false);
+  assert.equal(runs("mobile-publish"), false);
+  assert.equal(runs("checksums"), true);
+  github.event.release.body =
+    "<!-- camply:android-release -->\nAndroid release notes";
+  assert.equal(runs("android-release"), true);
+  assert.equal(runs("mobile-publish"), true);
+  assert.equal(runs("checksums"), false);
+  needs["mobile-publish"].result = "failure";
+  assert.equal(runs("checksums"), false);
+  needs["mobile-publish"].result = "success";
+  assert.equal(runs("checksums"), true);
+  github.event.release.prerelease = true;
+  assert.equal(runs("android-release"), false);
 });
 
 test("mobile Android release requires matching Firebase configuration and an HTTPS relay origin", (t) => {
@@ -658,6 +818,52 @@ test("the final PR CI status comment includes both mobile builds", () => {
   assert.ok(render.includes("mobile-build.yaml"));
 });
 
+test("a manual mobile build verifies the hosted candidate on both platforms without uploading a release", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
+  assert.match(workflow, /^  workflow_dispatch:$/m);
+  assert.match(
+    workflow,
+    /CAMPLY_HOSTED_MOBILE_SHELL: \$\{\{ github\.event_name == 'workflow_dispatch' && '1' \|\| '0' \}\}/,
+  );
+  assert.match(
+    workflow,
+    /^  ios-candidate:[\s\S]*?if: github\.event_name == 'workflow_dispatch'[\s\S]*?task: mobile:ios:simulator/m,
+  );
+  assert.match(
+    workflow,
+    /^  ios-candidate:[\s\S]*?task mobile:ios:hosted:test IOS_SIMULATOR_UDID=.*?[\s\S]*?archive simulator app/m,
+  );
+  assert.match(
+    workflow,
+    /android - run hosted WebView instrumentation\s+if: matrix\.platform == 'android' && github\.event_name == 'workflow_dispatch'[\s\S]*?task mobile:android:instrumentation/,
+  );
+  const taskfile = readFileSync(join(root, "tasks/mobile.yaml"), "utf8");
+  assert.match(
+    taskfile,
+    /-scheme HostedShellTests[\s\S]*?CODE_SIGNING_ALLOWED=NO test/,
+  );
+  const project = readFileSync(
+    join(root, "src/ios/App/App.xcodeproj/project.pbxproj"),
+    "utf8",
+  );
+  const scheme = readFileSync(
+    join(
+      root,
+      "src/ios/App/App.xcodeproj/xcshareddata/xcschemes/HostedShellTests.xcscheme",
+    ),
+    "utf8",
+  );
+  const target = scheme.match(
+    /BlueprintIdentifier="([A-F0-9]+)" BuildableName="HostedShellTests\.xctest"/,
+  );
+  assert.ok(target);
+  assert.ok(project.includes(`${target[1]} /* HostedShellTests */ =`));
+  assert.doesNotMatch(workflow, /uploadReleaseAsset|secrets\./);
+});
+
 test("mobile release retries keep existing uploads and use the original release ID", async () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
@@ -804,7 +1010,7 @@ test("an older release keeps versioned and SHA image tags and skips latest", (t)
   const env = {
     CI: "true",
     RELEASE_VERSION: "2.3.4",
-    GITHUB_SHA: "0123456789abcdef",
+    GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
     PUBLISH_LATEST: "false",
   };
   const release = task(directory, ["publish", "--", "--print"], env);
@@ -931,7 +1137,7 @@ test("published Python assets are uploaded once and reject a moved tag", async (
   assert.equal(assets.length, 2);
 });
 
-test("checksum manifest covers uploaded release assets and is retry-safe", async () => {
+test("checksum manifest covers only the requested release assets and is retry-safe", async () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
     "utf8",
@@ -962,7 +1168,13 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
   const context = {
     repo: { owner: "example", repo: "camply" },
     sha,
-    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+    payload: {
+      release: {
+        id: 42,
+        tag_name: "v2.3.4",
+        body: "<!-- camply:android-release -->\n",
+      },
+    },
   };
   let uploaded;
   const github = {
@@ -1015,6 +1227,15 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
   assets.pop();
   assets[0].digest = null;
   await assert.rejects(execute, /missing a SHA-256 digest/);
+
+  context.payload.release.body = "Web-only release";
+  assets[0].digest = "sha256:" + "a".repeat(64);
+  assets.splice(2);
+  await execute();
+  assert.deepEqual(Object.keys(JSON.parse(uploaded).sha256).sort(), [
+    "camply_web-2.3.4-py3-none-any.whl",
+    "camply_web-2.3.4.tar.gz",
+  ]);
 });
 
 test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
@@ -1293,6 +1514,11 @@ test("Pages production deploys the verified static bundle after main CI", () => 
   );
   assert.match(deploy, bundle);
   assert.match(deploy, /task frontend:pages:deploy -- --branch main/);
+  assert.match(deploy, /vars\.CAMPLY_HOSTED_RELEASE_MODE != 'paired'/);
+  assert.doesNotMatch(
+    ci.match(/PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/)?.[1] ?? "",
+    /CAMPLY_HOSTED_RELEASE_MODE/,
+  );
 });
 
 test("Pages posts and updates a dedicated sticky deployment comment", async () => {

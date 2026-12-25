@@ -11,7 +11,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { ScanForm } from "@/components/ScanForm";
-import { getApiErrorMessage } from "@/lib/api";
+import { getScanWriteErrorMessage } from "@/lib/api";
 import {
   Card,
   CardContent,
@@ -74,7 +74,7 @@ export function ScanCard({
       await onDelete(scan.id);
       setShowDeleteDialog(false);
     } catch (error) {
-      setDeleteError(getApiErrorMessage(error));
+      setDeleteError(getScanWriteErrorMessage(error));
     } finally {
       setDeleting(false);
     }

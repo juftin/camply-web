@@ -3,6 +3,7 @@ import { useAuth0, type AppState } from "@auth0/auth0-react";
 import { App as NativeApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { consumeMobileAuthCallback } from "@/lib/mobile-auth";
+import { hasHostedAuth0 } from "@/lib/hosted-native";
 
 interface MobileAuthCallbackProps {
   redirectUri: string;
@@ -18,6 +19,7 @@ export function MobileAuthCallback({
 
   useEffect(() => {
     let active = true;
+    const hosted = hasHostedAuth0();
     const handleUrl = async ({ url }: { url: string }) => {
       if (!active) return;
       if (url.split(/[?#]/, 1)[0] !== redirectUri || url.includes("#")) return;
@@ -29,7 +31,7 @@ export function MobileAuthCallback({
         const redirect =
           flow === "login" ? handleRedirectCallback(url) : undefined;
         // Close this browser before the SDK's token exchange can outlast it.
-        void Browser.close().catch(() => {});
+        if (!hosted) void Browser.close().catch(() => {});
         if (flow === "logout") {
           window.history.replaceState(
             {},
@@ -46,6 +48,18 @@ export function MobileAuthCallback({
         if (active) setError("Could not finish signing in. Please try again.");
       }
     };
+
+    if (hosted) {
+      const handleHostedUrl = (event: Event) => {
+        const url: unknown = (event as CustomEvent<unknown>).detail;
+        if (typeof url === "string") void handleUrl({ url });
+      };
+      window.addEventListener("camply-auth0-callback", handleHostedUrl);
+      return () => {
+        active = false;
+        window.removeEventListener("camply-auth0-callback", handleHostedUrl);
+      };
+    }
 
     const listener = NativeApp.addListener("appUrlOpen", handleUrl);
     void listener

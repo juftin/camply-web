@@ -29,6 +29,21 @@ tasks:
     summary: Verify Release Versions, Python Artifacts, and Docker Publication Plans
     cmd: node --test tests/release.test.mjs
 
+  verify-hosted:
+    desc: Verify the staged web entry and API source revision
+    requires:
+      vars: [CAMPLY_CANDIDATE_URL, CAMPLY_EXPECTED_REVISION]
+    env:
+      CAMPLY_CANDIDATE_URL: "{{.CAMPLY_CANDIDATE_URL}}"
+      CAMPLY_EXPECTED_REVISION: "{{.CAMPLY_EXPECTED_REVISION}}"
+    cmd: node scripts/verify-hosted-release.mjs
+
+  rehearse-hosted:
+    desc: Rehearse a paired HTTPS upgrade and rollback in Chromium using synthetic data
+    cmds:
+      - task: :frontend:browser:install
+      - cmd: uv run --locked --all-extras python tests/server/integration/hosted_rehearsal.py {{.CLI_ARGS}}
+
   publish:
     summary: Publish the Versioned camply-web Image to GHCR
     cmds:
@@ -81,5 +96,5 @@ tasks:
     preconditions:
       - sh: test "$CI" = true
         msg: Publishing requires CI=true and an authenticated GHCR session.
-      - sh: echo "$GITHUB_SHA" | LC_ALL=C grep -Eq '^[0-9a-f]{7,40}$'
-        msg: GITHUB_SHA must contain a Git revision of 7 to 40 lowercase hexadecimal characters.
+      - sh: echo "$GITHUB_SHA" | LC_ALL=C grep -Eq '^[0-9a-f]{40}$'
+        msg: GITHUB_SHA must contain the full Git revision.

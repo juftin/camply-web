@@ -30,7 +30,11 @@ import {
 } from "@/hooks/useProviders";
 import { useCreateScan, useUpdateScan } from "@/hooks/useScans";
 import { useAuth } from "@/hooks/useAuth";
-import { getApiErrorMessage, searchCampgrounds } from "@/lib/api";
+import {
+  getApiErrorMessage,
+  getScanWriteErrorMessage,
+  searchCampgrounds,
+} from "@/lib/api";
 import type {
   Campground,
   ProviderFilterCapabilities,
@@ -516,7 +520,7 @@ export function ScanForm({
       setOpen(false);
       onSuccess?.();
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      setError(getScanWriteErrorMessage(err));
     }
   };
 

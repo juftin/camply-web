@@ -6,6 +6,16 @@ on:
   release:
     types: [published]
   workflow_call:
+  workflow_dispatch:
+    inputs:
+      candidate_url:
+        description: HTTPS URL of the staged paired release
+        required: true
+        type: string
+      candidate_revision:
+        description: Full source commit SHA for the staged image
+        required: true
+        type: string
 
 permissions:
   actions: write
@@ -23,6 +33,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-hosted-candidate:
+    name: verify - paired hosted frontend and API
+    if: github.repository == 'juftin/camply-web' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-frontend
+        with:
+          install-deps: "false"
+      - name: verify - staged release revision
+        run: task release:verify-hosted
+        env:
+          CAMPLY_CANDIDATE_URL: ${{ inputs.candidate_url }}
+          CAMPLY_EXPECTED_REVISION: ${{ inputs.candidate_revision }}
+
   publish:
     name: publish - ghcr image and helm chart
     if: >-
@@ -76,6 +106,8 @@ jobs:
       - name: release - build Python distributions
         if: steps.source.outputs.version != ''
         run: task dist
+        env:
+          CAMPLY_BUILD_REVISION: ${{ steps.revision.outputs.sha }}
       - name: release - attach Python distributions
         if: steps.source.outputs.version != ''
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -218,7 +250,8 @@ jobs:
       github.repository == 'juftin/camply-web' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      vars.CLOUDFLARE_ACCOUNT_ID != ''
+      vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+      vars.CAMPLY_HOSTED_RELEASE_MODE != 'paired'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -279,7 +312,8 @@ jobs:
       github.repository == 'juftin/camply-web' &&
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
-      !github.event.release.draft
+      !github.event.release.draft &&
+      startsWith(github.event.release.body, '<!-- camply:android-release -->')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -440,7 +474,8 @@ jobs:
       github.repository == 'juftin/camply-web' &&
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
-      !github.event.release.draft
+      !github.event.release.draft &&
+      startsWith(github.event.release.body, '<!-- camply:android-release -->')
     needs: [android-release] # Re-add ios-simulator when re-enabling iOS
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -502,10 +537,15 @@ jobs:
     name: release - attach checksums
     needs: [publish, mobile-publish]
     if: >-
+      ${{ !cancelled() &&
       github.repository == 'juftin/camply-web' &&
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
-      !github.event.release.draft
+      !github.event.release.draft &&
+      needs.publish.result == 'success' &&
+      (needs.mobile-publish.result == 'success' ||
+       (needs.mobile-publish.result == 'skipped' &&
+        !startsWith(github.event.release.body, '<!-- camply:android-release -->'))) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -515,7 +555,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const { id, tag_name: tag } = context.payload.release;
+            const { id, tag_name: tag, body } = context.payload.release;
             const target = { ...context.repo, release_id: id };
             const { data: release } = await github.rest.repos.getRelease(target);
             if (release.draft || release.tag_name !== tag) {
@@ -531,10 +571,11 @@ jobs:
             const names = [
               `camply_web-${version}-py3-none-any.whl`,
               `camply_web-${version}.tar.gz`,
-              'camply-android-release.apk',
-              'camply-android-release.aab',
-              // 'camply-ios-simulator.zip',
-            ].sort();
+            ];
+            if ((body ?? '').toLowerCase().startsWith('<!-- camply:android-release -->')) {
+              names.push('camply-android-release.apk', 'camply-android-release.aab');
+            }
+            names.sort();
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, target);
             const checksums = Object.fromEntries(names.map(name => {
               const asset = assets.find(item => item.name === name);

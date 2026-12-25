@@ -17,8 +17,50 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="camply" />
     <title>camply</title>
+    <script>
+      (() => {
+        // This must run even when the versioned application entry fails to load.
+        function showRecovery() {
+          const panel = document.getElementById("camply-load-error");
+          if (!panel) {
+            document.addEventListener("DOMContentLoaded", showRecovery, {
+              once: true,
+            });
+            return;
+          }
+          panel.hidden = false;
+          panel.querySelector("button").onclick = () =>
+            window.location.reload();
+        }
+
+        window.addEventListener("vite:preloadError", showRecovery);
+        window.addEventListener(
+          "error",
+          (event) => {
+            const script = event.target;
+            if (
+              script instanceof HTMLScriptElement &&
+              script.type === "module" &&
+              script.src &&
+              new URL(script.src).origin === window.location.origin
+            ) {
+              showRecovery();
+            }
+          },
+          true,
+        );
+      })();
+    </script>
   </head>
   <body>
+    <section id="camply-load-error" class="border-b px-4 py-3" hidden>
+      <p role="alert">
+        Camply couldn't load part of this page. Reload to try again.
+      </p>
+      <button type="button" class="cursor-pointer font-medium underline">
+        Reload Camply
+      </button>
+    </section>
     <div id="root"></div>
     <script type="module" src="/main.tsx"></script>
   </body>

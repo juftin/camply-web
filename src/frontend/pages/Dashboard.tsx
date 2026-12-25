@@ -16,6 +16,7 @@ import { ScanCard } from "@/components/ScanCard";
 import { ScanForm } from "@/components/ScanForm";
 import { useAuth } from "@/hooks/useAuth";
 import { getNotificationStatusSummary } from "@/lib/notifications";
+import { getScanWriteErrorMessage } from "@/lib/api";
 import {
   useScans,
   useUpdateScan,
@@ -67,7 +68,7 @@ export function Dashboard() {
           payload: { is_active: isActive },
         });
       } catch (err) {
-        setActionError(getApiErrorMessage(err));
+        setActionError(getScanWriteErrorMessage(err));
       }
     },
     [updateScan, user?.scanning_enabled],
@@ -172,7 +173,10 @@ export function Dashboard() {
 
       {/* ---- Action Error Alert ---- */}
       {actionError && (
-        <div className="mb-6 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive flex items-center justify-between text-sm">
+        <div
+          className="mb-6 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive flex items-center justify-between text-sm"
+          role="alert"
+        >
           <span>{actionError}</span>
           <Button
             variant="ghost"

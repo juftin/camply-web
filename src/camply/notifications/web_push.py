@@ -468,15 +468,25 @@ def resolve_notification_route(
 
 
 def build_web_push_payload(
-    payload: NotificationDTO, *, scan_id: str | None = None
+    payload: NotificationDTO,
+    *,
+    scan_id: str | None = None,
+    subscription_id: uuid.UUID | None = None,
+    registration_id: str | None = None,
 ) -> bytes:
-    """Serialize a ``NotificationDTO`` into a compact JSON payload for ``sw.js``."""
+    """Serialize a notification with the registration ID for native recipients."""
     resolved_scan_id = scan_id or (
         str(payload.metadata["scan_id"]) if payload.metadata.get("scan_id") else None
     )
     target_url = resolve_notification_route(payload, scan_id=resolved_scan_id)
     tag = f"camply-scan-{resolved_scan_id}" if resolved_scan_id else "camply-alert"
+    tap_context = (
+        {"subscription_id": str(subscription_id), "registration_id": registration_id}
+        if subscription_id and registration_id
+        else {}
+    )
     body = {
+        **tap_context,
         "title": _truncate(payload.title or "Camply Alert", _MAX_TITLE_CHARS),
         "body": _truncate(payload.message or "", _MAX_BODY_CHARS),
         "icon": "/icons/notification-icon-192.png",
@@ -499,6 +509,7 @@ def build_web_push_payload(
     if len(tag.encode()) > _COMPACT_TAG_BYTES:
         tag = hashlib.sha256(tag.encode()).hexdigest()
     compact = {
+        **tap_context,
         "title": body["title"],
         "body": _truncate(payload.message or "", 220),
         "url": route,
@@ -709,7 +720,18 @@ class WebPushProvider(BaseNotificationProvider):
                     send_request=send_request,
                     sub=sub,
                     vapid_keys=vapid_keys,
-                    plaintext=plaintext,
+                    plaintext=(
+                        build_web_push_payload(
+                            payload,
+                            scan_id=scan_id,
+                            subscription_id=sub.id,
+                            registration_id=urlsplit(sub.endpoint).path.rsplit("/", 1)[
+                                -1
+                            ],
+                        )
+                        if is_native_web_push_endpoint(sub.endpoint)
+                        else plaintext
+                    ),
                     result=result,
                 )
 

@@ -11,6 +11,10 @@ variable "PUBLISH_LATEST" {
 }
 
 target "backend" {
+  args = {
+    CAMPLY_BUILD_REVISION = GITHUB_SHA
+  }
+
   tags = concat(RELEASE_VERSION == "latest" ? [
     "ghcr.io/juftin/camply-web:${substr(GITHUB_SHA, 0, 7)}",
   ] : [

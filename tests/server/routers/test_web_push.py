@@ -77,6 +77,42 @@ def test_vapid_config_auto_generates_and_never_exposes_private_key(
     assert private_key not in first.text
 
 
+def test_subscription_writes_reject_an_account_change(test_client: TestClient) -> None:
+    """An in-flight enrollment can only write to the account that initiated it."""
+    _clear_web_push_tables()
+    account = test_client.get("/api/me").json()["id"]
+    stale = str(uuid.uuid4())
+    p256dh, auth = _synthetic_keys()
+    path = "/api/me/web-push/subscriptions"
+    body = {
+        "endpoint": f"https://push.example.test/sub/{uuid.uuid4().hex}",
+        "p256dh": p256dh,
+        "auth": auth,
+    }
+    assert (
+        test_client.post(
+            path, params={"expected_account_id": stale}, json=body
+        ).status_code
+        == 409
+    )
+    assert test_client.get(path).json()["items"] == []
+    created = test_client.post(path, params={"expected_account_id": account}, json=body)
+    assert created.status_code == 201
+    subscription = f"{path}/{created.json()['id']}"
+    assert (
+        test_client.delete(
+            subscription, params={"expected_account_id": stale}
+        ).status_code
+        == 409
+    )
+    assert (
+        test_client.delete(
+            subscription, params={"expected_account_id": account}
+        ).status_code
+        == 204
+    )
+
+
 def test_subscription_crud_ownership_and_secret_redaction(
     test_client: TestClient,
 ) -> None:
@@ -217,6 +253,116 @@ def test_expired_native_subscription_renews_only_while_enrolled(
     )
     assert refused.status_code == 404
     assert test_client.get(path).json()["items"] == []
+
+
+@pytest.mark.parametrize("outcome", ["confirm", "abort", "removed"])
+def test_staged_native_replacement_preserves_prior_delivery(
+    test_client: TestClient, outcome: str
+) -> None:
+    """Stage without replacing delivery, and honor removal before confirmation."""
+    _clear_web_push_tables()
+    account = test_client.get("/api/me").json()["id"]
+    p256dh, auth = _synthetic_keys()
+    path = "/api/me/web-push/subscriptions"
+    payload = {"p256dh": p256dh, "auth": auth, "client_type": "mobile_app"}
+    relay = "https://relay.example.test/api/push/v1/push"
+    previous = test_client.post(
+        path, json={**payload, "endpoint": f"{relay}/{uuid.uuid4().hex}"}
+    )
+    assert previous.status_code == 201
+    old = previous.json()
+    request = {
+        **payload,
+        "endpoint": f"{relay}/{uuid.uuid4().hex}",
+        "subscription_id": str(uuid.uuid4()),
+        "replace_subscription_id": old["id"],
+    }
+    params = {"expected_account_id": account}
+    stage = f"{path}/stage-replacement"
+    result = test_client.post(stage, params=params, json=request)
+    assert result.status_code == 201
+    pending = result.json()
+    assert pending["id"] == request["subscription_id"]
+    assert pending["expired_at"] is not None
+    assert (
+        test_client.post(stage, params=params, json=request).json()["id"]
+        == pending["id"]
+    )
+    assert test_client.get(path).json()["items"] == [old]
+    ownership = f"{path}/{pending['id']}"
+    assert test_client.get(ownership, params=params).json() == pending
+    assert (
+        test_client.get(
+            ownership, params={"expected_account_id": str(uuid.uuid4())}
+        ).status_code
+        == 409
+    )
+
+    async def verify_delivery() -> None:
+        async with maker() as session:
+            targets = await load_user_web_push_targets(
+                session, user_id=uuid.UUID(account)
+            )
+            assert [target.endpoint for target in targets] == [old["endpoint"]]
+
+    asyncio.run(verify_delivery())
+
+    confirmation = f"{path}/{pending['id']}/confirm-replacement"
+    if outcome == "confirm":
+        for _ in range(2):
+            promoted = test_client.post(
+                confirmation, params={"expected_account_id": account}
+            )
+            assert promoted.status_code == 200
+            assert promoted.json()["expired_at"] is None
+        assert test_client.get(path).json()["items"] == [promoted.json()]
+    elif outcome == "abort":
+        assert test_client.delete(f"{path}/{pending['id']}").status_code == 204
+        assert test_client.get(path).json()["items"] == [old]
+    else:
+        assert test_client.delete(f"{path}/{old['id']}").status_code == 204
+        assert (
+            test_client.post(
+                confirmation, params={"expected_account_id": account}
+            ).status_code
+            == 404
+        )
+        assert test_client.get(path).json()["items"] == []
+
+
+def test_hosted_native_registration_uses_the_prepared_subscription_id(
+    test_client: TestClient,
+) -> None:
+    _clear_web_push_tables()
+    account = test_client.get("/api/me").json()["id"]
+    p256dh, auth = _synthetic_keys()
+    path = "/api/me/web-push/subscriptions"
+    payload = {
+        "p256dh": p256dh,
+        "auth": auth,
+        "client_type": "mobile_app",
+        "endpoint": f"https://relay.example.test/api/push/v1/push/{uuid.uuid4().hex}",
+        "subscription_id": str(uuid.uuid4()),
+    }
+    params = {"expected_account_id": account}
+    created = test_client.post(path, params=params, json=payload)
+    assert created.status_code == 201
+    assert created.json()["id"] == payload["subscription_id"]
+    assert (
+        test_client.post(path, params=params, json=payload).json()["id"]
+        == payload["subscription_id"]
+    )
+    assert (
+        test_client.post(
+            path,
+            params=params,
+            json={
+                **payload,
+                "endpoint": f"https://relay.example.test/api/push/v1/push/{uuid.uuid4().hex}",
+            },
+        ).status_code
+        == 409
+    )
 
 
 @pytest.mark.parametrize(

@@ -20,7 +20,10 @@ function syncRootBuild(): Plugin {
         const root = path.resolve(import.meta.dirname, "../..");
         const { build } = await import("vitepress");
         const previousEmbedded = process.env.CAMPLY_DOCS_EMBEDDED;
+        const previousDocsBase = process.env.VITEPRESS_BASE;
         process.env.CAMPLY_DOCS_EMBEDDED = "1";
+        if (deploymentBase)
+          process.env.VITEPRESS_BASE = `${deploymentBase}docs/`;
         try {
           await build(path.resolve(root, "docs"));
         } catch (error) {
@@ -32,6 +35,11 @@ function syncRootBuild(): Plugin {
             delete process.env.CAMPLY_DOCS_EMBEDDED;
           } else {
             process.env.CAMPLY_DOCS_EMBEDDED = previousEmbedded;
+          }
+          if (previousDocsBase === undefined) {
+            delete process.env.VITEPRESS_BASE;
+          } else {
+            process.env.VITEPRESS_BASE = previousDocsBase;
           }
         }
         fs.cpSync(path.join(root, "build/docs"), path.join(output, "docs"), {
@@ -52,17 +60,35 @@ function syncRootBuild(): Plugin {
 
 // https://vitejs.dev/config/
 const mobile = process.env.CAMPLY_MOBILE_BUILD === "1";
+const hostedShell = mobile && process.env.CAMPLY_HOSTED_MOBILE_SHELL === "1";
 const rootBuild = mobile || process.env.CAMPLY_STANDALONE_BUILD === "1";
+const configuredBase = mobile ? "" : process.env.VITE_CAMPLY_BASE_PATH;
+if (
+  configuredBase &&
+  (!/^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?)?$/.test(
+    configuredBase,
+  ) ||
+    configuredBase.split("/").some((part) => part === "." || part === ".."))
+) {
+  throw new Error("VITE_CAMPLY_BASE_PATH must be an absolute URL path.");
+}
+const deploymentBase = configuredBase
+  ? configuredBase.replace(/\/?$/, "/")
+  : undefined;
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), !mobile && syncRootBuild()],
-  root: import.meta.dirname,
-  base: rootBuild
-    ? "/"
-    : process.env.GITHUB_REPOSITORY
-      ? `/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`
-      : "/",
-  publicDir: "public",
+  root: hostedShell
+    ? path.join(import.meta.dirname, "mobile-shell")
+    : import.meta.dirname,
+  base:
+    deploymentBase ||
+    (rootBuild
+      ? "/"
+      : process.env.GITHUB_REPOSITORY
+        ? `/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`
+        : "/"),
+  publicDir: hostedShell ? false : "public",
   envDir: rootBuild ? false : undefined,
   build: {
     outDir: path.resolve(

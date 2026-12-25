@@ -82,8 +82,9 @@ class WebPushCryptoPlugin : Plugin() {
     }
 
     override fun handleOnNewIntent(intent: Intent) {
-        val route = takeRoute(intent) ?: return
-        pendingRoute = route
+        val route = takeRoute(intent)
+        if (route != null) pendingRoute = route
+        if (route == null && NotificationTapActivity.pending.get() == null) return
         notifyListeners("notificationTap", JSObject())
     }
 
@@ -95,9 +96,11 @@ class WebPushCryptoPlugin : Plugin() {
 
     @PluginMethod
     fun consumeRoute(call: PluginCall) {
-        val route = pendingRoute
+        val tap = NotificationTapActivity.pending.getAndSet(null)
+        val route = tap?.route ?: pendingRoute
         pendingRoute = null
-        call.resolve(JSObject().put("url", route))
+        call.resolve(JSObject().put("url", route).put("subscriptionId", tap?.subscriptionId)
+            .put("registrationId", tap?.registrationId))
     }
 
     @PluginMethod
@@ -106,6 +109,7 @@ class WebPushCryptoPlugin : Plugin() {
             synchronized(WebPushKeys) {
                 WebPushKeys.clear(context)
                 pendingRoute = null
+                NotificationTapActivity.pending.set(null)
                 context.getSystemService(NotificationManager::class.java).cancelAll()
             }
             call.resolve()

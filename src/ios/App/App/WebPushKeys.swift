@@ -104,6 +104,14 @@ struct PushAlert: Decodable {
     let title: String
     let body: String
     let url: String?
+    let subscriptionId: String?
+    let registrationId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case title, body, url
+        case subscriptionId = "subscription_id"
+        case registrationId = "registration_id"
+    }
 
     var route: String {
         guard let url, url.range(of: #"\A/dashboard(?:/scans/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\?(?:campground_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+(?:&campsite_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+)?|campsite_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+))?(?:#results)?)?\z"#,

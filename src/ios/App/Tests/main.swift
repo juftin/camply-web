@@ -25,8 +25,8 @@ do {
 
 let scanRoute = "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834"
 let openingRoute = "\(scanRoute)?campground_id=cg%207&campsite_id=site%2F42#results"
-precondition(PushAlert(title: "", body: "", url: openingRoute).route == openingRoute)
-precondition(PushAlert(title: "", body: "", url: "\(scanRoute)#results").route == "\(scanRoute)#results")
+precondition(PushAlert(title: "", body: "", url: openingRoute, subscriptionId: nil, registrationId: nil).route == openingRoute)
+precondition(PushAlert(title: "", body: "", url: "\(scanRoute)#results", subscriptionId: nil, registrationId: nil).route == "\(scanRoute)#results")
 for invalid in ["//example.test", "\(scanRoute)?redirect=elsewhere", "\(scanRoute)?campsite_id=%GG#results"] {
-    precondition(PushAlert(title: "", body: "", url: invalid).route == "/dashboard")
+    precondition(PushAlert(title: "", body: "", url: invalid, subscriptionId: nil, registrationId: nil).route == "/dashboard")
 }

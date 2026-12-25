@@ -165,15 +165,22 @@ def test_encrypt_decrypt_round_trip_and_vapid_jwt_signature() -> None:
     assert parsed["renotify"] is True
     assert parsed["data"]["url"] == "/dashboard/scans/scan-123#results"
     assert parsed["data"]["scan_id"] == "scan-123"
+    assert "subscription_id" not in parsed
 
     large = dto.model_copy(update={"message": "\x00" * 1200, "park_name": "🏕" * 1500})
-    compact = build_web_push_payload(large)
+    subscription_id = uuid.uuid4()
+    registration_id = "a" * 32
+    compact = build_web_push_payload(
+        large, subscription_id=subscription_id, registration_id=registration_id
+    )
     record = encrypt_web_push_payload(
         compact, endpoint="https://example.test/push", p256dh=p256dh, auth=auth_b64
     )
     assert len(record) <= 2900
     assert json.loads(compact)["url"] == parsed["data"]["url"]
     assert json.loads(compact)["tag"] == parsed["tag"]
+    assert json.loads(compact)["subscription_id"] == str(subscription_id)
+    assert json.loads(compact)["registration_id"] == registration_id
     mutated_record = record[:-1] + bytes([record[-1] ^ 1])
     with pytest.raises(InvalidTag):
         _decrypt_aes128gcm(
@@ -352,7 +359,7 @@ async def test_vapid_auto_generation_persistence_and_race_recovery(
 @pytest.mark.anyio
 async def test_fanout_classification_and_expired_pruning() -> None:
     """Classify 2xx, 404/410, 429/5xx, transport, and permanent 4xx accurately."""
-    _, p256dh, auth = _make_client_subscription_keys()
+    ua_private, p256dh, auth = _make_client_subscription_keys()
     vapid = generate_vapid_keypair()
     payload = NotificationDTO(
         title="Alert",
@@ -366,7 +373,7 @@ async def test_fanout_classification_and_expired_pruning() -> None:
     )
     sub_ok = WebPushTarget(
         id=uuid.uuid4(),
-        endpoint="https://push.example.test/ok",
+        endpoint=f"https://push.example.test/api/push/v1/push/{'a' * 32}",
         p256dh=p256dh,
         auth=auth,
     )
@@ -410,6 +417,20 @@ async def test_fanout_classification_and_expired_pruning() -> None:
     assert request.headers["TTL"] == "86400"
     assert request.headers["Urgency"] == "high"
     assert request.headers["Authorization"].startswith("vapid t=")
+    delivered = json.loads(
+        _decrypt_aes128gcm(
+            request.content, ua_private_key=ua_private, auth_secret=b64url_decode(auth)
+        )
+    )
+    assert delivered["subscription_id"] == str(sub_ok.id)
+    assert delivered["registration_id"] == "a" * 32
+    browser = transport.handle_async_request.call_args_list[1].args[0]
+    delivered = json.loads(
+        _decrypt_aes128gcm(
+            browser.content, ua_private_key=ua_private, auth_secret=b64url_decode(auth)
+        )
+    )
+    assert "subscription_id" not in delivered
 
     # When only 404 + transport error occur, retry is signaled and 404 is marked expired.
     transport.handle_async_request.reset_mock()

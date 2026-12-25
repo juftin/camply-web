@@ -6,11 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONObject
+import java.util.UUID
 
 class WebPushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
@@ -30,10 +32,12 @@ class WebPushService : FirebaseMessagingService() {
                 manager.createNotificationChannel(NotificationChannel(CHANNEL, "Campsite alerts", NotificationManager.IMPORTANCE_HIGH))
             }
             val route = alert.optString("url").takeIf(ROUTE::matches) ?: "/dashboard"
-            val intent = Intent(this, MainActivity::class.java)
-                .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val intent = Intent(this, NotificationTapActivity::class.java)
+                .setData(Uri.parse("camply-notification:${UUID.randomUUID()}"))
                 .putExtra(ROUTE_EXTRA, route)
-            val tap = PendingIntent.getActivity(this, route.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                .putExtra(NotificationTapActivity.SUBSCRIPTION_EXTRA, alert.opt("subscription_id") as? String)
+                .putExtra(NotificationTapActivity.REGISTRATION_EXTRA, alert.opt("registration_id") as? String)
+            val tap = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
             val body = alert.optString("body")
             val notification = NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_camply)

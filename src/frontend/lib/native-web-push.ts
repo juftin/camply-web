@@ -24,7 +24,11 @@ interface NativeWebPushPlugin {
     | { unchanged: true }
   >;
   reset(): Promise<void>;
-  consumeRoute(): Promise<{ url?: string }>;
+  consumeRoute(): Promise<{
+    url?: string;
+    subscriptionId?: string;
+    registrationId?: string;
+  }>;
   addListener(
     event: "notificationTap",
     listener: () => void,
