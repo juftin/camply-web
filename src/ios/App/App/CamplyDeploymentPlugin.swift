@@ -296,14 +296,10 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         NotificationCenter.default.addObserver(
             self, selector: #selector(receiveAuth0(_:)), name: .camplyHostedAuth0Callback, object: nil
         )
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            title: "Server settings", style: .plain, target: self, action: #selector(settings)
-        )
+        navigationController?.setNavigationBarHidden(true, animated: false)
         startTimeout()
         currentNavigation = loadEntry(browser, base)
     }
-
-    @objc private func settings() { close() }
 
     private func startTimeout() {
         timeout?.invalidate()
@@ -369,7 +365,6 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
 
     func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         documentId = nil
-        navigationController?.setNavigationBarHidden(false, animated: false)
         cancelPush()
         pendingAuth = nil
         currentNavigation = navigation
@@ -474,13 +469,6 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
                 dispatchPush(sendPush, operation: operation, payload: payload, documentId: documentId,
                              requestId: requestId, replyHandler: replyHandler)
                 return
-            } else if request["operation"] as? String == "claimServerSettings" {
-                if (request["payload"] as? [String: Any])?.isEmpty == true {
-                    navigationController?.setNavigationBarHidden(true, animated: false)
-                    reply["result"] = ["claimed": true]
-                } else {
-                    reply["error"] = "INVALID_PAYLOAD"
-                }
             } else if request["operation"] as? String == "openServerSettings" {
                 if (request["payload"] as? [String: Any])?.isEmpty == true {
                     replyHandler(#"{"requestId":"\#(requestId)","result":{"opened":true}}"#, nil)

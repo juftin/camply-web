@@ -199,20 +199,6 @@ export function hasHostedNativeShell(): boolean {
   );
 }
 
-export async function claimHostedServerSettings(): Promise<boolean> {
-  const claimed = await requestHostedNative(
-    "camplyNative",
-    "claimServerSettings",
-    {},
-    (result) =>
-      (result as { claimed?: unknown } | null | undefined)?.claimed === true
-        ? true
-        : null,
-    1_500,
-  );
-  return claimed === true;
-}
-
 export async function openHostedServerSettings(): Promise<boolean> {
   const opened = await requestHostedNative(
     "camplyNative",
