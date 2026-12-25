@@ -6,7 +6,9 @@ from typing import Any
 import structlog
 
 from camply.providers.base import BaseProvider
+from camply.providers.campsite_catalog import ingest_provider_campsites
 from camply.providers.enrichment import enrich_provider, stale_destinations
+from camply.worker.config import worker_config
 
 logger = structlog.getLogger(__name__)
 
@@ -52,6 +54,48 @@ async def enrich_provider_details(
         if provider is not None:
             await close_provider(provider)
     return {**result, "status": "error", "reason": "enrichment_failed"}
+
+
+async def ingest_provider_campsites_batch(
+    provider_id: int,
+    provider_cls: type[BaseProvider],
+    *,
+    limit: int | None = None,
+    provider: BaseProvider | None = None,
+) -> dict[str, Any]:
+    """Ingest one bounded batch of due campground campsites for a provider."""
+    batch_limit = (
+        limit if limit is not None else worker_config.campsite_catalog_batch_size
+    )
+    owns_client = provider is None
+    if provider is None:
+        provider = provider_cls()
+    try:
+        summary = await ingest_provider_campsites(
+            provider,
+            limit=batch_limit,
+            refresh_days=worker_config.campsite_catalog_refresh_days,
+            retry_hours=worker_config.campsite_catalog_retry_hours,
+        )
+        return {
+            "provider_id": provider_id,
+            "provider_name": provider_cls.__name__,
+            "search_name": f"Ingest {provider_cls.__name__} Campsites",
+            **summary.to_dict(),
+        }
+    except Exception:
+        logger.exception("Campsite catalog ingestion failed", provider_id=provider_id)
+        return {
+            "status": "error",
+            "reason": "ingestion_failed",
+            "provider_id": provider_id,
+            "provider_name": provider_cls.__name__,
+            "search_name": f"Ingest {provider_cls.__name__} Campsites",
+            "has_more": False,
+        }
+    finally:
+        if owns_client and provider is not None:
+            await close_provider(provider)
 
 
 async def populate_provider(

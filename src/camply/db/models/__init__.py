@@ -7,6 +7,7 @@ from .admin_audit import AdminAuditEvent
 from .admin_message import AdminMessage, AdminMessageReply
 from .base import Base
 from .campgrounds import Campground
+from .campsites import Campsite
 from .deleted_identity import DeletedIdentity
 from .notification_outbox import NotificationOutbox
 from .providers import Provider
@@ -27,6 +28,7 @@ __all__ = [
     "AdminMessageReply",
     "Base",
     "Campground",
+    "Campsite",
     "DeletedIdentity",
     "NotificationOutbox",
     "Provider",

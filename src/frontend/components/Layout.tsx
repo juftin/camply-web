@@ -62,10 +62,10 @@ export function Layout({ children }: LayoutProps) {
               <p>
                 {deletedNotice.authMode === "auth0" &&
                 !deletedNotice.auth0IdentityDeleted
-                  ? "Camply deleted your account and data. Your Auth0 login stays active. Signing in again creates a new empty account."
+                  ? "Camply deleted your account and data. Your login stays active. Signing in again creates a new empty account."
                   : deletedNotice.authMode === "auth0" &&
                       deletedNotice.auth0IdentityDeleted
-                    ? "Camply deleted your account, data, and Auth0 login."
+                    ? "Camply deleted your account, data, and login."
                     : "Camply deleted your account and data."}
               </p>
             </div>
@@ -84,7 +84,9 @@ export function Layout({ children }: LayoutProps) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1" tabIndex={-1}>
+        {children}
+      </main>
 
       <footer className="border-t">
         <div className="container mx-auto px-4 py-2 sm:px-6">

@@ -20,6 +20,51 @@ from camply.providers.utils import (
 
 _OVERNIGHT_USE_TYPE = 4
 
+_ELECTRIC_NEGATIONS = (
+    "nonelectric",
+    "noelectric",
+    "unelectrified",
+    "unpowered",
+    "nohookups",
+    "tentonly",
+)
+_ELECTRIC_POSITIVES = (
+    "electric",
+    "(e",
+    "20 amp",
+    "30 amp",
+    "50 amp",
+    "20amp",
+    "30amp",
+    "50amp",
+    "e/w",
+    "w/e",
+    "w/e/s",
+    "full hookup",
+)
+
+
+def _is_electric_from_unit(
+    group_lower: str,
+    compact_group: str,
+    *,
+    extra_labels: tuple[str, ...] = (),
+) -> bool:
+    """Detect explicit electrical hookups with strict negation precedence."""
+    combined = " ".join((group_lower, *(label.lower() for label in extra_labels)))
+    compact = " ".join(
+        (
+            compact_group,
+            *(
+                label.lower().replace("-", "").replace(" ", "")
+                for label in extra_labels
+            ),
+        )
+    )
+    if any(word in compact for word in _ELECTRIC_NEGATIONS):
+        return False
+    return any(token in combined or token in compact for token in _ELECTRIC_POSITIVES)
+
 
 class UnitTypeGroup(BaseModel):
     """Name a provider-specific campsite classification."""
@@ -155,16 +200,10 @@ class AvailabilityUnit(BaseModel):
             campsite_type=campsite_type,
             capacity=self.MaxPersonOccupancy or 0,
             available_dates=sorted({s.Date for s in slices}),
-            is_electric=("electric" in group_lower or "(e" in compact_group)
-            and not any(
-                word in compact_group
-                for word in (
-                    "nonelectric",
-                    "noelectric",
-                    "unelectrified",
-                    "unpowered",
-                    "nohookups",
-                )
+            is_electric=_is_electric_from_unit(
+                group_lower,
+                compact_group,
+                extra_labels=(self.Name or "", self.ShortName or ""),
             ),
             is_accessible=self.IsAda is True,
             permitted_equipment=equipment,

@@ -16,7 +16,7 @@ except ModuleNotFoundError as exc:
         "The worker requires installing 'camply-web[distributed]'."
     ) from exc
 from celery.schedules import crontab
-from celery.signals import setup_logging, worker_init
+from celery.signals import setup_logging, worker_init, worker_ready
 
 from camply.worker.config import worker_config
 
@@ -133,6 +133,31 @@ def _on_worker_init(**kwargs: object) -> None:
         from camply.worker.metrics import start_metrics_server
 
         start_metrics_server(port=worker_config.metrics_port)
+
+
+def _maybe_bootstrap_catalog_on_start() -> bool:
+    """Dispatch initial catalog sync once when opted in and campgrounds is empty."""
+    if not worker_config.bootstrap_catalog_on_start:
+        return False
+    import asyncio
+
+    from camply.providers.campsite_catalog import catalog_is_empty
+
+    try:
+        if not asyncio.run(catalog_is_empty()):
+            return False
+        celery_app.send_task(name="catalog.sync_all")
+        logger.info("Triggered initial catalog bootstrap on empty database")
+        return True
+    except Exception:
+        logger.exception("Failed to trigger optional startup catalog bootstrap")
+        return False
+
+
+@worker_ready.connect
+def _on_worker_ready(**kwargs: object) -> None:
+    """Trigger optional non-blocking catalog bootstrap after the worker is ready."""
+    _maybe_bootstrap_catalog_on_start()
 
 
 # Conditional Sentry initialization

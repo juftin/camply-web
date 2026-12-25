@@ -219,6 +219,17 @@ The Python model and API use `is_invited`; its existing database column remains 
 
 ---
 
+## Worker & Scheduler Tuning
+
+### Campsite catalog ingestion
+
+| Variable                               | Description                                                                                | Default |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ | ------- |
+| `CAMPLY_CAMPSITE_CATALOG_BATCH_SIZE`   | Maximum campgrounds whose individual campsites are ingested per bounded pass               | `25`    |
+| `CAMPLY_CAMPSITE_CATALOG_REFRESH_DAYS` | Days before a successfully ingested campground is refreshed again                          | `28`    |
+| `CAMPLY_CAMPSITE_CATALOG_RETRY_HOURS`  | Hours before a failed campground ingestion attempt is retried                              | `24`    |
+| `CAMPLY_BOOTSTRAP_CATALOG_ON_START`    | When `true`, worker triggers a non-blocking initial catalog sync if `campgrounds` is empty | `false` |
+
 ## Notifications
 
 ### Token encryption at rest (optional)

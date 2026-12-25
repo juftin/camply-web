@@ -8,6 +8,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Auth0Provider, type AppState } from "@auth0/auth0-react";
+import { ResumeScan } from "@/components/ResumeScan";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Layout } from "@/components/Layout";
 import { Home } from "@/pages/Home";
@@ -121,7 +122,14 @@ function AppRoutes() {
             <Layout>
               <Routes>
                 <Route path="/" element={<Home />} />
-                <Route path="/search" element={<SearchPage />} />
+                <Route
+                  path="/search"
+                  element={
+                    <ResumeScan>
+                      <SearchPage />
+                    </ResumeScan>
+                  }
+                />
                 <Route path="/providers" element={<Providers />} />
                 <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
@@ -172,7 +180,9 @@ function AppRoutes() {
                   path="/dashboard"
                   element={
                     <ProtectedRoute requireInvite>
-                      <Dashboard />
+                      <ResumeScan>
+                        <Dashboard />
+                      </ResumeScan>
                     </ProtectedRoute>
                   }
                 />
@@ -210,11 +220,19 @@ function AppRoutes() {
                 />
                 <Route
                   path="/campground/:providerId/:campgroundId"
-                  element={<Campground />}
+                  element={
+                    <ResumeScan>
+                      <Campground />
+                    </ResumeScan>
+                  }
                 />
                 <Route
                   path="/rec-area/:providerId/:recreationAreaId"
-                  element={<RecreationArea />}
+                  element={
+                    <ResumeScan>
+                      <RecreationArea />
+                    </ResumeScan>
+                  }
                 />
                 <Route path="/dev/preview" element={<DevPreview />} />
                 <Route path="/invite-only" element={<InviteOnly />} />
