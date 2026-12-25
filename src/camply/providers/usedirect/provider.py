@@ -384,15 +384,18 @@ class UseDirectProvider(BaseProvider, ABC):
     @classmethod
     def get_rec_area_url(cls, rec_area_id: str) -> str:
         """Open a park when hash routes are supported; otherwise open search."""
-        if not cls.booking_path_params:
+        cleaned = (rec_area_id or "").strip()
+        if not cls.booking_path_params or not cleaned:
             return cls.booking_url
-        return f"{cls.booking_url}/#!park/{rec_area_id}"
+        return f"{cls.booking_url}/#!park/{cleaned}"
 
     @classmethod
     def get_campground_url(
         cls, campground_id: str, *, rec_area_id: str | None = None
     ) -> str:
         """Open a facility with park context when supported by the booking app."""
-        if rec_area_id is None or not cls.booking_path_params:
+        cleaned_area = (rec_area_id or "").strip()
+        cleaned_camp = (campground_id or "").strip()
+        if not cls.booking_path_params or not cleaned_area or not cleaned_camp:
             return cls.booking_url
-        return f"{cls.booking_url}/#!park/{rec_area_id}/{campground_id}"
+        return f"{cls.booking_url}/#!park/{cleaned_area}/{cleaned_camp}"

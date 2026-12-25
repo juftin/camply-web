@@ -10,7 +10,7 @@ import structlog
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from camply.db.availability import matches_scan_filters
+from camply.db.availability import extract_booking_rules, matches_scan_filters
 from camply.db.coverage import subscriber_condition
 from camply.db.eligibility import (
     eligible_scan_condition,
@@ -54,6 +54,7 @@ def _matches_scan_filters(campsite: CampsiteDTO, scan: UserScan) -> bool:
         is_electric=campsite.is_electric,
         is_accessible=campsite.is_accessible,
         max_vehicle_length=campsite.max_vehicle_length,
+        booking_rules=extract_booking_rules(campsite.metadata),
         scan=scan,
     )
 
@@ -282,6 +283,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                     is_accessible=campsite.is_accessible,
                     permitted_equipment=campsite.permitted_equipment or None,
                     max_vehicle_length=campsite.max_vehicle_length,
+                    booking_rules=extract_booking_rules(campsite.metadata),
                     available_dates=[d.isoformat() for d in campsite.available_dates],
                 )
             )
