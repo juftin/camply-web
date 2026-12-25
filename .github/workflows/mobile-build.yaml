@@ -87,7 +87,10 @@ jobs:
             echo "Android cmdline-tools not found under $android_sdk" >&2
             exit 1
           fi
-          "$sdkmanager" emulator "$image"
+          export ANDROID_HOME="$android_sdk"
+          export ANDROID_SDK_ROOT="$android_sdk"
+          export PATH="$android_sdk/platform-tools:$android_sdk/emulator:$(dirname "$sdkmanager"):$PATH"
+          "$sdkmanager" platform-tools emulator "$image"
           "$avdmanager" create avd --name camply-hosted-tests --package "$image" <<< no
           sudo chown "$(id -u)" /dev/kvm
           "$android_sdk/emulator/emulator" -avd camply-hosted-tests -accel on \
