@@ -12,8 +12,6 @@ from camply.db.models import ScanResult, UserScan
 
 def extract_booking_rules(
     metadata: Mapping[str, Any] | None,
-    *,
-    residency_window: str | None = None,
 ) -> dict[str, Any] | None:
     """Normalize provider booking rules into a compact JSON-serializable dict.
 
@@ -48,14 +46,6 @@ def extract_booking_rules(
         and raw_max_stay > 0
     ):
         rules["max_stay"] = raw_max_stay
-
-    raw_residency = (
-        residency_window
-        if residency_window is not None
-        else source.get("residency_window")
-    )
-    if isinstance(raw_residency, str) and raw_residency.strip():
-        rules["residency_window"] = raw_residency.strip()
 
     return rules or None
 

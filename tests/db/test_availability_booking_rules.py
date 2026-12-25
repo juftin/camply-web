@@ -40,15 +40,9 @@ def test_extract_booking_rules_normalizes_and_drops_invalid_values() -> None:
                 "not-a-date": 2,
             },
             "max_stay": -1,
-            "residency_window": "  ",
         }
     ) == {"minimum_stays": {"2026-07-03": 3}}
-    assert extract_booking_rules(
-        {"max_stay": 14}, residency_window="fl_resident_only"
-    ) == {
-        "max_stay": 14,
-        "residency_window": "fl_resident_only",
-    }
+    assert extract_booking_rules({"max_stay": 14}) == {"max_stay": 14}
 
 
 def test_matching_available_dates_enforces_per_night_minimum_stays() -> None:

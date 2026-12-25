@@ -191,19 +191,7 @@ class UseDirectProvider(BaseProvider, ABC):
                     else:
                         campsites[dto.campsite_id] = dto
             current = window_end
-        results = list(campsites.values())
-        self._tag_residency_windows(results)
-        return results
-
-    def _tag_residency_windows(self, dtos: list[CampsiteDTO]) -> None:
-        """Annotate DTOs whose open dates fall inside a restricted advance window."""
-        today = datetime.now(tz=timezone.utc).date()
-        for dto in dtos:
-            if any(
-                self.booking_window_notice(d, today=today) == "fl_resident_only"
-                for d in dto.available_dates
-            ):
-                dto.metadata["residency_window"] = "fl_resident_only"
+        return list(campsites.values())
 
     async def search_upstream(
         self, query: ProviderSearchQuery
@@ -392,13 +380,6 @@ class UseDirectProvider(BaseProvider, ABC):
         """Normalize state codes, using the deployment fallback for missing names."""
         state = (place.State or "").strip().upper()
         return state if len(state) == _STATE_CODE_LENGTH else cls.state_code
-
-    @classmethod
-    def booking_window_notice(
-        cls, check_in: date, *, today: date | None = None
-    ) -> str | None:
-        """Return an advance-booking-window tag when restricted, else ``None``."""
-        return None
 
     @classmethod
     def get_rec_area_url(cls, rec_area_id: str) -> str:

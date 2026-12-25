@@ -1,8 +1,8 @@
-"""Unit tests for Florida residency window, electric classification, and UseDirect URLs."""
+"""Unit tests for UseDirect electric classification and booking URLs."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from camply.providers.usedirect.models.api import (
     AvailabilityUnit,
@@ -12,59 +12,10 @@ from camply.providers.usedirect.models.api import (
 )
 from camply.providers.usedirect.variations import (
     FairfaxCountyParksProvider,
-    FloridaStateParksProvider,
     NorthernTerritoryProvider,
     OregonMetroProvider,
-    ReserveCaliforniaProvider,
     VirginiaStateParksProvider,
 )
-
-
-def test_florida_residency_advance_window_isolated() -> None:
-    """Florida tags only the 10-to-11-month window; other providers return None."""
-    today = date(2026, 1, 1)
-    assert (
-        FloridaStateParksProvider.booking_window_notice(
-            today + timedelta(days=200), today=today
-        )
-        is None
-    )
-    assert (
-        FloridaStateParksProvider.booking_window_notice(
-            today + timedelta(days=304), today=today
-        )
-        is None
-    )
-    assert (
-        FloridaStateParksProvider.booking_window_notice(
-            today + timedelta(days=315), today=today
-        )
-        == "fl_resident_only"
-    )
-    assert (
-        FloridaStateParksProvider.booking_window_notice(
-            today + timedelta(days=335), today=today
-        )
-        == "fl_resident_only"
-    )
-    assert (
-        FloridaStateParksProvider.booking_window_notice(
-            today + timedelta(days=336), today=today
-        )
-        is None
-    )
-    assert (
-        ReserveCaliforniaProvider.booking_window_notice(
-            today + timedelta(days=315), today=today
-        )
-        is None
-    )
-    assert (
-        VirginiaStateParksProvider.booking_window_notice(
-            today + timedelta(days=315), today=today
-        )
-        is None
-    )
 
 
 def test_usedirect_electric_classification_with_negation_precedence() -> None:

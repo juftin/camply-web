@@ -51,7 +51,7 @@ class ScanResult(Base):
         JSONB(none_as_null=True).with_variant(JSON(none_as_null=True), "sqlite"),
         nullable=True,
     )
-    """Normalized provider booking rules (minimum_stays, max_stay, residency_window)."""
+    """Normalized provider booking rules (minimum_stays, max_stay)."""
     available_dates: Mapped[list[str]] = mapped_column(
         JSONB().with_variant(JSON(), "sqlite")
     )
