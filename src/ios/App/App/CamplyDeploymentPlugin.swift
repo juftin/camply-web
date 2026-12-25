@@ -369,6 +369,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
 
     func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         documentId = nil
+        navigationController?.setNavigationBarHidden(false, animated: false)
         cancelPush()
         pendingAuth = nil
         currentNavigation = navigation
@@ -473,6 +474,21 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
                 dispatchPush(sendPush, operation: operation, payload: payload, documentId: documentId,
                              requestId: requestId, replyHandler: replyHandler)
                 return
+            } else if request["operation"] as? String == "claimServerSettings" {
+                if (request["payload"] as? [String: Any])?.isEmpty == true {
+                    navigationController?.setNavigationBarHidden(true, animated: false)
+                    reply["result"] = ["claimed": true]
+                } else {
+                    reply["error"] = "INVALID_PAYLOAD"
+                }
+            } else if request["operation"] as? String == "openServerSettings" {
+                if (request["payload"] as? [String: Any])?.isEmpty == true {
+                    replyHandler(#"{"requestId":"\#(requestId)","result":{"opened":true}}"#, nil)
+                    close()
+                    return
+                } else {
+                    reply["error"] = "INVALID_PAYLOAD"
+                }
             } else if request["operation"] as? String != "capabilities" {
                 reply["error"] = "UNSUPPORTED_OPERATION"
             } else if (request["payload"] as? [String: Any])?.isEmpty == true {

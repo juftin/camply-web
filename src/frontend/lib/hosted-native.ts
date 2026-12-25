@@ -191,3 +191,38 @@ export function openHostedAuth0(url: string): Promise<void> {
 export function openHostedBrowserSignIn(): Promise<void> {
   return openHostedBrowser("openBrowserSignIn", {});
 }
+
+export function hasHostedNativeShell(): boolean {
+  const page: HostedWindow = window;
+  return Boolean(
+    page.camplyNative || page.webkit?.messageHandlers?.camplyNative,
+  );
+}
+
+export async function claimHostedServerSettings(): Promise<boolean> {
+  const claimed = await requestHostedNative(
+    "camplyNative",
+    "claimServerSettings",
+    {},
+    (result) =>
+      (result as { claimed?: unknown } | null | undefined)?.claimed === true
+        ? true
+        : null,
+    1_500,
+  );
+  return claimed === true;
+}
+
+export async function openHostedServerSettings(): Promise<boolean> {
+  const opened = await requestHostedNative(
+    "camplyNative",
+    "openServerSettings",
+    {},
+    (result) =>
+      (result as { opened?: unknown } | null | undefined)?.opened === true
+        ? true
+        : null,
+    1_500,
+  );
+  return opened === true;
+}

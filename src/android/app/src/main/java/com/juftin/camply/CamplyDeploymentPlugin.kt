@@ -8,6 +8,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -174,6 +175,10 @@ class CamplyDeploymentPlugin : Plugin() {
         browser.settings.allowFileAccess = false
         browser.settings.allowContentAccess = false
         val modal = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val controls = Button(activity).apply {
+            text = "Server settings"
+            setOnClickListener { modal.dismiss() }
+        }
         val handler = Handler(Looper.getMainLooper())
         var failure: String? = null
         var active = true
@@ -208,6 +213,17 @@ class CamplyDeploymentPlugin : Plugin() {
                     val url = runCatching { URI(view.url ?: "") }.getOrNull()
                     val source = runCatching { URI(origin.toString()) }.getOrNull()
                     if (url != null && source != null && commandAllowed(base, url, source, isMainFrame)) {
+                        val settingsReply = serverSettingsReply(message.data, currentId)
+                        if (settingsReply != null) {
+                            val (operation, replyJson) = settingsReply
+                            reply.postMessage(replyJson)
+                            activity.runOnUiThread {
+                                if (!active || released || documentId != currentId) return@runOnUiThread
+                                if (operation == "claimServerSettings") controls.visibility = View.GONE
+                                else if (operation == "openServerSettings") modal.dismiss()
+                            }
+                            return@addWebMessageListener
+                        }
                         val hostedPush = pushConfigured && hasListeners("hostedPushRequest")
                         val request = if (hostedPush) pushRequest(message.data, currentId) else null
                         if (request != null) {
@@ -358,6 +374,7 @@ class CamplyDeploymentPlugin : Plugin() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (!active) return
+                controls.visibility = View.VISIBLE
                 documentId = null
                 pushCalls.clear()
                 authCallback = null
@@ -438,10 +455,6 @@ class CamplyDeploymentPlugin : Plugin() {
             }
         }
 
-        val controls = Button(activity).apply {
-            text = "Server settings"
-            setOnClickListener { modal.dismiss() }
-        }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(controls)
@@ -539,6 +552,23 @@ class CamplyDeploymentPlugin : Plugin() {
                 request.optJSONObject("payload") == null
             ) return null
             return request
+        }
+
+        internal fun serverSettingsReply(raw: String?, documentId: String): Pair<String, String>? {
+            if (raw == null || raw.length > 1024) return null
+            val request = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+            val requestId = request.opt("requestId") as? String ?: return null
+            if (!requestId.matches(Regex("[A-Za-z0-9_-]{1,64}")) ||
+                request.opt("documentId") != documentId ||
+                (request.opt("version") as? Number)?.toDouble() != 1.0 ||
+                request.optJSONObject("payload")?.length() != 0
+            ) return null
+            val reply = JSONObject().put("requestId", requestId)
+            return when (val operation = request.opt("operation")) {
+                "claimServerSettings" -> operation to reply.put("result", JSONObject().put("claimed", true)).toString()
+                "openServerSettings" -> operation to reply.put("result", JSONObject().put("opened", true)).toString()
+                else -> null
+            }
         }
 
         internal fun commandReply(raw: String?, documentId: String, nativePush: Boolean = false): String? {
