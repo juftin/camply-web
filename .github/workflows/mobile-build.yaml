@@ -89,9 +89,11 @@ jobs:
           fi
           export ANDROID_HOME="$android_sdk"
           export ANDROID_SDK_ROOT="$android_sdk"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           export PATH="$android_sdk/platform-tools:$android_sdk/emulator:$(dirname "$sdkmanager"):$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
           "$sdkmanager" platform-tools emulator "$image"
-          "$avdmanager" create avd --name camply-hosted-tests --package "$image" <<< no
+          "$avdmanager" create avd --force --name camply-hosted-tests --package "$image" --path "$ANDROID_AVD_HOME/camply-hosted-tests.avd" <<< no
           sudo chown "$(id -u)" /dev/kvm
           "$android_sdk/emulator/emulator" -avd camply-hosted-tests -accel on \
             -no-window -no-audio -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/camply-emulator.log" 2>&1 &
