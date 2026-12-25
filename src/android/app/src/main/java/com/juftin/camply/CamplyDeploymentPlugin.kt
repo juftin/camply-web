@@ -18,6 +18,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -445,6 +447,13 @@ class CamplyDeploymentPlugin : Plugin() {
             addView(controls)
             addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
         modal.setContentView(content)
         modal.setOnDismissListener {
             active = false
@@ -460,6 +469,7 @@ class CamplyDeploymentPlugin : Plugin() {
         }
         dialog = modal
         modal.show()
+        ViewCompat.requestApplyInsets(content)
         handler.postDelayed(timeout, 15_000)
         browser.loadUrl(base.toASCIIString())
     }
