@@ -5,7 +5,7 @@ Scan Result Model
 import datetime
 import uuid
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -47,6 +47,11 @@ class ScanResult(Base):
     """Normalized permitted equipment labels, or unknown for legacy snapshots."""
     max_vehicle_length: Mapped[int | None] = mapped_column(Integer, nullable=True)
     """Maximum compatible RV/trailer length in whole feet when explicitly known."""
+    booking_rules: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True).with_variant(JSON(none_as_null=True), "sqlite"),
+        nullable=True,
+    )
+    """Normalized provider booking rules (minimum_stays, max_stay, residency_window)."""
     available_dates: Mapped[list[str]] = mapped_column(
         JSONB().with_variant(JSON(), "sqlite")
     )

@@ -191,7 +191,19 @@ class UseDirectProvider(BaseProvider, ABC):
                     else:
                         campsites[dto.campsite_id] = dto
             current = window_end
-        return list(campsites.values())
+        results = list(campsites.values())
+        self._tag_residency_windows(results)
+        return results
+
+    def _tag_residency_windows(self, dtos: list[CampsiteDTO]) -> None:
+        """Annotate DTOs whose open dates fall inside a restricted advance window."""
+        today = datetime.now(tz=timezone.utc).date()
+        for dto in dtos:
+            if any(
+                self.booking_window_notice(d, today=today) == "fl_resident_only"
+                for d in dto.available_dates
+            ):
+                dto.metadata["residency_window"] = "fl_resident_only"
 
     async def search_upstream(
         self, query: ProviderSearchQuery
@@ -382,17 +394,27 @@ class UseDirectProvider(BaseProvider, ABC):
         return state if len(state) == _STATE_CODE_LENGTH else cls.state_code
 
     @classmethod
+    def booking_window_notice(
+        cls, check_in: date, *, today: date | None = None
+    ) -> str | None:
+        """Return an advance-booking-window tag when restricted, else ``None``."""
+        return None
+
+    @classmethod
     def get_rec_area_url(cls, rec_area_id: str) -> str:
         """Open a park when hash routes are supported; otherwise open search."""
-        if not cls.booking_path_params:
+        cleaned = (rec_area_id or "").strip()
+        if not cls.booking_path_params or not cleaned:
             return cls.booking_url
-        return f"{cls.booking_url}/#!park/{rec_area_id}"
+        return f"{cls.booking_url}/#!park/{cleaned}"
 
     @classmethod
     def get_campground_url(
         cls, campground_id: str, *, rec_area_id: str | None = None
     ) -> str:
         """Open a facility with park context when supported by the booking app."""
-        if rec_area_id is None or not cls.booking_path_params:
+        cleaned_area = (rec_area_id or "").strip()
+        cleaned_camp = (campground_id or "").strip()
+        if not cls.booking_path_params or not cleaned_area or not cleaned_camp:
             return cls.booking_url
-        return f"{cls.booking_url}/#!park/{rec_area_id}/{campground_id}"
+        return f"{cls.booking_url}/#!park/{cleaned_area}/{cleaned_camp}"

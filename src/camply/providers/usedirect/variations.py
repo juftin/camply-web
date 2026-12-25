@@ -3,6 +3,8 @@
 Deployment attributes are documented on UseDirectProvider.
 """
 
+from datetime import date, datetime, timezone
+
 from camply.db.data import providers as identities
 from camply.db.models import Provider
 from camply.providers.usedirect.provider import UseDirectProvider
@@ -43,11 +45,24 @@ class FloridaStateParksProvider(UseDirectProvider):
     api_url = "https://floridardr.usedirect.com/FloridaRDR/rdr"
     booking_url = "https://reserve.floridastateparks.org/Web"
     state_code = "FL"
+    _PUBLIC_WINDOW_DAYS = 304
+    _RESIDENT_WINDOW_DAYS = 335
 
     @property
     def provider(self) -> Provider:
         """Return Florida's permanent database identity."""
         return identities.FloridaStateParks
+
+    @classmethod
+    def booking_window_notice(
+        cls, check_in: date, *, today: date | None = None
+    ) -> str | None:
+        """Tag dates inside Florida's 10-to-11-month resident-only advance window."""
+        base = today or datetime.now(tz=timezone.utc).date()
+        lead_days = (check_in - base).days
+        if cls._PUBLIC_WINDOW_DAYS < lead_days <= cls._RESIDENT_WINDOW_DAYS:
+            return "fl_resident_only"
+        return None
 
 
 class VirginiaStateParksProvider(UseDirectProvider):

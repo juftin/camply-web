@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
+## Provider-specific booking rules & classification
+
+- [x] Specify, plan, task out, and implement provider booking rules and classification: add nullable `scan_results.booking_rules` JSON/JSONB column (migration `a8b9c0d1e2f3`), enforce per-night `minimum_stays` and `max_stay` in `camply.db.availability` and real-time scanner fan-out, tag Florida State Parks' 10–11 month residency advance window (`"fl_resident_only"`) without dropping resident openings, improve Florida explicit electrical hookup classification with strict negation precedence, harden UseDirect facility URL builders (keeping verified booking-root fallback for Fairfax County, Oregon Metro, and Northern Territory), and add deterministic unit tests. [Spec](specs/20261225-032100-provider-booking-rules/spec.md) | [Plan](specs/20261225-032100-provider-booking-rules/plan.md) | [Tasks](specs/20261225-032100-provider-booking-rules/tasks.md).
+
 ## Campsite catalog & metadata ingestion
 
 - [x] Specify, plan, task out, and implement the `campsites` database schema and bounded incremental ingestion across all 26 providers (reusing `list_campsites()`), soft deactivation on complete responses, failure preservation, verified campground facet rollups, `camply db campsites` CLI command, and opt-in non-blocking startup bootstrap (`CAMPLY_BOOTSTRAP_CATALOG_ON_START`). Explicitly excludes any campsite selection UI. [Spec](specs/20261224-190300-campsite-catalog-ingestion/spec.md) | [Plan](specs/20261224-190300-campsite-catalog-ingestion/plan.md) | [Tasks](specs/20261224-190300-campsite-catalog-ingestion/tasks.md).
