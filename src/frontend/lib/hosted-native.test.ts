@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  claimHostedServerSettings,
   discoverNativeCapabilities,
   openHostedAuth0,
+  openHostedServerSettings,
 } from "@/lib/hosted-native";
 
 afterEach(() => {
@@ -124,5 +126,25 @@ describe("hosted native discovery", () => {
       version: 1,
       nativePush: false,
     });
+  });
+
+  it("claims and opens hosted server settings via camplyNative", async () => {
+    vi.stubGlobal("camplyNativeDocument", "current-document");
+    const postMessage = vi.fn(async (message: string) => {
+      const request = JSON.parse(message);
+      const result =
+        request.operation === "claimServerSettings"
+          ? { claimed: true }
+          : request.operation === "openServerSettings"
+            ? { opened: true }
+            : null;
+      return JSON.stringify({ requestId: request.requestId, result });
+    });
+    vi.stubGlobal("webkit", {
+      messageHandlers: { camplyNative: { postMessage } },
+    });
+    await expect(claimHostedServerSettings()).resolves.toBe(true);
+    await expect(openHostedServerSettings()).resolves.toBe(true);
+    expect(postMessage).toHaveBeenCalledTimes(2);
   });
 });
