@@ -77,7 +77,7 @@ class DeploymentRecoveryTest {
                 localPages = installLocalPages(browser)
                 localPages.load(url, camply)
             }
-            assertPage(scenario, { browser }, "window.readyCount === 1", "initial app ready")
+            assertPage(scenario, { browser }, "window.readyCount === 1", "initial app ready", localPages)
 
             // Start another navigation before the pending JavaScript validation callback can run.
             scenario.onActivity {
@@ -122,15 +122,17 @@ class DeploymentRecoveryTest {
         withDeployment { scenario, url ->
             assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
             lateinit var browser: WebView
+            lateinit var localPages: LocalPageLoader
             onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
                 if (error != null) throw error
                 browser = view as WebView
                 browser.stopLoading()
-                installLocalPages(browser).load(
+                localPages = installLocalPages(browser)
+                localPages.load(
                     url, """<meta name="apple-mobile-web-app-title" content="camply">""",
                 )
             }
-            assertPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'", "native document id")
+            assertPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'", "native document id", localPages)
             scenario.onActivity {
                 browser.evaluateJavascript(
                     """
@@ -215,8 +217,10 @@ class DeploymentRecoveryTest {
 
     private class LocalPageLoader(private val browser: WebView, val delegate: WebViewClient) {
         @Volatile var currentUrl: String? = null
+        val events = mutableListOf<String>()
         fun load(url: String, html: String) {
             currentUrl = url
+            events.add("load($url)")
             browser.loadDataWithBaseURL(url, html, "text/html", "utf-8", url)
         }
     }
@@ -230,21 +234,28 @@ class DeploymentRecoveryTest {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 delegate.shouldOverrideUrlLoading(view, request)
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                delegate.onPageStarted(view, normalized(url), favicon)
+                val mapped = normalized(url)
+                loader.events.add("start(raw=${url.take(40)},mapped=$mapped,view=${view.url})")
+                delegate.onPageStarted(view, mapped, favicon)
             }
             override fun onPageCommitVisible(view: WebView, url: String) {
                 delegate.onPageCommitVisible(view, normalized(url))
             }
             override fun onPageFinished(view: WebView, url: String) {
-                delegate.onPageFinished(view, normalized(url))
+                val mapped = normalized(url)
+                loader.events.add("finish(raw=${url.take(40)},mapped=$mapped,view=${view.url})")
+                delegate.onPageFinished(view, mapped)
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                loader.events.add("err(main=${request.isForMainFrame},code=${error.errorCode},url=${request.url})")
                 delegate.onReceivedError(view, request, error)
             }
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, error: WebResourceResponse) {
+                loader.events.add("http(main=${request.isForMainFrame},code=${error.statusCode},url=${request.url})")
                 delegate.onReceivedHttpError(view, request, error)
             }
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                loader.events.add("ssl(url=${error.url})")
                 delegate.onReceivedSslError(view, handler, error)
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =
@@ -303,6 +314,7 @@ class DeploymentRecoveryTest {
         browser: (MainActivity) -> WebView,
         condition: String,
         label: String,
+        localPages: LocalPageLoader? = null,
     ) {
         if (waitForPage(scenario, browser, condition)) return
         var snapshot = "unavailable"
@@ -342,7 +354,8 @@ class DeploymentRecoveryTest {
             }
         }
         finished.await(2, TimeUnit.SECONDS)
-        throw AssertionError("Timed out waiting for $label. Snapshot: $snapshot, hostAlert: $hostAlert")
+        val trace = localPages?.events?.joinToString("; ") ?: "none"
+        throw AssertionError("Timed out waiting for $label. Snapshot: $snapshot, hostAlert: $hostAlert, events: [$trace]")
     }
 
     private fun waitForPage(
