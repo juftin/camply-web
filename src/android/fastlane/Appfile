@@ -1,0 +1,4 @@
+# frozen_string_literal: true
+
+json_key_file(ENV.fetch("GOOGLE_PLAY_JSON_KEY_FILE", ""))
+package_name("com.juftin.camply")
