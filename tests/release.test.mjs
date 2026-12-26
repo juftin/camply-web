@@ -824,13 +824,10 @@ test("a manual mobile build verifies the hosted candidate on both platforms with
     "utf8",
   );
   assert.match(workflow, /^  workflow_dispatch:$/m);
+  assert.match(workflow, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
   assert.match(
     workflow,
-    /CAMPLY_HOSTED_MOBILE_SHELL: \$\{\{ github\.event_name == 'workflow_dispatch' && '1' \|\| '0' \}\}/,
-  );
-  assert.match(
-    workflow,
-    /^  ios-candidate:[\s\S]*?if: github\.event_name == 'workflow_dispatch'[\s\S]*?task: mobile:ios:simulator/m,
+    /^  ios-candidate:[\s\S]*?if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'[\s\S]*?task: mobile:ios:simulator/m,
   );
   assert.match(
     workflow,
@@ -838,7 +835,7 @@ test("a manual mobile build verifies the hosted candidate on both platforms with
   );
   assert.match(
     workflow,
-    /android - run hosted WebView instrumentation\s+if: matrix\.platform == 'android' && github\.event_name == 'workflow_dispatch'[\s\S]*?task mobile:android:instrumentation/,
+    /android - run hosted WebView instrumentation\s+if: matrix\.platform == 'android'[\s\S]*?task mobile:android:instrumentation/,
   );
   const taskfile = readFileSync(join(root, "tasks/mobile.yaml"), "utf8");
   assert.match(

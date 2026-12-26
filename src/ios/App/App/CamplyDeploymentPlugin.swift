@@ -2,6 +2,7 @@ import Capacitor
 import FirebaseCore
 import CoreFoundation
 import UIKit
+import UserNotifications
 import WebKit
 
 extension Notification.Name {
@@ -130,7 +131,29 @@ final class CamplyDeploymentPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         do {
-            try Data(value.utf8).write(to: pushStateURL(), options: [.atomic, .completeFileProtection])
+            let data = Data(value.utf8)
+            try data.write(to: pushStateURL(), options: [.atomic, .completeFileProtection])
+            if let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                let retired = entries.filter { ($0["revoking"] as? Bool) == true }
+                let registrationIds = Set(retired.compactMap { entry -> String? in
+                    guard let endpoint = entry["endpoint"] as? String else { return nil }
+                    return endpoint.split(separator: "/").last.map(String.init)
+                })
+                WebPushKeys.saveRetiredRegistrations(registrationIds)
+                if !registrationIds.isEmpty {
+                    UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+                        let matching = notifications.compactMap { notification -> String? in
+                            guard let alert = try? WebPushKeys.notification(from: notification.request.content.userInfo),
+                                  let reg = alert.registrationId,
+                                  registrationIds.contains(reg) else { return nil }
+                            return notification.request.identifier
+                        }
+                        if !matching.isEmpty {
+                            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: matching)
+                        }
+                    }
+                }
+            }
             call.resolve()
         } catch {
             call.reject("Could not save push state")

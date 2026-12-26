@@ -70,8 +70,10 @@ class CamplyDeploymentPlugin : Plugin() {
     @PluginMethod
     fun saveHostedPushState(call: PluginCall) {
         val value = call.getString("value")
-        if (value != null && pushState.edit().putString("enrollments", value).commit()) call.resolve()
-        else call.reject("Could not save push state")
+        if (value != null && pushState.edit().putString("enrollments", value).commit()) {
+            WebPushService.clearRetiredNotifications(context, value)
+            call.resolve()
+        } else call.reject("Could not save push state")
     }
 
     @PluginMethod

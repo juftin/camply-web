@@ -80,8 +80,13 @@ export async function enableHostedPush(
       enrollmentId,
       accountId,
     }).catch(() => null);
-    if (saved && aborted?.ok === true) {
-      await deleteWebPushSubscription(saved.id, accountId).catch(() => {});
+    const cleanupId =
+      saved?.id ??
+      (typeof preparedSubscriptionId === "string"
+        ? preparedSubscriptionId
+        : undefined);
+    if (cleanupId && aborted?.ok === true) {
+      await deleteWebPushSubscription(cleanupId, accountId).catch(() => {});
     }
     throw error;
   }

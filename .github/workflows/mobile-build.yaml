@@ -11,7 +11,7 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  CAMPLY_HOSTED_MOBILE_SHELL: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+  CAMPLY_HOSTED_MOBILE_SHELL: "1"
 
 jobs:
   build:
@@ -76,7 +76,7 @@ jobs:
           task mobile:android:test
           task mobile:push-bridge:test
       - name: android - run hosted WebView instrumentation
-        if: matrix.platform == 'android' && github.event_name == 'workflow_dispatch'
+        if: matrix.platform == 'android'
         run: |
           image='system-images;android-36;google_apis;x86_64'
           android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -140,7 +140,7 @@ jobs:
 
   ios-candidate:
     name: mobile - hosted iOS candidate
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 30
     steps:

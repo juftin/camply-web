@@ -80,6 +80,25 @@ describe("hosted native push enrollment", () => {
     });
   });
 
+  it("cleans up a prepared subscription ID when the initial POST response is lost", async () => {
+    const preparedId = "00000000-0000-0000-0000-000000000099";
+    vi.mocked(registerWebPushSubscription).mockRejectedValueOnce(
+      new Error("Response timed out after commit"),
+    );
+    vi.mocked(requestHostedPush)
+      .mockResolvedValueOnce({
+        ...prepared,
+        preparedSubscriptionId: preparedId,
+      })
+      .mockResolvedValueOnce({ ok: true });
+
+    await expect(enableHostedPush(account)).rejects.toThrow("timed out");
+    expect(deleteWebPushSubscription).toHaveBeenCalledExactlyOnceWith(
+      preparedId,
+      account,
+    );
+  });
+
   it("cleans up an aborted replacement without deleting the prior registration", async () => {
     vi.mocked(requestHostedPush)
       .mockResolvedValueOnce({
