@@ -39,6 +39,7 @@ from camply.server.routers.recreation_areas import recreation_area_router
 from camply.server.routers.scans import scan_router
 from camply.server.routers.search import search_router
 from camply.server.routers.sessions import session_router
+from camply.server.services.search_cache import close_search_cache
 
 logger = structlog.getLogger(__name__)
 
@@ -118,7 +119,10 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
                 push_bridge_lifespan(application, backend_config)
             )
         await stack.enter_async_context(runtime_lifespan(application))
-        yield
+        try:
+            yield
+        finally:
+            await close_search_cache()
 
 
 app = FastAPI(
