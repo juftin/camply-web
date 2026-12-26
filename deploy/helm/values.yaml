@@ -6,7 +6,7 @@ fullnameOverride: ""
 image:
   repository: ghcr.io/juftin/camply-web
   # Empty uses Chart.appVersion; each published chart tag selects its matching image tag.
-  tag: ""
+  tag: "@sha256:965e6d445a9f8ea08391224e295f7d6df72bcf306fc414487806dfc098bc7c72"
   digest: ""
   # Empty defaults to IfNotPresent when a digest or non-latest tag is set, else Always.
   pullPolicy: ""
