@@ -53,7 +53,7 @@ import { AdminAudit } from "@/pages/admin/AdminAudit";
 import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
-import { authReturnTo } from "@/lib/authRedirect";
+import { authReturnTo, clearFreshAuth0SignIn } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import {
   hasHostedSignInBridge,
@@ -84,6 +84,11 @@ function restoreAuthDestination(appState?: AppState) {
       : `${basename}/dashboard`,
   );
   window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+function completeAuth0SignIn(appState?: AppState) {
+  clearFreshAuth0SignIn();
+  restoreAuthDestination(appState);
 }
 
 function AppRoutes() {
@@ -439,12 +444,12 @@ function App() {
         useRefreshTokens={true}
         useRefreshTokensFallback={!native}
         skipRedirectCallback={native}
-        onRedirectCallback={restoreAuthDestination}
+        onRedirectCallback={completeAuth0SignIn}
       >
         {native && (
           <MobileAuthCallback
             redirectUri={redirectUri}
-            onRedirect={restoreAuthDestination}
+            onRedirect={completeAuth0SignIn}
           />
         )}
         <AuthConfigContext.Provider value={config}>

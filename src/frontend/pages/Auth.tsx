@@ -22,7 +22,7 @@ import {
 import { Link, useSearchParams, useNavigate, Navigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useAuth, AuthConfigContext } from "@/hooks/useAuth";
-import { authReturnTo } from "@/lib/authRedirect";
+import { authReturnTo, needsFreshAuth0SignIn } from "@/lib/authRedirect";
 import { hasHostedSignInBridge } from "@/lib/hosted-native";
 import {
   auth0BrowserOptions,
@@ -66,7 +66,8 @@ function Auth0Content() {
           },
           authorizationParams: {
             screen_hint: isSignUp ? "signup" : "login",
-            ...(differentAccount && { prompt: "login" }),
+            ...((differentAccount ||
+              (!isSignUp && needsFreshAuth0SignIn())) && { prompt: "login" }),
           },
         });
       } catch {
@@ -79,6 +80,8 @@ function Auth0Content() {
   );
 
   const appSignIn = getMobileServer() !== null || hasHostedSignInBridge();
+  const canReuseBrowserSession =
+    appSignIn && !isSignUp && !needsFreshAuth0SignIn();
 
   // Immediately redirect to Auth0 Universal Login on web unless recovering from
   // an error. Mobile sign-in waits for the user to choose how to continue.
@@ -142,7 +145,7 @@ function Auth0Content() {
                   {browserError || error}
                 </p>
               )}
-              {appSignIn && !isSignUp && (
+              {canReuseBrowserSession && (
                 <p className="text-sm text-muted-foreground">
                   Sign In can use an account already signed in on this device.
                 </p>
@@ -154,7 +157,7 @@ function Auth0Content() {
               >
                 {isSignUp ? "Create Account" : "Sign In"}
               </Button>
-              {appSignIn && !isSignUp && (
+              {canReuseBrowserSession && (
                 <Button
                   variant="outline"
                   className="min-h-11 w-full sm:min-h-0"

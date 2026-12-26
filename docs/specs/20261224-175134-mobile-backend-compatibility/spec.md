@@ -203,3 +203,7 @@ Approving the handoff MUST create a separate app session without replacing the
 browser session. Campers without a browser session can sign in with credentials.
 For Auth0, mobile sign-in MUST let the camper choose between continuing with the
 browser's identity session and requesting fresh authentication.
+
+After explicit Auth0 sign-out, the next sign-in in the same browser tab or app
+session requests fresh authentication. A successful Auth0 callback restores
+the usual sign-in options.

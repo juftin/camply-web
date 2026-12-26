@@ -535,7 +535,9 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
       );
 
       expect(localStorage.length).toBe(0);
-      expect(sessionStorage.length).toBe(0);
+      expect({ ...sessionStorage }).toEqual({
+        [`camply.auth0.fresh-sign-in:${import.meta.env.BASE_URL}`]: "1",
+      });
       const loggedText = [
         ...consoleSpy.mock.calls,
         ...warnSpy.mock.calls,

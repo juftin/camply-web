@@ -16,3 +16,18 @@ export function authReturnTo(value: string | null): string {
     return "/dashboard";
   }
 }
+
+// Keep the sign-out intent across the redirect to Auth0 and back.
+const freshSignInKey = `camply.auth0.fresh-sign-in:${import.meta.env.BASE_URL}`;
+
+export function requireFreshAuth0SignIn(): void {
+  sessionStorage.setItem(freshSignInKey, "1");
+}
+
+export function needsFreshAuth0SignIn(): boolean {
+  return sessionStorage.getItem(freshSignInKey) === "1";
+}
+
+export function clearFreshAuth0SignIn(): void {
+  sessionStorage.removeItem(freshSignInKey);
+}
