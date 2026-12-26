@@ -236,10 +236,13 @@ enum DeploymentURL {
             deploymentPath(url)?.hasSuffix("/") == true
     }
 
+    static func sameOrigin(_ base: URL, _ target: URL) -> Bool {
+        target.scheme == "https" && target.host?.lowercased() == base.host?.lowercased() &&
+            (target.port ?? 443) == (base.port ?? 443) && target.user == nil && target.password == nil
+    }
+
     static func contains(_ base: URL, _ target: URL) -> Bool {
-        guard target.scheme == "https", target.host?.lowercased() == base.host?.lowercased(),
-              (target.port ?? 443) == (base.port ?? 443),
-              target.user == nil, target.password == nil,
+        guard sameOrigin(base, target),
               let prefix = deploymentPath(base),
               let path = deploymentPath(target) else { return false }
         return path.hasPrefix(prefix)
@@ -359,7 +362,12 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard action.targetFrame?.isMainFrame != false else {
-            decisionHandler(.allow)
+            if let target = action.request.url, DeploymentURL.sameOrigin(base, target),
+               !DeploymentURL.contains(base, target) {
+                decisionHandler(.cancel)
+            } else {
+                decisionHandler(.allow)
+            }
             return
         }
         guard let target = action.request.url else {

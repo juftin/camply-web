@@ -357,10 +357,12 @@ class CamplyDeploymentPlugin : Plugin() {
 
         browser.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (!request.isForMainFrame) return false
                 val url = request.url.toString()
                 val target = runCatching { URI(url).normalize() }.getOrNull()
                     ?: return true
+                if (!request.isForMainFrame) {
+                    return sameOrigin(base, target) && !withinDeployment(base, target)
+                }
                 if (withinDeployment(base, target)) {
                     if (!matchesPendingPage(view.url, url)) pendingMainFrameUrl = url
                     return false
