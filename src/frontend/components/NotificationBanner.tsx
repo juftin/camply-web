@@ -3,6 +3,16 @@ import { Bell, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { listWebPushSubscriptions } from "@/lib/api";
+import {
+  discoverNativeCapabilities,
+  hasHostedNativeShell,
+} from "@/lib/hosted-native";
+import { reconcileHostedPush } from "@/lib/hosted-web-push";
+import {
+  currentNativeSubscription,
+  nativePushAvailable,
+} from "@/lib/native-web-push";
 import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 
 const HIDDEN_PREFIXES = [
@@ -21,29 +31,73 @@ function readDismissed(userId: string | undefined): boolean {
   return sessionStorage.getItem(bannerStorageKey(userId)) === "true";
 }
 
+async function phoneNeedsNotificationSetup(account: string): Promise<boolean> {
+  if (hasHostedNativeShell()) {
+    if (!(await discoverNativeCapabilities())?.nativePush) return false;
+    return (await reconcileHostedPush(account)) === null;
+  }
+  if (!nativePushAvailable()) return false;
+  const subscriptionId = await currentNativeSubscription(account);
+  if (!subscriptionId) return true;
+  const { items } = await listWebPushSubscriptions();
+  return !items.some((item) => item.id === subscriptionId && !item.expired_at);
+}
+
 export function NotificationBanner() {
-  const { user, inviteOnly, isInvited } = useAuth();
+  const { user, inviteOnly, isInvited, autoLogin } = useAuth();
   const { pathname } = useLocation();
   const userId = user?.id;
   const [dismissed, setDismissed] = useState(() => readDismissed(userId));
+  const [dismissedPhone, setDismissedPhone] = useState<string>();
+  const [needsPhoneSetup, setNeedsPhoneSetup] = useState<string>();
 
   useEffect(() => {
     setDismissed(readDismissed(userId));
+    setDismissedPhone(undefined);
   }, [userId]);
 
   const hiddenRoute = HIDDEN_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
+  const canPromptForPhone =
+    Boolean(userId) &&
+    !autoLogin &&
+    !hiddenRoute &&
+    user?.scanning_enabled !== false &&
+    !user?.must_change_password &&
+    (!inviteOnly || isInvited);
+
+  useEffect(() => {
+    setNeedsPhoneSetup(undefined);
+    if (!userId || !canPromptForPhone || dismissedPhone === userId) return;
+    let active = true;
+    void phoneNeedsNotificationSetup(userId)
+      .then((needed) => {
+        if (active && needed) setNeedsPhoneSetup(userId);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [userId, canPromptForPhone, dismissedPhone]);
+
+  const showPhoneReminder =
+    canPromptForPhone &&
+    needsPhoneSetup === userId &&
+    dismissedPhone !== userId;
+
   if (
-    dismissed ||
     hiddenRoute ||
-    !shouldShowUnconfiguredBanner(user, { inviteOnly, isInvited })
+    (!showPhoneReminder &&
+      (dismissed ||
+        !shouldShowUnconfiguredBanner(user, { inviteOnly, isInvited })))
   ) {
     return null;
   }
 
   const handleDismiss = () => {
+    if (showPhoneReminder) setDismissedPhone(userId);
     setDismissed(true);
     if (userId) {
       sessionStorage.setItem(bannerStorageKey(userId), "true");
@@ -62,13 +116,14 @@ export function NotificationBanner() {
             aria-hidden="true"
             className="mr-1.5 inline-block h-4 w-4 -translate-y-px text-primary-ink"
           />
-          Notifications aren&apos;t set up yet. Turn on alerts so you don&apos;t
-          miss openings.{" "}
+          {showPhoneReminder
+            ? "Get campsite alerts on this phone."
+            : "Notifications aren’t set up yet. Turn on alerts so you don’t miss openings."}{" "}
           <Link
             to="/notifications"
             className="whitespace-nowrap font-semibold text-primary-ink underline decoration-brand underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:ml-2 sm:inline-flex sm:h-8 sm:items-center sm:rounded-md sm:bg-primary sm:px-3 sm:text-xs sm:font-medium sm:text-primary-foreground sm:no-underline sm:hover:bg-primary/90 sm:hover:text-primary-foreground"
           >
-            Set up alerts
+            {showPhoneReminder ? "Set up phone alerts" : "Set up alerts"}
           </Link>
         </p>
         <Button

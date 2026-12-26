@@ -100,9 +100,14 @@ async function readSubscription(): Promise<NativeSubscription | null> {
   return readPreference<NativeSubscription | null>(subscriptionKey, null);
 }
 
-export async function currentNativeSubscription(): Promise<string | null> {
+export async function currentNativeSubscription(
+  account?: string,
+): Promise<string | null> {
   if (!nativePushAvailable()) return null;
-  return (await readSubscription())?.id ?? null;
+  const subscription = await readSubscription();
+  return subscription && (!account || belongsTo(subscription, account))
+    ? subscription.id
+    : null;
 }
 
 async function relayStatus(

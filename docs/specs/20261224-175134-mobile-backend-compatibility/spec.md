@@ -216,3 +216,8 @@ handoffs.
 When a browser account approves session sign-in, signing out from the browser
 or app MUST revoke both linked sessions and pending approvals from that browser.
 Independent sessions remain active.
+
+Browser sign-out does not retire a phone's notification registration. After
+mobile sign-in, Camply offers notification setup if the current phone supports
+push and has no active registration, even if the account already receives
+alerts elsewhere. The camper chooses whether to enable notifications.

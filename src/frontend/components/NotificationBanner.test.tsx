@@ -1,9 +1,29 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationBanner } from "./NotificationBanner";
 import type { AuthState } from "@/hooks/useAuth";
+
+import {
+  discoverNativeCapabilities,
+  hasHostedNativeShell,
+} from "@/lib/hosted-native";
+import { reconcileHostedPush } from "@/lib/hosted-web-push";
+import {
+  currentNativeSubscription,
+  nativePushAvailable,
+} from "@/lib/native-web-push";
+
+vi.mock("@/lib/hosted-native", () => ({
+  discoverNativeCapabilities: vi.fn(),
+  hasHostedNativeShell: vi.fn(),
+}));
+vi.mock("@/lib/hosted-web-push", () => ({ reconcileHostedPush: vi.fn() }));
+vi.mock("@/lib/native-web-push", () => ({
+  currentNativeSubscription: vi.fn(),
+  nativePushAvailable: vi.fn(),
+}));
 
 let mockAuthState: Partial<AuthState>;
 
@@ -21,6 +41,9 @@ function renderBanner(path = "/dashboard") {
 
 beforeEach(() => {
   sessionStorage.clear();
+  vi.resetAllMocks();
+  vi.mocked(hasHostedNativeShell).mockReturnValue(false);
+  vi.mocked(nativePushAvailable).mockReturnValue(false);
   mockAuthState = {
     user: {
       id: "user-1",
@@ -51,6 +74,46 @@ describe("NotificationBanner", () => {
       "/notifications",
     );
   });
+
+  it("offers phone setup after signing in on a bundled app even with alerts on other devices", async () => {
+    mockAuthState.user = {
+      ...mockAuthState.user!,
+      notifications_configured: true,
+      active_web_push_count: 2,
+    };
+    vi.mocked(nativePushAvailable).mockReturnValue(true);
+    vi.mocked(currentNativeSubscription).mockResolvedValue(null);
+
+    renderBanner();
+    expect(
+      await screen.findByRole("link", { name: "Set up phone alerts" }),
+    ).toHaveAttribute("href", "/notifications");
+    expect(currentNativeSubscription).toHaveBeenCalledWith("user-1");
+  });
+
+  it.each([null, "current-phone"])(
+    "offers hosted phone setup only if this phone has no registration (%s)",
+    async (registration) => {
+      mockAuthState.user = {
+        ...mockAuthState.user!,
+        notifications_configured: true,
+      };
+      vi.mocked(hasHostedNativeShell).mockReturnValue(true);
+      vi.mocked(discoverNativeCapabilities).mockResolvedValue({
+        version: 1,
+        nativePush: true,
+      });
+      vi.mocked(reconcileHostedPush).mockResolvedValue(registration);
+
+      await act(async () => {
+        renderBanner();
+      });
+      expect(reconcileHostedPush).toHaveBeenCalledWith("user-1");
+      const setup = screen.queryByRole("link", { name: "Set up phone alerts" });
+      if (registration) expect(setup).not.toBeInTheDocument();
+      else expect(setup).toBeVisible();
+    },
+  );
 
   it.each([
     "/notifications",

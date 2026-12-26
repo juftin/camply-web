@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from httpx2 import URL
 from sqlalchemy import select
 
-from camply.db.models import User, UserSession
+from camply.db.models import User, UserSession, WebPushSubscription
 from camply.server.app import app
 from camply.server.auth import hash_password, session_signing_key
 from camply.server.config import AuthMode, BackendConfig, backend_config
@@ -364,6 +364,39 @@ def test_sign_out_revokes_browser_and_linked_app_only(
             ).status_code
             == 401
         )
+
+
+def test_browser_logout_preserves_mobile_notification_enrollment(
+    session_mode: None, test_client: TestClient
+) -> None:
+    """Browser sign-out has no authority over the phone's push registration."""
+    _login(test_client)
+    user_id = uuid.UUID(test_client.get("/api/me").json()["id"])
+    subscription_id = uuid.uuid4()
+
+    async def register_phone() -> None:
+        """Seed an active phone registration without contacting a push relay."""
+        async with maker() as session:
+            session.add(
+                WebPushSubscription(
+                    id=subscription_id,
+                    user_id=user_id,
+                    endpoint=f"https://push.example.test/{subscription_id}",
+                    p256dh="synthetic-key",
+                    auth="synthetic-auth",
+                    client_type="mobile_app",
+                )
+            )
+            await session.commit()
+
+    asyncio.run(register_phone())
+    assert test_client.post("/api/logout").status_code == 204
+    _login(test_client)
+    items = test_client.get("/api/me/web-push/subscriptions").json()["items"]
+    assert any(
+        item["id"] == str(subscription_id) and item["expired_at"] is None
+        for item in items
+    )
 
 
 @pytest.mark.parametrize("scheme", ["http", "https"])
