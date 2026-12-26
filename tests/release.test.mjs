@@ -607,7 +607,7 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.match(release, /continue-on-error: true/);
   assert.match(release, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /github\.event_name == 'release'/);
-  assert.match(publish, /needs: \[android-release\]/);
+  assert.match(publish, /needs: \[android-changes, android-release\]/);
   assert.match(release, /name: camply-android-release/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
@@ -631,30 +631,29 @@ test("a stable web release skips Android publication and still publishes its ass
   };
   const needs = {
     publish: { result: "success" },
+    "android-changes": { outputs: { changed: "false" } },
     "mobile-publish": { result: "skipped" },
   };
-  const startsWith = (value, prefix) =>
-    (value ?? "").toLowerCase().startsWith(prefix.toLowerCase());
   function runs(job) {
     const block = workflow.split(`\n  ${job}:\n`)[1].split(/\n  \S/)[0];
     const condition = block
       .match(/    if: >-\n([\s\S]*?)\n    \S/)[1]
       .replace(/\$\{\{|\}\}/g, "")
+      .replace(/needs\.android-changes/g, 'needs["android-changes"]')
       .replace(/needs\.mobile-publish/g, 'needs["mobile-publish"]');
     return new Function(
       "github",
       "needs",
-      "startsWith",
       "cancelled",
       `return (${condition})`,
-    )(github, needs, startsWith, () => false);
+    )(github, needs, () => false);
   }
   assert.equal(runs("publish"), true);
+  assert.equal(runs("android-changes"), true);
   assert.equal(runs("android-release"), false);
   assert.equal(runs("mobile-publish"), false);
   assert.equal(runs("checksums"), true);
-  github.event.release.body =
-    "<!-- camply:android-release -->\nAndroid release notes";
+  needs["android-changes"].outputs.changed = "true";
   assert.equal(runs("android-release"), true);
   assert.equal(runs("mobile-publish"), true);
   assert.equal(runs("checksums"), false);
@@ -663,6 +662,7 @@ test("a stable web release skips Android publication and still publishes its ass
   needs["mobile-publish"].result = "success";
   assert.equal(runs("checksums"), true);
   github.event.release.prerelease = true;
+  assert.equal(runs("android-changes"), false);
   assert.equal(runs("android-release"), false);
 });
 
@@ -1148,6 +1148,7 @@ test("checksum manifest covers only the requested release assets and is retry-sa
     "require",
     "core",
     "Buffer",
+    "process",
     "return (async () => {" + script + "})()",
   );
   const sha = "a".repeat(40);
@@ -1169,10 +1170,10 @@ test("checksum manifest covers only the requested release assets and is retry-sa
       release: {
         id: 42,
         tag_name: "v2.3.4",
-        body: "<!-- camply:android-release -->\n",
       },
     },
   };
+  const proc = { env: { ANDROID_RELEASE: "true" } };
   let uploaded;
   const github = {
     rest: {
@@ -1212,6 +1213,7 @@ test("checksum manifest covers only the requested release assets and is retry-sa
       },
       { info() {} },
       Buffer,
+      proc,
     );
   await execute();
   const manifest = JSON.parse(uploaded);
@@ -1219,13 +1221,13 @@ test("checksum manifest covers only the requested release assets and is retry-sa
   for (const digest of Object.values(manifest.sha256))
     assert.equal(digest, "a".repeat(64));
   const crypto = await import("node:crypto");
-  await run(github, context, () => crypto, { info() {} }, Buffer);
+  await run(github, context, () => crypto, { info() {} }, Buffer, proc);
   assert.equal(assets.length, 5);
   assets.pop();
   assets[0].digest = null;
   await assert.rejects(execute, /missing a SHA-256 digest/);
 
-  context.payload.release.body = "Web-only release";
+  proc.env.ANDROID_RELEASE = "false";
   assets[0].digest = "sha256:" + "a".repeat(64);
   assets.splice(2);
   await execute();

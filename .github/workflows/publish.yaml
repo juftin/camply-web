@@ -306,14 +306,61 @@ jobs:
         with:
           path: build/docs
 
+  android-changes:
+    name: mobile - detect Android changes
+    if: >-
+      github.repository == 'juftin/camply-web' &&
+      github.event_name == 'release' &&
+      !github.event.release.prerelease &&
+      !github.event.release.draft
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+    steps:
+      - name: checkout - release history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: detect - check mobile changes since previous stable release
+        id: detect
+        shell: bash
+        env:
+          CURRENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! prev_tag="$(git describe --tags --abbrev=0 --exclude='*-rc.*' "${CURRENT_TAG}^" 2>/dev/null)"; then
+            echo "No previous stable tag found; building Android release."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Comparing ${prev_tag}..${CURRENT_TAG}"
+          changed_files="$(git diff --name-only "${prev_tag}..${CURRENT_TAG}" -- \
+            src/android/ \
+            src/frontend/mobile-shell/ \
+            src/frontend/lib/mobile-server.ts \
+            capacitor.config.ts)"
+          if [[ -n "$changed_files" ]]; then
+            echo "Android/mobile shell files changed:"
+            echo "$changed_files"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Android/mobile shell files changed; skipping Android release."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   android-release:
     name: mobile - android release
+    needs: [android-changes]
     if: >-
       github.repository == 'juftin/camply-web' &&
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
       !github.event.release.draft &&
-      startsWith(github.event.release.body, '<!-- camply:android-release -->')
+      needs.android-changes.outputs.changed == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -475,8 +522,8 @@ jobs:
       github.event_name == 'release' &&
       !github.event.release.prerelease &&
       !github.event.release.draft &&
-      startsWith(github.event.release.body, '<!-- camply:android-release -->')
-    needs: [android-release] # Re-add ios-simulator when re-enabling iOS
+      needs.android-changes.outputs.changed == 'true'
+    needs: [android-changes, android-release] # Re-add ios-simulator when re-enabling iOS
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     concurrency:
@@ -535,7 +582,7 @@ jobs:
 
   checksums:
     name: release - attach checksums
-    needs: [publish, mobile-publish]
+    needs: [publish, android-changes, mobile-publish]
     if: >-
       ${{ !cancelled() &&
       github.repository == 'juftin/camply-web' &&
@@ -545,7 +592,7 @@ jobs:
       needs.publish.result == 'success' &&
       (needs.mobile-publish.result == 'success' ||
        (needs.mobile-publish.result == 'skipped' &&
-        !startsWith(github.event.release.body, '<!-- camply:android-release -->'))) }}
+        needs.android-changes.outputs.changed != 'true')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -553,9 +600,11 @@ jobs:
     steps:
       - name: release - generate SHA-256 checksums
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ANDROID_RELEASE: ${{ needs.android-changes.outputs.changed }}
         with:
           script: |
-            const { id, tag_name: tag, body } = context.payload.release;
+            const { id, tag_name: tag } = context.payload.release;
             const target = { ...context.repo, release_id: id };
             const { data: release } = await github.rest.repos.getRelease(target);
             if (release.draft || release.tag_name !== tag) {
@@ -572,7 +621,7 @@ jobs:
               `camply_web-${version}-py3-none-any.whl`,
               `camply_web-${version}.tar.gz`,
             ];
-            if ((body ?? '').toLowerCase().startsWith('<!-- camply:android-release -->')) {
+            if (process.env.ANDROID_RELEASE === 'true') {
               names.push('camply-android-release.apk', 'camply-android-release.aab');
             }
             names.sort();

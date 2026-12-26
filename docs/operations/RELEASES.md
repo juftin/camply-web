@@ -8,7 +8,7 @@ Every push to `main` starts `.github/workflows/release.yaml` and runs the full C
 
 A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, and attaches `manifest.json` checksums.
 
-To include an Android update, put `<!-- camply:android-release -->` on the first line of the draft release description before publishing. The workflow then builds and attaches the signed APK and AAB. It also uploads the AAB to the Google Play internal track when the repository has Play credentials.
+A stable release automatically builds and attaches the signed Android APK and AAB whenever files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, or `capacitor.config.ts` changed since the previous stable release tag. It also uploads the AAB to the Google Play internal track when the repository has Play credentials. Web-only releases skip Android publication automatically.
 
 Main runs are serialized without cancelling an active run. Artifact publication shares a queue across both entrypoints. Pending runs stay queued when another run arrives, up to GitHub’s queue limit.
 

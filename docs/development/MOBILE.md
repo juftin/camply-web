@@ -94,7 +94,7 @@ Play's auto-generated **app signing key** is the one to use by accepting Play Ap
 
 ### Publish to Google Play
 
-Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. Add `<!-- camply:android-release -->` as the first line of a stable draft release description to publish an Android update. The release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. GitHub Release assets are available without that secret.
+Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. A stable release automatically builds and publishes an Android update when files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, or `capacitor.config.ts` changed since the previous stable release tag. The release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. GitHub Release assets are available without that secret.
 
 One-time setup:
 
