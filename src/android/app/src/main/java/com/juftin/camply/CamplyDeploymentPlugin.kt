@@ -188,6 +188,19 @@ class CamplyDeploymentPlugin : Plugin() {
         var documentId: String? = null
         var hasCommands = false
         var authOpening = false
+        fun registerSignIn(view: WebView, source: URI, document: String, callbackUrl: String, state: String, event: String) {
+            val pending = PendingHostedSignIn(document, System.nanoTime() + TimeUnit.MINUTES.toNanos(10), callbackUrl, state, event)
+            authCallback = callback@{ callback ->
+                val page = runCatching { URI(view.url ?: "") }.getOrNull()
+                if (!active || released || page == null || !commandAllowed(base, page, source, true)) return@callback
+                val callbackEvent = pending.consume(callback, documentId, System.nanoTime()) ?: return@callback
+                authCallback = null
+                view.evaluateJavascript(
+                    "if (window.camplyNativeDocument === '$document') window.dispatchEvent(new CustomEvent('$callbackEvent', {detail: ${JSONObject.quote(callback)}}));",
+                    null,
+                )
+            }
+        }
         val pushConfigured = call.getBoolean("hostedPush") == true && FirebaseApp.getApps(context).isNotEmpty()
         signalTap = {
             val id = documentId
@@ -293,6 +306,20 @@ class CamplyDeploymentPlugin : Plugin() {
                         reply.postMessage(response.toString())
                         return@addWebMessageListener
                     }
+                    if (request.opt("operation") == "openSessionSignIn") {
+                        val signIn = HostedSessionSignIn.create(base, payload.optString("state"), payload.optString("challenge"))
+                        val response = JSONObject().put("requestId", requestId)
+                        if (!authOpening && signIn != null && runCatching {
+                            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signIn.url.toASCIIString())))
+                        }.isSuccess) {
+                            registerSignIn(view, source, currentId, HOSTED_AUTH_CALLBACK, signIn.state, "camply-session-callback")
+                            response.put("result", JSONObject().put("opened", true))
+                        } else {
+                            response.put("error", "AUTH0_UNAVAILABLE")
+                        }
+                        reply.postMessage(response.toString())
+                        return@addWebMessageListener
+                    }
                     if (request.opt("operation") != "openAuth0") return@addWebMessageListener
                     val auth = HostedAuth0Request.parse(payload.optString("url"))
                     if (authOpening || auth == null) {
@@ -309,22 +336,12 @@ class CamplyDeploymentPlugin : Plugin() {
                             val response = JSONObject().put("requestId", requestId)
                             val page = runCatching { URI(view.url ?: "") }.getOrNull()
                             if (configured && page != null && commandAllowed(base, page, source, true)) {
-                                val expiresAt = System.nanoTime() + TimeUnit.MINUTES.toNanos(10)
                                 val opened = runCatching {
                                     activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(auth.url.toASCIIString())))
                                 }.isSuccess
                                 if (opened) {
-                                    if (auth.state != null) authCallback = callback@{ callback ->
-                                        val callbackPage = runCatching { URI(view.url ?: "") }.getOrNull()
-                                        if (!active || documentId != currentId ||
-                                            System.nanoTime() - expiresAt >= 0 || callbackPage == null ||
-                                            !commandAllowed(base, callbackPage, source, true) ||
-                                            !auth.matchesCallback(callback)) return@callback
-                                        authCallback = null
-                                        view.evaluateJavascript(
-                                            "if (window.camplyNativeDocument === '$currentId') window.dispatchEvent(new CustomEvent('camply-auth0-callback', {detail: ${JSONObject.quote(callback)}}));",
-                                            null,
-                                        )
+                                    auth.state?.let { state ->
+                                        registerSignIn(view, source, currentId, auth.callbackUrl, state, "camply-auth0-callback")
                                     }
                                     response.put("result", JSONObject().put("opened", true))
                                 }

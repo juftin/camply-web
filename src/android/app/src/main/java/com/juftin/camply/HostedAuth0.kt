@@ -10,14 +10,8 @@ internal const val HOSTED_AUTH_CALLBACK = "com.juftin.camply://auth/callback"
 private const val HOSTED_HTTPS_AUTH_CALLBACK = "https://camply.rocks/auth/callback"
 
 internal data class HostedAuth0Request(val url: URI, val clientId: String, val state: String?, val callbackUrl: String) {
-    fun matchesCallback(callback: String): Boolean {
-        val pendingState = state ?: return false
-        val uri = runCatching { URI(callback) }.getOrNull() ?: return false
-        if (uri.rawFragment != null || callback.substringBefore('?') != callbackUrl) return false
-        val params = uri.queryParameters() ?: return false
-        val responses = listOfNotNull(params["code"], params["error"])
-        return params["state"] == pendingState && responses.size == 1 && responses[0].isNotEmpty()
-    }
+    fun matchesCallback(callback: String): Boolean =
+        state != null && matchesHostedSignInCallback(callback, callbackUrl, state)
 
     fun usesConfiguredProvider(deployment: URI): Boolean {
         val connection = deployment.resolve("api/auth-config").toURL().openConnection() as HttpsURLConnection
@@ -67,6 +61,43 @@ internal data class HostedAuth0Request(val url: URI, val clientId: String, val s
             val state = params["state"]?.takeIf { it.matches(Regex("[A-Za-z0-9+/=_-]{16,256}")) } ?: return null
             return HostedAuth0Request(url, clientId, state, callback)
         }
+    }
+}
+
+internal fun matchesHostedSignInCallback(callback: String, callbackUrl: String, state: String): Boolean {
+    val uri = runCatching { URI(callback) }.getOrNull() ?: return false
+    if (uri.rawFragment != null || callback.substringBefore('?') != callbackUrl) return false
+    val params = uri.queryParameters() ?: return false
+    val responses = listOfNotNull(params["code"], params["error"])
+    return params["state"] == state && responses.size == 1 && responses[0].isNotEmpty()
+}
+
+internal data class HostedSessionSignIn(val url: URI, val state: String) {
+    companion object {
+        fun create(base: URI, state: String, challenge: String): HostedSessionSignIn? {
+            if (!state.matches(Regex("[A-Za-z0-9_-]{16,128}")) ||
+                !challenge.matches(Regex("[A-Za-z0-9_-]{43,128}"))) return null
+            return HostedSessionSignIn(
+                base.resolve("auth?native_login=1&state=$state&code_challenge=$challenge"),
+                state,
+            )
+        }
+    }
+}
+
+internal class PendingHostedSignIn(
+    private val document: String,
+    private val expiresAt: Long,
+    private val callbackUrl: String,
+    private val state: String,
+    private val event: String,
+) {
+    private var consumed = false
+    fun consume(callback: String, currentDocument: String?, now: Long): String? {
+        if (consumed || document != currentDocument || now - expiresAt >= 0 ||
+            !matchesHostedSignInCallback(callback, callbackUrl, state)) return null
+        consumed = true
+        return event
     }
 }
 

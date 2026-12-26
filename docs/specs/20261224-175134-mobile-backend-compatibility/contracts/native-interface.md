@@ -113,7 +113,7 @@ only a supported route whose IDs match the current deployment and
 account's active enrollment. A missing, replaced, or expired registration
 leaves the current page in place. The shell consumes each tap once.
 
-## Hosted Auth0 browser handoff
+## Hosted browser sign-in handoff
 
 The candidate exposes the separate `camplyAuth0` channel for the hosted
 Auth0 flow. It accepts the version 1 `openAuth0` operation with the active
@@ -136,3 +136,11 @@ deployment's existing Auth0 client validates the response and completes the
 exchange. The handoff carries the authorization response between the
 browser and the current WebView without transferring an app-held bearer
 or refresh token.
+
+For session authentication, version 1 `openSessionSignIn` uses the same
+`camplyAuth0` channel and active document ID. Its payload carries `state`
+and `challenge`. The shell constructs the browser URL under the selected
+deployment's `auth` path. A matching callback is delivered once as a
+`camply-session-callback` event to the initiating document, within ten
+minutes. Document replacement or deployment closure discards the callback.
+The WebView redeems the handoff code for a separate cookie session.

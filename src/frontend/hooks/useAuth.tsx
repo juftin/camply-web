@@ -13,7 +13,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
-import { hasHostedAuth0, updateHostedPushAccount } from "@/lib/hosted-native";
+import {
+  hasHostedSignInBridge,
+  updateHostedPushAccount,
+} from "@/lib/hosted-native";
+import {
+  needsFreshAuth0SignIn,
+  requireFreshAuth0SignIn,
+} from "@/lib/authRedirect";
 import { auth0BrowserOptions, resolveAppAuthCallback } from "@/lib/mobile-auth";
 import {
   getMe,
@@ -446,6 +453,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
         clearNativePush(),
         updateHostedPushAccount(user?.id, "retirePushAccount"),
       ]);
+      requireFreshAuth0SignIn();
       await logout({
         ...(native && { openUrl: openLogoutBrowser }),
         logoutParams: {
@@ -540,16 +548,22 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       setSessionError(null);
       setSignedOut(false);
       const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+      const fresh = screenHint !== "signup" && needsFreshAuth0SignIn();
       const pending = loginWithRedirect({
         ...auth0BrowserOptions(),
-        ...(screenHint && { authorizationParams: { screen_hint: screenHint } }),
+        ...((screenHint || fresh) && {
+          authorizationParams: {
+            ...(screenHint && { screen_hint: screenHint }),
+            ...(fresh && { prompt: "login" as const }),
+          },
+        }),
         ...(screenHint === "signup" && {
           appState: {
             returnTo: `${base}/onboarding/notifications?from=signup`,
           },
         }),
       });
-      if (hasHostedAuth0()) {
+      if (hasHostedSignInBridge()) {
         void pending.catch(() => {
           setSessionError("Could not open the sign-in page. Please try again.");
         });

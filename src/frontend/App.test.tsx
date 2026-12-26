@@ -20,6 +20,8 @@ import {
   getMe,
   submitAccessRequest,
   loginSession,
+  approveNativeLogin,
+  exchangeNativeLoginCode,
   logoutSession,
   listMySessions,
   revokeMySession,
@@ -85,6 +87,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
     updateMe: vi.fn(),
     sendTestNotification: vi.fn(),
     loginSession: vi.fn(),
+    approveNativeLogin: vi.fn(),
+    exchangeNativeLoginCode: vi.fn(),
     logoutSession: vi.fn(),
     listMySessions: vi.fn().mockResolvedValue({ items: [] }),
     revokeMySession: vi.fn().mockResolvedValue(undefined),
@@ -650,6 +654,9 @@ describe("Application authentication", () => {
           .find((button) => button.classList.contains("w-full"))!,
       );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
+      expect(options.authorizationParams).toEqual({
+        screen_hint: "login",
+      });
       const authorizeUrl =
         "https://test.example.com/authorize?state=synthetic-state";
       await options.openUrl(
@@ -784,6 +791,91 @@ describe("Application authentication", () => {
     expect(openedUrl.searchParams.get("native_login")).toBe("1");
   });
 
+  it("requests fresh Auth0 authentication when a mobile user chooses a different account", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example", "native-client");
+    await loadMobileServer();
+    renderApp(auth0Config, "/auth");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use a different account" }),
+    );
+    expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        authorizationParams: { screen_hint: "login", prompt: "login" },
+      }),
+    );
+  });
+
+  it("exchanges only the matching hosted session callback", async () => {
+    const channel = new EventTarget();
+    const postMessage = vi.fn((message: string) => {
+      const { requestId } = JSON.parse(message);
+      channel.dispatchEvent(
+        new MessageEvent("message", {
+          data: JSON.stringify({ requestId, result: { opened: true } }),
+        }),
+      );
+    });
+    vi.stubGlobal("camplyNativeDocument", "active-document");
+    vi.stubGlobal("camplyAuth0", Object.assign(channel, { postMessage }));
+    vi.mocked(exchangeNativeLoginCode).mockResolvedValue(user);
+    try {
+      renderApp({ ...sessionConfig, native_browser_login: true }, "/auth");
+      await waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+      const request = JSON.parse(postMessage.mock.calls[0][0]);
+      expect(request.operation).toBe("openSessionSignIn");
+      const send = (state: string) =>
+        window.dispatchEvent(
+          new CustomEvent("camply-session-callback", {
+            detail: `${mobileAuthCallback}?code=synthetic-code&state=${state}`,
+          }),
+        );
+      send("wrong-state");
+      expect(exchangeNativeLoginCode).not.toHaveBeenCalled();
+      await act(async () => {
+        send(request.payload.state);
+        send(request.payload.state);
+      });
+      expect(exchangeNativeLoginCode).toHaveBeenCalledExactlyOnceWith(
+        "synthetic-code",
+        expect.any(String),
+        true,
+      );
+      expect(Browser.open).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("offers the browser account before requesting an app sign-in code", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
+    vi.mocked(approveNativeLogin).mockRejectedValueOnce(
+      new Error("Approval failed"),
+    );
+    renderApp(
+      sessionConfig,
+      `/auth?native_login=1&state=${"S".repeat(32)}&code_challenge=${"C".repeat(43)}`,
+    );
+    expect(
+      await screen.findByText(`Continue to Camply as ${user.email}?`),
+    ).toBeVisible();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(approveNativeLogin).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() =>
+      expect(approveNativeLogin).toHaveBeenCalledExactlyOnceWith(
+        "C".repeat(43),
+        user.id,
+      ),
+    );
+    await screen.findByRole("alert");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use a different account" }),
+    );
+    expect(screen.getByLabelText("Password")).toBeVisible();
+    expect(logoutSession).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])(
     "allows retry when the Auth0 browser fails to open (signup=%s)",
     async (signup) => {
@@ -885,6 +977,80 @@ describe("Application authentication", () => {
       }),
     );
     expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+  });
+
+  it.each(["header", "auth route"])(
+    "requests fresh web authentication after logout via the %s",
+    async (entry) => {
+      auth0.isAuthenticated = true;
+      auth0.user = { sub: "test-user" };
+      vi.mocked(getMe).mockResolvedValueOnce(user);
+      auth0.logout.mockImplementationOnce(async () => {
+        auth0.isAuthenticated = false;
+        auth0.user = undefined;
+      });
+      const previous = renderApp(auth0Config, "/profile");
+      fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
+      await waitFor(() => expect(auth0.logout).toHaveBeenCalledOnce());
+      previous.unmount();
+
+      const next = renderApp(auth0Config, entry === "header" ? "/" : "/auth");
+      if (entry === "header") {
+        fireEvent.click(await screen.findByRole("button", { name: "Sign In" }));
+      }
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledWith(
+          expect.objectContaining({
+            authorizationParams: { screen_hint: "login", prompt: "login" },
+          }),
+        ),
+      );
+
+      const callback =
+        vi.mocked(Auth0Provider).mock.lastCall![0].onRedirectCallback!;
+      act(() => callback({ returnTo: appPath("/") }));
+      next.unmount();
+      auth0.loginWithRedirect.mockClear();
+      renderApp(auth0Config, "/auth");
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledWith(
+          expect.objectContaining({
+            authorizationParams: { screen_hint: "login" },
+          }),
+        ),
+      );
+    },
+  );
+
+  it("requests fresh Auth0 authentication from the mobile Sign In button after logout", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example", "native-client");
+    await loadMobileServer();
+    auth0.isAuthenticated = true;
+    auth0.user = { sub: "test-user" };
+    vi.mocked(getMe).mockResolvedValueOnce(user);
+    auth0.logout.mockImplementationOnce(async () => {
+      auth0.isAuthenticated = false;
+      auth0.user = undefined;
+    });
+    const previous = renderApp(auth0Config, "/profile");
+    fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
+    await waitFor(() =>
+      expect(previous.client.getQueryData(["me"])).toBeNull(),
+    );
+    previous.unmount();
+
+    renderApp(auth0Config, "/auth");
+    await screen.findByText("Sign in to your camply account");
+    const signIn = screen
+      .getAllByRole("button", { name: "Sign In" })
+      .find((button) => button.classList.contains("w-full"))!;
+    fireEvent.click(signIn);
+    expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        authorizationParams: { screen_hint: "login", prompt: "login" },
+      }),
+    );
   });
 
   it("retries the selected deployment after a connection failure", async () => {

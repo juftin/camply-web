@@ -165,7 +165,7 @@ export async function updateHostedPushAccount(
   }
 }
 
-export function hasHostedAuth0(): boolean {
+export function hasHostedSignInBridge(): boolean {
   const page: HostedWindow = window;
   return Boolean(page.camplyAuth0 || page.webkit?.messageHandlers?.camplyAuth0);
 }
@@ -178,7 +178,7 @@ export function supportsHostedHttpsCallback(): boolean {
 }
 
 async function openHostedBrowser(
-  operation: "openAuth0" | "openBrowserSignIn",
+  operation: "openAuth0" | "openBrowserSignIn" | "openSessionSignIn",
   payload: object,
 ): Promise<void> {
   const opened = await requestHostedNative(
@@ -196,6 +196,13 @@ async function openHostedBrowser(
 
 export function openHostedAuth0(url: string): Promise<void> {
   return openHostedBrowser("openAuth0", { url });
+}
+
+export function openHostedSessionSignIn(
+  state: string,
+  challenge: string,
+): Promise<void> {
+  return openHostedBrowser("openSessionSignIn", { state, challenge });
 }
 
 export function openHostedBrowserSignIn(): Promise<void> {

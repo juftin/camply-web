@@ -53,10 +53,10 @@ import { AdminAudit } from "@/pages/admin/AdminAudit";
 import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
-import { authReturnTo } from "@/lib/authRedirect";
+import { authReturnTo, clearFreshAuth0SignIn } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import {
-  hasHostedAuth0,
+  hasHostedSignInBridge,
   hasHostedNativeShell,
   openHostedBrowserSignIn,
   openHostedServerSettings,
@@ -84,6 +84,11 @@ function restoreAuthDestination(appState?: AppState) {
       : `${basename}/dashboard`,
   );
   window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+function completeAuth0SignIn(appState?: AppState) {
+  clearFreshAuth0SignIn();
+  restoreAuthDestination(appState);
 }
 
 function AppRoutes() {
@@ -256,7 +261,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [mobileServer] = useState(getMobileServer);
-  const [hostedAuth] = useState(hasHostedAuth0);
+  const [hostedAuth] = useState(hasHostedSignInBridge);
   const [openingBrowser, setOpeningBrowser] = useState(false);
   const [browserError, setBrowserError] = useState(false);
 
@@ -439,12 +444,12 @@ function App() {
         useRefreshTokens={true}
         useRefreshTokensFallback={!native}
         skipRedirectCallback={native}
-        onRedirectCallback={restoreAuthDestination}
+        onRedirectCallback={completeAuth0SignIn}
       >
         {native && (
           <MobileAuthCallback
             redirectUri={redirectUri}
-            onRedirect={restoreAuthDestination}
+            onRedirect={completeAuth0SignIn}
           />
         )}
         <AuthConfigContext.Provider value={config}>
@@ -461,7 +466,7 @@ function App() {
   }
 
   const nativeSessionBrowser =
-    mobileServer !== null &&
+    (mobileServer !== null || hostedAuth) &&
     config.auth_mode === "session" &&
     Boolean(config.native_browser_login);
 

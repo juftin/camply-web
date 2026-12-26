@@ -127,6 +127,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/login/native-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Native Login
+         * @description Approve a native sign-in using an authenticated browser session.
+         */
+        post: operations["approve_native_login_api_login_native_approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/login/exchange": {
         parameters: {
             query?: never;
@@ -138,7 +158,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange Native Login Code
-         * @description Exchange a single-use PKCE handoff code for a native password-session bearer.
+         * @description Exchange a single-use handoff code for an isolated app session.
          */
         post: operations["exchange_native_login_code_api_login_exchange_post"];
         delete?: never;
@@ -2798,16 +2818,29 @@ export interface components {
             catalog_revision: number;
         };
         /**
+         * NativeLoginApprovalRequest
+         * @description Browser account the camper explicitly approved.
+         */
+        NativeLoginApprovalRequest: {
+            /** Code Challenge */
+            code_challenge: string;
+            /**
+             * Expected User Id
+             * Format: uuid
+             */
+            expected_user_id: string;
+        };
+        /**
          * NativeLoginCodeRequest
-         * @description Credentials plus a PKCE S256 challenge for browser-to-app login handoff.
+         * @description Credentials and challenge for browser-to-app login handoff.
          */
         NativeLoginCodeRequest: {
+            /** Code Challenge */
+            code_challenge: string;
             /** Username */
             username: string;
             /** Password */
             password: string;
-            /** Code Challenge */
-            code_challenge: string;
         };
         /**
          * NativeLoginCodeResponse
@@ -4102,10 +4135,45 @@ export interface operations {
             };
         };
     };
-    exchange_native_login_code_api_login_exchange_post: {
+    approve_native_login_api_login_native_approval_post: {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeLoginApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeLoginCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_native_login_code_api_login_exchange_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Camply-Session-Transport"?: "cookie" | null;
+            };
             path?: never;
             cookie?: never;
         };

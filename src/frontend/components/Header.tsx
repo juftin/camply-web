@@ -66,7 +66,10 @@ export function Header({
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
-    if (authMode === "auth0") {
+    if (
+      authMode === "auth0" &&
+      (mode === "signup" || (!mobileServer && !hostedServerSettings))
+    ) {
       login(mode === "signup" ? "signup" : "login");
       return;
     }

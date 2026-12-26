@@ -1,7 +1,8 @@
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import {
-  hasHostedAuth0,
+  hasHostedSignInBridge,
+  openHostedSessionSignIn,
   openHostedAuth0,
   supportsHostedHttpsCallback,
 } from "@/lib/hosted-native";
@@ -27,7 +28,7 @@ export function resolveMobileAuthCallback(configured?: string | null): string {
 }
 
 export function resolveAppAuthCallback(configured?: string | null): string {
-  return hasHostedAuth0()
+  return hasHostedSignInBridge()
     ? (resolveHostedAuthCallback(configured) ?? mobileAuthCallback)
     : resolveMobileAuthCallback(configured);
 }
@@ -77,7 +78,7 @@ async function computePkceChallenge(verifier: string): Promise<string> {
 }
 
 export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
-  const hosted = hasHostedAuth0();
+  const hosted = hasHostedSignInBridge();
   if (!Capacitor.isNativePlatform() && !hosted) return {};
   return {
     openUrl: async (url: string) => {
@@ -110,7 +111,7 @@ export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
 
 export function hasPendingMobileAuth(): boolean {
   return (
-    (Capacitor.isNativePlatform() || hasHostedAuth0()) &&
+    (Capacitor.isNativePlatform() || hasHostedSignInBridge()) &&
     sessionStorage.getItem(pendingBrowserKey) !== null
   );
 }
@@ -153,7 +154,9 @@ export async function startMobileSessionLogin(
   loginUrl.searchParams.set("state", state);
   loginUrl.searchParams.set("code_challenge", challenge);
   try {
-    await Browser.open({ url: loginUrl.href });
+    if (hasHostedSignInBridge())
+      await openHostedSessionSignIn(state, challenge);
+    else await Browser.open({ url: loginUrl.href });
   } catch (error) {
     if (sessionStorage.getItem(pendingSessionKey) === serialized) {
       sessionStorage.removeItem(pendingSessionKey);
