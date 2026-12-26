@@ -114,14 +114,17 @@ describe("native Web Push", () => {
         },
       }),
     );
-    expect(mocks.saveSubscription).toHaveBeenCalledWith({
-      endpoint,
-      p256dh: "public",
-      auth: "auth",
-      device_label: "Camply on Android",
-      client_type: "mobile_app",
-      replace_subscription_id: "old",
-    });
+    expect(mocks.saveSubscription).toHaveBeenCalledWith(
+      {
+        endpoint,
+        p256dh: "public",
+        auth: "auth",
+        device_label: "Camply on Android",
+        client_type: "mobile_app",
+        replace_subscription_id: "old",
+      },
+      "account",
+    );
     expect(mocks.request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: "DELETE",

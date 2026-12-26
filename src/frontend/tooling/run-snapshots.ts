@@ -796,7 +796,9 @@ const SCENARIOS: Scenario[] = [
         name: "Get campsite alerts on this device?",
       });
       await dialog.getByRole("button", { name: "Not now" }).waitFor();
-      await dialog.getByRole("link", { name: "Set up alerts" }).waitFor();
+      await dialog
+        .getByRole("button", { name: "Enable notifications" })
+        .waitFor();
     },
   },
   ...(["light", "dark"] as const).map((theme) => ({

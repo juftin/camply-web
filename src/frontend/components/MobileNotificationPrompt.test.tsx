@@ -1,4 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,9 +11,10 @@ import {
   discoverNativeCapabilities,
   hasHostedNativeShell,
 } from "@/lib/hosted-native";
-import { reconcileHostedPush } from "@/lib/hosted-web-push";
+import { enableHostedPush, reconcileHostedPush } from "@/lib/hosted-web-push";
 import {
   currentNativeSubscription,
+  enableNativePush,
   nativePushAvailable,
 } from "@/lib/native-web-push";
 
@@ -19,14 +22,25 @@ vi.mock("@/lib/hosted-native", () => ({
   discoverNativeCapabilities: vi.fn(),
   hasHostedNativeShell: vi.fn(),
 }));
-vi.mock("@/lib/hosted-web-push", () => ({ reconcileHostedPush: vi.fn() }));
+vi.mock("@/lib/hosted-web-push", () => ({
+  enableHostedPush: vi.fn(),
+  reconcileHostedPush: vi.fn(),
+}));
 vi.mock("@/lib/native-web-push", () => ({
   currentNativeSubscription: vi.fn(),
+  enableNativePush: vi.fn(),
   nativePushAvailable: vi.fn(),
 }));
 
 let auth: Partial<AuthState>;
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
+
+const registrationFixture = {
+  id: "phone-1",
+  endpoint: "https://push.example.test/phone-1",
+  created_at: "2026-12-01T00:00:00Z",
+  client_type: "mobile_app" as const,
+};
 
 const account = {
   id: "camper",
@@ -40,14 +54,17 @@ const account = {
 };
 
 function Fixture() {
+  const [client] = useState(() => new QueryClient());
   return (
-    <MemoryRouter initialEntries={["/dashboard"]}>
-      <MobileNotificationPrompt />
-      <Routes>
-        <Route path="/dashboard" element={<p>Scans</p>} />
-        <Route path="/notifications" element={<p>Notification settings</p>} />
-      </Routes>
-    </MemoryRouter>
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <MobileNotificationPrompt />
+        <Routes>
+          <Route path="/dashboard" element={<p>Scans</p>} />
+          <Route path="/notifications" element={<p>Notification settings</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 
@@ -103,15 +120,45 @@ describe("MobileNotificationPrompt", () => {
       if (registration) {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       } else {
+        vi.mocked(enableHostedPush).mockResolvedValue(registrationFixture);
         const dialog = await screen.findByRole("dialog");
+        expect(enableHostedPush).not.toHaveBeenCalled();
         await userEvent.click(
-          within(dialog).getByRole("link", { name: "Set up alerts" }),
+          within(dialog).getByRole("button", { name: "Enable notifications" }),
         );
-        expect(screen.getByText("Notification settings")).toBeVisible();
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(enableHostedPush).toHaveBeenCalledExactlyOnceWith(account.id);
+        await waitFor(() =>
+          expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
+        expect(screen.getByText("Scans")).toBeVisible();
       }
     },
   );
+
+  it("keeps the dialog open when native setup fails and retries on demand", async () => {
+    vi.mocked(nativePushAvailable).mockReturnValue(true);
+    vi.mocked(currentNativeSubscription).mockResolvedValue(null);
+    vi.mocked(enableNativePush)
+      .mockRejectedValueOnce(new Error("Permission denied"))
+      .mockResolvedValueOnce(registrationFixture);
+
+    render(<Fixture />);
+    const enable = await screen.findByRole("button", {
+      name: "Enable notifications",
+    });
+    expect(enableNativePush).not.toHaveBeenCalled();
+    await userEvent.click(enable);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Check that Camply can send notifications",
+    );
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await userEvent.click(enable);
+    expect(enableNativePush).toHaveBeenNthCalledWith(2, account.id);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Scans")).toBeVisible();
+  });
 
   it("does not open in an ordinary browser", async () => {
     await act(async () => {

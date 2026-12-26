@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,9 +16,10 @@ import {
   discoverNativeCapabilities,
   hasHostedNativeShell,
 } from "@/lib/hosted-native";
-import { reconcileHostedPush } from "@/lib/hosted-web-push";
+import { enableHostedPush, reconcileHostedPush } from "@/lib/hosted-web-push";
 import {
   currentNativeSubscription,
+  enableNativePush,
   nativePushAvailable,
 } from "@/lib/native-web-push";
 
@@ -48,6 +50,26 @@ export function MobileNotificationPrompt() {
   const [dismissed, setDismissed] = useState(false);
   const [needsSetup, setNeedsSetup] = useState<string>();
 
+  const queryClient = useQueryClient();
+  const {
+    mutate: enable,
+    reset: resetEnable,
+    isPending,
+    isError,
+    isSuccess,
+    variables,
+  } = useMutation({
+    mutationFn: async (accountId: string) => {
+      const saved = await (hasHostedNativeShell()
+        ? enableHostedPush(accountId)
+        : enableNativePush(accountId));
+      if (!saved) throw new Error("No device registration was returned.");
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+
   const eligible =
     Boolean(account) &&
     isReady &&
@@ -63,7 +85,8 @@ export function MobileNotificationPrompt() {
   useEffect(() => {
     setDismissed(false);
     setNeedsSetup(undefined);
-  }, [account]);
+    resetEnable();
+  }, [account, resetEnable]);
 
   useEffect(() => {
     if (!account || !eligible || hiddenRoute || dismissed) return;
@@ -82,9 +105,15 @@ export function MobileNotificationPrompt() {
 
   return (
     <Dialog
-      open={eligible && !hiddenRoute && !dismissed && needsSetup === account}
+      open={
+        eligible &&
+        !hiddenRoute &&
+        !dismissed &&
+        needsSetup === account &&
+        !(isSuccess && variables === account)
+      }
       onOpenChange={(open) => {
-        if (!open) dismiss();
+        if (!open && !isPending) dismiss();
       }}
     >
       <DialogContent>
@@ -94,14 +123,23 @@ export function MobileNotificationPrompt() {
             Camply can notify you when a campsite matches one of your scans.
           </DialogDescription>
         </DialogHeader>
+        {isError && variables === account && (
+          <p role="alert" className="text-sm text-destructive">
+            Couldn’t enable alerts. Check that Camply can send notifications in
+            your device settings, then try again.
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={dismiss}>
+          <Button variant="outline" onClick={dismiss} disabled={isPending}>
             Not now
           </Button>
-          <Button asChild>
-            <Link to="/notifications" onClick={dismiss}>
-              Set up alerts
-            </Link>
+          <Button
+            onClick={() => {
+              if (account) enable(account);
+            }}
+            disabled={isPending}
+          >
+            {isPending ? "Enabling…" : "Enable notifications"}
           </Button>
         </DialogFooter>
       </DialogContent>

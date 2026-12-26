@@ -221,3 +221,6 @@ Browser sign-out does not retire a phone's notification registration. After
 mobile sign-in, Camply opens a notification setup modal if the current phone supports
 push and has no active registration, even if the account already receives
 alerts elsewhere. The camper chooses whether to enable notifications.
+The modal's enable button starts device enrollment directly and requests system
+permission if needed. Successful enrollment closes the modal without navigating
+away. Failed enrollment leaves it open with retry guidance.

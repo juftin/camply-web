@@ -214,13 +214,17 @@ async function registerNativePush(
   }
   let saved: WebPushSubscriptionItem | undefined;
   try {
-    saved = await registerWebPushSubscription({
-      ...keys,
-      endpoint,
-      device_label: platform === "ios" ? "Camply on iOS" : "Camply on Android",
-      client_type: "mobile_app",
-      ...(previous ? { replace_subscription_id: previous.id } : {}),
-    });
+    saved = await registerWebPushSubscription(
+      {
+        ...keys,
+        endpoint,
+        device_label:
+          platform === "ios" ? "Camply on iOS" : "Camply on Android",
+        client_type: "mobile_app",
+        ...(previous ? { replace_subscription_id: previous.id } : {}),
+      },
+      account,
+    );
     if (previous) await revokeOrQueue(previous);
     const record: NativeSubscription = {
       id: saved.id,
@@ -238,7 +242,8 @@ async function registerNativePush(
     });
   } catch (error) {
     await revokeOrQueue({ endpoint, revokeToken }).catch(() => {});
-    if (saved) await deleteWebPushSubscription(saved.id).catch(() => {});
+    if (saved)
+      await deleteWebPushSubscription(saved.id, account).catch(() => {});
     throw error;
   }
   return saved;
