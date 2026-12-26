@@ -5,6 +5,7 @@
 
 @plugin "@tailwindcss/typography";
 
+@source "./components/ui";
 @source not "./tooling";
 @source not "./functions";
 
