@@ -67,13 +67,23 @@ class WebPushCryptoPlugin : Plugin() {
             try {
                 val appCheck = FirebaseAppCheck.getInstance()
                 appCheck.installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
-                val token = Tasks.await(FirebaseMessaging.getInstance().token, 20, TimeUnit.SECONDS)
+                val token = try {
+                    Tasks.await(FirebaseMessaging.getInstance().token, 20, TimeUnit.SECONDS)
+                } catch (_: Exception) {
+                    call.reject("Could not obtain Firebase messaging token")
+                    return@Thread
+                }
                 val tokenHash = WebPushKeys.encode(MessageDigest.getInstance("SHA-256").digest(token.toByteArray()))
                 if (tokenHash == call.getString("knownTokenHash")) {
                     call.resolve(JSObject().put("unchanged", true))
                     return@Thread
                 }
-                val assertion = Tasks.await(appCheck.limitedUseAppCheckToken, 20, TimeUnit.SECONDS).token
+                val assertion = try {
+                    Tasks.await(appCheck.limitedUseAppCheckToken, 20, TimeUnit.SECONDS).token
+                } catch (_: Exception) {
+                    call.reject("Could not verify this installation with Play Integrity")
+                    return@Thread
+                }
                 call.resolve(JSObject().put("fcm_token", token).put("attest_token", assertion).put("token_hash", tokenHash))
             } catch (_: Exception) {
                 call.reject("Could not register or verify this installation")

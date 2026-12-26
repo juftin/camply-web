@@ -52,7 +52,7 @@ class CamplyDeploymentPlugin : Plugin() {
         val base: URI,
         val accessToken: String?,
         val cookie: (URI) -> String?,
-        val reply: (JSONObject?) -> Unit,
+        val reply: (JSONObject?, String?) -> Unit,
     )
 
     private val pushCalls = mutableMapOf<String, PushCall>()
@@ -77,7 +77,10 @@ class CamplyDeploymentPlugin : Plugin() {
     @PluginMethod
     fun replyHostedPush(call: PluginCall) {
         activity.runOnUiThread {
-            pushCalls.remove(call.getString("id"))?.reply?.invoke(call.getObject("result"))
+            pushCalls.remove(call.getString("id"))?.reply?.invoke(
+                call.getObject("result"),
+                call.getString("error")?.take(160),
+            )
             if (tapWaiting && pushCalls.isEmpty()) signalTap?.invoke()
             call.resolve()
         }
@@ -242,10 +245,13 @@ class CamplyDeploymentPlugin : Plugin() {
                                 runCatching {
                                     WebViewCompat.getProfile(view).cookieManager.getCookie(target.toASCIIString())
                                 }.getOrNull()
-                            }) { result ->
+                            }) { result, errorMessage ->
                                 if (active && !released && documentId == currentId) {
                                     if (result != null) response.put("result", result)
-                                    else response.put("error", "PUSH_FAILED")
+                                    else {
+                                        response.put("error", "PUSH_FAILED")
+                                        if (!errorMessage.isNullOrBlank()) response.put("errorMessage", errorMessage)
+                                    }
                                     reply.postMessage(response.toString())
                                 }
                             }

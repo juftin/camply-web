@@ -19,7 +19,11 @@ const deployment = registerPlugin<
       event: "hostedPushRequest",
       callback: (request: HostedPushRequest) => void,
     ): Promise<PluginListenerHandle>;
-    replyHostedPush(options: { id: string; result?: object }): Promise<void>;
+    replyHostedPush(options: {
+      id: string;
+      result?: object;
+      error?: string;
+    }): Promise<void>;
     signalHostedPushTap(): Promise<void>;
     readHostedPush(options: {
       id: string;
@@ -41,7 +45,14 @@ if (hostedPush) {
       )
         .then(
           (result) => deployment.replyHostedPush({ id: request.id, result }),
-          () => deployment.replyHostedPush({ id: request.id }),
+          (cause) =>
+            deployment.replyHostedPush({
+              id: request.id,
+              error:
+                cause instanceof Error
+                  ? cause.message.slice(0, 160)
+                  : undefined,
+            }),
         )
         .catch(() => {});
     })
