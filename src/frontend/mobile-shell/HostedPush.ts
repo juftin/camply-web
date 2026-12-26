@@ -375,7 +375,9 @@ async function operate(
           typeof revokeToken !== "string" ||
           !revokeToken
         ) {
-          throw new Error("The push relay rejected the registration");
+          throw new Error(
+            `The push relay rejected the registration (HTTP ${response.status})`,
+          );
         }
         return {
           enrollmentId: crypto.randomUUID(),

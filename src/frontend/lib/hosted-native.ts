@@ -35,6 +35,7 @@ function requestHostedNative<T>(
   payload: object,
   result: (value: unknown) => T | null,
   timeoutMs: number,
+  onError?: (message: string) => void,
 ): Promise<T | null> {
   const page: HostedWindow = window;
   const android = page[channel];
@@ -62,6 +63,9 @@ function requestHostedNative<T>(
       try {
         const reply = JSON.parse(raw);
         if (reply?.requestId !== requestId) return;
+        if (typeof reply.errorMessage === "string" && reply.errorMessage) {
+          onError?.(reply.errorMessage);
+        }
         finish(result(reply.result));
       } catch {
         // An unrelated or malformed message must not complete this request.
@@ -127,6 +131,7 @@ export async function requestHostedPush(
   timeoutMs = 60_000,
 ): Promise<Record<string, unknown>> {
   const accessToken = await getHostedPushAccessToken();
+  let errorMessage = "";
   const result = await requestHostedNative(
     "camplyNative",
     operation,
@@ -136,9 +141,14 @@ export async function requestHostedPush(
         ? (value as Record<string, unknown>)
         : null,
     timeoutMs,
+    (message) => {
+      errorMessage = message;
+    },
   );
   if (!result)
-    throw new Error("The app could not complete notification setup.");
+    throw new Error(
+      errorMessage || "The app could not complete notification setup.",
+    );
   return result;
 }
 
