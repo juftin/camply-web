@@ -6,7 +6,9 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/release-drafter/release-drafter) resolves the next version from Camply’s Gitmoji rules and updates the GitHub draft targeting the exact verified commit, while `.github/workflows/publish.yaml` publishes main-branch assets: the verified frontend bundle to Cloudflare Pages, the documentation mirror to GitHub Pages, and the SHA and eligible `latest` container images and Helm charts.
 
-A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, builds and publishes the mobile releases (including Google Play internal track), and attaches `manifest.json` checksums.
+A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, and attaches `manifest.json` checksums.
+
+A stable release automatically builds and attaches the signed Android APK and AAB whenever files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, or `capacitor.config.ts` changed since the previous stable release tag. It also uploads the AAB to the Google Play internal track when the repository has Play credentials. Web-only releases skip Android publication automatically.
 
 Main runs are serialized without cancelling an active run. Artifact publication shares a queue across both entrypoints. Pending runs stay queued when another run arrives, up to GitHub’s queue limit.
 
@@ -19,7 +21,8 @@ flowchart LR
     CI --> Main[Publish SHA and eligible latest tags]
     Draft --> Review[Maintainer publishes release]
     Review --> Tagged[Check out exact release tag]
-    Tagged --> Assets[Build and attach Python and mobile artifacts]
+    Tagged --> Assets[Build and attach Python artifacts]
+    Tagged --> Android[Build and attach Android artifacts on opt-in]
     Tagged --> Versioned[Publish versioned images and charts]
 ```
 
@@ -33,7 +36,7 @@ Run `CI=true task frontend:test` or `CI=true task backend:test` locally to produ
 
 With Cloudflare configured, the Pages check publishes a stable `pr-<number>.camply-81r.pages.dev` preview for same-repository pull requests. A dedicated sticky Cloudflare Pages comment shows the latest commit, deployment status, and workflow logs. On success it links both the individual deployment and the stable PR preview. The stable link also appears in the workflow run summary. Fork and Dependabot PRs run the build and integration checks without deployment credentials. The main-branch release workflow publishes the CI-built bundle and matching Pages Functions after CI succeeds. [Cloudflare Pages cutover](CONFIGURATION.md#switch-the-existing-project-to-github-actions)
 
-After the Python and mobile uploads succeed, the publisher attaches `manifest.json` with SHA-256 checksums for all five downloadable artifacts.
+The publisher attaches `manifest.json` with SHA-256 checksums for the wheel and sdist. Android releases also include APK and AAB checksums after both uploads succeed.
 
 The publication job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the release tag. Preparation stamps the Python and frontend versions. Retries preserve complete existing assets and report incomplete assets for investigation.
 
@@ -92,6 +95,64 @@ Each release publishes full-version, major, and SHA tags for that image. The cur
 SHA images are published on every successful `main` build, including documentation and CI changes. Main builds carry development package versions and a `sha-<commit>` OCI version label. A main build or published release updates `latest` only when its source SHA is the current head of `main` at publication. A moving major tag such as `v1` advances only on stable releases within that major; a `2.0.0` release updates `v2` and leaves `v1` unchanged. Docker Bake maintains the image aliases, while the publish workflow advances the corresponding Git aliases.
 
 Pin a full version or image digest when selecting an exact deployment version. The existing development Compose configuration builds local images; setting `CAMPLY_VERSION` alone does not switch it to pulling released images.
+
+### Staging a paired web and API release
+
+Push the candidate commit to a `staging/*` branch in `juftin/camply-web`.
+The **publish staging image** workflow publishes the seven-character commit tag
+and reports its digest in the run summary. The workflow leaves release and
+`latest` tags alone. For the home lab, pin this digest in
+`juftin/home-ops` under `kubernetes/workloads/apps/camply-dev/values.yaml`.
+
+The mobile WebView migration relies on one public URL serving both the UI and
+its API. For staging, select a published application image by digest and verify
+its `org.opencontainers.image.revision` matches the intended source commit.
+Serve the bundled frontend and API from that digest. In a distributed
+deployment, pin both the frontend and backend services to the same digest.
+The image includes the full source revision in the HTML entry, web release
+file (`release.json`), and API release endpoint (`api/release`).
+
+Before moving production traffic, dispatch the **publish** workflow with the
+staged HTTPS URL and full source commit SHA. The verification job checks all
+three responses at that URL. To run the same check locally, set
+`CAMPLY_CANDIDATE_URL` and `CAMPLY_EXPECTED_REVISION` and run
+`task release:verify-hosted`. Then check sign-in, campground search, and a
+scan edit through the staged public URL, including the same-origin `/api/` path.
+For a supported rollback, restore the prior digest for both services after
+checking database migration compatibility. Repeat the smoke checks after the
+rollback.
+
+Production currently serves the Pages bundle with a separate API upstream.
+At cutover, route the public hostname's web and API traffic to the paired
+deployment and verify the public URL with the same check. Set the repository
+variable `CAMPLY_HOSTED_RELEASE_MODE=paired` to stop independent production
+Pages publication. Pull request previews keep their existing Pages deployment.
+Keep the last known-good paired digest available for rollback.
+
+### Hosted mobile compatibility and migration
+
+The hosted shell is a release candidate. The store builds still ship the
+bundled frontend. The first hosted-shell release requires an in-place app
+update. Install that update over the existing app to retain a valid saved
+HTTPS server address, including its path prefix. Open Camply and sign in as
+needed. If the server address has changed, open **Server settings** and enter
+the new deployment URL or restore the hosted default.
+
+| Feature         | Compatibility policy                                                                                                                                                                                                                                                       | Candidate status                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Core web access | Verify the current store shell against the new paired server release. Verify the candidate shell against both that new release and the supported prior deployment used for rollback. Track the tested builds and deployment revisions for both platforms.                  | Native upgrade and rollback exercise pending.            |
+| Native push     | Publish each supported shell and server combination after version negotiation, enrollment, background delivery, and account-bound tap handling pass on both platforms. A pairing without shared push capability uses the deployment's available web notification channels. | Version 1 capability discovery reports push unavailable. |
+
+After the migration, ordinary changes to the deployment's UI and API ship
+together in the server release. Changes to the installed shell or native
+integrations still ship as app updates.
+
+Before enabling the hosted shell for the stores, record the results and exact
+supported builds in the [mobile compatibility exercise](../specs/20261224-175134-mobile-backend-compatibility/quickstart.md).
+Verify saved-address migration, hosted sign-in, connection recovery, and
+server and account isolation on both platforms. Run the upgrade and rollback
+with the same installed builds and verify signed-device alerts for each
+advertised push combination.
 
 ## Helm chart
 

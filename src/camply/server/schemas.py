@@ -351,6 +351,10 @@ class WebPushSubscriptionCreateRequest(BaseModel):
         description="Client runtime enrolling this subscription (mobile_app, pwa, or browser).",
     )
 
+    subscription_id: uuid.UUID | None = Field(
+        default=None,
+        description="Identifier prepared by a hosted mobile shell for enrollment recovery.",
+    )
     replace_subscription_id: uuid.UUID | None = Field(
         default=None,
         description="Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.",

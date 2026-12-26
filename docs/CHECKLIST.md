@@ -2,6 +2,11 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
+## Server-hosted mobile frontend
+
+- [x] Document paired release staging, the one-time app migration, and separate verification criteria for core web access and native push. See the [release guide](operations/RELEASES.md#hosted-mobile-compatibility-and-migration).
+- [ ] Record the verified iOS and Android support combinations and complete the hosted rollout and store release gates. See the [implementation tasks](specs/20261224-175134-mobile-backend-compatibility/tasks.md).
+
 ## Provider-specific booking rules & classification
 
 - [x] Specify, plan, task out, and implement provider booking rules and classification: add nullable `scan_results.booking_rules` JSON/JSONB column (migration `a8b9c0d1e2f3`), enforce per-night `minimum_stays` and `max_stay` in `camply.db.availability` and real-time scanner fan-out, tag Florida State Parks' 10–11 month residency advance window (`"fl_resident_only"`) without dropping resident openings, improve Florida explicit electrical hookup classification with strict negation precedence, harden UseDirect facility URL builders (keeping verified booking-root fallback for Fairfax County, Oregon Metro, and Northern Territory), and add deterministic unit tests. [Spec](specs/20261225-032100-provider-booking-rules/spec.md) | [Plan](specs/20261225-032100-provider-booking-rules/plan.md) | [Tasks](specs/20261225-032100-provider-booking-rules/tasks.md).

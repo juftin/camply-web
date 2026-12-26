@@ -11,7 +11,7 @@ from typing import Any, Literal, cast
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -749,7 +749,10 @@ async def list_web_push_subscriptions(
     rows = (
         await session.scalars(
             select(WebPushSubscription)
-            .where(WebPushSubscription.user_id == current_user.id)
+            .where(
+                WebPushSubscription.user_id == current_user.id,
+                WebPushSubscription.pending_replacement_of.is_(None),
+            )
             .order_by(WebPushSubscription.created_at.desc())
         )
     ).all()
@@ -803,6 +806,28 @@ async def _enable_web_push_on_user(
             user_row.notification_onboarding_completed_at = now
 
 
+def _require_web_push_account(
+    user_id: uuid.UUID, expected_account_id: uuid.UUID | None
+) -> None:
+    """Reject an in-flight notification request from a different account."""
+    if expected_account_id is not None and expected_account_id != user_id:
+        raise HTTPException(status_code=409, detail="The signed-in account changed")
+
+
+def _require_refreshable_subscription(
+    subscription: WebPushSubscription, user_id: uuid.UUID
+) -> None:
+    """Allow ordinary refresh only for an owned, non-staged subscription."""
+    if subscription.user_id != user_id:
+        raise HTTPException(
+            status_code=409, detail="Subscription belongs to another account"
+        )
+    if subscription.pending_replacement_of is not None:
+        raise HTTPException(
+            status_code=409, detail="Subscription is pending confirmation"
+        )
+
+
 @me_router.post(
     "/me/web-push/subscriptions",
     status_code=status.HTTP_201_CREATED,
@@ -813,8 +838,10 @@ async def register_web_push_subscription(
     request: Request,
     current_user: CurrentUserDep,
     session: SessionDep,
+    expected_account_id: uuid.UUID | None = None,
 ) -> WebPushSubscriptionItem:
     """Register or update a Web Push subscription for the authenticated account."""
+    _require_web_push_account(current_user.id, expected_account_id)
     raw_ua = request.headers.get("user-agent")
     truncated_ua = raw_ua[:512] if raw_ua else None
     label = body.device_label or _derive_device_label(truncated_ua)
@@ -824,6 +851,14 @@ async def register_web_push_subscription(
         device_label=label,
         user_agent=truncated_ua,
     )
+    if body.subscription_id is not None and (
+        expected_account_id is None
+        or resolved_client_type != "mobile_app"
+        or body.replace_subscription_id is not None
+    ):
+        raise HTTPException(
+            status_code=422, detail="Expected a hosted native enrollment"
+        )
     now = dt.datetime.now(dt.timezone.utc)
     add_provider = body.replace_subscription_id is None
 
@@ -846,10 +881,10 @@ async def register_web_push_subscription(
         select(WebPushSubscription).where(WebPushSubscription.endpoint == body.endpoint)
     )
     if existing is not None:
-        if existing.user_id != current_user.id:
+        _require_refreshable_subscription(existing, current_user.id)
+        if body.subscription_id is not None and existing.id != body.subscription_id:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Subscription belongs to another account",
+                status_code=409, detail="Push enrollment identifier changed"
             )
         _update_existing_subscription(
             existing,
@@ -873,6 +908,7 @@ async def register_web_push_subscription(
         return _serialize_subscription(existing)
 
     subscription = WebPushSubscription(
+        id=body.subscription_id,
         user_id=current_user.id,
         endpoint=body.endpoint,
         p256dh=body.p256dh,
@@ -907,13 +943,15 @@ async def register_web_push_subscription(
                 WebPushSubscription.endpoint == body.endpoint
             )
         )
+        if body.subscription_id is not None and (
+            existing is None or existing.id != body.subscription_id
+        ):
+            raise HTTPException(
+                status_code=409, detail="Push enrollment identifier is already in use"
+            ) from None
         if existing is None:  # pragma: no cover - defensive guard
             raise
-        if existing.user_id != current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Subscription belongs to another account",
-            ) from None
+        _require_refreshable_subscription(existing, current_user.id)
         _update_existing_subscription(
             existing,
             body=body,
@@ -933,6 +971,165 @@ async def register_web_push_subscription(
     return _serialize_subscription(subscription)
 
 
+@me_router.post(
+    "/me/web-push/subscriptions/stage-replacement",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def stage_native_push_replacement(
+    body: WebPushSubscriptionCreateRequest,
+    request: Request,
+    expected_account_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionItem:
+    """Create an inactive replacement without modifying the existing subscription."""
+    user_id = current_user.id
+    _require_web_push_account(user_id, expected_account_id)
+    if body.replace_subscription_id is None or body.client_type != "mobile_app":
+        raise HTTPException(status_code=422, detail="Expected a native replacement")
+    user_agent = (request.headers.get("user-agent") or "")[:512] or None
+    label = body.device_label or _derive_device_label(user_agent)
+    if (
+        resolve_web_push_client_type(
+            body.endpoint,
+            client_type=body.client_type,
+            device_label=label,
+            user_agent=user_agent,
+        )
+        != "mobile_app"
+    ):
+        raise HTTPException(status_code=422, detail="Expected a native push endpoint")
+    now = dt.datetime.now(dt.timezone.utc)
+    prior = await session.scalar(
+        select(WebPushSubscription).where(
+            WebPushSubscription.id == body.replace_subscription_id,
+            WebPushSubscription.user_id == user_id,
+            WebPushSubscription.client_type == "mobile_app",
+            WebPushSubscription.pending_replacement_of.is_(None),
+        )
+    )
+    if prior is None:
+        raise HTTPException(status_code=404, detail="Web Push subscription was removed")
+    existing = await session.scalar(
+        select(WebPushSubscription).where(WebPushSubscription.endpoint == body.endpoint)
+    )
+    if existing is not None:
+        if (
+            existing.user_id == user_id
+            and (body.subscription_id is None or existing.id == body.subscription_id)
+            and existing.pending_replacement_of == prior.id
+            and existing.p256dh == body.p256dh
+            and existing.auth == body.auth
+        ):
+            return _serialize_subscription(existing)
+        raise HTTPException(
+            status_code=409, detail="Push endpoint is already registered"
+        )
+    pending = WebPushSubscription(
+        id=body.subscription_id,
+        user_id=user_id,
+        endpoint=body.endpoint,
+        p256dh=body.p256dh,
+        auth=body.auth,
+        device_label=label,
+        client_type="mobile_app",
+        user_agent=user_agent,
+        created_at=now,
+        updated_at=now,
+        expired_at=now,
+        pending_replacement_of=prior.id,
+    )
+    session.add(pending)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409, detail="Push endpoint is already registered"
+        ) from None
+    await session.refresh(pending)
+    return _serialize_subscription(pending)
+
+
+@me_router.get("/me/web-push/subscriptions/{subscription_id}")
+async def get_web_push_subscription(
+    subscription_id: uuid.UUID,
+    expected_account_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionItem:
+    """Verify ownership of a registered or staged subscription without secrets."""
+    _require_web_push_account(current_user.id, expected_account_id)
+    subscription = await session.scalar(
+        select(WebPushSubscription).where(
+            WebPushSubscription.id == subscription_id,
+            WebPushSubscription.user_id == current_user.id,
+        )
+    )
+    if subscription is None:
+        raise HTTPException(status_code=404, detail="Web Push subscription not found")
+    return _serialize_subscription(subscription)
+
+
+@me_router.post(
+    "/me/web-push/subscriptions/{subscription_id}/confirm-replacement",
+    dependencies=[Depends(require_password_not_expired)],
+)
+async def confirm_web_push_replacement(
+    subscription_id: uuid.UUID,
+    expected_account_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    session: SessionDep,
+) -> WebPushSubscriptionItem:
+    """Atomically activate a confirmed replacement and retire its predecessor."""
+    _require_web_push_account(current_user.id, expected_account_id)
+    pending = await session.scalar(
+        select(WebPushSubscription).where(
+            WebPushSubscription.id == subscription_id,
+            WebPushSubscription.user_id == current_user.id,
+            WebPushSubscription.client_type == "mobile_app",
+        )
+    )
+    if pending is None:
+        raise HTTPException(status_code=404, detail="Web Push subscription was removed")
+    prior_id = pending.pending_replacement_of
+    if prior_id is None:
+        if pending.expired_at is not None:
+            raise HTTPException(
+                status_code=409, detail="Web Push subscription is inactive"
+            )
+        return _serialize_subscription(pending)
+    activated = await session.scalar(
+        update(WebPushSubscription)
+        .where(
+            WebPushSubscription.id == subscription_id,
+            WebPushSubscription.user_id == current_user.id,
+            WebPushSubscription.pending_replacement_of == prior_id,
+        )
+        .values(pending_replacement_of=None, expired_at=None)
+        .returning(WebPushSubscription.id)
+    )
+    if activated is None:
+        raise HTTPException(status_code=409, detail="Web Push replacement changed")
+    retired = await session.scalar(
+        delete(WebPushSubscription)
+        .where(
+            WebPushSubscription.id == prior_id,
+            WebPushSubscription.user_id == current_user.id,
+        )
+        .returning(WebPushSubscription.id)
+    )
+    if retired is None:
+        await session.rollback()
+        raise HTTPException(
+            status_code=404, detail="Prior Web Push subscription was removed"
+        )
+    await session.commit()
+    await session.refresh(pending)
+    return _serialize_subscription(pending)
+
+
 @me_router.delete(
     "/me/web-push/subscriptions/{subscription_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -942,8 +1139,10 @@ async def delete_web_push_subscription(
     subscription_id: uuid.UUID,
     current_user: CurrentUserDep,
     session: SessionDep,
+    expected_account_id: uuid.UUID | None = None,
 ) -> Response:
     """Delete one Web Push subscription owned by the authenticated user."""
+    _require_web_push_account(current_user.id, expected_account_id)
     deleted = await session.scalar(
         delete(WebPushSubscription)
         .where(

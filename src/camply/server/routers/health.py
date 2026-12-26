@@ -5,8 +5,10 @@ Health Check API
 import asyncio
 import datetime
 from functools import partial
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +17,7 @@ from camply.db.config import db
 from camply.server.config import RuntimeMode, backend_config
 
 health_router = APIRouter(tags=["health"])
+PACKAGED_RELEASE = Path(__file__).resolve().parents[1] / "static" / "release.json"
 
 
 class ApiStatus(BaseModel):
@@ -35,6 +38,18 @@ def ping() -> ApiStatus:
     API Ping
     """
     return ApiStatus(status=200)
+
+
+@health_router.get("/release", include_in_schema=False)
+def deployed_release() -> FileResponse:
+    """Read the API's release revision from its installed package."""
+    if not PACKAGED_RELEASE.is_file():
+        raise HTTPException(status_code=404, detail="Release revision unavailable")
+    return FileResponse(
+        PACKAGED_RELEASE,
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @health_router.get("/health")

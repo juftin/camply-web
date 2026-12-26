@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createScan,
@@ -50,9 +51,12 @@ const savedScan: ScanResponse = {
   created_at: "2027-01-01T00:00:00Z",
 };
 
-function renderForm(scan: ScanResponse | undefined = savedScan) {
+function renderForm(scan: ScanResponse | undefined = savedScan, retries = 0) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: retries },
+    },
   });
   const props = scan ? { scan } : {};
   const view = render(
@@ -307,6 +311,23 @@ describe("ScanForm editing", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(updateScan).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the camper to check a scan after an interrupted save without replaying the write", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateScan).mockRejectedValueOnce(
+      new AxiosError("Network Error", "ERR_NETWORK", undefined, {}),
+    );
+    const view = renderForm(savedScan, 1);
+    await user.click(screen.getByRole("button", { name: "Edit Scan" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't confirm the scan change. Reload My Scans to check before trying again.",
+    );
+    view.unmount();
+    renderForm(savedScan, 1);
+    expect(updateScan).toHaveBeenCalledTimes(1);
   });
 
   it("disables repeat saves and closing while the update is pending", async () => {

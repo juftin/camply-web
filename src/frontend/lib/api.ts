@@ -64,7 +64,11 @@ let isMobileApi = false;
 let mobileSessionToken: string | null = null;
 
 const api = axios.create({
-  baseURL: apiUrl || "/api",
+  baseURL:
+    apiUrl ||
+    (import.meta.env.VITE_CAMPLY_BASE_PATH
+      ? `${import.meta.env.BASE_URL}api`
+      : "/api"),
   timeout: 10000,
   withCredentials: true,
   xsrfCookieName: "camply_csrf",
@@ -338,6 +342,10 @@ async function acquireAccessToken(
   return _getAccessToken(options);
 }
 
+export async function getHostedPushAccessToken(): Promise<string | null> {
+  return _authMode === "auth0" ? acquireAccessToken() : null;
+}
+
 api.interceptors.request.use(async (config) => {
   const retryConfig = config as RetryableRequestConfig;
   if (mobileSessionToken && config.url !== "/login") {
@@ -448,6 +456,17 @@ export function getApiErrorMessage(error: unknown): string {
   }
   if (error instanceof Error) return error.message;
   return "An unexpected error occurred";
+}
+
+/** A lost response or server failure can leave a dispatched scan write committed. */
+export function getScanWriteErrorMessage(error: unknown): string {
+  if (
+    axios.isAxiosError(error) &&
+    (error.response ? error.response.status >= 500 : Boolean(error.request))
+  ) {
+    return "We couldn't confirm the scan change. Reload My Scans to check before trying again.";
+  }
+  return getApiErrorMessage(error);
 }
 
 // ---------------------------------------------------------------------------
@@ -862,18 +881,54 @@ export async function listWebPushSubscriptions(): Promise<WebPushSubscriptionLis
 
 export async function registerWebPushSubscription(
   payload: WebPushSubscriptionCreateRequest,
+  expectedAccountId?: string,
 ): Promise<WebPushSubscriptionItem> {
   const response = await api.post<WebPushSubscriptionItem>(
     "/me/web-push/subscriptions",
     payload,
+    expectedAccountId
+      ? { params: { expected_account_id: expectedAccountId } }
+      : undefined,
   );
   return response.data;
 }
 
 export async function deleteWebPushSubscription(
   subscriptionId: string,
+  expectedAccountId?: string,
 ): Promise<void> {
-  await api.delete(`/me/web-push/subscriptions/${subscriptionId}`);
+  const url = `/me/web-push/subscriptions/${subscriptionId}`;
+  if (expectedAccountId) {
+    await api.delete(url, {
+      params: { expected_account_id: expectedAccountId },
+    });
+  } else {
+    await api.delete(url);
+  }
+}
+
+export async function stageWebPushReplacement(
+  payload: WebPushSubscriptionCreateRequest,
+  expectedAccountId: string,
+): Promise<WebPushSubscriptionItem> {
+  const response = await api.post<WebPushSubscriptionItem>(
+    "/me/web-push/subscriptions/stage-replacement",
+    payload,
+    { params: { expected_account_id: expectedAccountId } },
+  );
+  return response.data;
+}
+
+export async function confirmWebPushReplacement(
+  subscriptionId: string,
+  expectedAccountId: string,
+): Promise<WebPushSubscriptionItem> {
+  const response = await api.post<WebPushSubscriptionItem>(
+    `/me/web-push/subscriptions/${subscriptionId}/confirm-replacement`,
+    undefined,
+    { params: { expected_account_id: expectedAccountId } },
+  );
+  return response.data;
 }
 
 // ---------------------------------------------------------------------------

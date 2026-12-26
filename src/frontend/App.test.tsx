@@ -386,6 +386,27 @@ describe("Community pages feature flag", () => {
     expect(window.location.pathname).toBe(appPath("/ethos"));
   });
 
+  it("uses the deployment base for the web Auth0 callback and app links", async () => {
+    renderApp(auth0Config, "/how-it-works");
+
+    expect(
+      await screen.findByRole("heading", { name: "How camply works" }),
+    ).toBeVisible();
+    expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({
+        authorizationParams: expect.objectContaining({
+          redirect_uri: new URL(
+            import.meta.env.BASE_URL,
+            window.location.origin,
+          ).href,
+        }),
+      }),
+    );
+    expect(
+      within(screen.getByRole("main")).getByRole("link", { name: "Explore" }),
+    ).toHaveAttribute("href", appPath("/search"));
+  });
+
   it("opens the read-only Many Glacier example from How It Works while signed out", async () => {
     renderApp(auth0Config, "/how-it-works");
     expect(
@@ -483,6 +504,122 @@ describe("Community pages feature flag", () => {
 });
 
 describe("Application authentication", () => {
+  it.each([
+    ["the mobile client is missing", {}],
+    [
+      "the configured callback cannot return to the app",
+      {
+        auth0_mobile_client_id: "hosted-mobile-client",
+        auth0_mobile_callback_url: "https://unsupported.example/auth/callback",
+      },
+    ],
+  ])(
+    "offers browser sign-in in the hosted shell when %s",
+    async (_, config) => {
+      const channel = new EventTarget();
+      const postMessage = vi.fn((message: string) => {
+        const { requestId } = JSON.parse(message);
+        channel.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({ requestId, result: { opened: true } }),
+          }),
+        );
+      });
+      vi.stubGlobal("camplyNativeDocument", "active-document");
+      vi.stubGlobal("camplyAuth0", Object.assign(channel, { postMessage }));
+      try {
+        renderApp({ ...auth0Config, ...config }, "/auth");
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Open browser to sign in",
+          }),
+        );
+        await waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+        expect(JSON.parse(postMessage.mock.calls[0][0])).toMatchObject({
+          operation: "openBrowserSignIn",
+          documentId: "active-document",
+          payload: {},
+        });
+        expect(Auth0Provider).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it.each([
+    [null, mobileAuthCallback],
+    [
+      "https://camply.rocks/auth/callback",
+      "https://camply.rocks/auth/callback",
+    ],
+  ])(
+    "completes a hosted-shell Auth0 callback once with deployment callback %s",
+    async (configured, redirect) => {
+      const channel = new EventTarget();
+      const postMessage = vi.fn((message: string) => {
+        const { requestId } = JSON.parse(message);
+        channel.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({ requestId, result: { opened: true } }),
+          }),
+        );
+      });
+      vi.stubGlobal("camplyNativeDocument", "active-document");
+      vi.stubGlobal("camplyAuth0", Object.assign(channel, { postMessage }));
+      auth0.handleRedirectCallback.mockResolvedValue({});
+
+      try {
+        const { unmount } = renderApp(
+          {
+            ...auth0Config,
+            auth0_mobile_client_id: "hosted-mobile-client",
+            auth0_mobile_callback_url: configured,
+          },
+          "/auth",
+        );
+        await screen.findByText("Sign in to your camply account");
+        expect(Auth0Provider).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            clientId: "hosted-mobile-client",
+            skipRedirectCallback: true,
+            authorizationParams: expect.objectContaining({
+              redirect_uri: redirect,
+            }),
+          }),
+          undefined,
+        );
+        expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+        await auth0BrowserOptions().openUrl?.(
+          "https://test.example.com/authorize?state=active-sign-in-state",
+        );
+        expect(postMessage).toHaveBeenCalledOnce();
+        expect(Browser.open).not.toHaveBeenCalled();
+
+        const callback = `${redirect}?code=synthetic-code&state=active-sign-in-state`;
+        await act(async () => {
+          for (const detail of [
+            callback.replace("active-sign-in-state", "old-state"),
+            callback.replace("/callback?", "/other?"),
+            callback,
+            callback,
+          ]) {
+            window.dispatchEvent(
+              new CustomEvent("camply-auth0-callback", { detail }),
+            );
+          }
+        });
+        expect(auth0.handleRedirectCallback).toHaveBeenCalledExactlyOnceWith(
+          callback,
+        );
+        expect(Browser.close).not.toHaveBeenCalled();
+        unmount();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it("uses the native Auth0 client and accepts only the current sign-in callback", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await loadMobileServer();

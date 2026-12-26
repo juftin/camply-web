@@ -25,9 +25,12 @@ class FrontendFiles(StaticFiles):
             if exc.status_code == HTTP_404_NOT_FOUND and not Path(path).suffix:
                 html_path = path.rstrip("/") + ".html"
                 try:
-                    return await super().get_response(html_path, scope)
+                    response = await super().get_response(html_path, scope)
                 except HTTPException:
                     pass
+                else:
+                    response.headers["Cache-Control"] = "no-cache"
+                    return response
             navigation = "text/html" in Headers(scope=scope).get("accept", "")
             if (
                 exc.status_code != HTTP_404_NOT_FOUND

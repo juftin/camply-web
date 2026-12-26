@@ -28,6 +28,12 @@ import {
   summarizeWebPushEnrollments,
 } from "@/lib/notifications";
 import type { WebPushClientType, WebPushSubscriptionItem } from "@/lib/structs";
+import { discoverNativeCapabilities } from "@/lib/hosted-native";
+import {
+  enableHostedPush,
+  reconcileHostedPush,
+  removeHostedPush,
+} from "@/lib/hosted-web-push";
 import {
   currentNativeSubscription,
   enableNativePush,
@@ -374,13 +380,18 @@ export function WebPushSettings({
     hasPwaInstallPrompt(),
   );
   const [installingApp, setInstallingApp] = useState(false);
-  const [nativeSubscriptionId, setNativeSubscriptionId] = useState<
-    string | null
-  >(null);
-  const nativeEnabled =
-    supportState === "native_app" &&
-    Boolean(nativeAccount) &&
-    nativePushAvailable();
+  const [hostedPushSupported, setHostedPushSupported] = useState(false);
+  const hostedPush = scope !== "web_push" && hostedPushSupported;
+  const [nativeSubscription, setNativeSubscription] = useState<{
+    account: string;
+    id: string | null;
+  } | null>(null);
+  const nativeSubscriptionId =
+    nativeSubscription && nativeSubscription.account === nativeAccount
+      ? nativeSubscription.id
+      : null;
+  const bundledPush = supportState === "native_app" && nativePushAvailable();
+  const nativeEnabled = Boolean(nativeAccount) && (bundledPush || hostedPush);
   const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -417,17 +428,31 @@ export function WebPushSettings({
   }, []);
 
   useEffect(() => {
-    if (!nativeEnabled) return;
+    if (scope === "web_push") return;
     let active = true;
-    void currentNativeSubscription()
+    void discoverNativeCapabilities().then((capabilities) => {
+      if (active) setHostedPushSupported(capabilities?.nativePush === true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [scope]);
+
+  useEffect(() => {
+    if (!nativeEnabled || !nativeAccount) return;
+    let active = true;
+    const registration = hostedPush
+      ? reconcileHostedPush(nativeAccount)
+      : currentNativeSubscription();
+    void registration
       .then((id) => {
-        if (active) setNativeSubscriptionId(id);
+        if (active) setNativeSubscription({ account: nativeAccount, id });
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [nativeEnabled, subscriptions]);
+  }, [hostedPush, nativeAccount, nativeEnabled, subscriptions]);
 
   const activeSubscriptions = subscriptions.filter((item) => !item.expired_at);
   const mobileAppSubscriptions = subscriptions.filter(
@@ -444,15 +469,16 @@ export function WebPushSettings({
       ? "pwa"
       : "browser";
 
+  const browserRegistered = Boolean(
+    currentEndpoint &&
+    activeSubscriptions.some((item) => item.endpoint === currentEndpoint),
+  );
   const currentRegistered = nativeEnabled
     ? Boolean(
         nativeSubscriptionId &&
         activeSubscriptions.some((item) => item.id === nativeSubscriptionId),
       )
-    : Boolean(
-        currentEndpoint &&
-        activeSubscriptions.some((item) => item.endpoint === currentEndpoint),
-      );
+    : browserRegistered;
   const alreadyActiveElsewhere =
     !currentRegistered && activeSubscriptions.length > 0;
   const otherEnrollmentsNote = formatOtherEnrollmentsNote(
@@ -478,37 +504,47 @@ export function WebPushSettings({
       ? currentRegistered
       : scope === "mobile_app"
         ? nativeEnabled && currentRegistered
-        : !nativeEnabled && currentRegistered;
+        : browserRegistered;
   const scopedEnrollmentSummary = summarizeWebPushEnrollments(
     countActiveWebPushByType(scopedSubscriptions),
   );
 
   const subscribeMutation = useMutation({
-    mutationFn: async () => {
-      if (nativeEnabled && nativeAccount)
-        return enableNativePush(nativeAccount);
+    mutationFn: async (channel: "native" | "browser") => {
+      if (channel === "native") {
+        if (!nativeEnabled || !nativeAccount)
+          throw new Error("Native notifications are unavailable.");
+        const saved = await (hostedPush
+          ? enableHostedPush(nativeAccount)
+          : enableNativePush(nativeAccount));
+        return { saved, account: nativeAccount };
+      }
       const config = await getWebPushConfig();
       const enroll = async () =>
         registerWebPushSubscription(
           await subscribeCurrentBrowser(config.vapid_public_key),
         );
       try {
-        return await enroll();
+        return { saved: await enroll() };
       } catch (error) {
         if (!isAxiosError(error) || error.response?.status !== 409) throw error;
         // A browser shared by two accounts needs a fresh subscription for the new owner.
         await unsubscribeCurrentBrowser();
-        return enroll();
+        return { saved: await enroll() };
       }
     },
     onMutate: () => {
       setFeedback(null);
       setActionError(null);
     },
-    onSuccess: async (saved) => {
+    onSuccess: async ({ saved, account }) => {
       if (!saved) return;
-      if (nativeEnabled) setNativeSubscriptionId(saved.id);
-      setCurrentEndpoint(saved.endpoint);
+      if (account) {
+        if (account !== nativeAccount) return;
+        setNativeSubscription({ account, id: saved.id });
+      } else {
+        setCurrentEndpoint(saved.endpoint);
+      }
       setSupportState(getWebPushSupportState());
       setPermissionState(getNotificationPermissionState());
       await queryClient.invalidateQueries({
@@ -534,6 +570,10 @@ export function WebPushSettings({
 
   const deleteMutation = useMutation({
     mutationFn: async (item: WebPushSubscriptionItem) => {
+      if (hostedPush && nativeAccount && item.id === nativeSubscriptionId) {
+        await removeHostedPush(nativeAccount, item.id);
+        return;
+      }
       if (await removeCurrentNativeSubscription(item.id)) return;
       await deleteWebPushSubscription(item.id);
       if (currentEndpoint && item.endpoint === currentEndpoint) {
@@ -546,7 +586,7 @@ export function WebPushSettings({
       setPendingDeleteId(item.id);
     },
     onSuccess: async (_data, item) => {
-      if (item.id === nativeSubscriptionId) setNativeSubscriptionId(null);
+      if (item.id === nativeSubscriptionId) setNativeSubscription(null);
       if (currentEndpoint && item.endpoint === currentEndpoint) {
         setCurrentEndpoint(null);
       }
@@ -558,7 +598,7 @@ export function WebPushSettings({
     },
     onError: async (err) => {
       setActionError(getApiErrorMessage(err));
-      if (isAxiosError(err) && err.response?.status === 404) {
+      if (hostedPush || (isAxiosError(err) && err.response?.status === 404)) {
         await queryClient.invalidateQueries({
           queryKey: ["me", "web-push", "subscriptions"],
         });
@@ -643,7 +683,7 @@ export function WebPushSettings({
                         size="sm"
                         className="min-h-11 sm:min-h-0"
                         disabled={subscribeMutation.isPending}
-                        onClick={() => subscribeMutation.mutate()}
+                        onClick={() => subscribeMutation.mutate("native")}
                       >
                         <RefreshCw
                           aria-hidden="true"
@@ -778,7 +818,7 @@ export function WebPushSettings({
                 size="sm"
                 className="min-h-11 sm:min-h-0"
                 disabled={subscribeMutation.isPending}
-                onClick={() => subscribeMutation.mutate()}
+                onClick={() => subscribeMutation.mutate("native")}
               >
                 {subscribeMutation.isPending
                   ? "Registering…"
@@ -882,7 +922,7 @@ export function WebPushSettings({
 
             {supportState === "denied" && <DeniedGuidance env={env} />}
 
-            {supportState === "supported" && !currentRegistered && (
+            {supportState === "supported" && !browserRegistered && (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
                   {alreadyActiveElsewhere
@@ -900,7 +940,7 @@ export function WebPushSettings({
                     size="sm"
                     className="min-h-11 sm:min-h-0"
                     disabled={subscribeMutation.isPending}
-                    onClick={() => subscribeMutation.mutate()}
+                    onClick={() => subscribeMutation.mutate("browser")}
                   >
                     {subscribeMutation.isPending ? (
                       <>

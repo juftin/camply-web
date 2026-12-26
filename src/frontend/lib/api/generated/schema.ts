@@ -673,7 +673,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/me/web-push/subscriptions/{subscription_id}": {
+    "/api/me/web-push/subscriptions/stage-replacement": {
         parameters: {
             query?: never;
             header?: never;
@@ -682,12 +682,56 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stage Native Push Replacement
+         * @description Create an inactive replacement without modifying the existing subscription.
+         */
+        post: operations["stage_native_push_replacement_api_me_web_push_subscriptions_stage_replacement_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Web Push Subscription
+         * @description Verify ownership of a registered or staged subscription without secrets.
+         */
+        get: operations["get_web_push_subscription_api_me_web_push_subscriptions__subscription_id__get"];
+        put?: never;
         post?: never;
         /**
          * Delete Web Push Subscription
          * @description Delete one Web Push subscription owned by the authenticated user.
          */
         delete: operations["delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions/{subscription_id}/confirm-replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Web Push Replacement
+         * @description Atomically activate a confirmed replacement and retire its predecessor.
+         */
+        post: operations["confirm_web_push_replacement_api_me_web_push_subscriptions__subscription_id__confirm_replacement_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3848,6 +3892,11 @@ export interface components {
              */
             client_type?: ("mobile_app" | "pwa" | "browser") | null;
             /**
+             * Subscription Id
+             * @description Identifier prepared by a hosted mobile shell for enrollment recovery.
+             */
+            subscription_id?: string | null;
+            /**
              * Replace Subscription Id
              * @description Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.
              */
@@ -5064,7 +5113,9 @@ export interface operations {
     };
     register_web_push_subscription_api_me_web_push_subscriptions_post: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_account_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5095,9 +5146,79 @@ export interface operations {
             };
         };
     };
+    stage_native_push_replacement_api_me_web_push_subscriptions_stage_replacement_post: {
+        parameters: {
+            query: {
+                expected_account_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebPushSubscriptionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_web_push_subscription_api_me_web_push_subscriptions__subscription_id__get: {
+        parameters: {
+            query: {
+                expected_account_id: string;
+            };
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_account_id?: string | null;
+            };
             header?: never;
             path: {
                 subscription_id: string;
@@ -5112,6 +5233,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_web_push_replacement_api_me_web_push_subscriptions__subscription_id__confirm_replacement_post: {
+        parameters: {
+            query: {
+                expected_account_id: string;
+            };
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
             };
             /** @description Validation Error */
             422: {

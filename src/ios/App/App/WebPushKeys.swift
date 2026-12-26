@@ -98,12 +98,54 @@ enum WebPushKeys {
         guard let payload = userInfo["p"] as? String, let keys = try load() else { return nil }
         return try JSONDecoder().decode(PushAlert.self, from: decrypt(payload, keys: keys))
     }
+
+    private static var retiredQuery: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.camply.mobile.web-push",
+            kSecAttrAccount as String: "hosted-push-retired",
+            kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "WebPushKeychainGroup") as? String ?? ""
+        ]
+    }
+
+    static func saveRetiredRegistrations(_ ids: Set<String>) {
+        guard let data = try? JSONEncoder().encode(Array(ids).sorted()) else { return }
+        var deleteQuery = retiredQuery
+        deleteQuery.removeValue(forKey: kSecReturnData as String)
+        SecItemDelete(deleteQuery as CFDictionary)
+        guard !ids.isEmpty else { return }
+        var item = retiredQuery
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        item[kSecValueData as String] = data
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func isRegistrationRetired(_ registrationId: String?) -> Bool {
+        guard let registrationId, !registrationId.isEmpty else { return false }
+        var lookup = retiredQuery
+        lookup[kSecReturnData as String] = true
+        lookup[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(lookup as CFDictionary, &found) == errSecSuccess,
+              let data = found as? Data,
+              let ids = try? JSONDecoder().decode([String].self, from: data)
+        else { return false }
+        return ids.contains(registrationId)
+    }
 }
 
 struct PushAlert: Decodable {
     let title: String
     let body: String
     let url: String?
+    let subscriptionId: String?
+    let registrationId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case title, body, url
+        case subscriptionId = "subscription_id"
+        case registrationId = "registration_id"
+    }
 
     var route: String {
         guard let url, url.range(of: #"\A/dashboard(?:/scans/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\?(?:campground_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+(?:&campsite_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+)?|campsite_id=(?:[A-Za-z0-9._~-]|%[A-Fa-f0-9]{2})+))?(?:#results)?)?\z"#,

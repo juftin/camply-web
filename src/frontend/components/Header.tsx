@@ -1,5 +1,12 @@
 import * as React from "react";
-import { Bell, LayoutDashboard, Menu, Shield, User } from "lucide-react";
+import {
+  Bell,
+  LayoutDashboard,
+  Menu,
+  Server,
+  Shield,
+  User,
+} from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +23,10 @@ import { communityPagesEnabled } from "@/lib/features";
 import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 import { CamplyLogo } from "@/components/CamplyLogo";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
+import {
+  hasHostedNativeShell,
+  openHostedServerSettings,
+} from "@/lib/hosted-native";
 import { startMobileSessionLogin } from "@/lib/mobile-auth";
 import { getMobileServer } from "@/lib/mobile-server";
 
@@ -44,6 +55,7 @@ export function Header({
   } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const mobileServer = getMobileServer();
+  const hostedServerSettings = !mobileServer && hasHostedNativeShell();
 
   const isAuthenticated = user !== null;
   const needsNotificationSetup = shouldShowUnconfiguredBanner(user, {
@@ -194,6 +206,18 @@ export function Header({
               {mobileServer && (
                 <MobileServerSettings server={mobileServer} compact />
               )}
+              {!mobileServer && hostedServerSettings && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Server settings"
+                  title="Server settings"
+                  onClick={() => void openHostedServerSettings()}
+                >
+                  <Server className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
               {isAuthenticated ? (
                 <>
                   {user?.is_admin && (
@@ -315,6 +339,21 @@ export function Header({
             <div className="flex items-center justify-between">
               <ThemeToggle />
               {mobileServer && <MobileServerSettings server={mobileServer} />}
+              {!mobileServer && hostedServerSettings && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 gap-2"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    void openHostedServerSettings();
+                  }}
+                >
+                  <Server className="h-4 w-4" aria-hidden="true" />
+                  Server settings
+                </Button>
+              )}
             </div>
             <div className="flex flex-col space-y-2">
               {isAuthenticated ? (

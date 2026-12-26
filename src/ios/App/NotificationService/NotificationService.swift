@@ -10,8 +10,14 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         do {
             if let alert = try WebPushKeys.notification(from: content.userInfo) {
-                content.title = alert.title
-                content.body = alert.body
+                if WebPushKeys.isRegistrationRetired(alert.registrationId) {
+                    content.title = "Camply"
+                    content.body = "Open Camply to view notifications for your active account."
+                    content.userInfo = [:]
+                } else {
+                    content.title = alert.title
+                    content.body = alert.body
+                }
             }
         } catch {
             // Deliver the generic APNs alert if the record cannot be decrypted.

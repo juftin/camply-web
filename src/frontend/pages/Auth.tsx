@@ -22,6 +22,7 @@ import { Link, useSearchParams, useNavigate, Navigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useAuth, AuthConfigContext } from "@/hooks/useAuth";
 import { authReturnTo } from "@/lib/authRedirect";
+import { hasHostedAuth0 } from "@/lib/hosted-native";
 import {
   auth0BrowserOptions,
   buildNativeLoginCallbackUrl,
@@ -70,14 +71,14 @@ function Auth0Content() {
     }
   }, [loginWithRedirect, returnTo, isSignUp]);
 
-  const mobileServer = getMobileServer();
+  const appSignIn = getMobileServer() !== null || hasHostedAuth0();
 
   // Immediately redirect to Auth0 Universal Login on web unless recovering from
   // an error. Native mobile launches Auth0 directly from Header Sign In / Sign Up
   // so /auth never auto-pops stacked system browser sheets.
   React.useEffect(() => {
     if (
-      mobileServer !== null ||
+      appSignIn ||
       isLoading ||
       user ||
       error ||
@@ -90,9 +91,9 @@ function Auth0Content() {
     }
     autoLaunchedRef.current = true;
     void handleLogin();
-  }, [mobileServer, isLoading, user, error, browserError, handleLogin]);
+  }, [appSignIn, isLoading, user, error, browserError, handleLogin]);
 
-  if (mobileServer === null && !error && !browserError) {
+  if (!appSignIn && !error && !browserError) {
     return (
       <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4 gap-3">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />

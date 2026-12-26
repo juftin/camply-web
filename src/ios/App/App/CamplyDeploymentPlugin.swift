@@ -1,0 +1,723 @@
+import Capacitor
+import FirebaseCore
+import CoreFoundation
+import UIKit
+import UserNotifications
+import WebKit
+
+extension Notification.Name {
+    static let camplyHostedAuth0Callback = Notification.Name("camplyHostedAuth0Callback")
+}
+
+private struct HostedAuth0Request {
+    private static let callback = "com.juftin.camply://auth/callback"
+    let url: URL
+    let clientId: String
+    let state: String?
+
+    init?(_ raw: String) {
+        guard raw.utf8.count <= 4096, let parts = URLComponents(string: raw),
+              parts.scheme == "https", parts.host != nil, parts.user == nil, parts.password == nil,
+              parts.fragment == nil, (parts.port ?? 443) == 443, let url = parts.url,
+              let params = Self.parameters(parts),
+              let clientId = params["client_id"],
+              clientId.range(of: #"\A[A-Za-z0-9_-]{1,128}\z"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        self.url = url
+        self.clientId = clientId
+        if parts.percentEncodedPath == "/v2/logout", params["returnTo"] == Self.callback {
+            state = nil
+            return
+        }
+        guard parts.percentEncodedPath == "/authorize", params["redirect_uri"] == Self.callback,
+              params["response_type"] == "code", params["code_challenge_method"] == "S256",
+              params["code_challenge"]?.range(of: #"\A[A-Za-z0-9_-]{43,128}\z"#, options: .regularExpression) != nil,
+              let state = params["state"],
+              state.range(of: #"\A[A-Za-z0-9+/=_-]{16,256}\z"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        self.state = state
+    }
+
+    func matches(_ callback: URL) -> Bool {
+        guard let state, callback.absoluteString.hasPrefix(Self.callback + "?"),
+              let parts = URLComponents(url: callback, resolvingAgainstBaseURL: false),
+              parts.fragment == nil, let params = Self.parameters(parts),
+              params["state"] == state else { return false }
+        let responses = [params["code"], params["error"]].compactMap { $0 }
+        return responses.count == 1 && !responses[0].isEmpty
+    }
+
+    private static func parameters(_ parts: URLComponents) -> [String: String]? {
+        var params: [String: String] = [:]
+        for item in parts.queryItems ?? [] {
+            guard let value = item.value, params.updateValue(value, forKey: item.name) == nil else { return nil }
+        }
+        return params
+    }
+
+    func usesConfiguredProvider(_ base: URL) async -> Bool {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 5
+        config.timeoutIntervalForResource = 6
+        config.httpShouldSetCookies = false
+        let session = URLSession(configuration: config, delegate: RejectAuthConfigRedirects(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let endpoint = base.appendingPathComponent("api").appendingPathComponent("auth-config")
+        do {
+            let (bytes, response) = try await session.bytes(from: endpoint)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
+            var body = Data()
+            for try await byte in bytes {
+                guard body.count < 16_384 else { return false }
+                body.append(byte)
+            }
+            guard let settings = try JSONSerialization.jsonObject(with: body) as? [String: Any],
+                  let domain = settings["auth0_domain"] as? String else { return false }
+            return settings["auth_mode"] as? String == "auth0" &&
+                settings["auth0_mobile_client_id"] as? String == clientId &&
+                url.host?.lowercased() == domain.lowercased()
+        } catch {
+            return false
+        }
+    }
+}
+
+private final class RejectAuthConfigRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@objc(CamplyDeploymentPlugin)
+final class CamplyDeploymentPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "CamplyDeploymentPlugin"
+    let jsName = "CamplyDeployment"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "replyHostedPush", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "signalHostedPushTap", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readHostedPush", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "loadHostedPushState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveHostedPushState", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var selection: URL?
+    private var dataStore: WKWebsiteDataStore?
+    private var deployment: DeploymentViewController?
+
+    private func pushStateURL() throws -> URL {
+        let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                    appropriateFor: nil, create: true)
+        return directory.appendingPathComponent("camply-hosted-push.json")
+    }
+
+    @objc func loadHostedPushState(_ call: CAPPluginCall) {
+        do {
+            let value = try String(contentsOf: pushStateURL(), encoding: .utf8)
+            call.resolve(["value": value])
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
+            call.resolve(["value": "[]"])
+        } catch {
+            call.reject("Could not load push state")
+        }
+    }
+
+    @objc func saveHostedPushState(_ call: CAPPluginCall) {
+        guard let value = call.getString("value") else {
+            call.reject("Invalid push state")
+            return
+        }
+        do {
+            let data = Data(value.utf8)
+            try data.write(to: pushStateURL(), options: [.atomic, .completeFileProtection])
+            if let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                let retired = entries.filter { ($0["revoking"] as? Bool) == true }
+                let registrationIds = Set(retired.compactMap { entry -> String? in
+                    guard let endpoint = entry["endpoint"] as? String else { return nil }
+                    return endpoint.split(separator: "/").last.map(String.init)
+                })
+                WebPushKeys.saveRetiredRegistrations(registrationIds)
+                if !registrationIds.isEmpty {
+                    UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+                        let matching = notifications.compactMap { notification -> String? in
+                            guard let alert = try? WebPushKeys.notification(from: notification.request.content.userInfo),
+                                  let reg = alert.registrationId,
+                                  registrationIds.contains(reg) else { return nil }
+                            return notification.request.identifier
+                        }
+                        if !matching.isEmpty {
+                            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: matching)
+                        }
+                    }
+                }
+            }
+            call.resolve()
+        } catch {
+            call.reject("Could not save push state")
+        }
+    }
+
+    @objc func replyHostedPush(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let id = call.getString("id") {
+                let error = call.getString("error").map { String($0.prefix(160)) }
+                self.deployment?.finishPush(id: id, result: call.getObject("result"), errorMessage: error)
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func signalHostedPushTap(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.deployment?.signalTap()
+            call.resolve()
+        }
+    }
+
+    @objc func readHostedPush(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let deployment = self.deployment else {
+                call.reject("Push lookup unavailable")
+                return
+            }
+            deployment.readPush(call)
+        }
+    }
+
+    @objc func open(_ call: CAPPluginCall) {
+        guard let value = call.getString("url"), let base = URL(string: value),
+              DeploymentURL.validBase(base) else {
+            call.reject("Invalid server address", "UNUSABLE_PAGE")
+            return
+        }
+        DispatchQueue.main.async {
+            guard self.deployment == nil, let host = self.bridge?.viewController,
+                  host.presentedViewController == nil else {
+                call.reject("The deployment view is unavailable", "WEBVIEW_UNAVAILABLE")
+                return
+            }
+            if self.selection != base {
+                self.selection = base
+                self.dataStore = .nonPersistent()
+            }
+            guard let store = self.dataStore else {
+                call.reject("The deployment storage is unavailable", "WEBVIEW_UNAVAILABLE")
+                return
+            }
+            let screen = DeploymentViewController(
+                base: base, store: store,
+                pushReady: { [weak self, configured = call.getBool("hostedPush") == true] in
+                    configured && FirebaseApp.app() != nil && self?.hasListeners("hostedPushRequest") == true
+                },
+                sendPush: { [weak self] event in self?.notifyListeners("hostedPushRequest", data: event) }
+            ) { [weak self] code in
+                self?.deployment = nil
+                if let code {
+                    call.reject("Deployment did not load", code)
+                } else {
+                    call.resolve()
+                }
+            }
+            self.deployment = screen
+            let navigation = UINavigationController(rootViewController: screen)
+            navigation.modalPresentationStyle = .fullScreen
+            host.present(navigation, animated: true)
+        }
+    }
+}
+
+enum DeploymentURL {
+    static func validBase(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host != nil && url.user == nil &&
+            url.password == nil && url.query == nil && url.fragment == nil &&
+            deploymentPath(url)?.hasSuffix("/") == true
+    }
+
+    static func sameOrigin(_ base: URL, _ target: URL) -> Bool {
+        target.scheme == "https" && target.host?.lowercased() == base.host?.lowercased() &&
+            (target.port ?? 443) == (base.port ?? 443) && target.user == nil && target.password == nil
+    }
+
+    static func contains(_ base: URL, _ target: URL) -> Bool {
+        guard sameOrigin(base, target),
+              let prefix = deploymentPath(base),
+              let path = deploymentPath(target) else { return false }
+        return path.hasPrefix(prefix)
+    }
+
+    static func isDocumentation(_ base: URL, _ target: URL) -> Bool {
+        guard let prefix = deploymentPath(base), let path = deploymentPath(target) else { return false }
+        let docs = "\(prefix)docs"
+        return path == docs || path.hasPrefix("\(docs)/")
+    }
+
+    private static func deploymentPath(_ url: URL) -> String? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let path = components.percentEncodedPath.removingPercentEncoding,
+              !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
+        else { return nil }
+        return path.isEmpty ? "/" : path
+    }
+}
+
+private final class PushLookupRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+final class DeploymentViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+    private let base: URL
+    private let browser: WKWebView
+    private let finished: (String?) -> Void
+    private let pushReady: () -> Bool
+    private let sendPush: ([String: Any]) -> Void
+    private let loadEntry: (WKWebView, URL) -> WKNavigation?
+    private var timeout: Timer?
+    private var currentNavigation: WKNavigation?
+    private var closed = false
+    private var hasLoadedCamply = false
+    private var documentId: String?
+    private var authOpening = false
+    private var pendingAuth: (request: HostedAuth0Request, document: String, expiry: TimeInterval)?
+    private var pushReplies: [String: (lane: String, accessToken: String?, reply: (Any?, String?, String?) -> Void)] = [:]
+    private var tapWaiting = false
+
+    init(base: URL, store: WKWebsiteDataStore, pushReady: @escaping () -> Bool,
+         sendPush: @escaping ([String: Any]) -> Void,
+         loadEntry: @escaping (WKWebView, URL) -> WKNavigation? = { view, url in
+             view.load(URLRequest(url: url))
+         },
+         finished: @escaping (String?) -> Void) {
+        self.base = base
+        self.finished = finished
+        self.pushReady = pushReady
+        self.sendPush = sendPush
+        self.loadEntry = loadEntry
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = store
+        browser = WKWebView(frame: .zero, configuration: config)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    override func loadView() {
+        view = browser
+        browser.navigationDelegate = self
+        browser.allowsBackForwardNavigationGestures = true
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        browser.configuration.userContentController.addScriptMessageHandler(
+            self, contentWorld: .page, name: "camplyNative"
+        )
+        browser.configuration.userContentController.addScriptMessageHandler(
+            self, contentWorld: .page, name: "camplyAuth0"
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(receiveAuth0(_:)), name: .camplyHostedAuth0Callback, object: nil
+        )
+        navigationController?.setNavigationBarHidden(true, animated: false)
+        startTimeout()
+        currentNavigation = loadEntry(browser, base)
+    }
+
+    private func startTimeout() {
+        timeout?.invalidate()
+        timeout = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in
+            DispatchQueue.main.async { [weak self] in self?.close("TIMEOUT") }
+        }
+    }
+
+    private func close(_ code: String? = nil) {
+        guard !closed else { return }
+        closed = true
+        documentId = nil
+        cancelPush()
+        pendingAuth = nil
+        NotificationCenter.default.removeObserver(self, name: .camplyHostedAuth0Callback, object: nil)
+        timeout?.invalidate()
+        browser.configuration.userContentController.removeScriptMessageHandler(
+            forName: "camplyNative", contentWorld: .page
+        )
+        browser.configuration.userContentController.removeScriptMessageHandler(
+            forName: "camplyAuth0", contentWorld: .page
+        )
+        browser.stopLoading()
+        browser.navigationDelegate = nil
+        let completion = finished
+        if let navigationController {
+            navigationController.dismiss(animated: true) { completion(code) }
+        } else {
+            completion(code)
+        }
+    }
+
+    func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard action.targetFrame?.isMainFrame != false else {
+            if let target = action.request.url, DeploymentURL.sameOrigin(base, target),
+               !DeploymentURL.contains(base, target) {
+                decisionHandler(.cancel)
+            } else {
+                decisionHandler(.allow)
+            }
+            return
+        }
+        guard let target = action.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if DeploymentURL.contains(base, target), action.targetFrame != nil {
+            decisionHandler(.allow)
+            return
+        }
+        decisionHandler(.cancel)
+        if action.navigationType == .linkActivated, target.scheme == "https", target.user == nil {
+            UIApplication.shared.open(target)
+        }
+    }
+
+    func webView(_ view: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let status = (response.response as? HTTPURLResponse)?.statusCode,
+           status >= 400 {
+            decisionHandler(.cancel)
+            close(status >= 500 ? "CONNECTION" : "UNUSABLE_PAGE")
+        } else {
+            decisionHandler(.allow)
+        }
+    }
+
+    func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        documentId = nil
+        cancelPush()
+        pendingAuth = nil
+        currentNavigation = navigation
+        startTimeout()
+    }
+
+    func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+        guard !closed, navigation === currentNavigation else { return }
+        guard let url = view.url, DeploymentURL.contains(base, url) else {
+            close("UNUSABLE_PAGE")
+            return
+        }
+        if DeploymentURL.isDocumentation(base, url) {
+            if hasLoadedCamply {
+                timeout?.invalidate()
+            } else {
+                close("UNUSABLE_PAGE")
+            }
+            return
+        }
+        let id = UUID().uuidString
+        view.evaluateJavaScript("""
+        (() => {
+            const valid = Boolean(document.querySelector('meta[name=apple-mobile-web-app-title][content=camply]'));
+            if (valid) window.camplyNativeDocument = '\(id)';
+            return valid;
+        })()
+        """) {
+            [weak self] result, _ in
+            guard let self, !self.closed, navigation === self.currentNavigation else { return }
+            self.timeout?.invalidate()
+            guard result as? Bool == true else {
+                self.close("UNUSABLE_PAGE")
+                return
+            }
+            self.hasLoadedCamply = true
+            self.documentId = id
+            // A queued signal must only reach the document that produced the validation result.
+            self.browser.evaluateJavaScript(
+                "if (window.camplyNativeDocument === '\(id)') window.dispatchEvent(new Event('camply-native-ready'));"
+            )
+        }
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let frame = message.frameInfo
+        let origin = frame.securityOrigin
+        guard !closed, message.webView === browser, frame.isMainFrame,
+              origin.protocol == "https", origin.host.lowercased() == base.host?.lowercased(),
+              (origin.port == 0 ? 443 : origin.port) == (base.port ?? 443),
+              let frameURL = frame.request.url, DeploymentURL.contains(base, frameURL),
+              !DeploymentURL.isDocumentation(base, frameURL),
+              let url = browser.url, DeploymentURL.contains(base, url), !DeploymentURL.isDocumentation(base, url),
+              let documentId else {
+            replyHandler(nil, "INACTIVE_FRAME")
+            return
+        }
+        let authMessage = message.name == "camplyAuth0"
+        let hostedPush = !authMessage && pushReady()
+        let maxLength = authMessage ? 5000 : (hostedPush ? 16_384 : 1024)
+        guard let raw = message.body as? String, raw.utf8.count <= maxLength,
+              let request = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any],
+              let requestId = request["requestId"] as? String,
+              requestId.range(of: #"\A[A-Za-z0-9_-]{1,64}\z"#, options: .regularExpression) != nil else {
+            replyHandler(nil, "INVALID_REQUEST")
+            return
+        }
+        var reply: [String: Any] = ["requestId": requestId]
+        if request["documentId"] as? String != documentId {
+            reply["error"] = "STALE_DOCUMENT"
+        } else if let version = request["version"] as? NSNumber,
+                  CFGetTypeID(version) != CFBooleanGetTypeID(), version.doubleValue == 1 {
+            if authMessage {
+                let operation = request["operation"] as? String
+                guard let payload = request["payload"] as? [String: Any] else {
+                    replyHandler(nil, "INVALID_REQUEST")
+                    return
+                }
+                if operation == "openBrowserSignIn", payload.isEmpty {
+                    UIApplication.shared.open(base.appendingPathComponent("auth")) { opened in
+                        if opened {
+                            replyHandler(#"{"requestId":"\#(requestId)","result":{"opened":true}}"#, nil)
+                        } else {
+                            replyHandler(nil, "AUTH0_UNAVAILABLE")
+                        }
+                    }
+                    return
+                }
+                guard operation == "openAuth0",
+                      let url = payload["url"] as? String, let auth = HostedAuth0Request(url) else {
+                    replyHandler(nil, "INVALID_REQUEST")
+                    return
+                }
+                openAuth0(auth, documentId: documentId, requestId: requestId, replyHandler: replyHandler)
+                return
+            } else if hostedPush,
+                      let operation = request["operation"] as? String,
+                      ["preparePush", "commitPush", "abortPush", "reconcilePush", "removePush",
+                       "syncPushAccount", "retirePushAccount", "consumePushTap"].contains(operation),
+                      let payload = request["payload"] as? [String: Any] {
+                dispatchPush(sendPush, operation: operation, payload: payload, documentId: documentId,
+                             requestId: requestId, replyHandler: replyHandler)
+                return
+            } else if request["operation"] as? String == "openServerSettings" {
+                if (request["payload"] as? [String: Any])?.isEmpty == true {
+                    replyHandler(#"{"requestId":"\#(requestId)","result":{"opened":true}}"#, nil)
+                    close()
+                    return
+                } else {
+                    reply["error"] = "INVALID_PAYLOAD"
+                }
+            } else if request["operation"] as? String != "capabilities" {
+                reply["error"] = "UNSUPPORTED_OPERATION"
+            } else if (request["payload"] as? [String: Any])?.isEmpty == true {
+                reply["result"] = ["version": 1, "nativePush": hostedPush] as [String: Any]
+            } else {
+                reply["error"] = "INVALID_PAYLOAD"
+            }
+        } else {
+            reply["error"] = "UNSUPPORTED_VERSION"
+        }
+        do {
+            let encoded = try JSONSerialization.data(withJSONObject: reply)
+            replyHandler(String(decoding: encoded, as: UTF8.self), nil)
+        } catch {
+            replyHandler(nil, "INVALID_REPLY")
+        }
+    }
+
+    private func dispatchPush(_ send: @escaping ([String: Any]) -> Void, operation: String,
+                              payload: [String: Any], documentId: String, requestId: String,
+                              replyHandler: @escaping (Any?, String?) -> Void) {
+        let lane: String
+        switch operation {
+        case "retirePushAccount": lane = "retirement"
+        case "consumePushTap": lane = "tap"
+        default: lane = "enrollment"
+        }
+        guard !pushReplies.values.contains(where: { $0.lane == lane }) else {
+            replyHandler(nil, "PUSH_BUSY")
+            return
+        }
+        let id = UUID().uuidString
+        var data = payload
+        let accessToken = data.removeValue(forKey: "accessToken") as? String
+        pushReplies[id] = (lane, accessToken, { result, error, errorMessage in
+            var response: [String: Any] = ["requestId": requestId]
+            if let result {
+                response["result"] = result
+            } else {
+                response["error"] = error ?? "PUSH_FAILED"
+                if let errorMessage, !errorMessage.isEmpty {
+                    response["errorMessage"] = errorMessage
+                }
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: response) else {
+                replyHandler(nil, error ?? "PUSH_FAILED")
+                return
+            }
+            replyHandler(String(decoding: data, as: UTF8.self), nil)
+        })
+        send([
+            "id": id, "deployment": base.absoluteString, "documentId": documentId,
+            "operation": operation, "payload": data
+        ])
+    }
+
+    func readPush(_ call: CAPPluginCall) {
+        let uuid = #"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"#
+        let subscription = "\\Aapi/me/web-push/subscriptions/\(uuid)\\?expected_account_id=\(uuid)\\z"
+        guard let id = call.getString("id"), let pending = pushReplies[id],
+              let path = call.getString("path"),
+              pending.lane != "retirement" || path == "api/me",
+              path == "api/me" || path == "api/me/web-push/config" ||
+                path.range(of: subscription, options: .regularExpression) != nil,
+              let api = URL(string: path, relativeTo: base)?.absoluteURL else {
+            call.reject("Invalid push lookup")
+            return
+        }
+        if let accessToken = pending.accessToken {
+            guard accessToken.utf8.allSatisfy({ $0 >= 33 && $0 <= 126 }) else {
+                call.reject("Invalid push authentication")
+                return
+            }
+            performPushLookup(call, api: api, id: id, headers: ["Authorization": "Bearer \(accessToken)"])
+            return
+        }
+        browser.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
+            guard let self, self.pushReplies[id] != nil else {
+                call.reject("Stale push lookup")
+                return
+            }
+            let session = cookies.filter { cookie in
+                let host = api.host?.lowercased() ?? ""
+                let domain = cookie.domain.lowercased()
+                let path = cookie.path
+                return cookie.name == "camply_session" &&
+                    (host == domain || (domain.hasPrefix(".") && host.hasSuffix(domain))) &&
+                    (api.path == path || api.path.hasPrefix(path.hasSuffix("/") ? path : path + "/")) &&
+                    (cookie.expiresDate.map { $0 > Date() } ?? true)
+            }.sorted { $0.path.count > $1.path.count }
+            let headers = HTTPCookie.requestHeaderFields(with: Array(session.prefix(1)))
+            self.performPushLookup(call, api: api, id: id, headers: headers)
+        }
+    }
+
+    private func performPushLookup(_ call: CAPPluginCall, api: URL, id: String, headers: [String: String]) {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForResource = 5
+        let session = URLSession(configuration: configuration, delegate: PushLookupRedirects(), delegateQueue: nil)
+        var request = URLRequest(url: api)
+        request.allHTTPHeaderFields = headers
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        session.dataTask(with: request) { [weak self] data, response, error in
+            session.finishTasksAndInvalidate()
+            DispatchQueue.main.async {
+                guard let self, self.pushReplies[id] != nil, error == nil, let response = response as? HTTPURLResponse else {
+                    call.reject("Push lookup failed")
+                    return
+                }
+                if response.statusCode == 200 {
+                    guard let data, data.count <= 65_536,
+                          let result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                        call.reject("Invalid push lookup response")
+                        return
+                    }
+                    call.resolve(["status": response.statusCode, "data": result])
+                } else {
+                    call.resolve(["status": response.statusCode])
+                }
+            }
+        }.resume()
+    }
+
+    func finishPush(id: String, result: JSObject?, errorMessage: String?) {
+        guard let pending = pushReplies.removeValue(forKey: id) else { return }
+        pending.reply(result, nil, errorMessage)
+        if tapWaiting { signalTap() }
+    }
+
+    func signalTap() {
+        tapWaiting = true
+        guard !closed, pushReady(), pushReplies.isEmpty, let id = documentId else { return }
+        tapWaiting = false
+        browser.evaluateJavaScript(
+            "if (window.camplyNativeDocument === '\(id)') window.dispatchEvent(new Event('camply-native-notification'));"
+        )
+    }
+
+    private func cancelPush() {
+        let pending = pushReplies.values
+        pushReplies.removeAll()
+        for reply in pending { reply.reply(nil, "STALE_DOCUMENT", nil) }
+    }
+
+    private func openAuth0(_ auth: HostedAuth0Request, documentId: String, requestId: String,
+                           replyHandler: @escaping (Any?, String?) -> Void) {
+        guard !authOpening else {
+            replyHandler(nil, "AUTH0_UNAVAILABLE")
+            return
+        }
+        authOpening = true
+        pendingAuth = nil
+        Task { @MainActor in
+            defer { authOpening = false }
+            guard await auth.usesConfiguredProvider(base), !closed, self.documentId == documentId,
+                  let page = browser.url, DeploymentURL.contains(base, page),
+                  !DeploymentURL.isDocumentation(base, page) else {
+                replyHandler(nil, "AUTH0_UNAVAILABLE")
+                return
+            }
+            if auth.state != nil {
+                pendingAuth = (auth, documentId, ProcessInfo.processInfo.systemUptime + 600)
+            }
+            guard await UIApplication.shared.open(auth.url) else {
+                pendingAuth = nil
+                replyHandler(nil, "AUTH0_UNAVAILABLE")
+                return
+            }
+            replyHandler(#"{"requestId":"\#(requestId)","result":{"opened":true}}"#, nil)
+        }
+    }
+
+    @objc private func receiveAuth0(_ notification: Notification) {
+        guard !closed, let auth = pendingAuth, documentId == auth.document,
+              ProcessInfo.processInfo.systemUptime < auth.expiry,
+              let url = browser.url, DeploymentURL.contains(base, url), !DeploymentURL.isDocumentation(base, url),
+              let callback = notification.object as? URL, auth.request.matches(callback),
+              let encoded = try? JSONSerialization.data(withJSONObject: callback.absoluteString, options: .fragmentsAllowed)
+        else { return }
+        pendingAuth = nil
+        let argument = String(decoding: encoded, as: UTF8.self)
+        browser.evaluateJavaScript(
+            "if (window.camplyNativeDocument === '\(auth.document)') window.dispatchEvent(new CustomEvent('camply-auth0-callback', {detail: \(argument)}));"
+        )
+    }
+
+    func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        navigationFailed(navigation, error: error)
+    }
+
+    func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        navigationFailed(navigation, error: error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        close("RENDERER_EXITED")
+    }
+
+    private func navigationFailed(_ navigation: WKNavigation?, error: Error) {
+        guard navigation === currentNavigation else { return }
+        switch (error as? URLError)?.code {
+        case .cancelled: break
+        case .timedOut: close("TIMEOUT")
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
+            close("CERTIFICATE")
+        default: close("CONNECTION")
+        }
+    }
+}

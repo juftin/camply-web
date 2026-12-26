@@ -751,11 +751,16 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
       new Error("Unavailable"),
     );
 
-    await act(async () => {
-      await result.current.deleteAccount({
-        confirm_email: "camper@example.test",
+    vi.stubEnv("BASE_URL", "/camp/trips/");
+    try {
+      await act(async () => {
+        await result.current.deleteAccount({
+          confirm_email: "camper@example.test",
+        });
       });
-    });
+    } finally {
+      vi.unstubAllEnvs();
+    }
 
     expect(clearNativePush).toHaveBeenCalledTimes(1);
     expect(unsubscribeCurrentBrowser).toHaveBeenCalledTimes(1);
@@ -765,7 +770,7 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
     );
     expect(auth0.logout).toHaveBeenCalledWith({
       logoutParams: {
-        returnTo: window.location.origin,
+        returnTo: `${window.location.origin}/camp/trips/`,
       },
     });
   });

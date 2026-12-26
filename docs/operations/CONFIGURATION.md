@@ -333,6 +333,21 @@ Ethos (`/ethos`) and FAQ (`/faq`) are available in every build. Set `VITE_ENABLE
 
 For local development, run `VITE_ENABLE_COMMUNITY_PAGES=true task frontend:dev`. For static hosting (including Cloudflare Pages), set the variable in the build environment and rebuild. Docker accepts the same build argument, and Compose forwards it with a default of `false`. A root backend `.env` is not automatically a Vite environment file. The visual snapshot runner enables Contribute for coverage, and application tests cover both settings.
 
+## Hosting Camply Under a Path Prefix
+
+Root hosting is the default. To serve a self-hosted web deployment at
+`https://example.com/camp/trips/`, set the public build setting
+`VITE_CAMPLY_BASE_PATH=/camp/trips` when building the application wheel,
+or pass it as a Docker build argument. Rebuild if the public path changes.
+The web router, asset URLs, API requests, and web Auth0 callback use that path.
+The installed mobile shell can use the same deployment address.
+
+Configure your reverse proxy to redirect `/camp/trips` to `/camp/trips/`
+and strip the prefix when forwarding all requests, including
+`/camp/trips/api/` and `/camp/trips/docs/`. Forward the original host and
+scheme so web sign-in sees the public origin. In Auth0 mode, register
+`https://example.com/camp/trips/` as the web callback and logout URL.
+
 ## Maps (Public Frontend Build Settings)
 
 All maps use MapLibre GL JS and default to [OpenFreeMap](https://openfreemap.org/) vector tiles (`https://tiles.openfreemap.org/styles/liberty`) with zero API keys, accounts, or proxy infrastructure required. These public Vite values are embedded in the frontend bundle at build time only (there is no runtime map configuration endpoint); never put secrets in them. Set them in the frontend build environment (or Docker/Compose build arguments) and rebuild after a change. A root backend `.env` is not automatically a Vite environment file.

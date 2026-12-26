@@ -105,6 +105,11 @@ class WebPushSubscription(Base):
     )
     """Time the native endpoint stopped accepting deliveries."""
 
+    pending_replacement_of: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    """Prior subscription for a staged, inactive native replacement."""
+
     user: Mapped["User"] = relationship(
         "User",
         back_populates="web_push_subscriptions",

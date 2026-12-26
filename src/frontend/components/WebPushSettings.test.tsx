@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -240,6 +240,71 @@ describe("WebPushSettings", () => {
     await user.click(installBtn);
     expect(await screen.findByText("Install failed")).toBeInTheDocument();
   });
+
+  it.each([false, true])(
+    "offers hosted native enrollment only with a shared capability (%s)",
+    async (nativePush) => {
+      const endpoint =
+        "https://relay.example.test/api/push/v1/push/" + "a".repeat(32);
+      const replies: Record<string, unknown> = {
+        capabilities: { version: 1, nativePush },
+        reconcilePush: { subscriptionId: null },
+        preparePush: {
+          enrollmentId: "test-enrollment",
+          endpoint,
+          p256dh: "k",
+          auth: "a",
+          deviceLabel: "Camply",
+        },
+        commitPush: { ok: true },
+      };
+      const postMessage = vi.fn(async (message: string) => {
+        const { requestId, operation } = JSON.parse(message);
+        return JSON.stringify({ requestId, result: replies[operation] });
+      });
+      vi.stubGlobal("camplyNativeDocument", "current-document");
+      vi.stubGlobal("webkit", {
+        messageHandlers: { camplyNative: { postMessage } },
+      });
+      vi.mocked(nativeWebPush.nativePushAvailable).mockReturnValue(false);
+      vi.mocked(api.getWebPushConfig).mockResolvedValue({
+        vapid_public_key: "vapid",
+      });
+      vi.mocked(api.registerWebPushSubscription).mockResolvedValue({
+        ...sampleSub,
+        endpoint,
+        client_type: "mobile_app",
+      });
+      try {
+        renderPanel({ nativeAccount: "user-1" });
+        await waitFor(() => expect(postMessage).toHaveBeenCalled());
+        const name = "Enable notifications on this device";
+        const mobile = within(
+          screen.getByRole("region", { name: "Mobile App notifications" }),
+        );
+        const browser = within(
+          screen.getByRole("region", { name: "Browser & PWA notifications" }),
+        );
+        expect(browser.getByRole("button", { name })).toBeVisible();
+        if (nativePush) {
+          await userEvent.click(await mobile.findByRole("button", { name }));
+          await waitFor(() =>
+            expect(api.registerWebPushSubscription).toHaveBeenCalledWith(
+              expect.objectContaining({ endpoint, client_type: "mobile_app" }),
+              "user-1",
+            ),
+          );
+        } else {
+          expect(
+            mobile.queryByRole("button", { name }),
+          ).not.toBeInTheDocument();
+          expect(api.registerWebPushSubscription).not.toHaveBeenCalled();
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it("shows prominent Mobile App enrolled status and Refresh button in native app mode", async () => {
     vi.mocked(webPush.getWebPushSupportState).mockReturnValue("native_app");

@@ -63,6 +63,7 @@ export function useCreateScan() {
 
   return useMutation<ScanResponse, Error, ScanCreateRequest>({
     mutationFn: (payload) => createScan(payload),
+    retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scans"] });
     },
@@ -82,6 +83,7 @@ export function useUpdateScan() {
     { scanId: string; payload: ScanUpdateRequest }
   >({
     mutationFn: ({ scanId, payload }) => updateScan(scanId, payload),
+    retry: false,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["scans"] }),
   });
 }
@@ -95,6 +97,7 @@ export function useDeleteScan() {
 
   return useMutation<void, Error, string>({
     mutationFn: (scanId) => deleteScan(scanId),
+    retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scans"] });
     },

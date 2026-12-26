@@ -101,7 +101,7 @@ def test_previous_pr_database_preserves_pending_delivery(tmp_path: Path) -> None
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("a8b9c0d1e2f3",)]
+        ).fetchall() == [("fb4ce8d9ab7f",)]
 
 
 async def _seed_historical_scan(database: DatabaseConfig) -> tuple[str, str]:
