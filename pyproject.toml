@@ -345,6 +345,6 @@ dev = [
   "pytest-xdist==3.8.0",
   "ruff==0.17.6",
   "ty==1.2.0",
-  "types-pyyaml==6.0.12.20261122",
+  "types-pyyaml==6.0.12.20261217",
   "types-ujson==5.10.0.20250822"
 ]
