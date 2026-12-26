@@ -54,9 +54,7 @@ it("offers retry and restore-default after a certificate error", async () => {
   );
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(open).toHaveBeenNthCalledWith(2, savedUrl);
-  await user.click(
-    screen.getByRole("button", { name: "Restore camply.rocks" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Use camply.rocks" }));
   expect(open).toHaveBeenNthCalledWith(3, defaultMobileServerUrl);
   expect(Preferences.set).toHaveBeenLastCalledWith({
     key: "camply-mobile-server",
@@ -73,7 +71,7 @@ it.each([
   render(<ServerSettings openDeployment={open} />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  expect(screen.getByLabelText("Server address")).toBeEnabled();
+  expect(screen.getByLabelText("Server URL")).toBeEnabled();
   expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
 });
 

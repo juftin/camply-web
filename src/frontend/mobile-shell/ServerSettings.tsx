@@ -94,13 +94,29 @@ export function ServerSettings({
     void connect(address);
   }
 
+  const defaultHost = new URL(defaultMobileServerUrl).host;
+
   return (
-    <main className="min-h-dvh bg-background px-6 py-12 text-foreground">
-      <div className="mx-auto max-w-sm">
-        <h1 className="font-serif text-2xl font-semibold">Camply server</h1>
-        <form onSubmit={submit} className="mt-6 space-y-4">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground">
+      <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-lg">
+        <div className="space-y-1.5 text-center">
+          <h1 className="font-serif text-lg font-semibold leading-none tracking-tight">
+            Server settings
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Switching servers starts a new app session.
+          </p>
+        </div>
+        <p
+          role="note"
+          className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          Connecting to a self-hosted deployment of camply? Enter your server
+          address here, otherwise you can leave this setting alone.
+        </p>
+        <form onSubmit={submit} className="mt-4 space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="server-address">Server address</Label>
+            <Label htmlFor="server-address">Server URL</Label>
             <Input
               id="server-address"
               type="url"
@@ -125,27 +141,29 @@ export function ServerSettings({
               Opening Camply…
             </p>
           )}
-          <Button type="submit" className="min-h-11 w-full" disabled={busy}>
-            {error && address === saved ? "Try again" : "Connect"}
-          </Button>
-          {saved !== defaultMobileServerUrl && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 w-full"
-              onClick={() => void connect(defaultMobileServerUrl)}
-              disabled={busy}
-            >
-              Restore {new URL(defaultMobileServerUrl).host}
+          <div className="flex flex-col gap-2">
+            <Button type="submit" className="min-h-11 w-full" disabled={busy}>
+              {error && address === saved ? "Try again" : "Connect"}
             </Button>
-          )}
-          {error && (
-            <Button asChild variant="link" className="min-h-11 w-full">
-              <a href={saved} target="_blank" rel="noreferrer">
-                Open in browser
-              </a>
-            </Button>
-          )}
+            {saved !== defaultMobileServerUrl && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full"
+                onClick={() => void connect(defaultMobileServerUrl)}
+                disabled={busy}
+              >
+                Use {defaultHost}
+              </Button>
+            )}
+            {error && (
+              <Button asChild variant="link" className="min-h-11 w-full">
+                <a href={saved} target="_blank" rel="noreferrer">
+                  Open in browser
+                </a>
+              </Button>
+            )}
+          </div>
         </form>
       </div>
     </main>
