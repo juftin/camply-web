@@ -165,7 +165,7 @@ export async function updateHostedPushAccount(
   }
 }
 
-export function hasHostedAuth0(): boolean {
+export function hasHostedSignInBridge(): boolean {
   const page: HostedWindow = window;
   return Boolean(page.camplyAuth0 || page.webkit?.messageHandlers?.camplyAuth0);
 }

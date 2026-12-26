@@ -126,6 +126,15 @@ export type NotificationProvider =
 
 export type WebPushClientType = "mobile_app" | "pwa" | "browser";
 
+export type NativeLoginApprovalRequest =
+  components["schemas"]["NativeLoginApprovalRequest"];
+
+export type NativeLoginCodeRequest =
+  components["schemas"]["NativeLoginCodeRequest"];
+
+export type NativeLoginCodeResponse =
+  components["schemas"]["NativeLoginCodeResponse"];
+
 export interface MeResponse {
   id: string;
   email: string;

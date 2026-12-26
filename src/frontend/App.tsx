@@ -56,7 +56,7 @@ import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import {
-  hasHostedAuth0,
+  hasHostedSignInBridge,
   hasHostedNativeShell,
   openHostedBrowserSignIn,
   openHostedServerSettings,
@@ -256,7 +256,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [mobileServer] = useState(getMobileServer);
-  const [hostedAuth] = useState(hasHostedAuth0);
+  const [hostedAuth] = useState(hasHostedSignInBridge);
   const [openingBrowser, setOpeningBrowser] = useState(false);
   const [browserError, setBrowserError] = useState(false);
 

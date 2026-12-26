@@ -72,6 +72,35 @@ internal fun matchesHostedSignInCallback(callback: String, callbackUrl: String, 
     return params["state"] == state && responses.size == 1 && responses[0].isNotEmpty()
 }
 
+internal data class HostedSessionSignIn(val url: URI, val state: String) {
+    companion object {
+        fun create(base: URI, state: String, challenge: String): HostedSessionSignIn? {
+            if (!state.matches(Regex("[A-Za-z0-9_-]{16,128}")) ||
+                !challenge.matches(Regex("[A-Za-z0-9_-]{43,128}"))) return null
+            return HostedSessionSignIn(
+                base.resolve("auth?native_login=1&state=$state&code_challenge=$challenge"),
+                state,
+            )
+        }
+    }
+}
+
+internal class PendingHostedSignIn(
+    private val document: String,
+    private val expiresAt: Long,
+    private val callbackUrl: String,
+    private val state: String,
+    private val event: String,
+) {
+    private var consumed = false
+    fun consume(callback: String, currentDocument: String?, now: Long): String? {
+        if (consumed || document != currentDocument || now - expiresAt >= 0 ||
+            !matchesHostedSignInCallback(callback, callbackUrl, state)) return null
+        consumed = true
+        return event
+    }
+}
+
 private fun URI.queryParameters(): Map<String, String>? = runCatching {
     val params = mutableMapOf<String, String>()
     for (part in (rawQuery ?: "").split('&')) {

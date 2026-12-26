@@ -417,4 +417,5 @@ deployed revisions and native runtime evidence.
 - [x] Add browser account approval and alternate credentials for session authentication.
 - [x] Route hosted shell callbacks to the originating document and redeem into a separate cookie session.
 - [x] Offer browser sign-in or fresh authentication for mobile Auth0.
+- [x] Add Android callback policy tests and an iOS hosted WebView callback test.
 - [ ] Verify system-browser return and provider behavior on Android and iOS devices.

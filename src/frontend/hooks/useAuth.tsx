@@ -13,7 +13,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
-import { hasHostedAuth0, updateHostedPushAccount } from "@/lib/hosted-native";
+import {
+  hasHostedSignInBridge,
+  updateHostedPushAccount,
+} from "@/lib/hosted-native";
 import { auth0BrowserOptions, resolveAppAuthCallback } from "@/lib/mobile-auth";
 import {
   getMe,
@@ -549,7 +552,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
           },
         }),
       });
-      if (hasHostedAuth0()) {
+      if (hasHostedSignInBridge()) {
         void pending.catch(() => {
           setSessionError("Could not open the sign-in page. Please try again.");
         });

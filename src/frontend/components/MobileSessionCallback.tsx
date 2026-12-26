@@ -4,7 +4,7 @@ import type { AppState } from "@auth0/auth0-react";
 import { App as NativeApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { exchangeNativeLoginCode } from "@/lib/api";
-import { hasHostedAuth0 } from "@/lib/hosted-native";
+import { hasHostedSignInBridge } from "@/lib/hosted-native";
 import { consumeMobileSessionCallback } from "@/lib/mobile-auth";
 
 interface MobileSessionCallbackProps {
@@ -21,7 +21,7 @@ export function MobileSessionCallback({
 
   useEffect(() => {
     let active = true;
-    const hosted = hasHostedAuth0();
+    const hosted = hasHostedSignInBridge();
     const handleUrl = async ({ url }: { url: string }) => {
       if (!active) return;
       if (url.split(/[?#]/, 1)[0] !== redirectUri || url.includes("#")) return;

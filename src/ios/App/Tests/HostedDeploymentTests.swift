@@ -12,7 +12,8 @@ final class HostedDeploymentTests: XCTestCase {
         """
 
     private func screen(
-        html: String? = nil, finished: @escaping (String?) -> Void = { _ in }
+        html: String? = nil, openBrowser: @escaping (URL) async -> Bool = { _ in false },
+        finished: @escaping (String?) -> Void = { _ in }
     ) -> (DeploymentViewController, WKWebView, WKNavigation?) {
         let source = html ?? entry
         var navigation: WKNavigation?
@@ -22,7 +23,7 @@ final class HostedDeploymentTests: XCTestCase {
                 navigation = view.loadHTMLString(source, baseURL: url)
                 return navigation
             },
-            finished: finished
+            openBrowser: openBrowser, finished: finished
         )
         controller.loadViewIfNeeded()
         return (controller, controller.view as! WKWebView, navigation)
@@ -36,6 +37,44 @@ final class HostedDeploymentTests: XCTestCase {
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTFail("The WebView did not satisfy: \(script)", file: file, line: line)
+    }
+
+    func testSessionSignInOpensTheDeploymentAndDeliversOneCallback() async throws {
+        let state = "synthetic-state-123"
+        let challenge = String(repeating: "a", count: 43)
+        var opened: URL?
+        let (controller, view, _) = screen(openBrowser: { opened = $0; return true })
+        defer { withExtendedLifetime(controller) {} }
+        await expectPage("typeof window.camplyNativeDocument === 'string'", in: view)
+        _ = try await view.evaluateJavaScript("""
+            window.sessionCallbacks = [];
+            window.addEventListener('camply-session-callback', event => sessionCallbacks.push(event.detail));
+            void window.webkit.messageHandlers.camplyAuth0.postMessage(JSON.stringify({
+                version: 1, requestId: 'fixture', documentId: window.camplyNativeDocument,
+                operation: 'openSessionSignIn', payload: { state: '\(state)', challenge: '\(challenge)' }
+            })).then(reply => { window.signInOpened = JSON.parse(reply).result.opened; });
+            """)
+        await expectPage("window.signInOpened === true", in: view)
+        XCTAssertEqual(opened?.absoluteString,
+                       "https://camply.example.test/camp/trips/auth?native_login=1&state=\(state)&code_challenge=\(challenge)")
+        let callback = URL(string: "com.juftin.camply://auth/callback?state=\(state)&code=fixture")!
+        for _ in 0..<2 {
+            NotificationCenter.default.post(name: .camplyHostedAuth0Callback, object: callback)
+        }
+        await expectPage("sessionCallbacks[0] === '\(callback.absoluteString)'", in: view)
+        let count = try await view.evaluateJavaScript("sessionCallbacks.length") as? Int
+        XCTAssertEqual(count, 1)
+    }
+
+    func testSessionCallbackRequiresCurrentDocumentBeforeDeadline() {
+        let state = "synthetic-state-123"
+        let callback = URL(string: "com.juftin.camply://auth/callback?state=\(state)&code=fixture")!
+        var pending = PendingHostedSignIn(document: "first", expiresAt: 600, state: state,
+                                         event: "camply-session-callback")
+        XCTAssertNil(pending.consume(callback, document: "second", now: 1))
+        XCTAssertNil(pending.consume(callback, document: "first", now: 600))
+        XCTAssertEqual(pending.consume(callback, document: "first", now: 599), "camply-session-callback")
+        XCTAssertNil(pending.consume(callback, document: "first", now: 599))
     }
 
     func testPrefixedEntryValidatesEachDocumentAndReturnsUnusablePageToSettings() async {

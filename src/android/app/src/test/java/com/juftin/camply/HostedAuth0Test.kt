@@ -1,5 +1,7 @@
 package com.juftin.camply
 
+import java.net.URI
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -11,6 +13,30 @@ class HostedAuth0Test {
     private val authorize = "https://identity.example.test/authorize?client_id=camply-mobile" +
         "&response_type=code&redirect_uri=com.juftin.camply%3A%2F%2Fauth%2Fcallback" +
         "&code_challenge_method=S256&code_challenge=${"a".repeat(43)}&state=$state"
+
+    @Test
+    fun buildsSessionSignInAtTheSelectedDeployment() {
+        val base = URI("https://camply.example.test/camp/trips/")
+        val challenge = "a".repeat(43)
+        val request = checkNotNull(HostedSessionSignIn.create(base, state, challenge))
+        assertEquals(
+            "https://camply.example.test/camp/trips/auth?native_login=1&state=$state&code_challenge=$challenge",
+            request.url.toASCIIString(),
+        )
+        assertNull(HostedSessionSignIn.create(base, "short", challenge))
+        assertNull(HostedSessionSignIn.create(base, state, "short"))
+    }
+
+    @Test
+    fun deliversSessionCallbackOnceToItsCurrentDocumentBeforeDeadline() {
+        val pending = PendingHostedSignIn("first", 600, HOSTED_AUTH_CALLBACK, state, "camply-session-callback")
+        val callback = "$HOSTED_AUTH_CALLBACK?state=$state&code=fixture"
+        assertNull(pending.consume(callback, "replacement", 1))
+        assertNull(pending.consume(callback.replace(state, "other-state"), "first", 1))
+        assertNull(pending.consume(callback, "first", 600))
+        assertEquals("camply-session-callback", pending.consume(callback, "first", 599))
+        assertNull(pending.consume(callback, "first", 599))
+    }
 
     @Test
     fun acceptsAValidBrowserRequestAndMatchesOnlyItsCallback() {

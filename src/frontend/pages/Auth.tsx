@@ -23,7 +23,7 @@ import { Link, useSearchParams, useNavigate, Navigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useAuth, AuthConfigContext } from "@/hooks/useAuth";
 import { authReturnTo } from "@/lib/authRedirect";
-import { hasHostedAuth0 } from "@/lib/hosted-native";
+import { hasHostedSignInBridge } from "@/lib/hosted-native";
 import {
   auth0BrowserOptions,
   buildNativeLoginCallbackUrl,
@@ -78,7 +78,7 @@ function Auth0Content() {
     [loginWithRedirect, returnTo, isSignUp],
   );
 
-  const appSignIn = getMobileServer() !== null || hasHostedAuth0();
+  const appSignIn = getMobileServer() !== null || hasHostedSignInBridge();
 
   // Immediately redirect to Auth0 Universal Login on web unless recovering from
   // an error. Mobile sign-in waits for the user to choose how to continue.
@@ -181,7 +181,7 @@ function SessionContent() {
   const authConfig = React.useContext(AuthConfigContext);
   const mobileServer = getMobileServer();
   const nativeBrowserLogin =
-    (mobileServer !== null || hasHostedAuth0()) &&
+    (mobileServer !== null || hasHostedSignInBridge()) &&
     Boolean(authConfig.native_browser_login);
   const browserHandoff = !nativeBrowserLogin
     ? parseNativeBrowserLoginParams(searchParams)
@@ -237,6 +237,12 @@ function SessionContent() {
     handleBrowserLaunch,
   ]);
 
+  function finishHandoff(code: string, state: string) {
+    const url = buildNativeLoginCallbackUrl(code, state);
+    setHandoffUrl(url);
+    window.location.assign(url);
+  }
+
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoginError(null);
@@ -255,12 +261,7 @@ function SessionContent() {
           password,
           browserHandoff.codeChallenge,
         );
-        const callbackUrl = buildNativeLoginCallbackUrl(
-          code,
-          browserHandoff.state,
-        );
-        setHandoffUrl(callbackUrl);
-        window.location.assign(callbackUrl);
+        finishHandoff(code, browserHandoff.state);
         return;
       }
       const profile = await loginSession(username, password);
@@ -287,9 +288,7 @@ function SessionContent() {
         browserHandoff.codeChallenge,
         user.id,
       );
-      const url = buildNativeLoginCallbackUrl(code, browserHandoff.state);
-      setHandoffUrl(url);
-      window.location.assign(url);
+      finishHandoff(code, browserHandoff.state);
     } catch (err) {
       setLoginError(getApiErrorMessage(err));
     } finally {

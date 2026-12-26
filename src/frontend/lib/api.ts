@@ -13,6 +13,9 @@ import type {
   AdminMessageListResponse,
   AdminMessageStartRequest,
   MessageInboxParams,
+  NativeLoginApprovalRequest,
+  NativeLoginCodeRequest,
+  NativeLoginCodeResponse,
   MeResponse,
   MeUpdateRequest,
   NotificationTestRequest,
@@ -712,11 +715,15 @@ export async function createNativeLoginCode(
   password: string,
   codeChallenge: string,
 ): Promise<string> {
-  const response = await api.post<{ code: string }>("/login/native-code", {
+  const body: NativeLoginCodeRequest = {
     username,
     password,
     code_challenge: codeChallenge,
-  });
+  };
+  const response = await api.post<NativeLoginCodeResponse>(
+    "/login/native-code",
+    body,
+  );
   return response.data.code;
 }
 
@@ -725,14 +732,18 @@ export async function approveNativeLogin(
   codeChallenge: string,
   expectedUserId: string,
 ): Promise<string> {
-  const response = await api.post<{ code: string }>("/login/native-approval", {
+  const body: NativeLoginApprovalRequest = {
     expected_user_id: expectedUserId,
     code_challenge: codeChallenge,
-  });
+  };
+  const response = await api.post<NativeLoginCodeResponse>(
+    "/login/native-approval",
+    body,
+  );
   return response.data.code;
 }
 
-/** Exchange a single-use PKCE handoff code for a native password-session bearer. */
+/** Redeem the handoff code for a hosted WebView cookie or a bundled app bearer. */
 export async function exchangeNativeLoginCode(
   code: string,
   codeVerifier: string,

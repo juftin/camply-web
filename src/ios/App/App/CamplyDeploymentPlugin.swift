@@ -9,7 +9,7 @@ extension Notification.Name {
     static let camplyHostedAuth0Callback = Notification.Name("camplyHostedAuth0Callback")
 }
 
-private struct HostedAuth0Request {
+struct HostedAuth0Request {
     private static let callback = "com.juftin.camply://auth/callback"
     let url: URL
     let clientId: String
@@ -40,14 +40,8 @@ private struct HostedAuth0Request {
         self.state = state
     }
 
-    init(sessionURL: URL, state: String) {
-        url = sessionURL
-        clientId = ""
-        self.state = state
-    }
-
-    func matches(_ callback: URL) -> Bool {
-        guard let state, callback.absoluteString.hasPrefix(Self.callback + "?"),
+    static func matches(_ callback: URL, state: String) -> Bool {
+        guard callback.absoluteString.hasPrefix(Self.callback + "?"),
               let parts = URLComponents(url: callback, resolvingAgainstBaseURL: false),
               parts.fragment == nil, let params = Self.parameters(parts),
               params["state"] == state else { return false }
@@ -87,6 +81,65 @@ private struct HostedAuth0Request {
         } catch {
             return false
         }
+    }
+}
+
+struct HostedSessionSignIn {
+    let url: URL
+    let state: String
+
+    init?(base: URL, state: String, challenge: String) {
+        guard state.range(of: #"\A[A-Za-z0-9_-]{16,128}\z"#, options: .regularExpression) != nil,
+              challenge.range(of: #"\A[A-Za-z0-9_-]{43,128}\z"#, options: .regularExpression) != nil,
+              var parts = URLComponents(url: base.appendingPathComponent("auth"), resolvingAgainstBaseURL: false)
+        else { return nil }
+        parts.queryItems = [
+            URLQueryItem(name: "native_login", value: "1"),
+            URLQueryItem(name: "state", value: state),
+            URLQueryItem(name: "code_challenge", value: challenge),
+        ]
+        guard let url = parts.url else { return nil }
+        self.url = url
+        self.state = state
+    }
+}
+
+private enum HostedBrowserSignIn {
+    case auth0(HostedAuth0Request)
+    case session(HostedSessionSignIn)
+
+    var url: URL {
+        switch self {
+        case .auth0(let request): return request.url
+        case .session(let request): return request.url
+        }
+    }
+
+    func callback(document: String, expiresAt: TimeInterval) -> PendingHostedSignIn? {
+        switch self {
+        case .auth0(let request):
+            guard let state = request.state else { return nil }
+            return PendingHostedSignIn(document: document, expiresAt: expiresAt, state: state,
+                                       event: "camply-auth0-callback")
+        case .session(let request):
+            return PendingHostedSignIn(document: document, expiresAt: expiresAt, state: request.state,
+                                       event: "camply-session-callback")
+        }
+    }
+}
+
+struct PendingHostedSignIn {
+    let document: String
+    let expiresAt: TimeInterval
+    let state: String
+    let event: String
+    private(set) var consumed = false
+
+    mutating func consume(_ callback: URL, document: String?, now: TimeInterval) -> String? {
+        guard !consumed, self.document == document, now < expiresAt,
+              HostedAuth0Request.matches(callback, state: state) else { return nil }
+        consumed = true
+        return event
     }
 }
 
@@ -282,6 +335,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     private let finished: (String?) -> Void
     private let pushReady: () -> Bool
     private let sendPush: ([String: Any]) -> Void
+    private let openBrowser: (URL) async -> Bool
     private let loadEntry: (WKWebView, URL) -> WKNavigation?
     private var timeout: Timer?
     private var currentNavigation: WKNavigation?
@@ -289,7 +343,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     private var hasLoadedCamply = false
     private var documentId: String?
     private var authOpening = false
-    private var pendingAuth: (request: HostedAuth0Request, document: String, expiry: TimeInterval, event: String)?
+    private var pendingAuth: PendingHostedSignIn?
     private var pushReplies: [String: (lane: String, accessToken: String?, reply: (Any?, String?, String?) -> Void)] = [:]
     private var tapWaiting = false
 
@@ -298,12 +352,14 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
          loadEntry: @escaping (WKWebView, URL) -> WKNavigation? = { view, url in
              view.load(URLRequest(url: url))
          },
+         openBrowser: @escaping (URL) async -> Bool = { url in await UIApplication.shared.open(url) },
          finished: @escaping (String?) -> Void) {
         self.base = base
         self.finished = finished
         self.pushReady = pushReady
         self.sendPush = sendPush
         self.loadEntry = loadEntry
+        self.openBrowser = openBrowser
         let config = WKWebViewConfiguration()
         config.websiteDataStore = store
         browser = WKWebView(frame: .zero, configuration: config)
@@ -493,28 +549,18 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
                     return
                 }
                 if operation == "openSessionSignIn",
-                   let state = payload["state"] as? String,
-                   state.range(of: #"\A[A-Za-z0-9_-]{16,128}\z"#, options: .regularExpression) != nil,
-                   let challenge = payload["challenge"] as? String,
-                   challenge.range(of: #"\A[A-Za-z0-9_-]{43,128}\z"#, options: .regularExpression) != nil {
-                    var parts = URLComponents(url: base.appendingPathComponent("auth"), resolvingAgainstBaseURL: false)
-                    parts?.queryItems = [
-                        URLQueryItem(name: "native_login", value: "1"),
-                        URLQueryItem(name: "state", value: state),
-                        URLQueryItem(name: "code_challenge", value: challenge),
-                    ]
-                    if let url = parts?.url {
-                        openAuth0(HostedAuth0Request(sessionURL: url, state: state), documentId: documentId,
-                                  requestId: requestId, sessionLogin: true, replyHandler: replyHandler)
-                        return
-                    }
+                   let state = payload["state"] as? String, let challenge = payload["challenge"] as? String,
+                   let request = HostedSessionSignIn(base: base, state: state, challenge: challenge) {
+                    openSignIn(.session(request), documentId: documentId,
+                               requestId: requestId, replyHandler: replyHandler)
+                    return
                 }
                 guard operation == "openAuth0",
                       let url = payload["url"] as? String, let auth = HostedAuth0Request(url) else {
                     replyHandler(nil, "INVALID_REQUEST")
                     return
                 }
-                openAuth0(auth, documentId: documentId, requestId: requestId, replyHandler: replyHandler)
+                openSignIn(.auth0(auth), documentId: documentId, requestId: requestId, replyHandler: replyHandler)
                 return
             } else if hostedPush,
                       let operation = request["operation"] as? String,
@@ -678,7 +724,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         for reply in pending { reply.reply(nil, "STALE_DOCUMENT", nil) }
     }
 
-    private func openAuth0(_ auth: HostedAuth0Request, documentId: String, requestId: String, sessionLogin: Bool = false,
+    private func openSignIn(_ request: HostedBrowserSignIn, documentId: String, requestId: String,
                            replyHandler: @escaping (Any?, String?) -> Void) {
         guard !authOpening else {
             replyHandler(nil, "AUTH0_UNAVAILABLE")
@@ -688,18 +734,18 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         pendingAuth = nil
         Task { @MainActor in
             defer { authOpening = false }
-            let configured = sessionLogin ? true : await auth.usesConfiguredProvider(base)
-            guard configured, !closed, self.documentId == documentId,
+            if case .auth0(let auth) = request, !(await auth.usesConfiguredProvider(base)) {
+                replyHandler(nil, "AUTH0_UNAVAILABLE")
+                return
+            }
+            guard !closed, self.documentId == documentId,
                   let page = browser.url, DeploymentURL.contains(base, page),
                   !DeploymentURL.isDocumentation(base, page) else {
                 replyHandler(nil, "AUTH0_UNAVAILABLE")
                 return
             }
-            if auth.state != nil {
-                pendingAuth = (auth, documentId, ProcessInfo.processInfo.systemUptime + 600,
-                               sessionLogin ? "camply-session-callback" : "camply-auth0-callback")
-            }
-            guard await UIApplication.shared.open(auth.url) else {
+            pendingAuth = request.callback(document: documentId, expiresAt: ProcessInfo.processInfo.systemUptime + 600)
+            guard await openBrowser(request.url) else {
                 pendingAuth = nil
                 replyHandler(nil, "AUTH0_UNAVAILABLE")
                 return
@@ -709,16 +755,16 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     }
 
     @objc private func receiveAuth0(_ notification: Notification) {
-        guard !closed, let auth = pendingAuth, documentId == auth.document,
-              ProcessInfo.processInfo.systemUptime < auth.expiry,
+        guard !closed, var auth = pendingAuth,
               let url = browser.url, DeploymentURL.contains(base, url), !DeploymentURL.isDocumentation(base, url),
-              let callback = notification.object as? URL, auth.request.matches(callback),
+              let callback = notification.object as? URL,
+              let event = auth.consume(callback, document: documentId, now: ProcessInfo.processInfo.systemUptime),
               let encoded = try? JSONSerialization.data(withJSONObject: callback.absoluteString, options: .fragmentsAllowed)
         else { return }
         pendingAuth = nil
         let argument = String(decoding: encoded, as: UTF8.self)
         browser.evaluateJavaScript(
-            "if (window.camplyNativeDocument === '\(auth.document)') window.dispatchEvent(new CustomEvent('\(auth.event)', {detail: \(argument)}));"
+            "if (window.camplyNativeDocument === '\(auth.document)') window.dispatchEvent(new CustomEvent('\(event)', {detail: \(argument)}));"
         )
     }
 
