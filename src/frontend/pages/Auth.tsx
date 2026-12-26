@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import {
   loginSession,
   createNativeLoginCode,
+  approveNativeLogin,
   getApiErrorMessage,
 } from "@/lib/api";
 import { useAuth0 } from "@auth0/auth0-react";
@@ -49,36 +50,38 @@ function Auth0Content() {
     }
   }, [isReady, user, navigate, returnTo]);
 
-  const handleLogin = React.useCallback(async () => {
-    setBrowserError(null);
-    setOpeningBrowser(true);
-    try {
-      const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-      const postAuthReturnTo = isSignUp
-        ? `${base}/onboarding/notifications?from=signup${returnTo !== "/dashboard" ? `&returnTo=${encodeURIComponent(returnTo)}` : ""}`
-        : `${base}${returnTo}`;
-      await loginWithRedirect({
-        ...auth0BrowserOptions(),
-        appState: {
-          returnTo: postAuthReturnTo,
-        },
-        authorizationParams: {
-          screen_hint: isSignUp ? "signup" : "login",
-          ...(auth0BrowserOptions().openUrl && { prompt: "login" }),
-        },
-      });
-    } catch {
-      setBrowserError("Could not open the sign-in page. Please try again.");
-    } finally {
-      setOpeningBrowser(false);
-    }
-  }, [loginWithRedirect, returnTo, isSignUp]);
+  const handleLogin = React.useCallback(
+    async (differentAccount = false) => {
+      setBrowserError(null);
+      setOpeningBrowser(true);
+      try {
+        const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+        const postAuthReturnTo = isSignUp
+          ? `${base}/onboarding/notifications?from=signup${returnTo !== "/dashboard" ? `&returnTo=${encodeURIComponent(returnTo)}` : ""}`
+          : `${base}${returnTo}`;
+        await loginWithRedirect({
+          ...auth0BrowserOptions(),
+          appState: {
+            returnTo: postAuthReturnTo,
+          },
+          authorizationParams: {
+            screen_hint: isSignUp ? "signup" : "login",
+            ...(differentAccount && { prompt: "login" }),
+          },
+        });
+      } catch {
+        setBrowserError("Could not open the sign-in page. Please try again.");
+      } finally {
+        setOpeningBrowser(false);
+      }
+    },
+    [loginWithRedirect, returnTo, isSignUp],
+  );
 
   const appSignIn = getMobileServer() !== null || hasHostedAuth0();
 
   // Immediately redirect to Auth0 Universal Login on web unless recovering from
-  // an error. Native mobile launches Auth0 directly from Header Sign In / Sign Up
-  // so /auth never auto-pops stacked system browser sheets.
+  // an error. Mobile sign-in waits for the user to choose how to continue.
   React.useEffect(() => {
     if (
       appSignIn ||
@@ -139,13 +142,28 @@ function Auth0Content() {
                   {browserError || error}
                 </p>
               )}
+              {appSignIn && !isSignUp && (
+                <p className="text-sm text-muted-foreground">
+                  Sign In can use an account already signed in on this device.
+                </p>
+              )}
               <Button
                 className="min-h-11 w-full sm:min-h-0"
-                onClick={handleLogin}
+                onClick={() => void handleLogin()}
                 disabled={openingBrowser}
               >
                 {isSignUp ? "Create Account" : "Sign In"}
               </Button>
+              {appSignIn && !isSignUp && (
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full sm:min-h-0"
+                  onClick={() => void handleLogin(true)}
+                  disabled={openingBrowser}
+                >
+                  Use a different account
+                </Button>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -163,12 +181,16 @@ function SessionContent() {
   const authConfig = React.useContext(AuthConfigContext);
   const mobileServer = getMobileServer();
   const nativeBrowserLogin =
-    mobileServer !== null && Boolean(authConfig.native_browser_login);
-  const browserHandoff =
-    mobileServer === null ? parseNativeBrowserLoginParams(searchParams) : null;
+    (mobileServer !== null || hasHostedAuth0()) &&
+    Boolean(authConfig.native_browser_login);
+  const browserHandoff = !nativeBrowserLogin
+    ? parseNativeBrowserLoginParams(searchParams)
+    : null;
   const [loginError, setLoginError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [handoffUrl, setHandoffUrl] = React.useState<string | null>(null);
+  const [differentAccount, setDifferentAccount] = React.useState(false);
+  const [inAppLogin, setInAppLogin] = React.useState(false);
   const autoLaunchedRef = React.useRef(false);
 
   // Redirect if already logged in (except when completing a native app browser handoff)
@@ -179,12 +201,13 @@ function SessionContent() {
   }, [isReady, user, browserHandoff, navigate, returnTo]);
 
   const handleBrowserLaunch = React.useCallback(async () => {
-    if (!mobileServer) return;
+    if (!nativeBrowserLogin) return;
     setLoginError(null);
     setSubmitting(true);
     try {
       await startMobileSessionLogin(
-        mobileServer.url,
+        mobileServer?.url ??
+          new URL(import.meta.env.BASE_URL, window.location.origin).href,
         `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
       );
     } catch {
@@ -192,7 +215,7 @@ function SessionContent() {
     } finally {
       setSubmitting(false);
     }
-  }, [mobileServer, returnTo]);
+  }, [mobileServer, nativeBrowserLogin, returnTo]);
 
   React.useEffect(() => {
     if (
@@ -255,7 +278,32 @@ function SessionContent() {
     }
   };
 
-  if (isLoading && !browserHandoff) {
+  const approveHandoff = async () => {
+    if (!browserHandoff || !user) return;
+    setSubmitting(true);
+    setLoginError(null);
+    try {
+      const code = await approveNativeLogin(
+        browserHandoff.codeChallenge,
+        user.id,
+      );
+      const url = buildNativeLoginCallbackUrl(code, browserHandoff.state);
+      setHandoffUrl(url);
+      window.location.assign(url);
+    } catch (err) {
+      setLoginError(getApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (browserHandoff && window.top !== window.self) {
+    return (
+      <p role="alert">Open this page in your browser to continue signing in.</p>
+    );
+  }
+
+  if (isLoading && !handoffUrl) {
     return (
       <div className="flex items-center justify-center min-h-dvh bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -263,7 +311,7 @@ function SessionContent() {
     );
   }
 
-  if (nativeBrowserLogin) {
+  if (nativeBrowserLogin && !inAppLogin) {
     return (
       <div className="min-h-dvh bg-background flex flex-col">
         <Header />
@@ -280,8 +328,12 @@ function SessionContent() {
               <CardHeader className="text-center pb-4">
                 <CardTitle className="text-xl">Sign In</CardTitle>
                 <CardDescription className="text-sm">
-                  Sign in to {new URL(mobileServer.url).host} in your browser so
-                  password managers can autofill your credentials.
+                  Sign in to{" "}
+                  {mobileServer
+                    ? new URL(mobileServer.url).host
+                    : window.location.host}{" "}
+                  in your browser so password managers can autofill your
+                  credentials.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -300,6 +352,17 @@ function SessionContent() {
                 >
                   {submitting ? "Opening browser…" : "Sign In"}
                 </Button>
+                {!mobileServer && loginError && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setLoginError(null);
+                      setInAppLogin(true);
+                    }}
+                  >
+                    Sign in here
+                  </Button>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -311,7 +374,7 @@ function SessionContent() {
   // Show login form (if already logged in, the useEffect above redirects)
   return (
     <div className="min-h-dvh bg-background flex flex-col">
-      <Header />
+      {!browserHandoff && <Header />}
 
       <div className="flex-1 flex items-center justify-center px-4 py-6">
         <div className="w-full max-w-md">
@@ -338,6 +401,27 @@ function SessionContent() {
                   </p>
                   <Button asChild className="min-h-11 w-full sm:min-h-0">
                     <a href={handoffUrl}>Open camply</a>
+                  </Button>
+                </div>
+              ) : browserHandoff && user && !differentAccount ? (
+                <div className="space-y-4 text-center">
+                  <p>Continue to Camply as {user.email}?</p>
+                  {loginError && <p role="alert">{loginError}</p>}
+                  <Button
+                    onClick={() => void approveHandoff()}
+                    disabled={submitting}
+                  >
+                    Continue
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setLoginError(null);
+                      setDifferentAccount(true);
+                    }}
+                    disabled={submitting}
+                  >
+                    Use a different account
                   </Button>
                 </div>
               ) : (

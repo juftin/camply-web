@@ -84,3 +84,13 @@ cannot load.
 - [State and ownership](data-model.md)
 - [Native interface](contracts/native-interface.md)
 - [Verification guide](quickstart.md)
+
+### Mobile sign-in handoff
+
+Reuse the existing short-lived, single-use sign-in code. Browser approval requires
+a valid cookie session and CSRF validation. Both hosted shells open the selected
+deployment's sign-in page and return a state-matched callback to the originating
+document. The hosted WebView redeems the code for its own cookie session. Older
+shells retain an in-app password form if they cannot open the handoff. For Auth0,
+put the choice on Camply's sign-in screen and request fresh authentication through
+Universal Login when the camper chooses another account.

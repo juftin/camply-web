@@ -194,3 +194,12 @@ for the newer integration.
 - [Home Assistant native capability interface](https://contributors.home-assistant.io/frontend/reference/external-bus/)
 - [Camply standalone web serving](../../architecture/DESIGN_API.md#standalone-static-serving)
 - [Camply native notifications](../20261201-231200-mobile-native-notifications/spec.md)
+
+### Mobile sign-in handoff
+
+For session authentication, the system browser MUST offer to continue with its
+current Camply account, or let the camper enter credentials for another account.
+Approving the handoff MUST create a separate app session without replacing the
+browser session. Campers without a browser session can sign in with credentials.
+For Auth0, mobile sign-in MUST let the camper choose between continuing with the
+browser's identity session and requesting fresh authentication.

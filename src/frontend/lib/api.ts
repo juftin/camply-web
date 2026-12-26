@@ -720,16 +720,35 @@ export async function createNativeLoginCode(
   return response.data.code;
 }
 
+/** Approve an app sign-in using the current browser session. */
+export async function approveNativeLogin(
+  codeChallenge: string,
+  expectedUserId: string,
+): Promise<string> {
+  const response = await api.post<{ code: string }>("/login/native-approval", {
+    expected_user_id: expectedUserId,
+    code_challenge: codeChallenge,
+  });
+  return response.data.code;
+}
+
 /** Exchange a single-use PKCE handoff code for a native password-session bearer. */
 export async function exchangeNativeLoginCode(
   code: string,
   codeVerifier: string,
+  hosted = false,
 ): Promise<MeResponse> {
-  const response = await api.post<MeResponse>("/login/exchange", {
-    code,
-    code_verifier: codeVerifier,
-  });
-  rememberMobileSession(response.headers);
+  const response = await api.post<MeResponse>(
+    "/login/exchange",
+    {
+      code,
+      code_verifier: codeVerifier,
+    },
+    hosted
+      ? { headers: { "X-Camply-Session-Transport": "cookie" } }
+      : undefined,
+  );
+  if (!hosted) rememberMobileSession(response.headers);
   return response.data;
 }
 

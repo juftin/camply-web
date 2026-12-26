@@ -461,7 +461,7 @@ function App() {
   }
 
   const nativeSessionBrowser =
-    mobileServer !== null &&
+    (mobileServer !== null || hostedAuth) &&
     config.auth_mode === "session" &&
     Boolean(config.native_browser_login);
 

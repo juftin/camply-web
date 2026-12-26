@@ -40,6 +40,12 @@ private struct HostedAuth0Request {
         self.state = state
     }
 
+    init(sessionURL: URL, state: String) {
+        url = sessionURL
+        clientId = ""
+        self.state = state
+    }
+
     func matches(_ callback: URL) -> Bool {
         guard let state, callback.absoluteString.hasPrefix(Self.callback + "?"),
               let parts = URLComponents(url: callback, resolvingAgainstBaseURL: false),
@@ -283,7 +289,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     private var hasLoadedCamply = false
     private var documentId: String?
     private var authOpening = false
-    private var pendingAuth: (request: HostedAuth0Request, document: String, expiry: TimeInterval)?
+    private var pendingAuth: (request: HostedAuth0Request, document: String, expiry: TimeInterval, event: String)?
     private var pushReplies: [String: (lane: String, accessToken: String?, reply: (Any?, String?, String?) -> Void)] = [:]
     private var tapWaiting = false
 
@@ -486,6 +492,23 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
                     }
                     return
                 }
+                if operation == "openSessionSignIn",
+                   let state = payload["state"] as? String,
+                   state.range(of: #"\A[A-Za-z0-9_-]{16,128}\z"#, options: .regularExpression) != nil,
+                   let challenge = payload["challenge"] as? String,
+                   challenge.range(of: #"\A[A-Za-z0-9_-]{43,128}\z"#, options: .regularExpression) != nil {
+                    var parts = URLComponents(url: base.appendingPathComponent("auth"), resolvingAgainstBaseURL: false)
+                    parts?.queryItems = [
+                        URLQueryItem(name: "native_login", value: "1"),
+                        URLQueryItem(name: "state", value: state),
+                        URLQueryItem(name: "code_challenge", value: challenge),
+                    ]
+                    if let url = parts?.url {
+                        openAuth0(HostedAuth0Request(sessionURL: url, state: state), documentId: documentId,
+                                  requestId: requestId, sessionLogin: true, replyHandler: replyHandler)
+                        return
+                    }
+                }
                 guard operation == "openAuth0",
                       let url = payload["url"] as? String, let auth = HostedAuth0Request(url) else {
                     replyHandler(nil, "INVALID_REQUEST")
@@ -655,7 +678,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         for reply in pending { reply.reply(nil, "STALE_DOCUMENT", nil) }
     }
 
-    private func openAuth0(_ auth: HostedAuth0Request, documentId: String, requestId: String,
+    private func openAuth0(_ auth: HostedAuth0Request, documentId: String, requestId: String, sessionLogin: Bool = false,
                            replyHandler: @escaping (Any?, String?) -> Void) {
         guard !authOpening else {
             replyHandler(nil, "AUTH0_UNAVAILABLE")
@@ -665,14 +688,16 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         pendingAuth = nil
         Task { @MainActor in
             defer { authOpening = false }
-            guard await auth.usesConfiguredProvider(base), !closed, self.documentId == documentId,
+            let configured = sessionLogin ? true : await auth.usesConfiguredProvider(base)
+            guard configured, !closed, self.documentId == documentId,
                   let page = browser.url, DeploymentURL.contains(base, page),
                   !DeploymentURL.isDocumentation(base, page) else {
                 replyHandler(nil, "AUTH0_UNAVAILABLE")
                 return
             }
             if auth.state != nil {
-                pendingAuth = (auth, documentId, ProcessInfo.processInfo.systemUptime + 600)
+                pendingAuth = (auth, documentId, ProcessInfo.processInfo.systemUptime + 600,
+                               sessionLogin ? "camply-session-callback" : "camply-auth0-callback")
             }
             guard await UIApplication.shared.open(auth.url) else {
                 pendingAuth = nil
@@ -693,7 +718,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         pendingAuth = nil
         let argument = String(decoding: encoded, as: UTF8.self)
         browser.evaluateJavaScript(
-            "if (window.camplyNativeDocument === '\(auth.document)') window.dispatchEvent(new CustomEvent('camply-auth0-callback', {detail: \(argument)}));"
+            "if (window.camplyNativeDocument === '\(auth.document)') window.dispatchEvent(new CustomEvent('\(auth.event)', {detail: \(argument)}));"
         )
     }
 

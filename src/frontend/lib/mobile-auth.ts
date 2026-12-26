@@ -2,6 +2,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import {
   hasHostedAuth0,
+  openHostedSessionSignIn,
   openHostedAuth0,
   supportsHostedHttpsCallback,
 } from "@/lib/hosted-native";
@@ -153,7 +154,8 @@ export async function startMobileSessionLogin(
   loginUrl.searchParams.set("state", state);
   loginUrl.searchParams.set("code_challenge", challenge);
   try {
-    await Browser.open({ url: loginUrl.href });
+    if (hasHostedAuth0()) await openHostedSessionSignIn(state, challenge);
+    else await Browser.open({ url: loginUrl.href });
   } catch (error) {
     if (sessionStorage.getItem(pendingSessionKey) === serialized) {
       sessionStorage.removeItem(pendingSessionKey);

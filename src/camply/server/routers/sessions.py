@@ -34,6 +34,7 @@ from camply.server.routers.me import serialize_me_response
 from camply.server.schemas import (
     ChangePasswordRequest,
     MeResponse,
+    NativeLoginApprovalRequest,
     NativeLoginCodeRequest,
     NativeLoginCodeResponse,
     NativeLoginExchangeRequest,
@@ -237,6 +238,44 @@ async def create_native_login_code(
     user = await _authenticate_password_credentials(
         session=session, username=body.username, password=body.password
     )
+    return await _issue_native_code(
+        session, user, request, response, body.code_challenge
+    )
+
+
+@session_router.post("/login/native-approval")
+async def approve_native_login(
+    body: NativeLoginApprovalRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> NativeLoginCodeResponse:
+    """Approve a native sign-in using an authenticated browser session."""
+    require_session_mode()
+    require_trusted_origin(request)
+    if current_user.native_session or current_user.session_id is None:
+        raise HTTPException(status_code=403, detail="Browser session required")
+    if current_user.id != body.expected_user_id:
+        raise HTTPException(
+            status_code=409, detail="The browser account changed. Reload to continue."
+        )
+    user = await session.get(UserDB, current_user.id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Session expired")
+    return await _issue_native_code(
+        session, user, request, response, body.code_challenge
+    )
+
+
+async def _issue_native_code(
+    session: AsyncSession,
+    user: UserDB,
+    request: Request,
+    response: Response,
+    challenge: str,
+) -> NativeLoginCodeResponse:
+    """Issue a short-lived single-use handoff code."""
     now = datetime.datetime.now(tz=datetime.timezone.utc)
     handoff_session = UserSession(
         user_id=user.id,
@@ -254,7 +293,7 @@ async def create_native_login_code(
             "sub": user.email,
             "jti": str(handoff_id),
             "credentials": session_credential_version(user),
-            "code_challenge": body.code_challenge,
+            "code_challenge": challenge,
             "aud": _NATIVE_LOGIN_CODE_AUDIENCE,
             "exp": int(time.time()) + _NATIVE_LOGIN_CODE_TTL_SECONDS,
         },
@@ -271,10 +310,17 @@ async def exchange_native_login_code(
     request: Request,
     response: Response,
     session: SessionDep,
+    transport: Annotated[
+        Literal["cookie"] | None, Header(alias="X-Camply-Session-Transport")
+    ] = None,
 ) -> MeResponse:
-    """Exchange a single-use PKCE handoff code for a native password-session bearer."""
+    """Exchange a single-use handoff code for an isolated app session."""
     require_session_mode()
-    if request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
+    if transport == "cookie":
+        if not request.headers.get("Origin"):
+            raise HTTPException(status_code=403, detail="Browser origin required")
+        require_trusted_origin(request)
+    elif request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
         raise HTTPException(status_code=403, detail="Untrusted native login origin")
 
     invalid_code = HTTPException(
@@ -330,7 +376,7 @@ async def exchange_native_login_code(
         response,
         user=user,
         session_id=session_id,
-        native=True,
+        native=transport != "cookie",
     )
     return await serialize_me_response(session=session, user=user)
 

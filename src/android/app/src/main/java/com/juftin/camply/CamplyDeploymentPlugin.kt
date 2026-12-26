@@ -293,6 +293,35 @@ class CamplyDeploymentPlugin : Plugin() {
                         reply.postMessage(response.toString())
                         return@addWebMessageListener
                     }
+                    if (request.opt("operation") == "openSessionSignIn") {
+                        val state = payload.optString("state")
+                        val challenge = payload.optString("challenge")
+                        val response = JSONObject().put("requestId", requestId)
+                        val opened = !authOpening && state.matches(Regex("[A-Za-z0-9_-]{16,128}")) &&
+                            challenge.matches(Regex("[A-Za-z0-9_-]{43,128}")) && runCatching {
+                                val url = "${base.resolve("auth")}?native_login=1&state=$state&code_challenge=$challenge"
+                                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.isSuccess
+                        if (opened) {
+                            val expiresAt = System.nanoTime() + TimeUnit.MINUTES.toNanos(10)
+                            authCallback = callback@{ callback ->
+                                val page = runCatching { URI(view.url ?: "") }.getOrNull()
+                                if (!active || documentId != currentId || System.nanoTime() - expiresAt >= 0 ||
+                                    page == null || !commandAllowed(base, page, source, true) ||
+                                    !matchesHostedSignInCallback(callback, HOSTED_AUTH_CALLBACK, state)) return@callback
+                                authCallback = null
+                                view.evaluateJavascript(
+                                    "if (window.camplyNativeDocument === '$currentId') window.dispatchEvent(new CustomEvent('camply-session-callback', {detail: ${JSONObject.quote(callback)}}));",
+                                    null,
+                                )
+                            }
+                            response.put("result", JSONObject().put("opened", true))
+                        } else {
+                            response.put("error", "AUTH0_UNAVAILABLE")
+                        }
+                        reply.postMessage(response.toString())
+                        return@addWebMessageListener
+                    }
                     if (request.opt("operation") != "openAuth0") return@addWebMessageListener
                     val auth = HostedAuth0Request.parse(payload.optString("url"))
                     if (authOpening || auth == null) {

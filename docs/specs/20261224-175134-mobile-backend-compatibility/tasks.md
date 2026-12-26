@@ -411,3 +411,10 @@ accepted the matching entry and API revision at the root and under
 `/camp/trips/`, and rejected a different expected revision. The staged
 and public cutover and the fixed-build compatibility exercise still need
 deployed revisions and native runtime evidence.
+
+### Mobile sign-in handoff
+
+- [x] Add browser account approval and alternate credentials for session authentication.
+- [x] Route hosted shell callbacks to the originating document and redeem into a separate cookie session.
+- [x] Offer browser sign-in or fresh authentication for mobile Auth0.
+- [ ] Verify system-browser return and provider behavior on Android and iOS devices.

@@ -10,14 +10,8 @@ internal const val HOSTED_AUTH_CALLBACK = "com.juftin.camply://auth/callback"
 private const val HOSTED_HTTPS_AUTH_CALLBACK = "https://camply.rocks/auth/callback"
 
 internal data class HostedAuth0Request(val url: URI, val clientId: String, val state: String?, val callbackUrl: String) {
-    fun matchesCallback(callback: String): Boolean {
-        val pendingState = state ?: return false
-        val uri = runCatching { URI(callback) }.getOrNull() ?: return false
-        if (uri.rawFragment != null || callback.substringBefore('?') != callbackUrl) return false
-        val params = uri.queryParameters() ?: return false
-        val responses = listOfNotNull(params["code"], params["error"])
-        return params["state"] == pendingState && responses.size == 1 && responses[0].isNotEmpty()
-    }
+    fun matchesCallback(callback: String): Boolean =
+        state != null && matchesHostedSignInCallback(callback, callbackUrl, state)
 
     fun usesConfiguredProvider(deployment: URI): Boolean {
         val connection = deployment.resolve("api/auth-config").toURL().openConnection() as HttpsURLConnection
@@ -68,6 +62,14 @@ internal data class HostedAuth0Request(val url: URI, val clientId: String, val s
             return HostedAuth0Request(url, clientId, state, callback)
         }
     }
+}
+
+internal fun matchesHostedSignInCallback(callback: String, callbackUrl: String, state: String): Boolean {
+    val uri = runCatching { URI(callback) }.getOrNull() ?: return false
+    if (uri.rawFragment != null || callback.substringBefore('?') != callbackUrl) return false
+    val params = uri.queryParameters() ?: return false
+    val responses = listOfNotNull(params["code"], params["error"])
+    return params["state"] == state && responses.size == 1 && responses[0].isNotEmpty()
 }
 
 private fun URI.queryParameters(): Map<String, String>? = runCatching {

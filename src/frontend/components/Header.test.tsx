@@ -330,7 +330,7 @@ describe("Header", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/");
   });
 
-  it("launches Auth0 SSO directly from mobile Sign In and Sign Up when running in the native app", async () => {
+  it("opens the Auth0 sign-in choices and launches sign-up directly in the native app", async () => {
     const user = userEvent.setup();
     const mobileServerModule = await import("@/lib/mobile-server");
     vi.spyOn(mobileServerModule, "getMobileServer").mockReturnValue({
@@ -350,8 +350,8 @@ describe("Header", () => {
         screen.getByRole("navigation", { name: "Mobile navigation" }),
       ).getByRole("button", { name: "Sign In" }),
     );
-    expect(mockAuthState.login).toHaveBeenCalledWith("login");
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(mockAuthState.login).not.toHaveBeenCalled();
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
 
     await user.click(
       screen.getByRole("button", { name: "Toggle mobile menu" }),
@@ -362,7 +362,7 @@ describe("Header", () => {
       ).getByRole("button", { name: "Sign Up" }),
     );
     expect(mockAuthState.login).toHaveBeenCalledWith("signup");
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
   });
 
   it("scrolls to hash targets respecting prefers-reduced-motion", () => {
