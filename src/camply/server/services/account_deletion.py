@@ -320,7 +320,7 @@ async def delete_user_account(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail={
                     "error": "ERR_AUTH0_DELETION_FAILED",
-                    "message": "Camply could not delete the Auth0 login right now. No account data changed. Try again in a moment.",
+                    "message": "Camply could not delete the login right now. No account data changed. Try again in a moment.",
                 },
             ) from None
 

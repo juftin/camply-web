@@ -378,15 +378,13 @@ describe("Profile account deletion", () => {
     expect(
       screen.getByText(/immediately and permanently purges your Camply data/i),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Your Auth0 login stays active\./i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Your login stays active\./i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
     const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getByText(
-        /Camply signs you out, but it does not delete your Auth0 login\. Signing in with Auth0 again creates a new empty account\./i,
+        /Camply signs you out, but it does not delete your login\. Signing in again creates a new empty account\./i,
       ),
     ).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -405,7 +403,7 @@ describe("Profile account deletion", () => {
       </QueryClientProvider>,
     );
     expect(
-      screen.getByText(/This also deletes your Auth0 login/i),
+      screen.getByText(/This also deletes your login/i),
     ).toBeInTheDocument();
   });
 

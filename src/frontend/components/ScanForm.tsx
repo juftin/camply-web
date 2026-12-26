@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Info, Loader2 } from "lucide-react";
+import { ScanSignInNotice } from "./ScanSignInNotice";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -128,6 +129,8 @@ interface ScanFormProps {
   onSuccess?: () => void;
   /** Trigger element (defaults to a "New Scan" button). */
   trigger?: ReactNode;
+  /** Reopen an in-progress scan after sign-in and clear its URL intent on close. */
+  onResumeClose?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -166,8 +169,9 @@ export function ScanForm({
   preselectedProviderId,
   onSuccess,
   trigger,
+  onResumeClose,
 }: ScanFormProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onResumeClose));
   const initialCampground = scan
     ? {
         id: scan.recreation_area_id ?? scan.campground_id ?? "",
@@ -230,8 +234,10 @@ export function ScanForm({
   const [error, setError] = useState<string | null>(null);
   const [clearedFilters, setClearedFilters] = useState<string[]>([]);
 
-  const { user } = useAuth();
-  const { data: providers = [] } = useProviders(open);
+  const { user, authMode, isLoading } = useAuth();
+  const requiresSignIn =
+    !scan && !user && (authMode === "session" || authMode === "auth0");
+  const { data: providers = [] } = useProviders(open && !requiresSignIn);
   const createScan = useCreateScan();
   const updateScan = useUpdateScan();
   const isPending = createScan.isPending || updateScan.isPending;
@@ -518,6 +524,7 @@ export function ScanForm({
       setClearedFilters([]);
       setSearchTerm("");
       setOpen(false);
+      onResumeClose?.();
       onSuccess?.();
     } catch (err) {
       setError(getScanWriteErrorMessage(err));
@@ -544,22 +551,59 @@ export function ScanForm({
     }
     setOpen(newOpen);
     if (!newOpen) {
+      onResumeClose?.();
       setClearedFilters([]);
       setError(null);
       setSearchError(null);
     }
   };
 
+  const dialogTrigger = !onResumeClose && (
+    <DialogTrigger asChild>
+      {trigger ?? (
+        <Button className="min-h-11 sm:min-h-0">
+          {scan ? "Edit Scan" : "New Scan"}
+        </Button>
+      )}
+    </DialogTrigger>
+  );
+
+  if (requiresSignIn) {
+    const intent = preselectedArea
+      ? `recreation_area/${preselectedArea.provider_id}/${preselectedArea.id}`
+      : preselectedCampground
+        ? `campground/${preselectedProviderId ?? preselectedCampground.provider_id}/${preselectedCampground.id}`
+        : "new";
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        {dialogTrigger}
+        {open &&
+          (isLoading ? (
+            <DialogContent>
+              <DialogTitle>Checking your account</DialogTitle>
+              <DialogDescription role="status">One moment…</DialogDescription>
+            </DialogContent>
+          ) : (
+            <ScanSignInNotice intent={intent} />
+          ))}
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button className="min-h-11 sm:min-h-0">
-            {scan ? "Edit Scan" : "New Scan"}
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px]">
+      {dialogTrigger}
+      <DialogContent
+        className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px]"
+        onCloseAutoFocus={
+          onResumeClose
+            ? (event) => {
+                event.preventDefault();
+                document.querySelector("main")?.focus({ preventScroll: true });
+              }
+            : undefined
+        }
+      >
         <DialogHeader className="shrink-0 px-6 pb-3 pt-6 max-sm:pr-12">
           <DialogTitle>{scan ? "Edit Scan" : "Create a New Scan"}</DialogTitle>
           <DialogDescription>

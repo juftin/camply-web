@@ -8,6 +8,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Auth0Provider, type AppState } from "@auth0/auth0-react";
+import { ResumeScan } from "@/components/ResumeScan";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Layout } from "@/components/Layout";
 import { Home } from "@/pages/Home";
@@ -54,7 +55,12 @@ import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
 import { authReturnTo } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
-import { hasHostedAuth0, openHostedBrowserSignIn } from "@/lib/hosted-native";
+import {
+  hasHostedAuth0,
+  hasHostedNativeShell,
+  openHostedBrowserSignIn,
+  openHostedServerSettings,
+} from "@/lib/hosted-native";
 import {
   mobileAuthCallback,
   resolveAppAuthCallback,
@@ -121,7 +127,14 @@ function AppRoutes() {
             <Layout>
               <Routes>
                 <Route path="/" element={<Home />} />
-                <Route path="/search" element={<SearchPage />} />
+                <Route
+                  path="/search"
+                  element={
+                    <ResumeScan>
+                      <SearchPage />
+                    </ResumeScan>
+                  }
+                />
                 <Route path="/providers" element={<Providers />} />
                 <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
@@ -172,7 +185,9 @@ function AppRoutes() {
                   path="/dashboard"
                   element={
                     <ProtectedRoute requireInvite>
-                      <Dashboard />
+                      <ResumeScan>
+                        <Dashboard />
+                      </ResumeScan>
                     </ProtectedRoute>
                   }
                 />
@@ -210,11 +225,19 @@ function AppRoutes() {
                 />
                 <Route
                   path="/campground/:providerId/:campgroundId"
-                  element={<Campground />}
+                  element={
+                    <ResumeScan>
+                      <Campground />
+                    </ResumeScan>
+                  }
                 />
                 <Route
                   path="/rec-area/:providerId/:recreationAreaId"
-                  element={<RecreationArea />}
+                  element={
+                    <ResumeScan>
+                      <RecreationArea />
+                    </ResumeScan>
+                  }
                 />
                 <Route path="/dev/preview" element={<DevPreview />} />
                 <Route path="/invite-only" element={<InviteOnly />} />
@@ -289,19 +312,31 @@ function App() {
             </>
           }
           actions={
-            <Button
-              className="min-h-11"
-              disabled={openingBrowser}
-              onClick={() => {
-                setOpeningBrowser(true);
-                setBrowserError(false);
-                void openHostedBrowserSignIn()
-                  .catch(() => setBrowserError(true))
-                  .finally(() => setOpeningBrowser(false));
-              }}
-            >
-              {openingBrowser ? "Opening browser…" : "Open browser to sign in"}
-            </Button>
+            <>
+              <Button
+                className="min-h-11"
+                disabled={openingBrowser}
+                onClick={() => {
+                  setOpeningBrowser(true);
+                  setBrowserError(false);
+                  void openHostedBrowserSignIn()
+                    .catch(() => setBrowserError(true))
+                    .finally(() => setOpeningBrowser(false));
+                }}
+              >
+                {openingBrowser
+                  ? "Opening browser…"
+                  : "Open browser to sign in"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void openHostedServerSettings()}
+              >
+                Server settings
+              </Button>
+            </>
           }
         />
       </main>
@@ -352,6 +387,15 @@ function App() {
                   }}
                 >
                   Try again
+                </Button>
+              )}
+              {!mobileServer && hasHostedNativeShell() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void openHostedServerSettings()}
+                >
+                  Server settings
                 </Button>
               )}
               {mobileServer && (

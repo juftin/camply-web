@@ -140,7 +140,8 @@ final class CamplyDeploymentPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func replyHostedPush(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             if let id = call.getString("id") {
-                self.deployment?.finishPush(id: id, result: call.getObject("result"))
+                let error = call.getString("error").map { String($0.prefix(160)) }
+                self.deployment?.finishPush(id: id, result: call.getObject("result"), errorMessage: error)
             }
             call.resolve()
         }
@@ -257,7 +258,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     private var documentId: String?
     private var authOpening = false
     private var pendingAuth: (request: HostedAuth0Request, document: String, expiry: TimeInterval)?
-    private var pushReplies: [String: (lane: String, accessToken: String?, reply: (Any?, String?) -> Void)] = [:]
+    private var pushReplies: [String: (lane: String, accessToken: String?, reply: (Any?, String?, String?) -> Void)] = [:]
     private var tapWaiting = false
 
     init(base: URL, store: WKWebsiteDataStore, pushReady: @escaping () -> Bool,
@@ -511,10 +512,17 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         let id = UUID().uuidString
         var data = payload
         let accessToken = data.removeValue(forKey: "accessToken") as? String
-        pushReplies[id] = (lane, accessToken, { result, error in
-            guard let result,
-                  let data = try? JSONSerialization.data(withJSONObject: ["requestId": requestId, "result": result])
-            else {
+        pushReplies[id] = (lane, accessToken, { result, error, errorMessage in
+            var response: [String: Any] = ["requestId": requestId]
+            if let result {
+                response["result"] = result
+            } else {
+                response["error"] = error ?? "PUSH_FAILED"
+                if let errorMessage, !errorMessage.isEmpty {
+                    response["errorMessage"] = errorMessage
+                }
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: response) else {
                 replyHandler(nil, error ?? "PUSH_FAILED")
                 return
             }
@@ -595,9 +603,9 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
         }.resume()
     }
 
-    func finishPush(id: String, result: JSObject?) {
+    func finishPush(id: String, result: JSObject?, errorMessage: String?) {
         guard let pending = pushReplies.removeValue(forKey: id) else { return }
-        pending.reply(result, nil)
+        pending.reply(result, nil, errorMessage)
         if tapWaiting { signalTap() }
     }
 
@@ -613,7 +621,7 @@ final class DeploymentViewController: UIViewController, WKNavigationDelegate, WK
     private func cancelPush() {
         let pending = pushReplies.values
         pushReplies.removeAll()
-        for reply in pending { reply.reply(nil, "STALE_DOCUMENT") }
+        for reply in pending { reply.reply(nil, "STALE_DOCUMENT", nil) }
     }
 
     private func openAuth0(_ auth: HostedAuth0Request, documentId: String, requestId: String,
