@@ -542,7 +542,10 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       const pending = loginWithRedirect({
         ...auth0BrowserOptions(),
-        ...(screenHint && { authorizationParams: { screen_hint: screenHint } }),
+        authorizationParams: {
+          ...(screenHint && { screen_hint: screenHint }),
+          ...(auth0BrowserOptions().openUrl && { prompt: "login" as const }),
+        },
         ...(screenHint === "signup" && {
           appState: {
             returnTo: `${base}/onboarding/notifications?from=signup`,

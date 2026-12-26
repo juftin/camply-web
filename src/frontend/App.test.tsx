@@ -650,6 +650,10 @@ describe("Application authentication", () => {
           .find((button) => button.classList.contains("w-full"))!,
       );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
+      expect(options.authorizationParams).toEqual({
+        screen_hint: "login",
+        prompt: "login",
+      });
       const authorizeUrl =
         "https://test.example.com/authorize?state=synthetic-state";
       await options.openUrl(

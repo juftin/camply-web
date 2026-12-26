@@ -62,7 +62,10 @@ function Auth0Content() {
         appState: {
           returnTo: postAuthReturnTo,
         },
-        authorizationParams: { screen_hint: isSignUp ? "signup" : "login" },
+        authorizationParams: {
+          screen_hint: isSignUp ? "signup" : "login",
+          ...(auth0BrowserOptions().openUrl && { prompt: "login" }),
+        },
       });
     } catch {
       setBrowserError("Could not open the sign-in page. Please try again.");
