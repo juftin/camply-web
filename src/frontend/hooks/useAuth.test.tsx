@@ -520,7 +520,8 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
         [],
       );
 
-      // Sign out clears user, scan, and admin caches
+      // Sign out clears caches even when native notification cleanup fails.
+      vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
       await act(async () => {
         await result.current.auth.signOut();
       });
@@ -903,7 +904,8 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
     expect(result.current.error).toBe("Logout failed");
     expect(result.current.user?.id).toBe("sess-1");
 
-    // 401 on logout still clears caches cleanly
+    // An expired session still clears caches if native notification cleanup fails.
+    vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
     client.setQueryData(["scans", "list"], { scans: [], total: 0 });
     logoutBehavior = "401";
     await act(async () => {

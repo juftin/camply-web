@@ -21,7 +21,11 @@ import {
   needsFreshAuth0SignIn,
   requireFreshAuth0SignIn,
 } from "@/lib/authRedirect";
-import { auth0BrowserOptions, resolveAppAuthCallback } from "@/lib/mobile-auth";
+import {
+  auth0BrowserOptions,
+  cancelMobileSessionLogin,
+  resolveAppAuthCallback,
+} from "@/lib/mobile-auth";
 import {
   getMe,
   logoutSession,
@@ -172,8 +176,9 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (config.auto_login) return;
+    cancelMobileSessionLogin();
     try {
-      await Promise.all([
+      await Promise.allSettled([
         clearNativePush(),
         updateHostedPushAccount(user?.id, "retirePushAccount"),
       ]);
@@ -447,7 +452,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     const native = Boolean(auth0BrowserOptions().openUrl);
     setSigningOut(true);
     try {
-      await Promise.all([
+      await Promise.allSettled([
         clearNativePush(),
         updateHostedPushAccount(user?.id, "retirePushAccount"),
       ]);
