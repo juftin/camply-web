@@ -1,4 +1,5 @@
 import { BookOpen, CheckCircle2, CircleHelp, Mail, X } from "lucide-react";
+import { Browser } from "@capacitor/browser";
 import * as React from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
@@ -104,6 +105,14 @@ export function Layout({ children }: LayoutProps) {
               </NavLink>
               <a
                 href={`${getMobileServer()?.url ?? import.meta.env.BASE_URL}docs/`}
+                onClick={(event) => {
+                  if (!getMobileServer()) return;
+                  event.preventDefault();
+                  const url = event.currentTarget.href;
+                  void Browser.open({ url }).catch(() => {
+                    window.location.href = url;
+                  });
+                }}
               >
                 <BookOpen aria-hidden="true" className="size-3.5" />
                 Docs

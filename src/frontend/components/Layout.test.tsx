@@ -3,6 +3,8 @@ import { render, screen, within, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { Layout } from "./Layout";
+import { Browser } from "@capacitor/browser";
+import { getMobileServer } from "@/lib/mobile-server";
 import {
   ACCOUNT_DELETED_STORAGE_KEY,
   storeAccountDeletedNotice,
@@ -30,10 +32,13 @@ vi.stubGlobal("matchMedia", matchMedia);
 vi.mock("@/components/CamplyLogo", () => ({
   CamplyLogo: () => <span>camply</span>,
 }));
+vi.mock("@capacitor/browser", () => ({ Browser: { open: vi.fn() } }));
+vi.mock("@/lib/mobile-server", () => ({ getMobileServer: vi.fn(() => null) }));
 
 describe("Layout", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    vi.mocked(getMobileServer).mockReturnValue(null);
   });
 
   it("links the footer to the bundled docs with full browser navigation", () => {
@@ -47,6 +52,23 @@ describe("Layout", () => {
     });
     expect(link).toHaveAttribute("href", `${import.meta.env.BASE_URL}docs/`);
     expect(link).not.toHaveAttribute("data-discover");
+  });
+
+  it("opens docs in the native browser sheet on mobile", async () => {
+    vi.mocked(getMobileServer).mockReturnValue({
+      url: "https://example.com/",
+      auth0ClientId: "",
+    });
+    vi.mocked(Browser.open).mockResolvedValueOnce();
+    render(
+      <MemoryRouter>
+        <Layout>Content</Layout>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Docs" }));
+    expect(Browser.open).toHaveBeenCalledWith({
+      url: "https://example.com/docs/",
+    });
   });
 
   it("renders, consumes once, and dismisses the session deletion confirmation notice", async () => {
