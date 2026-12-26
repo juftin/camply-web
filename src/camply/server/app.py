@@ -80,11 +80,16 @@ if backend_config.sentry_dsn:
 
 @asynccontextmanager
 async def runtime_lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
-    """Own standalone resources and supervised tasks only while the app is serving."""
-    if backend_config.runtime_mode != RuntimeMode.STANDALONE:
-        yield
-        return
+    """Own database pool resources and, in standalone mode, supervised worker tasks."""
     from camply.db.config import db
+
+    if backend_config.runtime_mode != RuntimeMode.STANDALONE:
+        db.open()
+        try:
+            yield
+        finally:
+            await db.close()
+        return
     from camply.server.services import local_operations
     from camply.server.standalone import validate_standalone
     from camply.worker.runtime import LocalRunner

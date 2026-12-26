@@ -16,7 +16,13 @@ except ModuleNotFoundError as exc:
         "The worker requires installing 'camply-web[distributed]'."
     ) from exc
 from celery.schedules import crontab
-from celery.signals import setup_logging, worker_init, worker_ready
+from celery.signals import (
+    beat_init,
+    celeryd_init,
+    setup_logging,
+    worker_init,
+    worker_ready,
+)
 
 from camply.worker.config import worker_config
 
@@ -160,8 +166,13 @@ def _on_worker_ready(**kwargs: object) -> None:
     _maybe_bootstrap_catalog_on_start()
 
 
-# Conditional Sentry initialization
-if worker_config.sentry_dsn:
+_sentry_state = {"initialized": False}
+
+
+def _init_sentry() -> None:
+    """Initialize Sentry for long-running Celery worker and beat processes only."""
+    if _sentry_state["initialized"] or not worker_config.sentry_dsn:
+        return
     try:
         import sentry_sdk
     except ModuleNotFoundError as exc:
@@ -178,4 +189,17 @@ if worker_config.sentry_dsn:
         integrations=[CeleryIntegration()],
         environment=worker_config.environment,
     )
-    logger.info("Sentry initialized for Celery worker")
+    _sentry_state["initialized"] = True
+    logger.info("Sentry initialized for Celery process")
+
+
+@celeryd_init.connect
+def _on_celeryd_init(**kwargs: object) -> None:
+    """Enable Sentry when starting a worker daemon, not during inspect/ping CLI probes."""
+    _init_sentry()
+
+
+@beat_init.connect
+def _on_beat_init(**kwargs: object) -> None:
+    """Enable Sentry when starting Celery beat."""
+    _init_sentry()

@@ -69,6 +69,20 @@ class TestDatabaseConfig:
         maker = config.get_session_maker()
         assert maker is not None
 
+    def test_postgres_unmanaged_session_maker_uses_null_pool(self) -> None:
+        """Unmanaged Postgres session makers must not leak idle QueuePools."""
+        from sqlalchemy.pool import NullPool
+
+        config = DatabaseConfig(
+            DRIVERNAME=DatabaseDrivers.POSTGRES,
+            HOST="pg.example.com",
+            PORT=5432,
+            DATABASE="camply",
+        )
+        maker = config.get_session_maker()
+        engine = maker.kw["bind"]
+        assert isinstance(engine.sync_engine.pool, NullPool)
+
 
 class TestDbModelUtils:
     """Tests for the db utils module."""
