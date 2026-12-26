@@ -27,6 +27,7 @@ import { hasHostedSignInBridge } from "@/lib/hosted-native";
 import {
   auth0BrowserOptions,
   buildNativeLoginCallbackUrl,
+  cancelMobileSessionLogin,
   hasPendingMobileAuth,
   parseNativeBrowserLoginParams,
   startMobileSessionLogin,
@@ -133,7 +134,9 @@ function Auth0Content() {
               <CardDescription className="text-sm">
                 {isSignUp
                   ? "Create a camply account to save scans."
-                  : "Sign in to your camply account"}
+                  : appSignIn
+                    ? "Continue in your browser, then return to the app."
+                    : "Sign in to your camply account"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -147,7 +150,7 @@ function Auth0Content() {
               )}
               {canReuseBrowserSession && (
                 <p className="text-sm text-muted-foreground">
-                  Sign In can use an account already signed in on this device.
+                  Your browser may use an account you’re already signed in to.
                 </p>
               )}
               <Button
@@ -155,7 +158,11 @@ function Auth0Content() {
                 onClick={() => void handleLogin()}
                 disabled={openingBrowser}
               >
-                {isSignUp ? "Create Account" : "Sign In"}
+                {isSignUp
+                  ? "Create Account"
+                  : appSignIn
+                    ? "Continue in browser"
+                    : "Sign In"}
               </Button>
               {canReuseBrowserSession && (
                 <Button
@@ -186,7 +193,11 @@ function SessionContent() {
   const nativeBrowserLogin =
     (mobileServer !== null || hasHostedSignInBridge()) &&
     Boolean(authConfig.native_browser_login);
-  const browserHandoff = !nativeBrowserLogin
+  const canSignInHere =
+    !mobileServer || Boolean(authConfig.native_password_sessions);
+  const returningToApp =
+    !nativeBrowserLogin && searchParams.has("native_login");
+  const browserHandoff = returningToApp
     ? parseNativeBrowserLoginParams(searchParams)
     : null;
   const [loginError, setLoginError] = React.useState<string | null>(null);
@@ -194,14 +205,13 @@ function SessionContent() {
   const [handoffUrl, setHandoffUrl] = React.useState<string | null>(null);
   const [differentAccount, setDifferentAccount] = React.useState(false);
   const [inAppLogin, setInAppLogin] = React.useState(false);
-  const autoLaunchedRef = React.useRef(false);
 
   // Redirect if already logged in (except when completing a native app browser handoff)
   React.useEffect(() => {
-    if (isReady && user && !browserHandoff) {
+    if (isReady && user && !returningToApp) {
       navigate(returnTo, { replace: true });
     }
-  }, [isReady, user, browserHandoff, navigate, returnTo]);
+  }, [isReady, user, returningToApp, navigate, returnTo]);
 
   const handleBrowserLaunch = React.useCallback(async () => {
     if (!nativeBrowserLogin) return;
@@ -214,36 +224,19 @@ function SessionContent() {
         `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
       );
     } catch {
-      setLoginError("Could not open the sign-in page. Please try again.");
+      setLoginError(
+        canSignInHere
+          ? "Couldn’t open your browser. Try again or enter your password in the app."
+          : "Couldn’t open your browser. Try again.",
+      );
     } finally {
       setSubmitting(false);
     }
-  }, [mobileServer, nativeBrowserLogin, returnTo]);
-
-  React.useEffect(() => {
-    if (
-      !nativeBrowserLogin ||
-      isLoading ||
-      user ||
-      browserHandoff ||
-      autoLaunchedRef.current
-    ) {
-      return;
-    }
-    autoLaunchedRef.current = true;
-    void handleBrowserLaunch();
-  }, [
-    nativeBrowserLogin,
-    isLoading,
-    user,
-    browserHandoff,
-    handleBrowserLaunch,
-  ]);
+  }, [canSignInHere, mobileServer, nativeBrowserLogin, returnTo]);
 
   function finishHandoff(code: string, state: string) {
     const url = buildNativeLoginCallbackUrl(code, state);
     setHandoffUrl(url);
-    window.location.assign(url);
   }
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -293,11 +286,27 @@ function SessionContent() {
       );
       finishHandoff(code, browserHandoff.state);
     } catch (err) {
-      setLoginError(getApiErrorMessage(err));
+      const status = (err as AxiosError)?.response?.status;
+      setLoginError(
+        status === 409
+          ? "Your browser account changed. Reload this page to see the current account."
+          : "Couldn’t confirm this browser account. Try again or use a different account.",
+      );
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (returningToApp && !browserHandoff) {
+    return (
+      <main className="min-h-dvh grid place-items-center px-4">
+        <p role="alert">
+          This sign-in link is incomplete. Return to the Camply app and start
+          sign-in again.
+        </p>
+      </main>
+    );
+  }
 
   if (browserHandoff && window.top !== window.self) {
     return (
@@ -305,7 +314,7 @@ function SessionContent() {
     );
   }
 
-  if (isLoading && !handoffUrl) {
+  if ((isLoading && !handoffUrl) || (isReady && user && !returningToApp)) {
     return (
       <div className="flex items-center justify-center min-h-dvh bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -330,12 +339,8 @@ function SessionContent() {
               <CardHeader className="text-center pb-4">
                 <CardTitle className="text-xl">Sign In</CardTitle>
                 <CardDescription className="text-sm">
-                  Sign in to{" "}
-                  {mobileServer
-                    ? new URL(mobileServer.url).host
-                    : window.location.host}{" "}
-                  in your browser so password managers can autofill your
-                  credentials.
+                  Open your browser to sign in. If you’re already signed in
+                  there, you can choose that account.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -352,17 +357,20 @@ function SessionContent() {
                   onClick={handleBrowserLaunch}
                   disabled={submitting}
                 >
-                  {submitting ? "Opening browser…" : "Sign In"}
+                  {submitting ? "Opening browser…" : "Continue in browser"}
                 </Button>
-                {!mobileServer && loginError && (
+                {canSignInHere && (
                   <Button
                     variant="outline"
+                    className="min-h-11 w-full sm:min-h-0"
+                    disabled={submitting}
                     onClick={() => {
+                      cancelMobileSessionLogin();
                       setLoginError(null);
                       setInAppLogin(true);
                     }}
                   >
-                    Sign in here
+                    Enter password in the app
                   </Button>
                 )}
               </CardContent>
@@ -391,7 +399,8 @@ function SessionContent() {
               <CardTitle className="text-xl">Sign In</CardTitle>
               {browserHandoff && (
                 <CardDescription className="text-sm">
-                  Sign in to return to the camply app.
+                  This sign-in is for the Camply app. It keeps your browser
+                  account signed in.
                 </CardDescription>
               )}
             </CardHeader>
@@ -399,10 +408,10 @@ function SessionContent() {
               {handoffUrl ? (
                 <div className="space-y-4 text-center">
                   <p className="text-sm text-muted-foreground">
-                    Signed in. Returning to camply…
+                    Ready to return to Camply.
                   </p>
                   <Button asChild className="min-h-11 w-full sm:min-h-0">
-                    <a href={handoffUrl}>Open camply</a>
+                    <a href={handoffUrl}>Return to the Camply app</a>
                   </Button>
                 </div>
               ) : browserHandoff && user && !differentAccount ? (
@@ -410,6 +419,7 @@ function SessionContent() {
                   <p>Continue to Camply as {user.email}?</p>
                   {loginError && <p role="alert">{loginError}</p>}
                   <Button
+                    className="min-h-11 w-full sm:min-h-0"
                     onClick={() => void approveHandoff()}
                     disabled={submitting}
                   >
@@ -417,6 +427,7 @@ function SessionContent() {
                   </Button>
                   <Button
                     variant="outline"
+                    className="min-h-11 w-full sm:min-h-0"
                     onClick={() => {
                       setLoginError(null);
                       setDifferentAccount(true);

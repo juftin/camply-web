@@ -207,3 +207,8 @@ browser's identity session and requesting fresh authentication.
 After explicit Auth0 sign-out, the next sign-in in the same browser tab or app
 session requests fresh authentication. A successful Auth0 callback restores
 the usual sign-in options.
+
+Session sign-in waits for the camper to choose to open the browser. The app
+offers a password form where the deployment supports in-app sign-in. The browser
+shows a return link after issuing a code and explains how to restart incomplete
+handoffs.

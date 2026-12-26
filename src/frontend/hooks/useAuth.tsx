@@ -66,7 +66,6 @@ export interface AuthState {
   inviteOnly: boolean;
   autoLogin: boolean;
   signupEnabled: boolean;
-  nativeBrowserLogin?: boolean;
   accountDeletionEnabled: boolean;
   auth0IdentityDeletionEnabled: boolean;
   accountPath: string;
@@ -239,7 +238,6 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
-    nativeBrowserLogin: Boolean(config.native_browser_login),
     accountDeletionEnabled,
     auth0IdentityDeletionEnabled: false,
     accountPath:
@@ -612,7 +610,6 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
-    nativeBrowserLogin: Boolean(config.native_browser_login),
     accountDeletionEnabled,
     auth0IdentityDeletionEnabled,
     accountPath:

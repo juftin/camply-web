@@ -582,7 +582,9 @@ describe("Application authentication", () => {
           },
           "/auth",
         );
-        await screen.findByText("Sign in to your camply account");
+        await screen.findByText(
+          "Continue in your browser, then return to the app.",
+        );
         expect(Auth0Provider).toHaveBeenLastCalledWith(
           expect.objectContaining({
             clientId: "hosted-mobile-client",
@@ -636,7 +638,9 @@ describe("Application authentication", () => {
 
     try {
       const { unmount } = renderApp(auth0Config, "/auth");
-      await screen.findByText("Sign in to your camply account");
+      await screen.findByText(
+        "Continue in your browser, then return to the app.",
+      );
       expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
@@ -649,9 +653,7 @@ describe("Application authentication", () => {
         }),
       );
       fireEvent.click(
-        screen
-          .getAllByRole("button", { name: "Sign In" })
-          .find((button) => button.classList.contains("w-full"))!,
+        screen.getByRole("button", { name: "Continue in browser" }),
       );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
       expect(options.authorizationParams).toEqual({
@@ -768,7 +770,7 @@ describe("Application authentication", () => {
     );
   });
 
-  it("auto-launches the system browser on /auth when native_browser_login is enabled", async () => {
+  it("waits for confirmation before opening session sign-in in the browser", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await saveMobileServer("https://camply.example", "");
     await loadMobileServer();
@@ -780,6 +782,14 @@ describe("Application authentication", () => {
       },
       "/auth",
     );
+    const proceed = await screen.findByRole("button", {
+      name: "Continue in browser",
+    });
+    expect(Browser.open).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Enter password in the app" }),
+    ).toBeVisible();
+    fireEvent.click(proceed);
     await waitFor(() => {
       expect(Browser.open).toHaveBeenCalledOnce();
     });
@@ -789,6 +799,19 @@ describe("Application authentication", () => {
     expect(openedUrl.origin).toBe("https://camply.example");
     expect(openedUrl.pathname).toBe("/auth");
     expect(openedUrl.searchParams.get("native_login")).toBe("1");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Enter password in the app" }),
+    );
+    expect(screen.getByLabelText("Password")).toBeVisible();
+    const listener = vi.mocked(NativeApp.addListener).mock
+      .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
+    await act(async () =>
+      listener({
+        url: `${mobileAuthCallback}?code=old-browser-code&state=${openedUrl.searchParams.get("state")}`,
+      }),
+    );
+    expect(exchangeNativeLoginCode).not.toHaveBeenCalled();
   });
 
   it("requests fresh Auth0 authentication when a mobile user chooses a different account", async () => {
@@ -821,6 +844,11 @@ describe("Application authentication", () => {
     vi.mocked(exchangeNativeLoginCode).mockResolvedValue(user);
     try {
       renderApp({ ...sessionConfig, native_browser_login: true }, "/auth");
+      const proceed = await screen.findByRole("button", {
+        name: "Continue in browser",
+      });
+      expect(postMessage).not.toHaveBeenCalled();
+      fireEvent.click(proceed);
       await waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
       const request = JSON.parse(postMessage.mock.calls[0][0]);
       expect(request.operation).toBe("openSessionSignIn");
@@ -845,6 +873,33 @@ describe("Application authentication", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("offers a direct return to the app after browser approval", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
+    vi.mocked(approveNativeLogin).mockResolvedValueOnce("fixture-code");
+    const state = "S".repeat(32);
+    renderApp(
+      sessionConfig,
+      `/auth?native_login=1&state=${state}&code_challenge=${"C".repeat(43)}`,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(
+      await screen.findByRole("link", { name: "Return to the Camply app" }),
+    ).toHaveAttribute(
+      "href",
+      `${mobileAuthCallback}?code=fixture-code&state=${state}`,
+    );
+  });
+
+  it("keeps an incomplete handoff out of the signed-in browser navigation", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
+    renderApp(sessionConfig, "/auth?native_login=1");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Return to the Camply app",
+    );
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
   it("offers the browser account before requesting an app sign-in code", async () => {
@@ -891,11 +946,11 @@ describe("Application authentication", () => {
         new Error("Unable to display URL"),
       );
       renderApp(auth0Config, signup ? "/auth?mode=signup" : "/auth");
-      const name = signup ? "Create Account" : "Sign In";
+      const name = signup ? "Create Account" : "Continue in browser";
       await screen.findByText(
         signup
           ? "Create a camply account to save scans."
-          : "Sign in to your camply account",
+          : "Continue in your browser, then return to the app.",
       );
       const button = screen
         .getAllByRole("button", { name })
@@ -1041,10 +1096,10 @@ describe("Application authentication", () => {
     previous.unmount();
 
     renderApp(auth0Config, "/auth");
-    await screen.findByText("Sign in to your camply account");
-    const signIn = screen
-      .getAllByRole("button", { name: "Sign In" })
-      .find((button) => button.classList.contains("w-full"))!;
+    await screen.findByText(
+      "Continue in your browser, then return to the app.",
+    );
+    const signIn = screen.getByRole("button", { name: "Continue in browser" });
     fireEvent.click(signIn);
     expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -1144,7 +1199,9 @@ describe("Application authentication", () => {
         },
         "/auth",
       );
-      await screen.findByText("Sign in to your camply account");
+      await screen.findByText(
+        "Continue in your browser, then return to the app.",
+      );
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "server-native-client",

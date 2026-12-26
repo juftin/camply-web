@@ -297,7 +297,7 @@ describe("Header", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/");
   });
 
-  it("launches the system browser directly from mobile Sign In when native browser login is enabled", async () => {
+  it("opens the in-app session sign-in options from the mobile menu", async () => {
     const user = userEvent.setup();
     const mobileServerModule = await import("@/lib/mobile-server");
     const mobileAuthModule = await import("@/lib/mobile-auth");
@@ -310,7 +310,6 @@ describe("Header", () => {
       .mockResolvedValue(undefined);
     mockAuthState.authMode = "session";
     mockAuthState.signupEnabled = false;
-    mockAuthState.nativeBrowserLogin = true;
 
     renderHeader("/");
 
@@ -323,11 +322,8 @@ describe("Header", () => {
       ).getByRole("button", { name: "Sign In" }),
     );
 
-    expect(startLoginSpy).toHaveBeenCalledWith(
-      "https://camply.rocks/",
-      "/dashboard",
-    );
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(startLoginSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
   });
 
   it("opens the Auth0 sign-in choices and launches sign-up directly in the native app", async () => {

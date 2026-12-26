@@ -27,7 +27,6 @@ import {
   hasHostedNativeShell,
   openHostedServerSettings,
 } from "@/lib/hosted-native";
-import { startMobileSessionLogin } from "@/lib/mobile-auth";
 import { getMobileServer } from "@/lib/mobile-server";
 
 interface HeaderProps {
@@ -49,7 +48,6 @@ export function Header({
     autoLogin,
     authMode,
     login,
-    nativeBrowserLogin,
     inviteOnly,
     isInvited,
   } = useAuth();
@@ -72,22 +70,6 @@ export function Header({
     ) {
       login(mode === "signup" ? "signup" : "login");
       return;
-    }
-    if (mobileServer !== null) {
-      if (
-        authMode === "session" &&
-        Boolean(nativeBrowserLogin) &&
-        mode !== "signup"
-      ) {
-        const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-        void startMobileSessionLogin(
-          mobileServer.url,
-          `${basePath}/dashboard`,
-        ).catch(() => {
-          navigate("/auth");
-        });
-        return;
-      }
     }
     if (location.pathname === "/auth") {
       const searchParams = new URLSearchParams(location.search);
