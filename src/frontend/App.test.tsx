@@ -1478,6 +1478,26 @@ it("logs in through the password form without showing signup", async () => {
   expect(Auth0Provider).not.toHaveBeenCalled();
 });
 
+it("keeps the profile open when session logout fails and lets the user retry", async () => {
+  vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
+  vi.mocked(logoutSession)
+    .mockRejectedValueOnce(new Error("Logout server unavailable"))
+    .mockResolvedValueOnce(undefined);
+  const { client } = renderApp(sessionConfig, "/profile");
+  fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Couldn’t sign out. Try again.",
+  );
+  expect(window.location.pathname).toBe(appPath("/profile"));
+  expect(client.getQueryData(["me"])).toMatchObject({ id: user.id });
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign Out" }));
+  await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+  expect(logoutSession).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(["me"])).toBeNull();
+});
+
 it("preserves a cookie session on refresh without retained credentials", async () => {
   vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
   renderApp(sessionConfig, "/dashboard");

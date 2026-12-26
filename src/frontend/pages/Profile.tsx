@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -23,24 +22,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
-import { getApiErrorMessage } from "@/lib/api";
+import { useSignOut } from "@/hooks/useSignOut";
 import { getNotificationStatusSummary } from "@/lib/notifications";
 import { isCapacitorNative } from "@/lib/web-push";
 
 export function Profile() {
-  const {
-    user,
-    isLoading,
-    signOut,
-    authMode,
-    autoLogin,
-    inviteOnly,
-    isInvited,
-  } = useAuth();
+  const { user, isLoading, authMode, autoLogin, inviteOnly, isInvited } =
+    useAuth();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const { handleSignOut, signingOut, signOutError } = useSignOut(() =>
+    navigate("/", { replace: true }),
+  );
 
   if (hash === "#notifications") {
     return <Navigate to="/notifications" replace />;
@@ -66,19 +59,6 @@ export function Profile() {
     user,
     isCapacitorNative(),
   );
-
-  const handleSignOut = async () => {
-    setSignOutError(null);
-    setSigningOut(true);
-    try {
-      await signOut();
-      navigate("/", { replace: true });
-    } catch (error) {
-      setSignOutError(getApiErrorMessage(error));
-    } finally {
-      setSigningOut(false);
-    }
-  };
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">

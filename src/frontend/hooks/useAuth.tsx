@@ -186,8 +186,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
       await logoutSession();
     } catch (error) {
       if (!(error instanceof AxiosError && error.response?.status === 401)) {
-        setHasError(getApiErrorMessage(error));
-        return;
+        throw error;
       }
     }
     await queryClient.cancelQueries();

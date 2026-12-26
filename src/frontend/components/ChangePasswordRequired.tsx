@@ -13,10 +13,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changePassword, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
+import { useSignOut } from "@/hooks/useSignOut";
 
 export function ChangePasswordRequired() {
   const queryClient = useQueryClient();
-  const { signOut, user } = useAuth();
+  const { user } = useAuth();
+  const { handleSignOut, signingOut, signOutError } = useSignOut();
 
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -141,12 +143,18 @@ export function ChangePasswordRequired() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={signOut}
+                onClick={handleSignOut}
+                disabled={signingOut}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <LogOut className="h-4 w-4 mr-1.5" />
                 Sign Out
               </Button>
+              {signOutError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {signOutError}
+                </p>
+              )}
             </div>
           </form>
         </CardContent>

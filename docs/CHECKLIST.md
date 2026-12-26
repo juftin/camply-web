@@ -9,6 +9,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Request fresh Auth0 authentication after explicit sign-out on web and mobile.
 - [x] Give mobile users explicit browser and app-return actions for password sign-in.
 - [x] Sign out linked browser and app sessions together while preserving independent sessions.
+- [x] Keep the current screen open and offer a retry when sign-out fails.
 - [x] Offer a phone notification setup modal after mobile sign-in and preserve phone registrations on browser logout.
 - [x] Capture the phone notification modal after sign-in in a mobile visual regression test.
 - [x] Enable notifications directly from the phone setup modal.

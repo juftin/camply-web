@@ -896,12 +896,14 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
       expect(result.current.user?.pushover_token).toBe("tok-123"),
     );
 
-    // 500 on logout surfaces error and keeps user cached
+    // Logout failure reaches the caller without blocking the current page.
     logoutBehavior = "500";
     await act(async () => {
-      await result.current.signOut();
+      await expect(result.current.signOut()).rejects.toMatchObject({
+        response: { status: 500 },
+      });
     });
-    expect(result.current.error).toBe("Logout failed");
+    expect(result.current.error).toBeNull();
     expect(result.current.user?.id).toBe("sess-1");
 
     // An expired session still clears caches if native notification cleanup fails.
