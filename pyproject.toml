@@ -31,7 +31,7 @@ camply = "camply.cli.main:cli"
 [project.optional-dependencies]
 server = [
   "cryptography==51.0.1",
-  "fastapi==0.165.1",
+  "fastapi==0.168.3",
   "gunicorn==27.0.1 ; sys_platform != 'win32'",
   "prometheus-client==0.26.0",
   "pyjwt==2.15.1",
