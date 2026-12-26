@@ -123,6 +123,33 @@ class TestCeleryLifecycleSignals:
         assert kwargs["cache_logger_on_first_use"] is True
         assert len(kwargs["processors"]) >= 5
 
+    def test_sentry_initializes_on_daemon_signals_only(self) -> None:
+        """Sentry is initialized once on worker/beat start, not at import time."""
+        from unittest.mock import MagicMock, patch
+
+        from camply.worker import celery_app as celery_mod
+
+        fake_sentry = MagicMock()
+        fake_celery_integration = MagicMock()
+        with (
+            patch.dict(
+                "sys.modules",
+                {
+                    "sentry_sdk": fake_sentry,
+                    "sentry_sdk.integrations": MagicMock(),
+                    "sentry_sdk.integrations.celery": MagicMock(
+                        CeleryIntegration=fake_celery_integration
+                    ),
+                },
+            ),
+            patch.object(celery_mod.worker_config, "sentry_dsn", "https://k@o/1"),
+            patch.dict(celery_mod._sentry_state, {"initialized": False}),
+        ):
+            celery_mod._on_celeryd_init()
+            celery_mod._on_beat_init()
+
+        fake_sentry.init.assert_called_once()
+
     def test_on_worker_init_starts_metrics_only_when_port_positive(self) -> None:
         """Worker init starts Prometheus HTTP server iff metrics_port > 0."""
         from unittest.mock import patch

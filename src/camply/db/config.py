@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 
 class DatabaseDrivers(str, Enum):
@@ -85,11 +86,17 @@ class DatabaseConfig(BaseSettings):
             sqlite_file = Path(str(self.url.database))
             sqlite_file.parent.mkdir(parents=True, exist_ok=True)
         try:
+            engine_kwargs = dict(kwargs)
+            if (
+                self.DRIVERNAME == DatabaseDrivers.POSTGRES
+                and engine_kwargs.get("poolclass") is not NullPool
+            ):
+                engine_kwargs.setdefault("pool_pre_ping", True)
             engine = create_async_engine(
                 str(self.url)
                 if self.DRIVERNAME == DatabaseDrivers.SQLITE
                 else self.url,
-                **kwargs,
+                **engine_kwargs,
             )
         except ModuleNotFoundError as exc:
             if self.DRIVERNAME != DatabaseDrivers.POSTGRES or exc.name != "psycopg":
@@ -133,8 +140,16 @@ class DatabaseConfig(BaseSettings):
         """
         if self._maker is not None and not kwargs:
             return self._maker
+        engine_kwargs = dict(kwargs)
+        if (
+            self._maker is None
+            and self.DRIVERNAME == DatabaseDrivers.POSTGRES
+            and "poolclass" not in engine_kwargs
+        ):
+            # Avoid leaking idle QueuePool connections when no lifespan owns db.open().
+            engine_kwargs["poolclass"] = NullPool
         return async_sessionmaker(
-            self.create_async_engine(**kwargs),
+            self.create_async_engine(**engine_kwargs),
             class_=AsyncSession,
             autocommit=False,
             expire_on_commit=False,

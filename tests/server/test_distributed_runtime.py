@@ -91,8 +91,8 @@ def _verify_default_runtime() -> None:
             )
 
         runner.assert_not_called()
-        open_database.assert_not_called()
-        close_database.assert_not_called()
+        open_database.assert_called_once()
+        close_database.assert_awaited_once()
         migrate.assert_not_called()
 
 

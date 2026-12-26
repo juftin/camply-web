@@ -72,6 +72,16 @@ spec:
           volumeMounts:
             - {name: startup, mountPath: /startup, readOnly: true}
             - {name: migration-api, mountPath: /var/run/camply-migration, readOnly: true}
+        # The emptyDir root is world-writable. Mount a private directory for Camply instead.
+        - name: prepare-camply-data
+          image: {{ include "camply.image" $root }}
+          imagePullPolicy: {{ include "camply.pullPolicy" $root }}
+          command: [mkdir]
+          args: ["-p", "-m", "0700", /camply-data/data]
+          securityContext: {{ toYaml $root.Values.securityContext | nindent 12 }}
+          resources: {{ toYaml $root.Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - {name: camply-data, mountPath: /camply-data}
       {{- end }}
       containers:
         - name: {{ $role }}
@@ -106,7 +116,11 @@ spec:
           {{- include "camply.probe" (dict "name" "readinessProbe" "default" (merge (dict "periodSeconds" 10 "timeoutSeconds" 10 "failureThreshold" 3) (deepCopy $check)) "override" (get $config.probes "readiness")) | nindent 10 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
-            - {name: camply-data, mountPath: /home/camply/.local/share/camply}
+            - name: camply-data
+              mountPath: /home/camply/.local/share/camply
+              {{- if ne $role "frontend" }}
+              subPath: data
+              {{- end }}
             {{- if and (eq $role "backend") $config.firebaseCredentialsSecret }}
             - {name: firebase-credentials, mountPath: /var/run/camply-firebase, readOnly: true}
             {{- end }}

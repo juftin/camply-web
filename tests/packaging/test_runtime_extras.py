@@ -328,7 +328,9 @@ def test_configured_sentry_requires_extra(
         f"""
         import importlib
         try:
-            importlib.import_module({module!r})
+            mod = importlib.import_module({module!r})
+            if {runtime!r} == 'distributed':
+                mod._on_celeryd_init()
         except RuntimeError as error:
             assert 'camply-web[sentry]' in str(error), str(error)
         else:
@@ -353,7 +355,10 @@ def test_sentry_initialization_is_independent(
         from unittest.mock import patch
         assert importlib.util.find_spec({opposing!r}) is None
         with patch('sentry_sdk.init') as initialize:
-            importlib.import_module({module!r})
+            mod = importlib.import_module({module!r})
+            if {runtime!r} == 'distributed':
+                initialize.assert_not_called()
+                mod._on_celeryd_init()
         initialize.assert_called_once()
         assert any(type(value).__name__ == {integration!r} for value in initialize.call_args.kwargs['integrations'])
         assert initialize.call_args.kwargs['dsn'] == 'https://synthetic@example.invalid/1'

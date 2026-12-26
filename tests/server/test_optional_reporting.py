@@ -16,7 +16,10 @@ import sys
 from unittest.mock import patch
 
 with patch('sentry_sdk.init') as initialize:
-    importlib.import_module(sys.argv[1])
+    mod = importlib.import_module(sys.argv[1])
+    if sys.argv[1] == 'camply.worker.celery_app':
+        initialize.assert_not_called()
+        mod._on_celeryd_init()
     initialize.assert_called_once()
     settings = initialize.call_args.kwargs
     assert settings['dsn'] == 'https://synthetic@example.test/1'

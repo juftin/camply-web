@@ -251,3 +251,27 @@ class TestAppLifespan:
         fake_runner.close.assert_awaited_once()
         fake_db.close.assert_awaited_once()
         assert local_operations.runner is None
+
+    @pytest.mark.anyio
+    async def test_distributed_lifespan_opens_and_closes_db(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Distributed backend lifespan owns a single shared database pool."""
+        from camply.server import app as app_mod
+
+        monkeypatch.setattr(
+            app_mod.backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED
+        )
+        fake_db = MagicMock()
+        fake_db.open = MagicMock()
+        fake_db.close = AsyncMock()
+
+        with (
+            patch("camply.db.config.db", fake_db),
+            patch("camply.worker.runtime.LocalRunner") as mock_runner,
+        ):
+            async with lifespan(app):
+                fake_db.open.assert_called_once()
+                mock_runner.assert_not_called()
+
+        fake_db.close.assert_awaited_once()
