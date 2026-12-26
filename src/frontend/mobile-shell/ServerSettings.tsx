@@ -97,9 +97,12 @@ export function ServerSettings({
   const defaultHost = new URL(defaultMobileServerUrl).host;
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground">
-      <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-lg">
-        <div className="space-y-1.5 text-center">
+    <main className="flex min-h-dvh items-center justify-center bg-black/80 px-4 py-12 text-foreground">
+      <div className="grid max-h-[calc(100dvh-2rem)] w-full max-w-lg gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg">
+        <div
+          data-dialog-header=""
+          className="flex flex-col space-y-1.5 text-center sm:text-left"
+        >
           <h1 className="font-serif text-lg font-semibold leading-none tracking-tight">
             Server settings
           </h1>
@@ -109,12 +112,12 @@ export function ServerSettings({
         </div>
         <p
           role="note"
-          className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
         >
           Connecting to a self-hosted deployment of camply? Enter your server
           address here, otherwise you can leave this setting alone.
         </p>
-        <form onSubmit={submit} className="mt-4 space-y-4">
+        <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="server-address">Server URL</Label>
             <Input
@@ -124,7 +127,6 @@ export function ServerSettings({
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="min-h-11 text-base"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               disabled={busy}
@@ -141,29 +143,29 @@ export function ServerSettings({
               Opening Camply…
             </p>
           )}
-          <div className="flex flex-col gap-2">
-            <Button type="submit" className="min-h-11 w-full" disabled={busy}>
+          <div
+            data-dialog-footer=""
+            className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end max-sm:[&>button]:min-h-11"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void connect(defaultMobileServerUrl)}
+            >
+              Use {defaultHost}
+            </Button>
+            <Button type="submit" disabled={busy}>
               {error && address === saved ? "Try again" : "Connect"}
             </Button>
-            {saved !== defaultMobileServerUrl && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 w-full"
-                onClick={() => void connect(defaultMobileServerUrl)}
-                disabled={busy}
-              >
-                Use {defaultHost}
-              </Button>
-            )}
-            {error && (
-              <Button asChild variant="link" className="min-h-11 w-full">
-                <a href={saved} target="_blank" rel="noreferrer">
-                  Open in browser
-                </a>
-              </Button>
-            )}
           </div>
+          {error && (
+            <Button asChild variant="link" className="min-h-11 w-full">
+              <a href={saved} target="_blank" rel="noreferrer">
+                Open in browser
+              </a>
+            </Button>
+          )}
         </form>
       </div>
     </main>
