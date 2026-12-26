@@ -60,7 +60,7 @@
     "@capacitor/cli": "8.6.3",
     "@capacitor/ios": "8.6.3",
     "@openapitools/openapi-generator-cli": "2.44.0",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
