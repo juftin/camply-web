@@ -73,6 +73,7 @@ interface Scenario {
   emptyScans?: boolean;
   unconfiguredNotifications?: boolean;
   enrolledWebPush?: boolean;
+  unenrolledMobileApp?: boolean;
   areaScans?: boolean;
   partialOperations?: boolean;
   missingMeasurements?: boolean;
@@ -777,6 +778,27 @@ const SCENARIOS: Scenario[] = [
         .waitFor();
     },
   })),
+  {
+    name: "mobile-notification-setup-modal-dark",
+    route: "/auth",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    touch: true,
+    emptyScans: true,
+    unenrolledMobileApp: true,
+    description:
+      "Notification setup modal immediately after sign-in on an unenrolled phone",
+    action: async (page) => {
+      await page.getByLabel("Username").fill("snapshot-camper");
+      await page.getByLabel("Password").fill("synthetic-snapshot-password");
+      await page.getByRole("button", { name: "Sign In" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "Get campsite alerts on this device?",
+      });
+      await dialog.getByRole("button", { name: "Not now" }).waitFor();
+      await dialog.getByRole("link", { name: "Set up alerts" }).waitFor();
+    },
+  },
   ...(["light", "dark"] as const).map((theme) => ({
     name: `onboarding-notifications-mobile-${theme}`,
     route: "/onboarding/notifications",
@@ -2373,7 +2395,7 @@ async function setupPageMocks(
   const invitationRequired =
     scenario.name.startsWith("early-access-") ||
     scenario.route === "/invite-only";
-  const signedOut =
+  let signedOut =
     scenario.authState === "signed-out" ||
     scenario.route.split("?")[0] === "/auth";
   const signup = scenario.authState === "signup";
@@ -2435,6 +2457,33 @@ async function setupPageMocks(
         },
       }),
     );
+  }
+
+  if (scenario.unenrolledMobileApp) {
+    await page.route("**/api/login", (route) => {
+      signedOut = false;
+      return route.fulfill({ json: MOCK_USER });
+    });
+    await page.addInitScript(() => {
+      const channel = new EventTarget();
+      Object.assign(window, {
+        camplyNativeDocument: "snapshot-document",
+        camplyNative: Object.assign(channel, {
+          postMessage(raw: string) {
+            const { requestId, operation } = JSON.parse(raw);
+            const result =
+              operation === "capabilities"
+                ? { version: 1, nativePush: true }
+                : {};
+            channel.dispatchEvent(
+              new MessageEvent("message", {
+                data: JSON.stringify({ requestId, result }),
+              }),
+            );
+          },
+        }),
+      });
+    });
   }
 
   await page.route("**/api/me", (route) => {
