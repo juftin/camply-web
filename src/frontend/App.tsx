@@ -1,3 +1,4 @@
+import { MobileNotificationPrompt } from "@/components/MobileNotificationPrompt";
 import { NativePushNavigation } from "@/components/NativePushNavigation";
 import { initSentry } from "@/lib/sentry";
 import { useState, useEffect } from "react";
@@ -95,6 +96,7 @@ function AppRoutes() {
   return (
     <Router basename={basename}>
       <NativePushNavigation />
+      <MobileNotificationPrompt />
       <Routes>
         <Route path="/auth" element={<Auth />} />
 
