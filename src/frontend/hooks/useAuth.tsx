@@ -117,6 +117,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     queryFn: getMe,
     retry: false,
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: config.auth_mode === "session" ? "always" : undefined,
   });
 
   const signedOut =

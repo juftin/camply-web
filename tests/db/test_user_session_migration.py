@@ -84,7 +84,21 @@ def test_user_session_migration_round_trips(tmp_path: Path) -> None:
     with sqlite3.connect(database_file) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("fb4ce8d9ab7f",)]
+        ).fetchall() == [("ac54d97f5b21",)]
+        assert "browser_session_id" in {
+            column[1]
+            for column in connection.execute("PRAGMA table_info(user_sessions)")
+        }
+        assert "ix_user_sessions_browser_session_id" in {
+            index[1] for index in connection.execute("PRAGMA index_list(user_sessions)")
+        }
+
+    command.downgrade(config, revision="fb4ce8d9ab7f")
+    with sqlite3.connect(database_file) as connection:
+        assert "browser_session_id" not in {
+            column[1]
+            for column in connection.execute("PRAGMA table_info(user_sessions)")
+        }
 
 
 def test_user_session_migration_cascades_on_user_delete(tmp_path: Path) -> None:

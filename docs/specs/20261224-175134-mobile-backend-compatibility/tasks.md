@@ -419,3 +419,6 @@ deployed revisions and native runtime evidence.
 - [x] Offer browser sign-in or fresh authentication for mobile Auth0.
 - [x] Add Android callback policy tests and an iOS hosted WebView callback test.
 - [ ] Verify system-browser return and provider behavior on Android and iOS devices.
+
+- [x] Persist browser approval links and revoke linked sessions and pending approvals on logout.
+- [x] Verify logout from either side and preservation of independent sessions.

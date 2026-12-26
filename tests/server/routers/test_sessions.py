@@ -306,6 +306,66 @@ def test_native_approval_requires_browser_session_and_csrf(
         )
 
 
+@pytest.mark.parametrize(
+    ("sign_out_from_browser", "hosted"), [(True, True), (False, True), (False, False)]
+)
+def test_sign_out_revokes_browser_and_linked_app_only(
+    session_mode: None, sign_out_from_browser: bool, hosted: bool
+) -> None:
+    """Sign-out preserves independent sessions and invalidates pending approval codes."""
+    from camply.server.routers.sessions import _pkce_s256_challenge
+
+    verifier = "synthetic-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
+    with (
+        TestClient(app) as browser,
+        TestClient(app) as app_view,
+        TestClient(app) as other_device,
+    ):
+        _login(browser)
+        _login(other_device)
+        approval = {
+            "code_challenge": _pkce_s256_challenge(verifier),
+            "expected_user_id": browser.get("/api/me").json()["id"],
+        }
+        issued = browser.post("/api/login/native-approval", json=approval)
+        pending = browser.post("/api/login/native-approval", json=approval)
+        assert issued.status_code == pending.status_code == 200
+
+        headers = (
+            {"Origin": "http://testserver", "X-Camply-Session-Transport": "cookie"}
+            if hosted
+            else {"Origin": "https://localhost"}
+        )
+        redeemed = app_view.post(
+            "/api/login/exchange",
+            headers=headers,
+            json={"code": issued.json()["code"], "code_verifier": verifier},
+        )
+        assert redeemed.status_code == 200
+        if hosted:
+            app_view.headers["X-CSRF-Token"] = app_view.cookies["camply_csrf"]
+        else:
+            app_view.headers["Authorization"] = (
+                f"Bearer {redeemed.headers['X-Camply-Session-Token']}"
+            )
+
+        assert app_view.get("/api/me").status_code == 200
+        assert browser.get("/api/me").status_code == 200
+        signed_out = browser if sign_out_from_browser else app_view
+        assert signed_out.post("/api/logout").status_code == 204
+        assert app_view.get("/api/me").status_code == 401
+        assert browser.get("/api/me").status_code == 401
+        assert other_device.get("/api/me").status_code == 200
+        assert (
+            app_view.post(
+                "/api/login/exchange",
+                headers=headers,
+                json={"code": pending.json()["code"], "code_verifier": verifier},
+            ).status_code
+            == 401
+        )
+
+
 @pytest.mark.parametrize("scheme", ["http", "https"])
 def test_session_scan_requests(
     session_mode: None,

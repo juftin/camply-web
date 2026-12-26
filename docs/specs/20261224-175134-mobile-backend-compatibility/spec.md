@@ -212,3 +212,7 @@ Session sign-in waits for the camper to choose to open the browser. The app
 offers a password form where the deployment supports in-app sign-in. The browser
 shows a return link after issuing a code and explains how to restart incomplete
 handoffs.
+
+When a browser account approves session sign-in, signing out from the browser
+or app MUST revoke both linked sessions and pending approvals from that browser.
+Independent sessions remain active.

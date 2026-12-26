@@ -18,7 +18,7 @@ camply never merges accounts by email automatically: verified email collisions a
 
 `POST /api/login/exchange` redeems the code and verifier. Hosted WebViews request `X-Camply-Session-Transport: cookie` from a trusted browser origin and receive a separate HTTP-only session cookie and CSRF cookie. Bundled apps redeem from `https://localhost` or `capacitor://localhost` and receive the profile and `X-Camply-Session-Token` with `Cache-Control: no-store`. The CORS response exposes that header to the app. Bundled apps can also request `X-Camply-Session-Transport: bearer` on `POST /api/login`.
 
-Send the token in `Authorization: Bearer …`. The token has a native-only audience, and each request checks expiration, the user's current credentials, and the stored session record. The API rejects a web cookie presented as a bearer and a native token presented as a cookie. Password changes issue a replacement credential via the same transport. `/api/logout` revokes the session.
+Send the token in `Authorization: Bearer …`. The token has a native-only audience, and each request checks expiration, the user's current credentials, and the stored session record. The API rejects a web cookie presented as a bearer and a native token presented as a cookie. Password changes issue a replacement credential via the same transport. `/api/logout` revokes the session, its approving browser session, and any sessions or pending handoffs linked to that browser. Independent logins and sessions created before browser links were recorded remain separate.
 
 ## Invite-only access
 
