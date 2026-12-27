@@ -1,0 +1,268 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460" role="img" aria-labelledby="label description">
+  <style>
+    .dusk,
+    .night,
+    .sun,
+    .moon {
+      animation: 18s ease-in-out infinite;
+    }
+    .dusk {
+      animation-name: dusk;
+    }
+    .night {
+      animation-name: night;
+    }
+    .sun {
+      animation-name: sun;
+    }
+    .moon {
+      animation-name: moon;
+    }
+    @keyframes dusk {
+      0%,
+      18%,
+      62%,
+      100% {
+        opacity: 0;
+      }
+      40%,
+      49%,
+      86% {
+        opacity: 1;
+      }
+    }
+    @keyframes night {
+      0%,
+      27%,
+      94%,
+      100% {
+        opacity: 0;
+      }
+      59%,
+      73% {
+        opacity: 1;
+      }
+    }
+    @keyframes sun {
+      0%,
+      100% {
+        transform: translate(0, 0);
+        opacity: 1;
+      }
+      38% {
+        opacity: 1;
+      }
+      49%,
+      65% {
+        transform: translate(86px, 160px);
+        opacity: 0;
+      }
+      77% {
+        transform: translate(-65px, 144px);
+        opacity: 0;
+      }
+      94% {
+        opacity: 1;
+      }
+    }
+    @keyframes moon {
+      0%,
+      41%,
+      88%,
+      100% {
+        opacity: 0;
+      }
+      43% {
+        transform: translate(-32px, 77px);
+      }
+      58%,
+      73% {
+        opacity: 1;
+      }
+      86% {
+        transform: translate(22px, -12px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sun {
+        animation: none;
+      }
+      .dusk,
+      .night,
+      .moon {
+        display: none;
+      }
+    }
+  </style>
+  <title id="label">Camply</title>
+  <desc id="description">
+    The original camply logo stands against a mountain landscape as
+    daylight gives way to a starry night.
+  </desc>
+  <defs>
+    <linearGradient id="day" x2="0%" y2="100%">
+      <stop stop-color="#6b9fac" />
+      <stop offset="1" stop-color="#e9ddbb" />
+    </linearGradient>
+    <linearGradient id="evening" x2="0%" y2="100%">
+      <stop stop-color="#555369" />
+      <stop offset=".63" stop-color="#e3a077" />
+      <stop offset="1" stop-color="#f6c17d" />
+    </linearGradient>
+    <linearGradient id="dark" x2="0%" y2="100%">
+      <stop stop-color="#101a23" />
+      <stop offset="1" stop-color="#38483f" />
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fff1c0" stop-opacity=".65" />
+      <stop offset="1" stop-color="#fff1c0" stop-opacity="0" />
+    </radialGradient>
+    <path id="sky" d="M0 0h800v460H0z" />
+    <path
+      id="peaks"
+      d="M0 227 72 176 116 202 204 121 261 181 299 146 383 226 460 179 491 192 581 118 626 161 655 144 733 197 800 147V460H0Z"
+    />
+    <path
+      id="snow"
+      d="M162 159 204 121 238 157 214 147 202 155 194 143Z M545 147 581 118 612 147 586 139 577 148 570 135Z"
+    />
+    <path
+      id="ridge"
+      d="M0 253 69 228 127 245 202 194 271 242 354 216 430 268 528 222 590 257 660 200 728 231 800 207V460H0Z"
+    />
+    <path
+      id="hills"
+      d="M0 303Q106 282 195 303T385 292 594 300 800 272V460H0Z"
+    />
+    <path
+      id="ground"
+      d="M0 328Q107 312 208 321T401 317 605 321 800 312V460H0Z"
+    />
+  </defs>
+  <g transform="translate(-24 -13.8) scale(1.06)">
+    <use href="#sky" fill="url(#day)" />
+    <use href="#sky" class="dusk" fill="url(#evening)" />
+    <use href="#sky" class="night" fill="url(#dark)" />
+    <g class="sun">
+      <circle cx="134" cy="97" r="77" fill="url(#halo)" />
+      <circle cx="134" cy="97" r="25" fill="#fff1c0" />
+    </g>
+    <g class="night" fill="#f4e4c5">
+      <circle cx="65" cy="86" r="1.3" />
+      <circle cx="110" cy="127" r=".8" />
+      <circle cx="169" cy="54" r="1.8" />
+      <circle cx="203" cy="104" r="1.1" />
+      <circle cx="287" cy="42" r="1.2" />
+      <circle cx="350" cy="78" r=".9" />
+      <circle cx="443" cy="37" r="1.5" />
+      <circle cx="501" cy="73" r="1.1" />
+      <circle cx="581" cy="50" r="1.7" />
+      <circle cx="622" cy="131" r="1.2" />
+      <circle cx="685" cy="45" r=".9" />
+      <circle cx="739" cy="103" r="1.5" />
+      <path d="M669 73q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6Z" fill="#fbd291" />
+    </g>
+    <path
+      class="moon"
+      fill="#f1e4c6"
+      d="M679 65a19 19 0 1 0 20 27 21 21 0 0 1-20-27Z"
+    />
+    <use href="#peaks" fill="#7b9190" />
+    <use href="#peaks" class="dusk" fill="#8d7471" />
+    <use href="#peaks" class="night" fill="#34474a" />
+    <use href="#snow" fill="#e5e4d7" />
+    <use href="#snow" class="dusk" fill="#ddad98" />
+    <use href="#snow" class="night" fill="#617277" />
+    <use href="#ridge" fill="#5a766f" />
+    <use href="#ridge" class="dusk" fill="#5e6462" />
+    <use href="#ridge" class="night" fill="#2b3e3c" />
+    <use href="#hills" fill="#416354" />
+    <use href="#hills" class="dusk" fill="#414f47" />
+    <use href="#hills" class="night" fill="#22352f" />
+    <use href="#ground" fill="#2e4b3d" />
+    <use href="#ground" class="dusk" fill="#303f35" />
+    <use href="#ground" class="night" fill="#182823" />
+  </g>
+  <svg
+    x="162"
+    y="110.4"
+    width="476"
+    height="379.3125"
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 60 640 510"
+  >
+    <g
+      id="camply-mark"
+      transform="translate(7.690875 69.064145) scale(0.57728119 0.58717105)"
+    >
+      <path
+        fill="#57411F"
+        d="M149 398H189V510H149ZM908 432H941V520H908Z"
+      />
+      <path
+        fill="#46643E"
+        d="M166 14C149 83 120 143 89 176C103 176 119 167 130 160C115 196 89 235 66 260C79 268 102 259 116 251C102 290 72 328 51 353C69 361 90 355 106 345C92 382 60 415 42 432H264L280 359C255 329 234 292 221 258C237 267 255 268 266 262C241 234 215 192 201 160C214 169 230 175 241 176C207 138 182 73 166 14Z"
+      />
+      <path
+        fill="#577B4F"
+        d="M166 14C149 83 120 143 89 176C103 176 119 167 130 160C127 169 122 178 118 185C142 175 158 154 167 130C174 139 179 144 190 150C164 117 167 68 166 14Z M169 166C165 184 144 198 118 203C102 226 84 246 66 260C79 268 102 259 116 251L108 270C143 258 161 233 168 206C182 226 194 235 208 241C191 219 179 194 169 166Z M174 258C156 281 131 290 98 291C83 314 67 334 51 353C69 361 90 355 106 345L94 370C129 362 176 344 176 298C192 314 206 321 218 324C203 305 188 281 174 258Z"
+      />
+      <path
+        fill="#466943"
+        d="M924 20C909 87 880 150 850 184C864 184 880 176 890 169C875 204 850 245 829 268C842 276 864 269 875 260C865 295 839 330 821 349C835 369 854 365 867 355C859 375 841 398 818 421L870 453H1060C1036 428 1006 391 990 353C1005 363 1025 367 1042 359C1019 333 991 295 978 261C992 271 1009 275 1023 269C999 241 973 204 959 168C973 177 989 184 1000 184C967 148 940 81 924 20Z"
+      />
+      <path
+        fill="#5C8253"
+        d="M924 20C909 87 880 150 850 184C864 184 880 176 890 169L882 189C904 180 919 159 924 140C932 149 940 155 948 159C922 126 923 64 924 20Z M927 170C916 190 897 201 877 204C859 233 842 255 829 268C842 276 864 269 875 260L867 281C896 270 916 242 925 217C935 233 947 244 961 250C947 228 934 198 927 170Z M926 267C908 290 882 301 860 302C845 322 832 337 821 349C835 369 854 365 867 355L858 376C883 370 928 354 927 307C944 323 956 329 969 335C953 312 940 290 926 267Z"
+      />
+      <path
+        fill="#51764B"
+        d="M4 540C4 532 48 526 87 515C127 505 166 498 196 485L858 482C912 505 960 519 1008 525C1044 529 1078 535 1078 543C1078 558 982 569 896 575C824 579 763 585 704 597C650 607 597 614 555 612C509 610 486 599 448 598C387 597 330 608 270 608C224 608 185 601 185 591C185 584 198 578 194 570C188 561 154 557 110 554C61 551 4 549 4 540Z"
+      />
+      <path
+        fill="#5D8254"
+        d="M97 519 89 494Q77 481 65 468Q89 475 108 501Q109 481 103 460Q110 450 116 461Q123 475 125 500Q132 481 132 460Q144 481 143 503L151 514Z"
+      />
+      <path
+        fill="#AE5615"
+        d="M173 409 412 199 533 5 655 200 899 409 865 546 201 548Z"
+      />
+      <path
+        fill="#D96E24"
+        d="M173 409 412 199C355 272 267 347 173 409ZM655 200 899 409C798 343 719 274 655 200Z"
+      />
+      <path
+        fill="#D46318"
+        d="M173 409C218 405 254 385 283 363L194 510ZM899 409C854 402 816 386 782 364L875 509Z"
+      />
+      <path fill="#FD9B10" d="M201 548 533 5V193L417 549Z" />
+      <path fill="#E58404" d="M533 5 865 546 651 548 533 193Z" />
+      <path
+        fill="#C96912"
+        d="M417 549 342 466C429 395 493 291 533 193C502 310 461 437 417 549ZM651 548 725 468C634 388 573 283 533 193C563 312 605 435 651 548Z"
+      />
+      <path
+        id="camply-tent-opening"
+        fill="#1B1714"
+        d="M533 193C502 310 461 437 417 549L651 548C605 435 563 312 533 193Z"
+      />
+      <path
+        id="camply-guy-lines"
+        fill="none"
+        stroke="#707071"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        d="M173 409 55 514M899 409 1018 518"
+      />
+      <path
+        id="camply-stakes"
+        fill="#57411F"
+        d="M42 496 56 492 67 532 56 535ZM1013 497 1030 502 1014 543 1002 539Z"
+      />
+      <path
+        fill="#46643E"
+        d="M267 567C262 548 249 528 237 516Q256 520 272 536Q267 508 250 485Q278 502 287 539Q294 499 319 480Q304 506 299 541Q316 523 333 519Q315 538 307 567Z M897 546C894 524 896 499 907 478Q906 507 914 526Q919 488 940 463Q937 486 933 515Q947 501 959 493Q950 523 939 546Z"
+      />
+    </g>
+  </svg>
+</svg>
