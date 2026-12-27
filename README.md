@@ -15,18 +15,14 @@
   <a href="https://github.com/fastapi/fastapi"><img src="https://img.shields.io/badge/fastapi-%23009688.svg?label=backend&logo=python" alt="FastAPI"></a>
   <a href="https://github.com/facebook/react"><img src="https://img.shields.io/badge/react-%2320232A.svg?label=frontend&logo=javascript" alt="React"></a>
   <a href="https://github.com/ionic-team/capacitor"><img src="https://img.shields.io/badge/capacitor-119EFF?label=mobile&logo=capacitor" alt="Capacitor"></a>
+  <br>
   <a href="https://github.com/juftin/camply-web/pkgs/container/camply-web"><img src="https://img.shields.io/badge/ghcr-blue?label=docker&logo=docker" alt="Container Registry"></a>
-</p>
-
-<p align="center">
   <a href="https://github.com/juftin/camply-web/blob/main/LICENSE"><img src="https://img.shields.io/github/license/juftin/camply-web?color=blue&label=license" alt="GitHub License"></a>
   <a href="https://github.com/juftin/camply-web/actions/workflows/release.yaml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/juftin/camply-web/release.yaml?branch=main&label=ci" alt="Testing Status"></a>
   <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
   <a href="https://github.com/pnpm/pnpm"><img src="https://img.shields.io/badge/pnpm---?message=pnpm&logo=pnpm&color=%23F69220&labelColor=grey" alt="pnpm"></a>
   <a href="https://github.com/vitejs/vite"><img src="https://img.shields.io/badge/vite---?message=vite&logo=vite&color=%23646CFF&labelColor=grey" alt="Vite"></a>
-</p>
-
-<p align="center">
+  <br>
   <a href="https://github.com/go-task/task"><img src="https://img.shields.io/badge/task---?message=task&logo=task&color=teal&labelColor=grey" alt="task"></a>
   <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-lightgreen?logo=pre-commit" alt="pre-commit"></a>
   <a href="https://github.com/release-drafter/release-drafter"><img src="https://img.shields.io/badge/release-drafter-orange" alt="Release Drafter"></a>
