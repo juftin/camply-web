@@ -143,20 +143,21 @@ class TestAdminEndpoints:
             )
             session.add_all([admin_u, suspended_u, active_u])
 
+            today = dt.datetime.now(tz=dt.timezone.utc).date()
             # Target 1: active and recently checked
             t1 = UniqueTarget(
                 provider_id=1,
                 campground_id="cg_1",
-                start_date=dt.date(2026, 11, 1),
-                end_date=dt.date(2026, 11, 3),
+                start_date=today + dt.timedelta(days=10),
+                end_date=today + dt.timedelta(days=12),
                 last_checked_at=dt.datetime.now(tz=dt.timezone.utc),
             )
             # Target 2: active subscriber but never checked and old -> overdue
             t2 = UniqueTarget(
                 provider_id=1,
                 campground_id="cg_1",
-                start_date=dt.date(2026, 11, 5),
-                end_date=dt.date(2026, 11, 7),
+                start_date=today + dt.timedelta(days=14),
+                end_date=today + dt.timedelta(days=16),
                 created_at=dt.datetime.now(tz=dt.timezone.utc)
                 - dt.timedelta(seconds=1000),
             )
@@ -164,8 +165,8 @@ class TestAdminEndpoints:
             t3 = UniqueTarget(
                 provider_id=1,
                 campground_id="cg_1",
-                start_date=dt.date(2026, 11, 9),
-                end_date=dt.date(2026, 11, 11),
+                start_date=today + dt.timedelta(days=18),
+                end_date=today + dt.timedelta(days=20),
                 created_at=dt.datetime.now(tz=dt.timezone.utc)
                 - dt.timedelta(seconds=1000),
             )
@@ -839,3 +840,86 @@ def test_admin_audit_filters_non_admin_forbidden(
     """Non-admin users receive 403 when querying filtered admin audit log."""
     resp = test_client.get("/api/admin/audit?action=scan.is_active")
     assert resp.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_expired_targets_excluded_from_overdue_and_eligible(
+    test_client: TestClient,
+    override_admin: CurrentUser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Expired targets are excluded from overdue/eligible counts and show as dormant."""
+    import camply.server.routers.admin as admin_router_mod
+
+    now = dt.datetime.now(tz=dt.timezone.utc)
+    today = now.date()
+    captured_counts: dict[int, tuple[int, int]] = {}
+
+    async def _capture_trends(**kwargs: object) -> object:
+        from camply.server.schemas import AdminTrendsResponse
+
+        counts = kwargs.get("provider_target_counts")
+        if isinstance(counts, dict):
+            captured_counts.update(counts)
+        return AdminTrendsResponse(
+            group="provider",
+            range="24h",
+            step_seconds=60,
+            start_time=now - dt.timedelta(hours=24),
+            end_time=now,
+            available=False,
+        )
+
+    monkeypatch.setattr(admin_router_mod, "get_admin_trends", _capture_trends)
+    assert (
+        test_client.get("/api/admin/trends?group=provider&range=24h").status_code == 200
+    )
+    before_trends_counts = dict(captured_counts)
+    before = test_client.get("/api/admin/overview").json()
+
+    async with maker() as session:
+        user = User(email=f"expired-{uuid.uuid4()}@example.test", scanning_enabled=True)
+        session.add(user)
+        expired_target = UniqueTarget(
+            provider_id=1,
+            campground_id="cg_1",
+            start_date=today - dt.timedelta(days=10),
+            end_date=today - dt.timedelta(days=7),
+            created_at=now - dt.timedelta(days=15),
+            last_checked_at=now - dt.timedelta(days=8),
+        )
+        session.add(expired_target)
+        await session.flush()
+        session.add(
+            UserScan(user_id=user.id, target_id=expired_target.id, is_active=True)
+        )
+        await session.commit()
+        user_id = str(user.id)
+        expired_target_id = str(expired_target.id)
+
+    after = test_client.get("/api/admin/overview").json()
+    assert after["overdue_targets"] == before["overdue_targets"]
+    assert after["eligible_targets"] == before["eligible_targets"]
+
+    overdue = test_client.get(
+        f"/api/admin/scans?owner_id={user_id}&target_status=overdue"
+    ).json()
+    assert overdue["total"] == 0
+    active = test_client.get(
+        f"/api/admin/scans?owner_id={user_id}&target_status=active"
+    ).json()
+    assert active["total"] == 0
+    dormant = test_client.get(
+        f"/api/admin/scans?owner_id={user_id}&target_status=dormant"
+    ).json()
+    assert {s["target_id"] for s in dormant["scans"]} == {expired_target_id}
+
+    detail = test_client.get(f"/api/admin/targets/{expired_target_id}").json()
+    assert detail["status"] == "dormant"
+    assert detail["eligible_subscribers"] == 0
+
+    captured_counts.clear()
+    assert (
+        test_client.get("/api/admin/trends?group=provider&range=24h").status_code == 200
+    )
+    assert captured_counts.get(1, (0, 0)) == before_trends_counts.get(1, (0, 0))

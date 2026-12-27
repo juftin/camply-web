@@ -41,6 +41,7 @@ from camply.db.eligibility import (
     eligible_scan_condition,
     is_scan_eligible,
     resolve_timezone,
+    scan_has_expired,
     scan_lifecycle_status,
 )
 from camply.db.models import (
@@ -154,13 +155,67 @@ def _current_user_from_row(user: User) -> CurrentUser:
     )
 
 
+async def _expired_today_target_ids(
+    session: AsyncSession,
+    *,
+    now: datetime.datetime,
+) -> set[uuid.UUID]:
+    """Return target IDs that have expired locally but not yet in UTC-12 (AoE)."""
+    aoe_today = eligibility.earliest_unexpired_date(now=now)
+    # Any target with end_date > UTC+14 today is unexpired in every timezone on Earth.
+    furthest_today = now.astimezone(
+        datetime.timezone(datetime.timedelta(hours=14))
+    ).date()
+    stmt = (
+        select(
+            UniqueTarget.id,
+            UniqueTarget.end_date,
+            Campground.latitude,
+            Campground.longitude,
+        )
+        .outerjoin(
+            Campground,
+            and_(
+                Campground.id == UniqueTarget.campground_id,
+                Campground.provider_id == UniqueTarget.provider_id,
+            ),
+        )
+        .where(
+            UniqueTarget.end_date > aoe_today,
+            UniqueTarget.end_date <= furthest_today,
+        )
+    )
+    rows = (await session.execute(stmt)).all()
+    return {
+        target_id
+        for target_id, end_date, lat, lng in rows
+        if scan_has_expired(end_date, latitude=lat, longitude=lng, now=now)
+    }
+
+
+def _unexpired_target_condition(
+    *,
+    now: datetime.datetime,
+    expired_today_ids: set[uuid.UUID],
+) -> ColumnElement[bool]:
+    """Exclude targets whose checkout date has passed in their local timezone."""
+    aoe_today = eligibility.earliest_unexpired_date(now=now)
+    if not expired_today_ids:
+        return UniqueTarget.end_date > aoe_today
+    return and_(
+        UniqueTarget.end_date > aoe_today,
+        UniqueTarget.id.not_in(expired_today_ids),
+    )
+
+
 def _target_status_condition(
     target_status: Literal["active", "overdue", "dormant"],
+    *,
+    now: datetime.datetime,
+    expired_today_ids: set[uuid.UUID],
 ) -> ColumnElement[bool]:
     """Filter scans by linked target eligibility and the overdue grace period."""
-    cutoff = datetime.datetime.now(tz=datetime.timezone.utc) - datetime.timedelta(
-        seconds=_get_target_grace_period_seconds()
-    )
+    cutoff = now - datetime.timedelta(seconds=_get_target_grace_period_seconds())
     overdue = or_(
         and_(UniqueTarget.last_checked_at.is_(None), UniqueTarget.created_at < cutoff),
         and_(
@@ -200,6 +255,7 @@ def _target_status_condition(
                 ),
             ),
             eligible_scan_condition(),
+            _unexpired_target_condition(now=now, expired_today_ids=expired_today_ids),
         )
         .correlate(UserScan, User)
     )
@@ -360,6 +416,10 @@ async def get_overview(
     """
     now = datetime.datetime.now(tz=datetime.timezone.utc)
     cutoff = now - datetime.timedelta(seconds=_get_target_grace_period_seconds())
+    expired_today_ids = await _expired_today_target_ids(session, now=now)
+    unexpired_cond = _unexpired_target_condition(
+        now=now, expired_today_ids=expired_today_ids
+    )
 
     # Total users & scanning enabled users
     u_stmt = select(
@@ -389,25 +449,26 @@ async def get_overview(
     t_tot_stmt = select(func.count(UniqueTarget.id))
     total_targets = (await session.execute(t_tot_stmt)).scalar() or 0
 
-    # Eligible targets (distinct targets with >= 1 eligible subscriber)
+    # Eligible targets (distinct unexpired targets with >= 1 eligible subscriber)
     elig_targets_subquery = (
         select(UniqueTarget.id)
         .join(UserScan, subscriber_condition())
         .join(User, User.id == UserScan.user_id)
-        .where(eligible_scan_condition())
+        .where(eligible_scan_condition(), unexpired_cond)
         .distinct()
         .subquery()
     )
     elig_targets_stmt = select(func.count()).select_from(elig_targets_subquery)
     eligible_targets = (await session.execute(elig_targets_stmt)).scalar() or 0
 
-    # Overdue targets: eligible targets whose last_checked_at is older than cutoff (or never checked and created before cutoff)
+    # Overdue targets: eligible unexpired targets whose last_checked_at is older than cutoff (or never checked and created before cutoff)
     overdue_stmt = (
         select(func.count(func.distinct(UniqueTarget.id)))
         .join(UserScan, subscriber_condition())
         .join(User, User.id == UserScan.user_id)
         .where(
             eligible_scan_condition(),
+            unexpired_cond,
             or_(
                 and_(
                     UniqueTarget.last_checked_at.is_(None),
@@ -1379,7 +1440,13 @@ async def list_admin_scans(
         )
 
     if target_status is not None:
-        conditions.append(_target_status_condition(target_status))
+        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        expired_today_ids = await _expired_today_target_ids(session, now=now)
+        conditions.append(
+            _target_status_condition(
+                target_status, now=now, expired_today_ids=expired_today_ids
+            )
+        )
 
     if search and search.strip():
         conditions.append(_build_scan_search_condition(search.strip()))
@@ -1658,6 +1725,14 @@ async def get_admin_target(
 
     # Determine status: dormant, overdue, or active
     now = datetime.datetime.now(tz=datetime.timezone.utc)
+    is_expired = scan_has_expired(
+        target.end_date,
+        latitude=cg.latitude if cg else None,
+        longitude=cg.longitude if cg else None,
+        now=now,
+    )
+    if is_expired:
+        eligible_subscribers = 0
     cutoff = now - datetime.timedelta(seconds=_get_target_grace_period_seconds())
     target_status: Literal["active", "overdue", "dormant"]
     last_check = target.last_checked_at or target.created_at
@@ -1937,6 +2012,10 @@ async def get_trends(
     if group == "provider":
         now = datetime.datetime.now(tz=datetime.timezone.utc)
         cutoff = now - datetime.timedelta(seconds=_get_target_grace_period_seconds())
+        expired_today_ids = await _expired_today_target_ids(session, now=now)
+        unexpired_cond = _unexpired_target_condition(
+            now=now, expired_today_ids=expired_today_ids
+        )
         overdue_expr = or_(
             and_(
                 UniqueTarget.last_checked_at.is_(None),
@@ -1955,7 +2034,7 @@ async def get_trends(
             )
             .join(UserScan, subscriber_condition())
             .join(User, User.id == UserScan.user_id)
-            .where(eligible_scan_condition())
+            .where(eligible_scan_condition(), unexpired_cond)
             .group_by(UniqueTarget.provider_id)
         )
         for pid, active_cnt, overdue_cnt in (await session.execute(counts_stmt)).all():

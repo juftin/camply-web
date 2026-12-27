@@ -200,15 +200,20 @@ export function AdminScans() {
         <span className="text-xs">{s.is_active ? "Active" : "Paused"}</span>
       </div>
     );
-    const eligibility = s.is_eligible ? (
-      <Badge variant="success" className="whitespace-nowrap text-xs">
-        Eligible
-      </Badge>
-    ) : (
-      <Badge variant="secondary" className="whitespace-nowrap text-xs">
-        {s.user_scanning_enabled ? "Scan paused" : "Owner scanning suspended"}
-      </Badge>
-    );
+    const eligibility =
+      s.status === "expired" ? (
+        <Badge variant="secondary" className="whitespace-nowrap text-xs">
+          Expired
+        </Badge>
+      ) : s.is_eligible ? (
+        <Badge variant="success" className="whitespace-nowrap text-xs">
+          Eligible
+        </Badge>
+      ) : (
+        <Badge variant="secondary" className="whitespace-nowrap text-xs">
+          {s.user_scanning_enabled ? "Scan paused" : "Owner scanning suspended"}
+        </Badge>
+      );
     const lastChecked = s.last_checked_at
       ? (() => {
           const parsed = parseDateTime(s.last_checked_at);
