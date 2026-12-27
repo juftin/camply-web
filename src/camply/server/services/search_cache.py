@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 logger = structlog.getLogger(__name__)
 
 SEARCH_CACHE_PREFIX = "camply:search:v1"
-SEARCH_CACHE_TTL_SECONDS = 86400
+SEARCH_CACHE_TTL_SECONDS = 2_592_000  # 30 days (keeps keys volatile for LFU eviction)
 _FAILURE_BACKOFF_SECONDS = 30.0
 _SOCKET_TIMEOUT_SECONDS = 0.5
 
