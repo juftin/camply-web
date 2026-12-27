@@ -215,6 +215,12 @@ export interface ScanCreateRequest {
   allowed_weekdays?: number[];
 }
 
+export type OfferingItem = components["schemas"]["OfferingItem"];
+export type OfferingKind = OfferingItem["kind"];
+export type OfferingScanCreateRequest =
+  components["schemas"]["OfferingScanCreateRequest"];
+export type OfferingOpening = components["schemas"]["OfferingOpeningItem"];
+
 export type ScanUpdateRequest = components["schemas"]["ScanUpdateRequest"];
 
 export interface ScanResultItem {
@@ -236,7 +242,10 @@ export interface ScanResultItem {
 
 export interface ScanResponse {
   readonly status: components["schemas"]["ScanResponse"]["status"];
-  destination_type?: "campground" | "recreation_area";
+  destination_type?: "campground" | "recreation_area" | OfferingKind;
+  offering_id?: string | null;
+  party_size?: number | null;
+  check_status?: components["schemas"]["ScanResponse"]["check_status"];
   destination_name?: string;
   recreation_area_id?: string | null;
   coverage_mode?: "all" | "selected" | null;
@@ -288,6 +297,7 @@ export interface ScanDetailResponse extends ScanResponse {
     unavailable_reason?: string | null;
   }[];
   results: ScanResultItem[];
+  openings?: OfferingOpening[];
 }
 
 // ---- Error responses ----

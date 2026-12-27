@@ -4,11 +4,13 @@ Unique Target Model
 
 import datetime
 import hashlib
+import json
 import uuid
 from functools import partial
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     ForeignKey,
     ForeignKeyConstraint,
@@ -40,7 +42,11 @@ class UniqueTarget(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     provider_id: Mapped[int] = mapped_column(Integer, ForeignKey("providers.id"))
-    campground_id: Mapped[str] = mapped_column(String(128))
+    campground_id: Mapped[str | None] = mapped_column(String(128))
+    kind: Mapped[str] = mapped_column(
+        String(24), default="campground", server_default="campground"
+    )
+    facility_id: Mapped[str | None] = mapped_column(String(128))
     start_date: Mapped[datetime.date] = mapped_column(Date)
     end_date: Mapped[datetime.date] = mapped_column(Date)
     hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
@@ -56,6 +62,12 @@ class UniqueTarget(Base):
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "(kind = 'campground' AND campground_id IS NOT NULL AND facility_id IS NULL) "
+            "OR (kind IN ('wilderness_permit', 'scheduled_tour') AND campground_id IS NULL "
+            "AND facility_id IS NOT NULL AND end_date >= start_date)",
+            name="ck_unique_target_kind",
+        ),
         ForeignKeyConstraint(
             ["campground_id", "provider_id"],
             ["campgrounds.id", "campgrounds.provider_id"],
@@ -66,7 +78,7 @@ class UniqueTarget(Base):
         "Provider",
         foreign_keys=[provider_id],
     )
-    campground: Mapped["Campground"] = relationship(
+    campground: Mapped["Campground | None"] = relationship(
         "Campground",
         foreign_keys=[campground_id, provider_id],
         overlaps="provider",
@@ -91,13 +103,41 @@ class UniqueTarget(Base):
         hash_input = f"{provider_id}:{campground_id}:{start_date.isoformat()}:{end_date.isoformat()}"
         return hashlib.sha256(hash_input.encode()).hexdigest()
 
+    @staticmethod
+    def offering_hash(
+        kind: str,
+        provider_id: int,
+        facility_id: str,
+        start_date: datetime.date,
+        end_date: datetime.date,
+    ) -> str:
+        """Keep facility-window identities distinct from campground targets."""
+        value = [
+            kind,
+            provider_id,
+            facility_id,
+            start_date.isoformat(),
+            end_date.isoformat(),
+        ]
+        return hashlib.sha256(json.dumps(value).encode()).hexdigest()
+
 
 @event.listens_for(UniqueTarget, "before_insert")
 def receive_before_insert(mapper, connection, target: UniqueTarget):
     """
     Automatically calculate hash before insert
     """
-    if not target.hash:
+    if target.hash:
+        return
+    if target.facility_id is not None:
+        target.hash = UniqueTarget.offering_hash(
+            target.kind,
+            target.provider_id,
+            target.facility_id,
+            target.start_date,
+            target.end_date,
+        )
+    elif target.campground_id is not None:
         target.hash = UniqueTarget.calculate_hash(
             target.provider_id, target.campground_id, target.start_date, target.end_date
         )

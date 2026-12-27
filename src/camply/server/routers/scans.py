@@ -54,7 +54,13 @@ from camply.server.auth import (
 from camply.server.config import backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import SCANS_CREATED_TOTAL
+from camply.server.routers.offering_scans import (
+    assign_offering,
+    edit_offering,
+    offering_response,
+)
 from camply.server.schemas import (
+    OfferingScanCreateRequest,
     ScanCampgroundItem,
     ScanChoiceItem,
     ScanCreateRequest,
@@ -131,6 +137,8 @@ def _members(scan: UserScanDB, *, expired: bool) -> list[ScanCampgroundItem]:
     links = {link.target_id: link for link in scan.coverage}
     rows = []
     for target in targets:
+        if target.campground_id is None:
+            continue
         cg = target.campground
         link = links.get(target.id)
         outcome = link.outcome if link else "pending"
@@ -538,13 +546,21 @@ async def list_scans(
         await session.scalar(select(func.count(UserScanDB.id)).where(*predicate)) or 0
     )
     return ScanListResponse(
-        scans=[await _scan_to_response(scan) for scan in scans], total=total
+        scans=[
+            (await offering_response(session, scan))[0]
+            if scan.offering_id
+            else await _scan_to_response(scan)
+            for scan in scans
+        ],
+        total=total,
     )
 
 
 @scan_router.post("", status_code=status.HTTP_201_CREATED)
 async def create_scan(
-    body: ScanCreateRequest, current_user: CurrentUserDep, session: SessionDep
+    body: ScanCreateRequest | OfferingScanCreateRequest,
+    current_user: CurrentUserDep,
+    session: SessionDep,
 ) -> ScanResponse:
     """Save one validated destination and its shared member links in one transaction."""
     user = await session.scalar(
@@ -567,6 +583,13 @@ async def create_scan(
         coverage_revision=1,
         row_version=1,
     )
+    if isinstance(body, OfferingScanCreateRequest):
+        await assign_offering(session, scan, body)
+        session.add(scan)
+        await _commit_offering(session)
+        SCANS_CREATED_TOTAL.inc()
+        saved = await _load(session, scan.id, user.id)
+        return (await offering_response(session, saved))[0]
     _validate_scan_criteria(
         start_date=body.start_date,
         end_date=body.end_date,
@@ -590,16 +613,31 @@ async def create_scan(
     return await _scan_to_response(await _load(session, scan.id, user.id))
 
 
+async def _commit_offering(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except (IntegrityError, StaleDataError) as error:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409, detail="scan_changed: Definition changed or already exists"
+        ) from error
+
+
 @scan_router.get("/{scan_id}")
 async def get_scan(
     scan_id: uuid.UUID, current_user: CurrentUserDep, session: SessionDep
 ) -> ScanDetailResponse:
     """Return qualified matches and per-member freshness without provider requests."""
     scan = await _load(session, scan_id, current_user.id)
+    if scan.offering_id:
+        response, openings = await offering_response(session, scan)
+        return ScanDetailResponse(**response.model_dump(), openings=openings)
     targets = {target.id: target for target in live_targets(scan)}
     items = []
     for result, dates in matching_scan_results(scan):
         target = targets[result.target_id]
+        if target.campground_id is None:
+            continue
         cg = target.campground
         provider = PROVIDERS.get(target.provider_id)
         items.append(
@@ -642,7 +680,7 @@ async def get_scan(
 
 
 @scan_router.patch("/{scan_id}")
-async def update_scan(
+async def update_scan(  # noqa: C901 - dispatch and merge supported scan variants
     scan_id: uuid.UUID,
     body: ScanUpdateRequest,
     current_user: CurrentUserDep,
@@ -666,6 +704,13 @@ async def update_scan(
             },
         )
     await _enforce_reactivation_limit(session, user, scan, body)
+    if scan.offering_id:
+        await edit_offering(session, scan, body)
+        await _commit_offering(session)
+        saved = await _load(session, scan.id, current_user.id)
+        return (await offering_response(session, saved))[0]
+    if body.model_fields_set & {"offering_id", "party_size"}:
+        raise HTTPException(422, "Permit and tour fields require an offering scan")
     if body.model_fields_set & {
         "start_date",
         "end_date",

@@ -1,0 +1,60 @@
+# Synthetic quota values using the observed Recreation.gov response shape.
+metadata:
+  payload:
+    id: "233261"
+    name: Desolation Wilderness Permit
+    time_zone: America/Los_Angeles
+    divisions:
+      "291":
+        id: "291"
+        permit_id: "233261"
+        name: 03 Genevieve
+        type: Destination Zone
+        is_active: true
+        is_hidden: false
+        is_lottery_option: false
+        is_accessible_as_child_only: false
+availability:
+  payload:
+    permit_id: "233261"
+    availability:
+      "291":
+        division_id: "291"
+        quota_type_maps:
+          QuotaUsageByMember:
+            "2027-06-01T00:00:00Z":
+              {
+                total: 14,
+                remaining: 2,
+                show_walkup: false,
+                is_secret_quota: false,
+              }
+            "2027-06-02T00:00:00Z":
+              {
+                total: 14,
+                remaining: 3,
+                show_walkup: false,
+                is_secret_quota: false,
+              }
+            "2027-06-03T00:00:00Z":
+              {
+                total: 14,
+                remaining: 0,
+                show_walkup: false,
+                is_secret_quota: false,
+              }
+off_season:
+  payload:
+    permit_id: "233261"
+    availability:
+      "291":
+        division_id: "291"
+        quota_type_maps:
+          QuotaUsageByMember:
+            "2027-05-01T00:00:00Z":
+              {
+                total: 900000,
+                remaining: 900000,
+                show_walkup: false,
+                is_secret_quota: false,
+              }

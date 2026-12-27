@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import uuid
+from collections.abc import Set
 from typing import Literal, Optional
 
 import structlog
@@ -61,6 +62,7 @@ from camply.server.auth import AdminUserDep, CurrentUser, hash_password
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import USERS_CREATED_TOTAL
+from camply.server.routers.offering_scans import edit_offering, offering_response
 from camply.server.routers.scans import _scan_to_response, get_scan
 from camply.server.schemas import (
     AdminAccessRequestItem,
@@ -98,6 +100,7 @@ from camply.server.schemas import (
     MessageInboxSort,
     MessageInitiator,
     ScanResultItem,
+    ScanUpdateRequest,
 )
 from camply.server.services import messages
 from camply.server.services.account_deletion import delete_user_account
@@ -245,7 +248,7 @@ def _provider_options_from_map(
 
 async def _lookup_campgrounds_map(
     session: AsyncSession,
-    keys: set[tuple[int, str]],
+    keys: Set[tuple[int, str | None]],
 ) -> dict[tuple[int, str], Campground]:
     """Batch-lookup campgrounds by (provider_id, campground_id)."""
     if not keys:
@@ -1286,18 +1289,23 @@ def _build_scan_search_condition(raw_search: str) -> ColumnElement[bool]:
 
 
 async def _serialize_admin_scan_item(
+    session: AsyncSession,
     s: UserScan,
     cg_map: dict[tuple[int, str], Campground],
     providers_map: dict[int, Provider],
 ) -> AdminScanItem:
     """Serialize one UserScan row for the cross-user admin scan list."""
-    if s.destination_type == "recreation_area":
-        response = await _scan_to_response(s)
+    if s.destination_type == "recreation_area" or s.offering_id:
+        response = (
+            (await offering_response(session, s))[0]
+            if s.offering_id
+            else await _scan_to_response(s)
+        )
         return AdminScanItem(
             **response.model_dump(),
             user_id=s.user_id,
             user_email=s.user.email,
-            target_id=None,
+            target_id=s.target_id,
             provider_name=_provider_display_name(s.provider_id, providers_map),
             is_eligible=is_scan_eligible(s.user.scanning_enabled, s.is_active),
             user_scanning_enabled=s.user.scanning_enabled,
@@ -1417,7 +1425,10 @@ async def list_admin_scans(
     cg_map = await _lookup_campgrounds_map(session, cg_keys)
     providers_map = await _lookup_providers_map(session)
 
-    items = [await _serialize_admin_scan_item(s, cg_map, providers_map) for s in scans]
+    items = [
+        await _serialize_admin_scan_item(session, s, cg_map, providers_map)
+        for s in scans
+    ]
 
     return AdminScanListResponse(scans=items, total=total)
 
@@ -1447,7 +1458,7 @@ async def _build_admin_scan_detail(
 ) -> AdminScanDetailResponse:
     """Serialize one admin scan detail consistently after reads or updates."""
     providers_map = await _lookup_providers_map(session)
-    if scan.destination_type == "recreation_area":
+    if scan.destination_type == "recreation_area" or scan.offering_id:
         owner = _current_user_from_row(scan.user)
         owner_email = owner.email
         owner_scanning_enabled = owner.scanning_enabled
@@ -1460,7 +1471,7 @@ async def _build_admin_scan_detail(
             **detail.model_dump(),
             user_id=scan.user_id,
             user_email=owner_email,
-            target_id=None,
+            target_id=scan.target_id,
             provider_name=_provider_display_name(scan.provider_id, providers_map),
             is_eligible=is_scan_eligible(owner_scanning_enabled, detail.is_active),
             user_scanning_enabled=owner_scanning_enabled,
@@ -1581,9 +1592,12 @@ async def update_admin_scan(
         )
 
     prev_val = scan.is_active
-    scan.is_active = body.is_active
-    scan.definition_revision += 1
-    scan.row_version += 1
+    if scan.offering_id:
+        await edit_offering(session, scan, ScanUpdateRequest(is_active=body.is_active))
+    else:
+        scan.is_active = body.is_active
+        scan.definition_revision += 1
+        scan.row_version += 1
 
     audit = AdminAuditEvent(
         actor_id=admin.id,
@@ -1699,7 +1713,7 @@ async def get_admin_target(
         id=target.id,
         provider_id=target.provider_id,
         provider_name=_provider_display_name(target.provider_id, providers_map),
-        campground_id=target.campground_id,
+        campground_id=target.campground_id or "",
         campground_name=cg.name if cg else "",
         start_date=target.start_date,
         end_date=target.end_date,

@@ -641,12 +641,59 @@ class ScanCreateRequest(ScanDefinition):
     )
 
 
+OfferingKind = Literal["wilderness_permit", "scheduled_tour"]
+
+
+class OfferingItem(BaseModel):
+    """One active, verified permit zone or tour."""
+
+    offering_id: uuid.UUID
+    kind: OfferingKind
+    name: str
+    facility_name: str
+    timezone: str
+    booking_url: str
+    provider_id: int
+    party_limit: int | None
+
+
+class OfferingScanCreateRequest(BaseModel):
+    """Watch one offering over inclusive local dates."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    destination_type: OfferingKind
+    offering_id: uuid.UUID
+    party_size: int = Field(ge=1, strict=True)
+    start_date: datetime.date
+    end_date: datetime.date
+
+
+class OfferingOpeningItem(BaseModel):
+    """Matching entry date or scheduled departure."""
+
+    opening_id: str
+    offering_id: uuid.UUID
+    local_date: datetime.date
+    starts_at: datetime.datetime | None
+    remaining: int
+    unit: Literal["people", "tickets"]
+    booking_url: str
+    timezone: str
+    is_stale: bool
+
+
 class ScanUpdateRequest(BaseModel):
     """Payload for ``PATCH /scans/{id}`` — all fields optional."""
 
     model_config = ConfigDict(extra="forbid")
 
-    destination_type: Literal["campground", "recreation_area"] | None = None
+    destination_type: (
+        Literal["campground", "recreation_area", "wilderness_permit", "scheduled_tour"]
+        | None
+    ) = None
+    offering_id: uuid.UUID | None = None
+    party_size: int | None = Field(default=None, ge=1, strict=True)
     recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
     coverage_mode: Literal["all", "selected"] | None = None
     campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
@@ -700,8 +747,15 @@ class ScanChoiceItem(BaseModel):
 class ScanResponse(BaseModel):
     """User scan representation returned by the API."""
 
-    destination_type: Literal["campground", "recreation_area"] = "campground"
+    destination_type: Literal[
+        "campground", "recreation_area", "wilderness_permit", "scheduled_tour"
+    ] = "campground"
     destination_name: str = ""
+    offering_id: uuid.UUID | None = None
+    party_size: int | None = None
+    check_status: (
+        Literal["pending", "success", "failed", "paused", "retired"] | None
+    ) = None
     recreation_area_id: str | None = None
     coverage_mode: Literal["all", "selected"] | None = None
     campground_ids: list[str] = Field(default_factory=list)
@@ -763,6 +817,7 @@ class ScanDetailResponse(ScanResponse):
 
     campgrounds: list[ScanCampgroundItem] = Field(default_factory=list)
     results: list[ScanResultItem] = Field(default_factory=list)
+    openings: list[OfferingOpeningItem] = Field(default_factory=list)
 
 
 # ===========================================================================

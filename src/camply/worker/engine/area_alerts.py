@@ -231,7 +231,7 @@ async def current_area_payload(
         current = matching_opening(
             NotificationDTO.model_validate(item), scan, target, today
         )
-        if current:
+        if current and target.campground is not None:
             matching.append(
                 current.model_copy(update={"park_name": target.campground.name})
             )

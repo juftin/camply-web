@@ -3,10 +3,23 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { SearchPage } from "./SearchPage";
-import { mapQueryParams, type SearchExploreParams } from "@/lib/api";
+import {
+  listOfferings,
+  mapQueryParams,
+  type SearchExploreParams,
+} from "@/lib/api";
 import type { SavedMapView } from "@/components/ExploreMap";
 import * as searchHook from "@/hooks/useSearch";
 import type { SearchExploreResponse } from "@/lib/structs";
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  listOfferings: vi.fn(),
+}));
+
+vi.mock("@/components/OfferingWatchForm", () => ({
+  OfferingWatchForm: () => <p>Choose dates and party size</p>,
+}));
 
 vi.mock("@/components/ScanForm", () => ({
   ScanForm: ({ trigger }: { trigger: React.ReactNode }) => (
@@ -559,4 +572,33 @@ it("offers Monitor recreation area action for recreation area explore results", 
   expect(
     screen.getByRole("button", { name: "Monitor recreation area" }),
   ).toBeInTheDocument();
+});
+
+it("searches permits separately and opens the watch setup", async () => {
+  vi.mocked(listOfferings).mockResolvedValue([
+    {
+      offering_id: "zone-1",
+      kind: "wilderness_permit",
+      name: "Genevieve",
+      facility_name: "Desolation Wilderness",
+      provider_id: 1,
+      party_limit: 12,
+      timezone: "America/Los_Angeles",
+      booking_url: "https://www.recreation.gov/permits/233261",
+    },
+  ]);
+  renderSearchPage([
+    "/search?inventory=wilderness_permit&offering_q=Desolation",
+  ]);
+  expect(
+    await screen.findByRole("heading", { name: "Genevieve" }),
+  ).toBeInTheDocument();
+  expect(listOfferings).toHaveBeenCalledWith(
+    "wilderness_permit",
+    "Desolation",
+    0,
+  );
+  expect(screen.queryByTestId("explore-map")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "Monitor availability" }));
+  expect(screen.getByText("Choose dates and party size")).toBeInTheDocument();
 });

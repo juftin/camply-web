@@ -19,6 +19,9 @@ from camply.db.config import DatabaseConfig
 from camply.db.models import (
     DeletedIdentity,
     NotificationOutbox,
+    Offering,
+    OpeningSnapshot,
+    Provider,
     UniqueTarget,
     User,
     UserScan,
@@ -29,11 +32,16 @@ from camply.db.notification_config import (
 from camply.db.notification_config import (
     ntfy_config as ntfy_defaults,
 )
+from camply.db.offering_availability import opening_matches
 from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import current_area_payload
+from camply.worker.engine.offering_scanner import (
+    OFFERING_PAYLOAD_KIND,
+    opening_notification,
+)
 from camply.worker.notifications.base import NotificationDTO
 from camply.worker.notifications.ntfy import NtfyProvider
 from camply.worker.notifications.pushover import PushoverProvider
@@ -164,18 +172,19 @@ async def has_overdue_area_outbox(database: DatabaseConfig) -> bool:
         return bool(rows)
 
 
-async def recover_deliveries(database: DatabaseConfig) -> None:
+async def recover_deliveries(
+    database: DatabaseConfig, *, offering_only: bool = False
+) -> None:
     """Recover interrupted attempts, respecting the finite persisted retry budget."""
     now = dt.datetime.now(dt.timezone.utc)
     async with database.get_session() as session:
-        rows = (
-            await session.scalars(
-                select(NotificationOutbox).where(NotificationOutbox.status == "sending")
-            )
-        ).all()
+        stmt = select(NotificationOutbox).where(NotificationOutbox.status == "sending")
+        if offering_only:
+            stmt = stmt.where(NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND)
+        rows = (await session.scalars(stmt)).all()
         for row in rows:
             if (
-                row.payload_kind == "area"
+                row.payload_kind in {"area", OFFERING_PAYLOAD_KIND}
                 and row.next_attempt_at.replace(tzinfo=dt.timezone.utc) > now
             ):
                 continue
@@ -220,6 +229,49 @@ async def delivery_outcome(
     return outcome, reason
 
 
+async def _current_offering_payload(
+    session: AsyncSession,
+    row: NotificationOutbox,
+    scan: UserScan,
+    target: UniqueTarget,
+    now: dt.datetime,
+) -> NotificationDTO | None:
+    if (
+        scan.definition_revision != row.scan_revision
+        or target.attempt_error_category is not None
+        or scan.offering_id is None
+    ):
+        return None
+    offering = await session.get(Offering, scan.offering_id)
+    if offering is None or not offering.active:
+        return None
+    provider = await session.get(Provider, offering.provider_id)
+    if provider is None or not provider.enabled:
+        return None
+    requested = NotificationDTO.model_validate(row.payload)
+    rows = await session.scalars(
+        select(OpeningSnapshot)
+        .where(
+            OpeningSnapshot.target_id == target.id,
+            OpeningSnapshot.offering_id == offering.id,
+            OpeningSnapshot.native_key.in_(requested.metadata["opening_ids"]),
+        )
+        .order_by(OpeningSnapshot.local_date, OpeningSnapshot.starts_at)
+    )
+    matches = [
+        opening for opening in rows if opening_matches(opening, offering, scan, now)
+    ]
+    if not matches:
+        return None
+    return opening_notification(
+        offering,
+        scan,
+        matches,
+        str(worker_config.app_url),
+        summary=requested.metadata["summary"],
+    )
+
+
 async def _resolve_delivery_candidate(
     session: AsyncSession,
     row: NotificationOutbox,
@@ -256,6 +308,10 @@ async def _resolve_delivery_candidate(
                     app_url=str(worker_config.app_url),
                 )
                 if row.payload_kind == "area"
+                else await _current_offering_payload(
+                    session, row, scan, cast(UniqueTarget, target), now
+                )
+                if row.payload_kind == OFFERING_PAYLOAD_KIND
                 else current_payload(
                     NotificationDTO.model_validate(row.payload),
                     scan,
@@ -365,6 +421,7 @@ async def deliver_next(
     invite_only: bool = False,
     send: Callable[[str, NotificationDTO], Awaitable[bool]] = send_accepted,
     area_only: bool = False,
+    offering_only: bool = False,
 ) -> dict[str, Any] | None:
     """Consume one due intent without holding a transaction across network delivery."""
     started = time.monotonic()
@@ -390,6 +447,8 @@ async def deliver_next(
                         NotificationOutbox.next_attempt_at <= now,
                         NotificationOutbox.payload_kind == "area"
                         if area_only
+                        else NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND
+                        if offering_only
                         else true(),
                     )
                     .order_by(NotificationOutbox.next_attempt_at, NotificationOutbox.id)

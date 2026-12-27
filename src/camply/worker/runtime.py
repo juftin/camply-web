@@ -23,6 +23,7 @@ from camply.worker.engine.catalog import (
 )
 from camply.worker.engine.coverage import recover_interrupted_attempts
 from camply.worker.engine.discovery import due_targets
+from camply.worker.engine.offering_scanner import poll_offering_windows
 from camply.worker.engine.scanner import check_target
 from camply.worker.outbox import (
     MAX_ATTEMPTS,
@@ -154,6 +155,7 @@ class LocalRunner:
             for loop in (
                 self._discover,
                 self._scan,
+                self._offerings,
                 self._catalog,
                 self._enrich,
                 self._notifications,
@@ -303,6 +305,21 @@ class LocalRunner:
                 self.active -= 1
                 self.in_flight.discard(key)
                 self.scan_queue.task_done()
+
+    async def _offerings(self) -> None:
+        """Poll pilot inventory independently of campground scheduling."""
+        while not self.stopping:
+            try:
+                await poll_offering_windows(
+                    self.database,
+                    cooldown=self.cooldown,
+                    invite_only=self.invite_only,
+                    direct=worker_config.notification_mode == "direct",
+                    app_url=str(worker_config.app_url),
+                )
+            except Exception:
+                logger.exception("Standalone offering poll failed")
+            await asyncio.sleep(self.heartbeat)
 
     async def _catalog(self) -> None:
         """Refresh provider catalogs sequentially, retaining individual outcomes."""

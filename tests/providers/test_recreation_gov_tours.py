@@ -1,0 +1,62 @@
+"""Regression cases for Recreation.gov Mammoth Cave tour responses."""
+
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from camply.providers.recreation_gov.tours import parse_tour_catalog, parse_tour_day
+
+DAY = date(2027, 1, 2)
+NOW = datetime(2026, 12, 27, 18, tzinfo=UTC)
+
+
+@pytest.fixture
+def payloads():
+    path = Path(__file__).parent / "cassettes/recreation-gov-mammoth-tours.yaml"
+    return yaml.safe_load(path.read_text())
+
+
+def test_catalog_and_public_capacity(payloads):
+    offering = parse_tour_catalog(payloads["facility"], payloads["tour"])
+    assert offering.timezone == "America/Chicago"
+    (opening,) = parse_tour_day(payloads["availability"], DAY, NOW)
+    assert opening.native_key == "synthetic-afternoon"
+    assert opening.remaining == 5
+    assert opening.starts_at is not None
+    assert opening.starts_at.isoformat() == "2027-01-02T14:00:00-06:00"
+
+
+def test_missing_public_bucket_is_incomplete(payloads):
+    payloads["availability"][1]["reservation_count"] = {}
+    with pytest.raises(ValueError):
+        parse_tour_day(payloads["availability"], DAY, NOW)
+
+
+def test_complete_empty_day():
+    assert not parse_tour_day([], DAY, NOW)
+
+
+@pytest.mark.asyncio
+async def test_tour_adapter_reads_a_single_facility_day(payloads, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from camply.providers.recreation_gov.provider import RecreationGovProvider
+
+    provider = RecreationGovProvider()
+    request = AsyncMock(return_value=payloads["availability"])
+    monkeypatch.setattr(provider, "_offering_json", request)
+    result = await provider.fetch_tour_dates({DAY}, NOW)
+    assert len(result[DAY]) == 1
+    request.assert_awaited_once_with(
+        "api/ticket/availability/facility/234640", {"date": DAY.isoformat()}
+    )
+
+
+def test_direct_detail_retirement_requires_verifiable_identity(payloads):
+    payloads["tour"]["is_reservable"] = False
+    assert not parse_tour_catalog(payloads["facility"], payloads["tour"]).active
+    payloads["tour"]["facility_id"] = "different-facility"
+    with pytest.raises(ValueError):
+        parse_tour_catalog(payloads["facility"], payloads["tour"])

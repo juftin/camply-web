@@ -34,3 +34,9 @@ Successful empty checks clear `scan_results`; failed checks keep the prior snaps
 - **`users` and `user_sessions`:** User accounts (`auth0_id` or local session auth), invitation flags (`is_early_access_user` mapped to `is_invited`), alert preferences, and revocable session `jti` rows. Account deletion atomically removes user-owned rows (`user_scans`, `scan_targets`, `user_sessions`, `web_push_subscriptions`, `notification_outbox`, matching `access_requests`), keeps shared targets/results, and sets historical audit/review references to `NULL`.
 - **`deleted_identities`:** Stores one-way SHA-256 subject hashes with a 24-hour expiration window (`expires_at`, pruned periodically by background tasks) so deleted Auth0 users cannot be ghost-recreated by stale tokens.
 - **`access_requests`:** Invite-only access requests (`pending`, `approved`, `rejected`) linked to reviewing admins and resulting user accounts.
+
+## Permit and tour inventory
+
+The Recreation.gov pilot stores catalog entries in `offerings` and the last complete successful checks in `opening_snapshots`. Permit and tour subscriptions refer to one offering and a positive party size. Their shared targets use the provider, inventory kind, native facility, and inclusive date window. Each polling pass fetches overlapping facility dates once. Existing campsite windows continue to use exclusive checkout dates.
+
+A successful check publishes its snapshot, per-scan alert baselines, and outbox rows in one transaction. A failed check keeps the prior snapshot and marks it stale. Retired offerings retain their identities so saved scans can explain the status and offer a replacement.

@@ -113,6 +113,18 @@ def test_postgres_populated_upgrade() -> None:
                 "WHERE table_name = 'user_scans' AND column_name IN ('min_rv_length', 'require_accessible') "
                 "ORDER BY column_name"
             ).fetchall() == [("min_rv_length",), ("require_accessible",)]
+            assert connection.execute(
+                "SELECT to_regclass('offerings'), to_regclass('opening_snapshots')"
+            ).fetchone() == ("offerings", "opening_snapshots")
+            connection.execute(
+                "INSERT INTO unique_targets (id, provider_id, kind, facility_id, start_date, end_date, hash) "
+                "VALUES ('00000000-0000-0000-0000-000000000001', 1, 'scheduled_tour', '234640', "
+                "'2027-01-02', '2027-01-02', 'synthetic-tour')"
+            )
+            with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+                connection.execute(
+                    "UPDATE unique_targets SET facility_id=NULL WHERE hash='synthetic-tour'"
+                )
     finally:
         subprocess.run(
             ["docker", "rm", "--force", container], check=False, capture_output=True

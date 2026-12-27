@@ -1,0 +1,187 @@
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { OfferingWatchForm } from "@/components/OfferingWatchForm";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { listOfferings } from "@/lib/api";
+import type { OfferingKind } from "@/lib/structs";
+
+export function InventoryNavigation({ active }: { active?: OfferingKind }) {
+  const [params] = useSearchParams();
+  const modes = [
+    [undefined, "Campgrounds"],
+    ["wilderness_permit", "Wilderness permits"],
+    ["scheduled_tour", "Scheduled tours"],
+  ] as const;
+  return (
+    <nav
+      aria-label="Discovery inventory"
+      className="mb-5 grid max-w-max grid-cols-3 gap-1 sm:flex sm:gap-2"
+    >
+      {modes.map(([kind, label]) => {
+        const next = new URLSearchParams(params);
+        next.delete("offering");
+        next.delete("offering_page");
+        if (kind) next.set("inventory", kind);
+        else next.delete("inventory");
+        return (
+          <Button
+            key={label}
+            asChild
+            variant={kind === active ? "secondary" : "ghost"}
+            className="min-h-11 px-2 text-center leading-tight whitespace-normal sm:px-4"
+          >
+            <Link
+              aria-current={kind === active ? "page" : undefined}
+              to={{ search: next.toString() }}
+            >
+              {label}
+            </Link>
+          </Button>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
+  const [params, setParams] = useSearchParams();
+  const query = params.get("offering_q") ?? "";
+  const selected = params.get("offering");
+  const rawPage = Number(params.get("offering_page") ?? "1");
+  const page =
+    Number.isSafeInteger(rawPage) && rawPage >= 1 && rawPage <= 1000
+      ? rawPage
+      : 1;
+  const title =
+    kind === "wilderness_permit" ? "Wilderness permits" : "Scheduled tours";
+  const results = useQuery({
+    queryKey: ["offerings", kind, query, page],
+    queryFn: () => listOfferings(kind, query, (page - 1) * 30),
+  });
+  return (
+    <div className="container mx-auto px-4 py-6 lg:py-8">
+      <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
+        {title}
+      </h1>
+      <InventoryNavigation active={kind} />
+      <section className="max-w-3xl space-y-4" aria-label={title}>
+        <form
+          key={query}
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = new FormData(event.currentTarget).get("query");
+            const next = new URLSearchParams(params);
+            next.delete("offering");
+            next.delete("offering_page");
+            next.set("offering_q", String(value ?? "").trim());
+            setParams(next);
+          }}
+        >
+          <Input
+            className="min-h-12 text-base"
+            name="query"
+            type="search"
+            aria-label={`Search ${title.toLowerCase()}`}
+            placeholder="Offering or destination name"
+            defaultValue={query}
+            maxLength={200}
+          />
+          <Button type="submit" className="min-h-12 gap-2">
+            <Search aria-hidden="true" className="size-4" /> Search
+          </Button>
+        </form>
+        {results.isPending && (
+          <Skeleton
+            role="status"
+            aria-label="Loading offerings"
+            className="h-24 rounded-lg"
+          />
+        )}
+        {results.isError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"
+          >
+            <p>Could not load {title.toLowerCase()}.</p>
+            <Button variant="outline" onClick={() => void results.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {results.data?.length === 0 && (
+          <p
+            role="status"
+            className="rounded-lg border bg-card p-4 text-muted-foreground"
+          >
+            {query
+              ? "No matches. Try a different offering or destination name."
+              : "No offerings are available to monitor right now."}
+          </p>
+        )}
+        {Boolean(results.data?.length) && (
+          <ul className="divide-y rounded-lg border bg-card">
+            {results.data?.map((offer) => {
+              const isSelected = offer.offering_id === selected;
+              const next = new URLSearchParams(params);
+              if (isSelected) next.delete("offering");
+              else next.set("offering", offer.offering_id);
+              return (
+                <li key={offer.offering_id} className="space-y-4 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-semibold">{offer.name}</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {offer.facility_name} · Recreation.gov
+                      </p>
+                    </div>
+                    <Button asChild variant="outline" className="min-h-11">
+                      <Link
+                        to={{ search: next.toString() }}
+                        aria-expanded={isSelected}
+                      >
+                        {isSelected ? "Cancel setup" : "Monitor availability"}
+                      </Link>
+                    </Button>
+                  </div>
+                  {isSelected && <OfferingWatchForm offering={offer} />}
+                  <a
+                    href={offer.booking_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-ink underline underline-offset-4"
+                  >
+                    View on Recreation.gov{" "}
+                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {(page > 1 || results.data?.length === 30) && (
+          <div className="flex gap-2">
+            {[
+              ["Previous", page - 1],
+              ["Next", page + 1],
+            ].map(([label, target], index) => {
+              const next = new URLSearchParams(params);
+              next.set("offering_page", String(target));
+              next.delete("offering");
+              if (index === 0 ? page <= 1 : results.data?.length !== 30)
+                return null;
+              return (
+                <Button key={label} variant="outline" asChild>
+                  <Link to={{ search: next.toString() }}>{label}</Link>
+                </Button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

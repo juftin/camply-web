@@ -554,3 +554,50 @@ describe("ScanDetail & Found campsites", () => {
     expect(await screen.findByText("Dashboard Home")).toBeInTheDocument();
   });
 });
+
+it("shows separate local departures for a tour", async () => {
+  vi.mocked(getScan).mockResolvedValue({
+    ...scan,
+    campground_id: null,
+    campground_name: null,
+    destination_type: "scheduled_tour",
+    destination_name: "Broadway Tour",
+    offering_id: "tour-1",
+    party_size: 2,
+    check_status: "success",
+    results: [],
+    openings: [
+      {
+        opening_id: "first",
+        offering_id: "tour-1",
+        local_date: "2027-07-01",
+        starts_at: "2027-07-01T11:15:00-05:00",
+        remaining: 3,
+        unit: "tickets",
+        booking_url: "https://www.recreation.gov/ticket/234640/ticket/92",
+        timezone: "America/Chicago",
+        is_stale: false,
+      },
+      {
+        opening_id: "second",
+        offering_id: "tour-1",
+        local_date: "2027-07-01",
+        starts_at: "2027-07-01T14:00:00-05:00",
+        remaining: 5,
+        unit: "tickets",
+        booking_url: "https://www.recreation.gov/ticket/234640/ticket/92",
+        timezone: "America/Chicago",
+        is_stale: false,
+      },
+    ],
+  });
+  open();
+  expect(
+    await screen.findByRole("heading", { name: "Broadway Tour" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/11:15 AM CDT/)).toBeInTheDocument();
+  expect(screen.getByText(/2:00 PM CDT/)).toBeInTheDocument();
+  expect(
+    screen.getAllByRole("link", { name: "Book on Recreation.gov" }),
+  ).toHaveLength(2);
+});

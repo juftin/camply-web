@@ -1,0 +1,59 @@
+# Sanitized synthetic departures using the observed Recreation.gov response shape.
+search:
+  results:
+    - { entity_id: "92", entity_type: tour, name: Broadway Tour }
+facility:
+  facility_id: "234640"
+  facility_name: Mammoth Cave National Park Tours
+  facility_timezone: America/Chicago
+tour:
+  tour_id: "92"
+  tour_name: Broadway Tour
+  facility_id: "234640"
+  booking_method: STANDARD
+  is_active: true
+  is_reservable: true
+  max_guests_per_reservation: 0
+availability:
+  - facility_id: "234640"
+    tour_id: "92"
+    schedule_id: synthetic-morning
+    status: OPEN
+    tour_date: "2027-01-02"
+    tour_start_timestamp: "2027-01-02T11:15:00-06:00"
+    booking_windows:
+      PRIMARY:
+        {
+          open_timestamp: "2026-07-07T09:00:00-05:00",
+          close_timestamp: "2027-01-02T10:15:00-06:00",
+        }
+    inventory_count: { ANY: 70 }
+    reservation_count: { ANY: 70 }
+  - facility_id: "234640"
+    tour_id: "92"
+    schedule_id: synthetic-afternoon
+    status: OPEN
+    tour_date: "2027-01-02"
+    tour_start_timestamp: "2027-01-02T14:00:00-06:00"
+    booking_windows:
+      PRIMARY:
+        {
+          open_timestamp: "2026-07-07T09:00:00-05:00",
+          close_timestamp: "2027-01-02T13:00:00-06:00",
+        }
+    inventory_count: { ANY: 70 }
+    reservation_count: { ANY: 65 }
+  - facility_id: "234640"
+    tour_id: "92"
+    schedule_id: synthetic-closed-window
+    status: OPEN
+    tour_date: "2027-01-02"
+    tour_start_timestamp: "2027-01-02T15:00:00-06:00"
+    booking_windows:
+      PRIMARY:
+        {
+          open_timestamp: "2026-07-07T09:00:00-05:00",
+          close_timestamp: "2026-12-25T13:00:00-06:00",
+        }
+    inventory_count: { ANY: 70 }
+    reservation_count: { ANY: 65 }

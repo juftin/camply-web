@@ -1,0 +1,148 @@
+"""Desolation Wilderness public overnight zone inventory."""
+
+from calendar import monthrange
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, Field
+
+from .offerings import RecreationOffering, RecreationOpening
+
+DESOLATION_ID = "233261"
+DESOLATION_TIMEZONE = "America/Los_Angeles"
+_NON_QUOTA_SENTINEL = 900_000
+DESOLATION_BOOKING_PATH = "/permits/233261/registration/detailed-availability"
+
+
+class _Division(BaseModel):
+    id: str
+    permit_id: str
+    name: str
+    type: str
+    is_active: bool
+    is_hidden: bool
+    is_lottery_option: bool
+    is_accessible_as_child_only: bool
+
+
+class _Catalog(BaseModel):
+    id: str
+    name: str
+    time_zone: str
+    divisions: dict[str, _Division]
+
+
+class _CatalogResponse(BaseModel):
+    payload: _Catalog
+
+
+class _Quota(BaseModel):
+    total: int = Field(strict=True)
+    remaining: int = Field(strict=True)
+    show_walkup: bool
+    is_secret_quota: bool
+
+
+class _DivisionAvailability(BaseModel):
+    division_id: str
+    quota_type_maps: dict[str, dict[datetime, _Quota]]
+
+
+class _Availability(BaseModel):
+    permit_id: str
+    availability: dict[str, object]
+
+
+class _AvailabilityResponse(BaseModel):
+    payload: _Availability
+
+
+def parse_permit_catalog(body: object) -> list[RecreationOffering]:
+    """Read the complete Desolation catalog and select public destination zones."""
+    catalog = _CatalogResponse.model_validate(body).payload
+    if catalog.id != DESOLATION_ID or catalog.time_zone != DESOLATION_TIMEZONE:
+        raise ValueError("Unexpected Desolation catalog identity")
+    if not catalog.divisions:
+        raise ValueError("Incomplete Desolation division catalog")
+    offerings = []
+    for native_id, division in catalog.divisions.items():
+        if division.id != native_id or division.permit_id != DESOLATION_ID:
+            raise ValueError("Mismatched Desolation division identity")
+        if (
+            division.type != "Destination Zone"
+            or not division.is_active
+            or division.is_hidden
+            or division.is_lottery_option
+            or division.is_accessible_as_child_only
+        ):
+            continue
+        offerings.append(
+            RecreationOffering(
+                kind="wilderness_permit",
+                facility_id=DESOLATION_ID,
+                native_id=native_id,
+                name=division.name,
+                facility_name=catalog.name,
+                timezone=catalog.time_zone,
+                booking_url=f"https://www.recreation.gov{DESOLATION_BOOKING_PATH}",
+                party_limit=12,
+            )
+        )
+    return offerings
+
+
+def permit_day_eligible(day: date, now: datetime) -> bool:
+    """Check the published seasonal and six-month advance booking boundaries."""
+    last_of_may = date(day.year, 5, 31)
+    memorial_day = last_of_may - timedelta(days=last_of_may.weekday())
+    first_quota_day = memorial_day - timedelta(days=3)
+    today = now.astimezone(ZoneInfo(DESOLATION_TIMEZONE)).date()
+    year_delta, month = divmod(today.month + 5, 12)
+    year = today.year + year_delta
+    last_bookable = date(
+        year, month + 1, min(today.day, monthrange(year, month + 1)[1])
+    )
+    return (
+        first_quota_day <= day <= date(day.year, 9, 30)
+        and today <= day <= last_bookable
+    )
+
+
+def parse_permit_day(
+    body: object, division_ids: set[str], day: date, now: datetime
+) -> list[RecreationOpening]:
+    """Read finite member quota without interpreting missing data as sold out."""
+    if not permit_day_eligible(day, now):
+        return []
+    availability = _AvailabilityResponse.model_validate(body).payload
+    if availability.permit_id != DESOLATION_ID:
+        raise ValueError("Unexpected Desolation availability identity")
+    openings = []
+    for division_id in sorted(division_ids):
+        division = _DivisionAvailability.model_validate(
+            availability.availability.get(division_id)
+        )
+        if division.division_id != division_id:
+            raise ValueError("Missing Desolation division availability")
+        member_quotas = division.quota_type_maps.get("QuotaUsageByMember", {})
+        quotas = [
+            quota for stamp, quota in member_quotas.items() if stamp.date() == day
+        ]
+        if len(quotas) != 1:
+            raise ValueError("Missing or ambiguous Desolation member quota")
+        quota = quotas[0]
+        if quota.show_walkup or quota.is_secret_quota:
+            continue
+        if not 0 <= quota.remaining <= quota.total < _NON_QUOTA_SENTINEL:
+            raise ValueError("Unverified Desolation member quota")
+        if quota.remaining:
+            openings.append(
+                RecreationOpening(
+                    offering_id=division_id,
+                    native_key=day.isoformat(),
+                    local_date=day,
+                    remaining=quota.remaining,
+                    unit="people",
+                )
+            )
+    return openings

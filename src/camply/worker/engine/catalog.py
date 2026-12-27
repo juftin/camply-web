@@ -3,11 +3,20 @@
 from collections.abc import Callable
 from typing import Any
 
+import httpx2
 import structlog
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from camply.db.config import db
+from camply.db.models import Offering, Provider
 from camply.providers.base import BaseProvider
 from camply.providers.campsite_catalog import ingest_provider_campsites
 from camply.providers.enrichment import enrich_provider, stale_destinations
+from camply.providers.recreation_gov.offerings import RecreationOffering
+from camply.providers.recreation_gov.permits import DESOLATION_ID
+from camply.providers.recreation_gov.provider import RecreationGovProvider
+from camply.providers.recreation_gov.tours import MAMMOTH_ID
 from camply.worker.config import worker_config
 
 logger = structlog.getLogger(__name__)
@@ -98,6 +107,74 @@ async def ingest_provider_campsites_batch(
             await close_provider(provider)
 
 
+async def replace_offering_catalog(
+    session: AsyncSession,
+    provider_id: int,
+    kind: str,
+    facility_id: str,
+    offerings: list[RecreationOffering],
+) -> None:
+    """Publish a verified facility refresh while retaining stable local identities."""
+    await session.scalar(
+        select(Provider).where(Provider.id == provider_id).with_for_update()
+    )
+    existing = {
+        row.native_id: row
+        for row in await session.scalars(
+            select(Offering).where(
+                Offering.provider_id == provider_id,
+                Offering.kind == kind,
+                Offering.facility_id == facility_id,
+            )
+        )
+    }
+    for offering in offerings:
+        row = existing.pop(offering.native_id, None)
+        if row is None:
+            row = Offering(
+                provider_id=provider_id,
+                kind=kind,
+                facility_id=facility_id,
+                native_id=offering.native_id,
+            )
+            session.add(row)
+        row.name = offering.name
+        row.facility_name = offering.facility_name
+        row.timezone = offering.timezone
+        row.booking_url = offering.booking_url
+        row.party_limit = offering.party_limit
+        row.active = offering.active
+    if kind == "wilderness_permit":
+        for missing in existing.values():
+            missing.active = False
+
+
+async def refresh_recreation_offerings(
+    provider: RecreationGovProvider, provider_id: int
+) -> None:
+    """Refresh each verified facility separately, preserving data on failed reads."""
+    for kind, facility_id in (
+        ("wilderness_permit", DESOLATION_ID),
+        ("scheduled_tour", MAMMOTH_ID),
+    ):
+        try:
+            offers = (
+                await provider.fetch_permit_catalog()
+                if kind == "wilderness_permit"
+                else [await provider.fetch_tour_catalog()]
+            )
+        except (httpx2.HTTPError, ValueError):
+            logger.warning(
+                "Offering catalog refresh failed", kind=kind, facility_id=facility_id
+            )
+            continue
+        async with db.get_session() as session:
+            await replace_offering_catalog(
+                session, provider_id, kind, facility_id, offers
+            )
+            await session.commit()
+
+
 async def populate_provider(
     provider_id: int,
     provider_cls: type[BaseProvider],
@@ -114,6 +191,8 @@ async def populate_provider(
     has_more = False
     try:
         await provider.populate_database()
+        if isinstance(provider, RecreationGovProvider):
+            await refresh_recreation_offerings(provider, provider_id)
         if provider_cls.enrich_metadata is not BaseProvider.enrich_metadata:
             if defer_enrichment is None:
                 handed_off = True

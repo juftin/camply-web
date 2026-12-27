@@ -193,8 +193,9 @@ export function ScanForm({
   );
 
   const initialKind =
-    scan?.destination_type ??
-    (preselectedArea ? "recreation_area" : "campground");
+    scan?.destination_type === "recreation_area" || (!scan && preselectedArea)
+      ? "recreation_area"
+      : "campground";
   const [destinationType, setDestinationType] = useState<
     "campground" | "recreation_area"
   >(initialKind);

@@ -175,6 +175,8 @@ export function AdminScans() {
         <div className="font-medium">{destination}</div>
         <div className="text-xs text-muted-foreground">
           {s.provider_name || `Provider #${s.provider_id}`}
+          {s.destination_type === "scheduled_tour" && " · Scheduled tour"}
+          {s.destination_type === "wilderness_permit" && " · Wilderness permit"}
           {s.destination_type === "recreation_area" && (
             <>
               {" · "}

@@ -3,11 +3,12 @@ import time
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 from urllib.parse import urljoin
 
+import httpx2
 import ijson
 import platformdirs
 import rich.progress
@@ -52,6 +53,22 @@ from camply.providers.recreation_gov.models.enums import (
 from camply.providers.recreation_gov.models.recreation_area import (
     RecDotGovRecreationAreaData,
 )
+from camply.providers.recreation_gov.offerings import (
+    RecreationOffering,
+    RecreationOpening,
+)
+from camply.providers.recreation_gov.permits import (
+    DESOLATION_ID,
+    parse_permit_catalog,
+    parse_permit_day,
+    permit_day_eligible,
+)
+from camply.providers.recreation_gov.tours import (
+    BROADWAY_ID,
+    MAMMOTH_ID,
+    parse_tour_catalog,
+    parse_tour_day,
+)
 from camply.providers.utils import (
     is_rv_equipment_name,
     normalize_country_code,
@@ -60,6 +77,7 @@ from camply.providers.utils import (
     parse_vehicle_length_feet,
 )
 
+_PERMIT_REQUEST_DAYS = 3
 _MAX_SEARCH_RECORDS = 500000
 _NEGATIVE_ATTR_VALUES = frozenset(
     {"", "no", "none", "0", "false", "n/a", "not allowed"}
@@ -301,6 +319,95 @@ class RecreationGovProvider(BaseProvider):
         Return the provider instance.
         """
         return RecreationDotGov
+
+    async def _offering_json(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> object:
+        response = await self.async_client.get(
+            urljoin(self.config.base_url, path),
+            params=params,
+            headers=self.headers | {"Accept": "application/json"},
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    async def fetch_permit_catalog(self) -> list[RecreationOffering]:
+        """Fetch the complete Desolation zone catalog."""
+        return parse_permit_catalog(
+            await self._offering_json(f"api/permitcontent/{DESOLATION_ID}")
+        )
+
+    async def fetch_tour_catalog(self) -> RecreationOffering:
+        """Refresh Broadway Tour through direct, verified metadata routes."""
+        facility = await self._offering_json(f"api/ticket/facility/{MAMMOTH_ID}")
+        tour = await self._offering_json(f"api/ticket/tour/{BROADWAY_ID}")
+        return parse_tour_catalog(facility, tour)
+
+    async def fetch_permit_dates(
+        self, dates: dict[date, set[str]], now: datetime
+    ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
+        """Fetch each requested date once and keep per-division failures isolated."""
+        results: dict[tuple[date, str], list[RecreationOpening] | None] = {
+            (day, division): []
+            for day, divisions in dates.items()
+            for division in divisions
+        }
+        chunks: list[list[date]] = []
+        for day in sorted(dates):
+            if not permit_day_eligible(day, now):
+                continue
+            if (
+                not chunks
+                or len(chunks[-1]) == _PERMIT_REQUEST_DAYS
+                or day != chunks[-1][-1] + timedelta(days=1)
+            ):
+                chunks.append([])
+            chunks[-1].append(day)
+
+        for chunk in chunks:
+            try:
+                body = await self._offering_json(
+                    f"api/permits/{DESOLATION_ID}/availability",
+                    {
+                        "start_date": f"{chunk[0].isoformat()}T00:00:00.000Z",
+                        "end_date": f"{chunk[-1].isoformat()}T00:00:00.000Z",
+                        "commercial_acct": "false",
+                        "is_lottery": "false",
+                    },
+                )
+            except (httpx2.HTTPError, ValueError):
+                results.update(
+                    dict.fromkeys(
+                        (day, division) for day in chunk for division in dates[day]
+                    )
+                )
+                continue
+            for day in chunk:
+                for division in dates[day]:
+                    try:
+                        results[day, division] = parse_permit_day(
+                            body, {division}, day, now
+                        )
+                    except ValueError:
+                        results[day, division] = None
+        return results
+
+    async def fetch_tour_dates(
+        self, dates: set[date], now: datetime
+    ) -> dict[date, list[RecreationOpening] | None]:
+        """Fetch each Mammoth Cave day once. None marks a failed day."""
+        results: dict[date, list[RecreationOpening] | None] = {}
+        for day in sorted(dates):
+            try:
+                body = await self._offering_json(
+                    f"api/ticket/availability/facility/{MAMMOTH_ID}",
+                    {"date": day.isoformat()},
+                )
+                results[day] = parse_tour_day(body, day, now)
+            except (httpx2.HTTPError, ValueError):
+                results[day] = None
+        return results
 
     async def search_upstream(
         self, query: ProviderSearchQuery

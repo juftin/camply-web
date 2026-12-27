@@ -11,6 +11,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from camply.db.models import (
     Campground,
+    Offering,
     Provider,
     RecreationArea,
     ScanTarget,
@@ -126,6 +127,8 @@ def subscriber_condition():
 
 def live_targets(scan: UserScan) -> list[UniqueTarget]:
     """Intersect resolved coverage with current loaded catalog membership."""
+    if scan.destination_type in ("wilderness_permit", "scheduled_tour"):
+        return []
     if scan.destination_type != "recreation_area":
         return [scan.target] if scan.target is not None else []
     selected = {item["id"] for item in scan.selected_campgrounds}
@@ -194,6 +197,38 @@ async def get_or_create_target(
                     campground_id=campground_id,
                     start_date=start_date,
                     end_date=end_date,
+                )
+                session.add(target)
+                await session.flush()
+        except IntegrityError:
+            target = await session.scalar(query)
+            if target is None:
+                raise
+    return target
+
+
+async def get_or_create_offering_target(
+    session: AsyncSession,
+    offering: Offering,
+    start_date: datetime.date,
+    end_date: datetime.date,
+) -> UniqueTarget:
+    """Reuse the same facility and inclusive dates across offering subscriptions."""
+    value = UniqueTarget.offering_hash(
+        offering.kind, offering.provider_id, offering.facility_id, start_date, end_date
+    )
+    query = select(UniqueTarget).where(UniqueTarget.hash == value)
+    target = await session.scalar(query)
+    if target is None:
+        try:
+            async with session.begin_nested():
+                target = UniqueTarget(
+                    provider_id=offering.provider_id,
+                    kind=offering.kind,
+                    facility_id=offering.facility_id,
+                    start_date=start_date,
+                    end_date=end_date,
+                    hash=value,
                 )
                 session.add(target)
                 await session.flush()
