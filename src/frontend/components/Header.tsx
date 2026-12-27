@@ -192,7 +192,7 @@ export function Header({
             >
               <Menu className="h-6 w-6" />
             </SheetTrigger>
-            <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2">
+            <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9">
               <ThemeToggle />
               {mobileServer && (
                 <MobileServerSettings server={mobileServer} compact />
