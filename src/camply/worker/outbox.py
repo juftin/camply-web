@@ -58,6 +58,10 @@ MAX_ATTEMPTS = 4
 ("""Persisted send budget, including interrupted attempts.""")
 
 
+class _OfferingAvailabilityPending(Exception):
+    """The last known opening matches, but a failed check makes it stale."""
+
+
 class MissingCredentials(Exception):
     """Delivery cannot be attempted until the owner configures application credentials."""
 
@@ -236,11 +240,7 @@ async def _current_offering_payload(
     target: UniqueTarget,
     now: dt.datetime,
 ) -> NotificationDTO | None:
-    if (
-        scan.definition_revision != row.scan_revision
-        or target.attempt_error_category is not None
-        or scan.offering_id is None
-    ):
+    if scan.definition_revision != row.scan_revision or scan.offering_id is None:
         return None
     offering = await session.get(Offering, scan.offering_id)
     if offering is None or not offering.active:
@@ -263,6 +263,8 @@ async def _current_offering_payload(
     ]
     if not matches:
         return None
+    if target.attempt_error_category is not None:
+        raise _OfferingAvailabilityPending
     return opening_notification(
         offering,
         scan,
@@ -457,15 +459,32 @@ async def deliver_next(
             ).first()
             if row is None:
                 return None
-            (
-                payload,
-                outcome,
-                reason,
-                ntfy_config,
-                token,
-            ) = await _resolve_delivery_candidate(
-                session, row, now=now, invite_only=invite_only
-            )
+            try:
+                (
+                    payload,
+                    outcome,
+                    reason,
+                    ntfy_config,
+                    token,
+                ) = await _resolve_delivery_candidate(
+                    session, row, now=now, invite_only=invite_only
+                )
+            except _OfferingAvailabilityPending:
+                # Wait for a fresh check without consuming a delivery attempt.
+                await session.execute(
+                    update(NotificationOutbox)
+                    .where(
+                        NotificationOutbox.id == row.id,
+                        NotificationOutbox.status.in_(["pending", "retry"]),
+                        NotificationOutbox.payload_version == row.payload_version,
+                        NotificationOutbox.attempt_count == row.attempt_count,
+                        NotificationOutbox.next_attempt_at <= now,
+                    )
+                    .values(next_attempt_at=now + dt.timedelta(seconds=15))
+                    .execution_options(synchronize_session=False)
+                )
+                await session.commit()
+                continue
             channel = row.channel
             if payload is not None:
                 claimed = await session.execute(
