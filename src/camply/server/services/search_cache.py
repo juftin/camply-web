@@ -12,12 +12,15 @@ import asyncio
 import hashlib
 import json
 import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeVar
 from weakref import WeakKeyDictionary
 
 import structlog
 from pydantic import TypeAdapter
 
+from camply.core.search import SEARCH_CACHE_EPOCH_KEY, SEARCH_CACHE_PREFIX
 from camply.server.config import RuntimeMode, backend_config
 
 try:
@@ -34,16 +37,22 @@ if TYPE_CHECKING:
 
 logger = structlog.getLogger(__name__)
 
-SEARCH_CACHE_PREFIX = "camply:search:v1"
-SEARCH_CACHE_EPOCH_KEY = f"{SEARCH_CACHE_PREFIX}:epoch"
 SEARCH_CACHE_TTL_SECONDS = 2_592_000  # 30 days (keeps keys volatile for LFU eviction)
 _FAILURE_BACKOFF_SECONDS = 30.0
 _SOCKET_TIMEOUT_SECONDS = 0.5
 
 T = TypeVar("T")
 
+
+@dataclass
+class _BackoffState:
+    """Track temporary Valkey unavailability without module-level globals."""
+
+    unavailable_until: float = 0.0
+
+
 _clients: WeakKeyDictionary[asyncio.AbstractEventLoop, Redis] = WeakKeyDictionary()
-_state: dict[str, float] = {"unavailable_until": 0.0}
+_backoff = _BackoffState()
 
 
 def _is_cache_enabled() -> bool:
@@ -54,7 +63,7 @@ def _is_cache_enabled() -> bool:
         return False
     if not backend_config.valkey_url:
         return False
-    return time.monotonic() >= _state["unavailable_until"]
+    return time.monotonic() >= _backoff.unavailable_until
 
 
 def _get_client() -> Redis | None:
@@ -76,7 +85,7 @@ def _get_client() -> Redis | None:
 
 def _mark_unavailable(exc: Exception) -> None:
     """Temporarily back off Valkey calls after a connection or command error."""
-    _state["unavailable_until"] = time.monotonic() + _FAILURE_BACKOFF_SECONDS
+    _backoff.unavailable_until = time.monotonic() + _FAILURE_BACKOFF_SECONDS
     logger.debug(
         "Valkey search cache unavailable; falling back to database",
         error=str(exc),
@@ -88,7 +97,22 @@ def build_search_cache_key(
     params: dict[str, Any],
     epoch: str = "0",
 ) -> str:
-    """Build a deterministic Valkey key for an epoch, endpoint, and normalized params."""
+    """Build a deterministic Valkey key for an epoch, endpoint, and parameters.
+
+    Parameters
+    ----------
+    endpoint : str
+        Logical search endpoint identifier (for example, ``"search"``).
+    params : dict[str, Any]
+        Normalized query and filter parameters.
+    epoch : str, default="0"
+        Catalog invalidation epoch read from Valkey.
+
+    Returns
+    -------
+    str
+        Deterministic Valkey cache key.
+    """
     canonical = json.dumps(params, sort_keys=True, separators=(",", ":"), default=str)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return f"{SEARCH_CACHE_PREFIX}:{epoch}:{endpoint}:{digest}"
@@ -104,56 +128,65 @@ async def _get_epoch(client: Redis) -> str:
     return str(raw) or "0"
 
 
-async def get_cached_search(
+async def cached_search(
     endpoint: str,
     params: dict[str, Any],
     adapter: TypeAdapter[T],
-    ttl_seconds: int = SEARCH_CACHE_TTL_SECONDS,
-) -> T | None:
-    """Fetch and deserialize a cached search response, refreshing its sliding TTL."""
-    if ttl_seconds <= 0:
-        return None
-    client = _get_client()
-    if client is None:
-        return None
-    try:
-        epoch = await _get_epoch(client)
-        key = build_search_cache_key(endpoint, params, epoch=epoch)
-        raw = await client.getex(key, ex=ttl_seconds)
-    except (RedisError, OSError, TimeoutError) as exc:
-        _mark_unavailable(exc)
-        return None
-    if raw is None:
-        return None
-    try:
-        return adapter.validate_json(raw)
-    except Exception as exc:
-        logger.debug(
-            "Failed to deserialize cached search payload", key=key, error=str(exc)
-        )
-        return None
+    loader: Callable[[], Awaitable[T]],
+) -> T:
+    """Return a cached search response or compute, cache, and return it.
 
+    Captures the catalog epoch once before calling ``loader`` so an
+    in-flight catalog sync cannot cause pre-sync results to be stored
+    under the new epoch.
 
-async def set_cached_search(
-    endpoint: str,
-    params: dict[str, Any],
-    adapter: TypeAdapter[T],
-    value: T,
-    ttl_seconds: int = SEARCH_CACHE_TTL_SECONDS,
-) -> None:
-    """Serialize and store a search response in Valkey, ignoring cache errors."""
-    if ttl_seconds <= 0:
-        return
+    Parameters
+    ----------
+    endpoint : str
+        Logical search endpoint identifier.
+    params : dict[str, Any]
+        Normalized query and filter parameters.
+    adapter : TypeAdapter[T]
+        Pydantic ``TypeAdapter`` for JSON serialization and validation.
+    loader : Callable[[], Awaitable[T]]
+        Async factory invoked on cache miss or Valkey unavailability.
+
+    Returns
+    -------
+    T
+        Deserialized cached response or freshly loaded response.
+    """
     client = _get_client()
-    if client is None:
-        return
-    try:
-        epoch = await _get_epoch(client)
-        key = build_search_cache_key(endpoint, params, epoch=epoch)
-        payload = adapter.dump_json(value)
-        await client.set(key, payload, ex=ttl_seconds)
-    except (RedisError, OSError, TimeoutError) as exc:
-        _mark_unavailable(exc)
+    cache_key: str | None = None
+    if client is not None:
+        try:
+            epoch = await _get_epoch(client)
+            cache_key = build_search_cache_key(endpoint, params, epoch=epoch)
+            raw = await client.getex(cache_key, ex=SEARCH_CACHE_TTL_SECONDS)
+        except (RedisError, OSError, TimeoutError) as exc:
+            _mark_unavailable(exc)
+            client = None
+            raw = None
+        if raw is not None:
+            try:
+                return adapter.validate_json(raw)
+            except Exception as exc:
+                logger.debug(
+                    "Failed to deserialize cached search payload",
+                    key=cache_key,
+                    error=str(exc),
+                )
+
+    result = await loader()
+
+    if client is not None and cache_key is not None and _is_cache_enabled():
+        try:
+            payload = adapter.dump_json(result)
+            await client.set(cache_key, payload, ex=SEARCH_CACHE_TTL_SECONDS)
+        except (RedisError, OSError, TimeoutError) as exc:
+            _mark_unavailable(exc)
+
+    return result
 
 
 async def close_search_cache() -> None:
@@ -172,4 +205,4 @@ async def close_search_cache() -> None:
 def reset_search_cache() -> None:
     """Reset in-memory client registry and failure backoff (for tests)."""
     _clients.clear()
-    _state["unavailable_until"] = 0.0
+    _backoff.unavailable_until = 0.0

@@ -234,3 +234,101 @@ def test_epoch_bump_invalidates_cached_search(
     fake_redis.store[search_cache.SEARCH_CACHE_EPOCH_KEY] = b"1"
     assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
     assert algo_mock.await_count == 2
+
+
+def test_toctou_epoch_bump_during_loader_does_not_poison_new_epoch(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An epoch bump during an in-flight DB query does not write stale data to the new epoch."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+
+    async def _slow_algo(*args: Any, **kwargs: Any) -> list[Any]:
+        # Simulate catalog.sync_provider completing while DB query is running.
+        fake_redis.store[search_cache.SEARCH_CACHE_EPOCH_KEY] = b"1"
+        return []
+
+    algo_mock = AsyncMock(side_effect=_slow_algo)
+    monkeypatch.setattr(Search, "algorithm", algo_mock)
+
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    assert algo_mock.await_count == 1
+    assert len(fake_redis.set_calls) == 1
+    # Stored key must belong to pre-query epoch "0", not new epoch "1".
+    written_key = fake_redis.set_calls[0][0]
+    assert written_key.startswith(f"{search_cache.SEARCH_CACHE_PREFIX}:0:search:")
+
+    # Next request reads epoch "1" and misses the stale epoch "0" entry.
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    assert algo_mock.await_count == 2
+
+
+def test_corrupt_cached_payload_falls_back_to_db(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Corrupt JSON in Valkey is ignored and overwritten from the database."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+
+    algo_mock = AsyncMock(return_value=[])
+    monkeypatch.setattr(Search, "algorithm", algo_mock)
+
+    # First call populates a valid entry so we know the exact cache key.
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    cache_key = fake_redis.set_calls[0][0]
+    fake_redis.store[cache_key] = b"{corrupt-json"
+
+    # Second call sees corrupt payload, falls back to DB, and repairs the key.
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    assert algo_mock.await_count == 2
+    assert fake_redis.store[cache_key] == b"[]"
+
+
+def test_set_error_triggers_backoff(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Valkey write failure still returns DB results and triggers backoff."""
+    failing_set_client = MagicMock()
+    failing_set_client.get = AsyncMock(return_value=None)
+    failing_set_client.getex = AsyncMock(return_value=None)
+    failing_set_client.set = AsyncMock(side_effect=OSError("read-only replica"))
+
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(
+        search_cache.aioredis.Redis, "from_url", lambda *a, **kw: failing_set_client
+    )
+
+    first = test_client.get("/api/search", params={"q": "pines"})
+    assert first.status_code == 200
+    assert failing_set_client.set.await_count == 1
+
+    second = test_client.get("/api/search", params={"q": "pines"})
+    assert second.status_code == 200
+    assert failing_set_client.get.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_close_search_cache_closes_clients_and_ignores_errors() -> None:
+    """close_search_cache() closes all loop clients and suppresses close errors."""
+    import asyncio
+
+    ok_client = MagicMock()
+    ok_client.aclose = AsyncMock()
+    err_client = MagicMock()
+    err_client.aclose = AsyncMock(side_effect=OSError("socket closed"))
+
+    loop = asyncio.get_running_loop()
+    search_cache._clients[loop] = ok_client
+    await search_cache.close_search_cache()
+    ok_client.aclose.assert_awaited_once()
+    assert len(search_cache._clients) == 0
+
+    search_cache._clients[loop] = err_client
+    await search_cache.close_search_cache()
+    err_client.aclose.assert_awaited_once()
+    assert len(search_cache._clients) == 0

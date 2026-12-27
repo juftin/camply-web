@@ -14,6 +14,8 @@ from camply.providers.dto import CampgroundSearchResult, CampsiteDTO, CampsiteTy
 # Default polling interval in seconds (10 minutes).
 POLL_INTERVAL_SECONDS = 600.0
 _MAX_RV_LENGTH_FEET = 200
+SEARCH_CACHE_PREFIX = "camply:search:v1"
+SEARCH_CACHE_EPOCH_KEY = f"{SEARCH_CACHE_PREFIX}:epoch"
 
 WEEKDAY_NAMES = (
     ("monday", "mon"),
