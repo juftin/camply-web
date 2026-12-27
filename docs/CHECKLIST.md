@@ -23,7 +23,8 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Verify initial Recreation.gov coverage and document the GoingToCamp verification gap in [provider research](specs/20261227-032101-permit-monitoring/research.md). Complete the [implementation plan](specs/20261227-032101-permit-monitoring/plan.md).
 - [x] Break down the pilot in the [implementation tasks](specs/20261227-032101-permit-monitoring/tasks.md).
 - [x] Implement the Recreation.gov permit and tour pilot and verify both runtime paths with a test sender, including a populated PostgreSQL upgrade. [Validation](specs/20261227-032101-permit-monitoring/quickstart.md#local-verification)
-- [ ] Complete the Docker-based PostgreSQL smoke gate before releasing the pilot.
+- [x] Verify the populated PostgreSQL upgrade with the [Docker smoke in PR CI](https://github.com/juftin/camply-web/actions/runs/52119818646/job/161161834042).
+- [x] Review and refresh the 14 [Explore snapshots](https://github.com/juftin/camply-web/actions/runs/52119818646/artifacts/17980491256) affected by the inventory selector.
 
 ## Provider-specific booking rules & classification
 

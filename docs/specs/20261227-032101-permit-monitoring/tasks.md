@@ -78,4 +78,4 @@ Validate US1 as the first end-to-end milestone for permit discovery and saved-sc
 ## Phase 7: Convergence
 
 - [x] T030 Keep a committed permit or tour alert pending when a provider failure makes its current availability indeterminate in `src/camply/worker/outbox.py`. Revalidate on a fresh successful snapshot. Deliver once if the opening still matches and suppress delivery if a successful check removes it or the scan becomes ineligible. Add regression tests for both outcomes after a failure before dispatch per FR-007 and US3/AC6 (partial).
-- [ ] T031 Run the Docker-backed PostgreSQL upgrade smoke in a Docker-enabled environment and record the result in `quickstart.md`. Exercise pilot alert recovery through the scheduled worker path with a test destination per SC-001 and T029 (partial).
+- [x] T031 Run the Docker-backed PostgreSQL upgrade smoke in a Docker-enabled environment and record the result in `quickstart.md`. Exercise pilot alert recovery through the scheduled worker path with a test destination per SC-001 and T029 (partial).
