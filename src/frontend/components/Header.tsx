@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   Bell,
   LayoutDashboard,
+  LogOut,
   Menu,
   Server,
   Shield,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/hooks/useAuth";
+import { useSignOut } from "@/hooks/useSignOut";
 import { communityPagesEnabled } from "@/lib/features";
 import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 import { CamplyLogo } from "@/components/CamplyLogo";
@@ -52,6 +54,10 @@ export function Header({
     isInvited,
   } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const { handleSignOut, signingOut, signOutError } = useSignOut(() => {
+    setIsMobileMenuOpen(false);
+    navigate("/", { replace: true });
+  });
   const mobileServer = getMobileServer();
   const hostedServerSettings = !mobileServer && hasHostedNativeShell();
 
@@ -186,7 +192,7 @@ export function Header({
             >
               <Menu className="h-6 w-6" />
             </SheetTrigger>
-            <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2">
+            <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9">
               <ThemeToggle />
               {mobileServer && (
                 <MobileServerSettings server={mobileServer} compact />
@@ -245,6 +251,19 @@ export function Header({
                   >
                     <User className="h-4 w-4" />
                   </Button>
+                  {!autoLogin && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void handleSignOut()}
+                      disabled={signingOut}
+                      aria-label="Sign out"
+                      title="Sign out"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  )}
                 </>
               ) : !autoLogin ? (
                 <>
@@ -264,6 +283,14 @@ export function Header({
             </div>
           </div>
         </div>
+        {signOutError && (
+          <p
+            role="alert"
+            className="hidden md:block border-t px-4 py-2 text-center text-sm text-destructive"
+          >
+            {signOutError}
+          </p>
+        )}
       </header>
 
       <SheetContent aria-describedby={undefined}>
@@ -390,6 +417,25 @@ export function Header({
                     <User className="h-4 w-4 mr-1" />
                     Profile
                   </Button>
+                  {!autoLogin && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={signingOut}
+                      onClick={() => void handleSignOut()}
+                    >
+                      <LogOut className="h-4 w-4 mr-1" aria-hidden="true" />
+                      {signingOut ? "Signing out…" : "Sign out"}
+                    </Button>
+                  )}
+                  {signOutError && (
+                    <p
+                      role="alert"
+                      className="text-center text-sm text-destructive"
+                    >
+                      {signOutError}
+                    </p>
+                  )}
                 </>
               ) : !autoLogin ? (
                 <>

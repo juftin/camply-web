@@ -156,6 +156,10 @@ class CamplyDeploymentPlugin : Plugin() {
             return
         }
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                call.reject("The deployment view is unavailable", "WEBVIEW_UNAVAILABLE")
+                return@runOnUiThread
+            }
             if (dialog != null || !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                 call.reject("Private WebView profiles are unavailable", "WEBVIEW_UNAVAILABLE")
                 return@runOnUiThread

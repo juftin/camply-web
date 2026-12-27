@@ -2439,7 +2439,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           </svg>
         </button>
         <div
-          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2"
+          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9"
         >
           <button
             class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10"
@@ -2631,6 +2631,36 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
               />
             </svg>
           </button>
+          <button
+            aria-label="Sign out"
+            class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-10 w-10"
+            title="Sign out"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-log-out h-4 w-4"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m16 17 5-5-5-5"
+              />
+              <path
+                d="M21 12H9"
+              />
+              <path
+                d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+              />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -2731,7 +2761,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
           </svg>
         </button>
         <div
-          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2"
+          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9"
         >
           <button
             class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10"
@@ -2901,6 +2931,36 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticate
               />
             </svg>
           </button>
+          <button
+            aria-label="Sign out"
+            class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-10 w-10"
+            title="Sign out"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-log-out h-4 w-4"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m16 17 5-5-5-5"
+              />
+              <path
+                d="M21 12H9"
+              />
+              <path
+                d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+              />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -3001,7 +3061,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot for unauthentica
           </svg>
         </button>
         <div
-          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2"
+          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9"
         >
           <button
             class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10"
@@ -3168,7 +3228,7 @@ exports[`UI Component DOM Snapshots > Header > matches snapshot without logo 1`]
           </svg>
         </button>
         <div
-          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2"
+          class="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9"
         >
           <button
             class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10"

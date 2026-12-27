@@ -162,6 +162,11 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: [path.resolve(import.meta.dirname, "test/setup.ts")],
     testTimeout: 10000,
+    server: {
+      deps: {
+        inline: ["@atroo/capacitor-secure-storage-plugin"],
+      },
+    },
     coverage: {
       include: ["**/*.{ts,tsx}"],
       exclude: [

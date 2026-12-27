@@ -27,6 +27,30 @@ const mockAxiosInstance = Object.assign(mockRequest, {
   },
 }) as unknown as AxiosInstance;
 
+const mockSecureStore = vi.hoisted(() => new Map<string, string>());
+vi.mock("@atroo/capacitor-secure-storage-plugin", () => ({
+  SecureStoragePlugin: {
+    get: vi.fn(async ({ key }: { key: string }) => {
+      const value = mockSecureStore.get(key);
+      if (value === undefined)
+        throw new Error("Item with given key does not exist");
+      return { value };
+    }),
+    set: vi.fn(async ({ key, value }: { key: string; value: string }) => {
+      mockSecureStore.set(key, value);
+      return { value: true };
+    }),
+    remove: vi.fn(async ({ key }: { key: string }) => {
+      mockSecureStore.delete(key);
+      return { value: true };
+    }),
+    clear: vi.fn(async () => {
+      mockSecureStore.clear();
+      return { value: true };
+    }),
+  },
+}));
+
 vi.mock("axios", async (importOriginal) => {
   const actual = await importOriginal<typeof import("axios")>();
   return {
@@ -109,10 +133,11 @@ describe("API Client", () => {
     }
   });
 
-  it("uses the hydrated native server with an in-memory bearer that rotates and clears", async () => {
+  it("uses the hydrated native server with a secure-storage bearer that persists, isolates per server, rotates, and clears", async () => {
+    mockSecureStore.clear();
     vi.resetModules();
-    const api = await import("./api");
-    const request = mockUseFn.mock.lastCall![0];
+    let api = await import("./api");
+    let request = mockUseFn.mock.lastCall![0];
     const profile = { id: "synthetic-user" };
     const defaults = { ...mockAxiosInstance.defaults };
     try {
@@ -161,15 +186,51 @@ describe("API Client", () => {
       expect(rotated.headers.get("Authorization")).toBe(
         "Bearer rotated-native-token",
       );
+
+      // Flush async SecureStorage write, then simulate app restart.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      vi.resetModules();
+      api = await import("./api");
+      request = mockUseFn.mock.lastCall![0];
+
+      // Different server must not receive the saved token.
+      api.configureMobileApi({
+        url: "https://other.example/trips/",
+        auth0ClientId: "",
+      });
+      await api.restoreMobileSession();
+      const otherServer = await request({
+        url: "/me",
+        headers: new AxiosHeaders(),
+      });
+      expect(otherServer.headers.has("Authorization")).toBe(false);
+
+      // Original server restores its persisted token.
+      api.configureMobileApi({
+        url: "https://camply.example/trips/",
+        auth0ClientId: "",
+      });
+      await api.restoreMobileSession();
+      const restored = await request({
+        url: "/me",
+        headers: new AxiosHeaders(),
+      });
+      expect(restored.headers.get("Authorization")).toBe(
+        "Bearer rotated-native-token",
+      );
+
       mockPost.mockResolvedValueOnce({});
       await api.logoutSession();
+      await new Promise((resolve) => setTimeout(resolve, 0));
       const loggedOut = await request({
         url: "/me",
         headers: new AxiosHeaders(),
       });
       expect(loggedOut.headers.has("Authorization")).toBe(false);
+      expect(mockSecureStore.size).toBe(0);
     } finally {
       mockAxiosInstance.defaults = defaults;
+      mockSecureStore.clear();
       vi.resetModules();
     }
   });

@@ -6,7 +6,7 @@ import App from "./App.tsx";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { loadMobileServer } from "@/lib/mobile-server";
-import { configureMobileApi } from "@/lib/api";
+import { configureMobileApi, restoreMobileSession } from "@/lib/api";
 import {
   initPwaInstallCapture,
   registerWebPushServiceWorker,
@@ -26,6 +26,7 @@ const root = createRoot(document.getElementById("root")!);
 async function start() {
   try {
     configureMobileApi(await loadMobileServer());
+    await restoreMobileSession();
   } catch {
     root.render(
       <main className="space-y-3 p-8 text-center">
