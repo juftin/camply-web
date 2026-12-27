@@ -298,6 +298,12 @@ Implementation specification and tasks: [Admin UI plan](specs/20261013-032156-ad
 - [x] Update architecture documentation and pass implementation quality gates.
 - [x] Add provider metadata synchronization trigger to the Admin Operations UI and CLI (`--provider-id all`).
 
+### Recreation.gov permit and tour monitoring
+
+- [x] Implement Desolation Wilderness overnight-zone and Mammoth Cave Broadway Tour discovery, monitoring, and alerts.
+- [x] Verify shared permit snapshot coverage, typed scan responses, runtime recovery, and populated database upgrades.
+- [ ] Complete the [pilot release gates](specs/20261227-032101-permit-monitoring/tasks.md#phase-8-convergence).
+
 ### 3.1 Migration
 
 - [x] Remove the deprecated `cli/` application after migrating provider functionality to `backend/packages/providers`.

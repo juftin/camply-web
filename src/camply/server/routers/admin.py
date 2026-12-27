@@ -77,12 +77,16 @@ from camply.server.schemas import (
     AdminMessageReplyRequest,
     AdminMessageStartRequest,
     AdminMessageThreadResponse,
+    AdminOfferingScanDetailResponse,
+    AdminOfferingScanItem,
     AdminOperationsResponse,
     AdminOperationsTaskDetail,
     AdminOperationsTasksResponse,
     AdminOverviewHealthSummary,
     AdminOverviewResponse,
     AdminProviderOption,
+    AdminSavedScanDetailResponse,
+    AdminSavedScanItem,
     AdminScanDetailResponse,
     AdminScanItem,
     AdminScanListResponse,
@@ -1293,7 +1297,7 @@ async def _serialize_admin_scan_item(
     s: UserScan,
     cg_map: dict[tuple[int, str], Campground],
     providers_map: dict[int, Provider],
-) -> AdminScanItem:
+) -> AdminSavedScanItem:
     """Serialize one UserScan row for the cross-user admin scan list."""
     if s.destination_type == "recreation_area" or s.offering_id:
         response = (
@@ -1301,7 +1305,8 @@ async def _serialize_admin_scan_item(
             if s.offering_id
             else await _scan_to_response(s)
         )
-        return AdminScanItem(
+        response_type = AdminOfferingScanItem if s.offering_id else AdminScanItem
+        return response_type(
             **response.model_dump(),
             user_id=s.user_id,
             user_email=s.user.email,
@@ -1455,7 +1460,7 @@ def _filtered_campground_result_items(
 
 async def _build_admin_scan_detail(
     session: AsyncSession, scan: UserScan
-) -> AdminScanDetailResponse:
+) -> AdminSavedScanDetailResponse:
     """Serialize one admin scan detail consistently after reads or updates."""
     providers_map = await _lookup_providers_map(session)
     if scan.destination_type == "recreation_area" or scan.offering_id:
@@ -1467,7 +1472,12 @@ async def _build_admin_scan_detail(
             current_user=owner,
             session=session,
         )
-        return AdminScanDetailResponse(
+        response_type = (
+            AdminOfferingScanDetailResponse
+            if scan.offering_id
+            else AdminScanDetailResponse
+        )
+        return response_type(
             **detail.model_dump(),
             user_id=scan.user_id,
             user_email=owner_email,
@@ -1528,7 +1538,7 @@ async def get_admin_scan(
     scan_id: uuid.UUID,
     admin: AdminUserDep,
     session: SessionDep,
-) -> AdminScanDetailResponse:
+) -> AdminSavedScanDetailResponse:
     """
     Get detailed information for a single scan.
     """
@@ -1561,7 +1571,7 @@ async def update_admin_scan(
     body: AdminScanUpdateRequest,
     admin: AdminUserDep,
     session: SessionDep,
-) -> AdminScanDetailResponse:
+) -> AdminSavedScanDetailResponse:
     """
     Toggle is_active for a scan and record an audit event.
     """

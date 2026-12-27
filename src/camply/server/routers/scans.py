@@ -61,6 +61,9 @@ from camply.server.routers.offering_scans import (
 )
 from camply.server.schemas import (
     OfferingScanCreateRequest,
+    OfferingScanDetailResponse,
+    SavedScanDetailResponse,
+    SavedScanResponse,
     ScanCampgroundItem,
     ScanChoiceItem,
     ScanCreateRequest,
@@ -218,7 +221,7 @@ async def _scan_to_response(scan: UserScanDB, **unused: object) -> ScanResponse:
     return ScanResponse(
         id=scan.id,
         provider_id=scan.provider_id,
-        destination_type=scan.destination_type,
+        destination_type="recreation_area" if area else "campground",
         destination_name=scan.destination_name,
         campground_id=scan.campground_id,
         campground_name=None if area else cg.name if cg else scan.destination_name,
@@ -561,7 +564,7 @@ async def create_scan(
     body: ScanCreateRequest | OfferingScanCreateRequest,
     current_user: CurrentUserDep,
     session: SessionDep,
-) -> ScanResponse:
+) -> SavedScanResponse:
     """Save one validated destination and its shared member links in one transaction."""
     user = await session.scalar(
         select(UserDB).where(UserDB.id == current_user.id).with_for_update()
@@ -626,12 +629,12 @@ async def _commit_offering(session: AsyncSession) -> None:
 @scan_router.get("/{scan_id}")
 async def get_scan(
     scan_id: uuid.UUID, current_user: CurrentUserDep, session: SessionDep
-) -> ScanDetailResponse:
+) -> SavedScanDetailResponse:
     """Return qualified matches and per-member freshness without provider requests."""
     scan = await _load(session, scan_id, current_user.id)
     if scan.offering_id:
         response, openings = await offering_response(session, scan)
-        return ScanDetailResponse(**response.model_dump(), openings=openings)
+        return OfferingScanDetailResponse(**response.model_dump(), openings=openings)
     targets = {target.id: target for target in live_targets(scan)}
     items = []
     for result, dates in matching_scan_results(scan):
@@ -685,7 +688,7 @@ async def update_scan(  # noqa: C901 - dispatch and merge supported scan variant
     body: ScanUpdateRequest,
     current_user: CurrentUserDep,
     session: SessionDep,
-) -> ScanResponse:
+) -> SavedScanResponse:
     """Merge edits while retaining unavailable selections and isolating other users."""
     user = await session.scalar(
         select(UserDB).where(UserDB.id == current_user.id).with_for_update()

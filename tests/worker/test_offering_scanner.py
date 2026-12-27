@@ -1,6 +1,7 @@
 """Range sharing and durable notification state for facility polls."""
 
 import datetime as dt
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -11,6 +12,7 @@ from camply.db.models import (
     NotificationOutbox,
     Offering,
     OpeningSnapshot,
+    UniqueTarget,
     User,
     UserScan,
 )
@@ -68,7 +70,7 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
         side_effect=[
             {first: [], second: [opening]},
             {first: [], second: [opening]},
-            {first: None, second: None},
+            {first: None, second: [opening]},
             {first: [], second: []},
             {first: [], second: [opening]},
         ]
@@ -108,6 +110,22 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
             direct=True,
             app_url="https://example.test",
         )
+        if attempt == 2:
+            async with database.get_session() as session:
+                targets = (
+                    await session.scalars(
+                        select(UniqueTarget).where(
+                            UniqueTarget.kind == "scheduled_tour"
+                        )
+                    )
+                ).all()
+                assert {
+                    target.start_date: target.attempt_error_category
+                    for target in targets
+                } == {
+                    first: "provider_error",
+                    second: None,
+                }
     assert mock.await_count == 5
     assert all(call.args[0] == {first, second} for call in mock.await_args_list)
     async with database.get_session() as session:
@@ -131,7 +149,6 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
 async def test_superseded_attempt_does_not_replace_snapshot(local_data):
     from uuid import uuid4
 
-    from camply.db.models import UniqueTarget
     from camply.worker.engine.offering_scanner import _publish
 
     database, _, _ = local_data
@@ -166,14 +183,68 @@ async def test_superseded_attempt_does_not_replace_snapshot(local_data):
         assert current.attempt_finished_at is None
 
 
-@pytest.mark.anyio
-@pytest.mark.parametrize("recovery", ["matching", "sold_out", "paused"])
-async def test_scheduled_alert_survives_failed_check(local_data, monkeypatch, recovery):
-    """Recover the same committed intent without spending attempts on provider failures."""
+@pytest.fixture
+def offering_runtime(local_data, monkeypatch, runtime):
+    """Run real polling and delivery entry points with test-owned infrastructure."""
     import asyncio
 
-    from camply.worker.tasks import notifications
+    from camply.worker import runtime as local_runtime
+    from camply.worker.tasks import notifications, scanner
 
+    database, _, _ = local_data
+    monkeypatch.setattr(notifications, "db", database)
+    monkeypatch.setattr(scanner, "db", database)
+    monkeypatch.setattr(
+        scanner,
+        "ValkeyLock",
+        lambda **kwargs: SimpleNamespace(
+            acquire=AsyncMock(return_value=True), release=AsyncMock()
+        ),
+    )
+    monkeypatch.setattr(scanner.worker_config, "target_cooldown", 0)
+
+    async def poll() -> None:
+        if runtime == "distributed":
+            await asyncio.to_thread(scanner.check_offering_windows.run)
+            return
+        runner = local_runtime.LocalRunner(database, heartbeat=0, cooldown=0)
+        real_poll = local_runtime.poll_offering_windows
+
+        async def poll_once(*args, **kwargs) -> None:
+            await real_poll(*args, **kwargs)
+            runner.stopping = True
+
+        with monkeypatch.context() as context:
+            context.setattr(local_runtime, "poll_offering_windows", poll_once)
+            await runner._offerings()
+
+    async def drain() -> None:
+        if runtime == "distributed":
+            await asyncio.to_thread(notifications.deliver_offering_outbox.run)
+            return
+        runner = local_runtime.LocalRunner(database, heartbeat=0, cooldown=0)
+
+        async def stop_when_idle(*args, **kwargs):
+            result = await deliver_next(*args, **kwargs)
+            if result is None:
+                raise asyncio.CancelledError
+            return result
+
+        with monkeypatch.context() as context:
+            context.setattr(local_runtime, "deliver_next", stop_when_idle)
+            with pytest.raises(asyncio.CancelledError):
+                await runner._notifications()
+
+    return poll, drain
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("recovery", ["matching", "sold_out", "paused"])
+@pytest.mark.parametrize("runtime", ["standalone", "distributed"])
+async def test_scheduled_alert_survives_failed_check(
+    local_data, monkeypatch, recovery, offering_runtime
+) -> None:
+    """Recover the same committed intent without spending attempts on provider failures."""
     database, _, old_scan = local_data
     day = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=2)
     async with database.get_session() as session:
@@ -223,22 +294,13 @@ async def test_scheduled_alert_survives_failed_check(local_data, monkeypatch, re
             ]
         ),
     )
-    monkeypatch.setattr(notifications, "db", database)
     sender = AsyncMock(return_value=("success", "accepted"))
     monkeypatch.setattr("camply.worker.outbox._deliver_outbox_payload", sender)
 
-    async def poll():
-        await poll_offering_windows(
-            database,
-            cooldown=0,
-            invite_only=False,
-            direct=True,
-            app_url="https://example.test",
-        )
-
+    poll, drain = offering_runtime
     await poll()
     await poll()
-    await asyncio.to_thread(notifications.deliver_offering_outbox.run)
+    await drain()
     sender.assert_not_awaited()
     async with database.get_session() as session:
         row = (await session.scalars(select(NotificationOutbox))).one()
@@ -256,10 +318,86 @@ async def test_scheduled_alert_survives_failed_check(local_data, monkeypatch, re
 
     if recovery != "paused":
         await poll()
-    await asyncio.to_thread(notifications.deliver_offering_outbox.run)
-    await asyncio.to_thread(notifications.deliver_offering_outbox.run)
+    await drain()
+    await drain()
     async with database.get_session() as session:
         row = (await session.scalars(select(NotificationOutbox))).one()
         assert row.id == delivery_id
         assert row.status == ("sent" if recovery == "matching" else "skipped")
     assert sender.await_count == (1 if recovery == "matching" else 0)
+
+
+@pytest.mark.anyio
+async def test_permit_zone_added_during_fetch_waits_for_its_own_check(
+    local_data, monkeypatch
+) -> None:
+    """A shared window cannot confirm availability for an unrequested division."""
+    from camply.server.routers.offering_scans import offering_response
+    from camply.server.routers.scans import _load
+
+    database, _, old_scan = local_data
+    day = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=2)
+
+    async def add_scan(native_id: str) -> UserScan:
+        async with database.get_session() as session:
+            offering = Offering(
+                provider_id=1,
+                kind="wilderness_permit",
+                facility_id="233261",
+                native_id=native_id,
+                name=f"Zone {native_id}",
+                facility_name="Desolation Wilderness",
+                timezone="America/Los_Angeles",
+                booking_url="https://www.recreation.gov/permits/233261",
+            )
+            session.add(offering)
+            await session.flush()
+            target = await get_or_create_offering_target(session, offering, day, day)
+            scan = UserScan(
+                user_id=old_scan.user_id,
+                target_id=target.id,
+                provider_id=1,
+                destination_type=offering.kind,
+                offering_id=offering.id,
+                party_size=2,
+                destination_name=offering.name,
+                start_date=day,
+                end_date=day,
+                definition_hash=f"zone-{native_id}",
+            )
+            session.add(scan)
+            await session.commit()
+            return scan
+
+    first = await add_scan("first")
+    scans = [first]
+
+    async def fetch(dates, now):
+        if len(scans) == 1:
+            assert dates == {day: {"first"}}
+            scans.append(await add_scan("late"))
+        return {
+            (date, native_id): [] for date, ids in dates.items() for native_id in ids
+        }
+
+    monkeypatch.setattr(
+        RecreationGovProvider, "fetch_permit_dates", AsyncMock(side_effect=fetch)
+    )
+    for expected in ("pending", "success"):
+        await poll_offering_windows(
+            database,
+            cooldown=0,
+            invite_only=False,
+            direct=True,
+            app_url="https://example.test",
+        )
+        async with database.get_session() as session:
+            for saved, status in zip(scans, ("success", expected), strict=True):
+                scan = await _load(session, saved.id, saved.user_id)
+                response, openings = await offering_response(session, scan)
+                assert response.check_status == status
+                assert (response.last_checked_at is None) == (status == "pending")
+                assert (scan.observed_definition_revision is None) == (
+                    status == "pending"
+                )
+                assert openings == []

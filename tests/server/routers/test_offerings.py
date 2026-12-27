@@ -1,16 +1,20 @@
 """API coverage for monitored permit zones and tours."""
 
+import asyncio
 import datetime as dt
 import uuid
 
 import pytest
 
-from camply.db.models import Offering
+from camply.db.models import Offering, User
+from camply.server.auth import CurrentUser, resolve_current_user
+from camply.server.config import backend_config
 from tests.server import conftest
 
 
 @pytest.mark.parametrize("kind", ["wilderness_permit", "scheduled_tour"])
 def test_offering_discovery_and_watch_lifecycle(test_client, kind):
+    """Exercise both pilot variants through discovery, ownership and admin reads."""
     offering_id = uuid.uuid4()
     conftest.seed_data(
         add_rows=[
@@ -76,4 +80,121 @@ def test_offering_discovery_and_watch_lifecycle(test_client, kind):
         row["id"] == scan["id"] and row["destination_type"] == kind
         for row in admin_list.json()["scans"]
     )
+    replacement_id = uuid.uuid4()
+
+    async def retire() -> None:
+        async with conftest.maker() as session:
+            offered = await session.get(Offering, offering_id)
+            assert offered is not None
+            offered.active = False
+            session.add(
+                Offering(
+                    id=replacement_id,
+                    provider_id=1,
+                    kind=kind,
+                    facility_id="pilot",
+                    native_id=f"{kind}-replacement",
+                    name="Replacement",
+                    facility_name="Synthetic park",
+                    timezone="America/Chicago",
+                    booking_url="https://www.recreation.gov/",
+                )
+            )
+            await session.commit()
+
+    asyncio.run(retire())
+    assert test_client.get(path).json()["check_status"] == "retired"
+    replacement = test_client.patch(path, json={"offering_id": str(replacement_id)})
+    assert replacement.status_code == 200, replacement.text
+    assert replacement.json()["offering_id"] == str(replacement_id)
+    assert replacement.json()["check_status"] == "pending"
     assert test_client.delete(path).status_code == 204
+
+
+def test_pilot_scan_invitation_isolation_and_shared_active_cap(
+    test_client, monkeypatch
+) -> None:
+    """Apply invitation, seven-day validation and campsite limits to permit writes."""
+    owner_id, visitor_id, offering_id = (uuid.uuid4() for _ in range(3))
+    owner_email = f"{owner_id}@example.test"
+    visitor_email = f"{visitor_id}@example.test"
+    conftest.seed_data(
+        [
+            User(
+                id=owner_id, email=owner_email, is_invited=True, scanning_enabled=True
+            ),
+            User(
+                id=visitor_id,
+                email=visitor_email,
+                is_invited=False,
+                scanning_enabled=False,
+            ),
+            Offering(
+                id=offering_id,
+                provider_id=1,
+                kind="wilderness_permit",
+                facility_id="pilot",
+                native_id="cap-check",
+                name="Zone",
+                facility_name="Synthetic park",
+                timezone="America/Chicago",
+                booking_url="https://www.recreation.gov/",
+            ),
+        ]
+    )
+    owner = CurrentUser(
+        id=owner_id,
+        email=owner_email,
+        is_invited=True,
+        is_admin=False,
+        scanning_enabled=True,
+    )
+    visitor = CurrentUser(
+        id=visitor_id,
+        email=visitor_email,
+        is_invited=False,
+        is_admin=False,
+        scanning_enabled=False,
+    )
+    monkeypatch.setattr(backend_config, "invite_only", True)
+    monkeypatch.setattr(backend_config, "max_active_scans_per_user", 1)
+    overrides = {
+        **test_client.app.dependency_overrides,
+        resolve_current_user: lambda: visitor,
+    }
+    monkeypatch.setattr(test_client.app, "dependency_overrides", overrides)
+    start = dt.date.today() + dt.timedelta(days=2)
+    dates = {
+        "start_date": start.isoformat(),
+        "end_date": (start + dt.timedelta(days=6)).isoformat(),
+    }
+    body = {
+        "destination_type": "wilderness_permit",
+        "offering_id": str(offering_id),
+        "party_size": 2,
+        **dates,
+    }
+    assert test_client.post("/api/scans", json=body).status_code == 403
+
+    overrides[resolve_current_user] = lambda: owner
+    invalid = test_client.post(
+        "/api/scans",
+        json={**body, "end_date": (start + dt.timedelta(days=7)).isoformat()},
+    )
+    assert invalid.status_code == 422
+    assert "one to seven" in invalid.json()["detail"]
+    created = test_client.post("/api/scans", json=body)
+    assert created.status_code == 201, created.text
+    scan_path = f"/api/scans/{created.json()['id']}"
+    blocked = test_client.post(
+        "/api/scans", json={"provider_id": 1, "campground_id": "cg_1", **dates}
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["detail"]["error"] == "ERR_ACTIVE_SCAN_LIMIT"
+
+    overrides[resolve_current_user] = lambda: visitor.model_copy(
+        update={"is_invited": True}
+    )
+    assert test_client.get(scan_path).status_code == 404
+    assert test_client.delete(scan_path).status_code == 404
+    assert test_client.post("/api/scans", json=body).status_code == 403

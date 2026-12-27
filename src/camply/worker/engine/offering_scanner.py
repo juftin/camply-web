@@ -142,8 +142,15 @@ async def _publish(
     invite_only: bool,
     direct: bool,
     app_url: str,
+    checked_zones: set[str] | None = None,
 ) -> None:
+    """Publish only the inventory evaluated by this attempt."""
     now = dt.datetime.now(dt.UTC)
+    success_fields: dict[str, object] = {}
+    if openings is not None:
+        success_fields["last_checked_at"] = now
+        if checked_zones is not None:
+            success_fields["checked_permit_zones"] = sorted(checked_zones)
     async with database.get_session() as session:
         result = await session.execute(
             update(UniqueTarget)
@@ -151,7 +158,7 @@ async def _publish(
             .values(
                 attempt_finished_at=now,
                 attempt_error_category="provider_error" if openings is None else None,
-                **({"last_checked_at": now} if openings is not None else {}),
+                **success_fields,
             )
             .returning(UniqueTarget.id)
         )
@@ -161,9 +168,29 @@ async def _publish(
             subscribers = await _subscribers(
                 session, target.id, invite_only=invite_only
             )
-            catalog = {
-                offering.native_id: offering.id for _, _, offering in subscribers
-            }
+            if checked_zones is not None:
+                subscribers = [
+                    row for row in subscribers if row[2].native_id in checked_zones
+                ]
+            native_ids = {opening.offering_id for opening in openings}
+            if checked_zones is not None:
+                native_ids &= checked_zones
+            catalog = (
+                dict(
+                    (
+                        await session.execute(
+                            select(Offering.native_id, Offering.id).where(
+                                Offering.provider_id == target.provider_id,
+                                Offering.kind == target.kind,
+                                Offering.facility_id == target.facility_id,
+                                Offering.native_id.in_(native_ids),
+                            )
+                        )
+                    ).all()
+                )
+                if native_ids
+                else {}
+            )
             rows = [
                 OpeningSnapshot(
                     target_id=target.id,
@@ -322,6 +349,7 @@ async def poll_offering_windows(
                     invite_only=invite_only,
                     direct=direct,
                     app_url=app_url,
+                    checked_zones=native_ids if kind == "wilderness_permit" else None,
                 )
     finally:
         await close_provider(provider)

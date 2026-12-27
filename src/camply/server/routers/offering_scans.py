@@ -20,8 +20,10 @@ from camply.db.offering_availability import opening_matches
 from camply.server.schemas import (
     OfferingOpeningItem,
     OfferingScanCreateRequest,
-    ScanResponse,
+    OfferingScanResponse,
+    PermitOpeningItem,
     ScanUpdateRequest,
+    TourOpeningItem,
 )
 
 _PILOT_WINDOW_DAYS = 7
@@ -145,7 +147,7 @@ async def edit_offering(
 
 async def offering_response(
     session: AsyncSession, scan: UserScan
-) -> tuple[ScanResponse, list[OfferingOpeningItem]]:
+) -> tuple[OfferingScanResponse, list[OfferingOpeningItem]]:
     """Load the saved scan, including last known matches after a failed check."""
     offering = (
         await session.get(Offering, scan.offering_id) if scan.offering_id else None
@@ -155,8 +157,16 @@ async def offering_response(
     active = bool(offering and offering.active and provider and provider.enabled)
     now = dt.datetime.now(dt.UTC)
     stale = bool(target and target.attempt_error_category)
+    covered = bool(
+        target
+        and offering
+        and (
+            offering.kind != "wilderness_permit"
+            or offering.native_id in (target.checked_permit_zones or [])
+        )
+    )
     matches = []
-    if offering and target and active:
+    if offering and target and active and covered:
         rows = await session.scalars(
             select(OpeningSnapshot)
             .where(
@@ -174,20 +184,26 @@ async def offering_response(
                 row, offering, scan, now
             ):
                 continue
-            matches.append(
-                OfferingOpeningItem(
-                    opening_id=row.native_key,
-                    offering_id=offering.id,
-                    local_date=row.local_date,
-                    starts_at=row.starts_at,
-                    remaining=row.remaining,
-                    unit=row.unit,
-                    booking_url=offering.booking_url,
-                    timezone=offering.timezone,
-                    is_stale=stale,
+            fields = {
+                "opening_id": row.native_key,
+                "offering_id": offering.id,
+                "local_date": row.local_date,
+                "remaining": row.remaining,
+                "booking_url": offering.booking_url,
+                "timezone": offering.timezone,
+                "is_stale": stale,
+            }
+            if row.unit == "people":
+                matches.append(
+                    PermitOpeningItem.model_validate({**fields, "unit": "people"})
                 )
-            )
-    last_check = target.last_checked_at if target else None
+            elif row.starts_at:
+                matches.append(
+                    TourOpeningItem.model_validate(
+                        {**fields, "unit": "tickets", "starts_at": row.starts_at}
+                    )
+                )
+    last_check = target.last_checked_at if target and covered else None
     check_status = (
         "retired"
         if not active
@@ -207,10 +223,17 @@ async def offering_response(
         if scan.is_active
         else "paused"
     )
-    return ScanResponse(
+    kind = scan.destination_type
+    if (
+        kind not in ("wilderness_permit", "scheduled_tour")
+        or scan.offering_id is None
+        or scan.party_size is None
+    ):
+        raise ValueError("Invalid saved offering scan")
+    return OfferingScanResponse(
         id=scan.id,
         provider_id=scan.provider_id,
-        destination_type=scan.destination_type,
+        destination_type=kind,
         destination_name=offering.name if offering else scan.destination_name,
         campground_id=None,
         campground_name=None,

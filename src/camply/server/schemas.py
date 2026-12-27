@@ -10,6 +10,7 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -669,18 +670,35 @@ class OfferingScanCreateRequest(BaseModel):
     end_date: datetime.date
 
 
-class OfferingOpeningItem(BaseModel):
+class _OpeningFields(BaseModel):
     """Matching entry date or scheduled departure."""
 
     opening_id: str
     offering_id: uuid.UUID
     local_date: datetime.date
-    starts_at: datetime.datetime | None
     remaining: int
-    unit: Literal["people", "tickets"]
     booking_url: str
     timezone: str
     is_stale: bool
+
+
+class PermitOpeningItem(_OpeningFields):
+    """A local entry date measured in people."""
+
+    unit: Literal["people"]
+    starts_at: None = None
+
+
+class TourOpeningItem(_OpeningFields):
+    """A scheduled departure with an offset-aware start and ticket count."""
+
+    unit: Literal["tickets"]
+    starts_at: AwareDatetime
+
+
+OfferingOpeningItem = Annotated[
+    PermitOpeningItem | TourOpeningItem, Field(discriminator="unit")
+]
 
 
 class ScanUpdateRequest(BaseModel):
@@ -744,18 +762,10 @@ class ScanChoiceItem(BaseModel):
     name: str
 
 
-class ScanResponse(BaseModel):
+class _ScanFields(BaseModel):
     """User scan representation returned by the API."""
 
-    destination_type: Literal[
-        "campground", "recreation_area", "wilderness_permit", "scheduled_tour"
-    ] = "campground"
     destination_name: str = ""
-    offering_id: uuid.UUID | None = None
-    party_size: int | None = None
-    check_status: (
-        Literal["pending", "success", "failed", "paused", "retired"] | None
-    ) = None
     recreation_area_id: str | None = None
     coverage_mode: Literal["all", "selected"] | None = None
     campground_ids: list[str] = Field(default_factory=list)
@@ -790,10 +800,33 @@ class ScanResponse(BaseModel):
     created_at: UtcDateTime
 
 
+class ScanResponse(_ScanFields):
+    """Campground or recreation-area scan with its existing response fields."""
+
+    destination_type: Literal["campground", "recreation_area"] = "campground"
+    offering_id: None = None
+    party_size: None = None
+    check_status: None = None
+
+
+class OfferingScanResponse(_ScanFields):
+    """Permit or tour scan with required offering criteria and status."""
+
+    destination_type: OfferingKind
+    offering_id: uuid.UUID
+    party_size: int = Field(ge=1)
+    check_status: Literal["pending", "success", "failed", "paused", "retired"]
+
+
+SavedScanResponse = Annotated[
+    ScanResponse | OfferingScanResponse, Field(discriminator="destination_type")
+]
+
+
 class ScanListResponse(BaseModel):
     """Wrapper for ``GET /scans`` to include counts."""
 
-    scans: list[ScanResponse]
+    scans: list[SavedScanResponse]
     total: int
 
 
@@ -812,12 +845,26 @@ class ScanCampgroundItem(BaseModel):
     error_category: str | None = None
 
 
-class ScanDetailResponse(ScanResponse):
+class _ScanDetailFields(BaseModel):
     """Detailed scan view that includes recent results."""
 
     campgrounds: list[ScanCampgroundItem] = Field(default_factory=list)
     results: list[ScanResultItem] = Field(default_factory=list)
     openings: list[OfferingOpeningItem] = Field(default_factory=list)
+
+
+class ScanDetailResponse(ScanResponse, _ScanDetailFields):
+    """Campsite scan detail."""
+
+
+class OfferingScanDetailResponse(OfferingScanResponse, _ScanDetailFields):
+    """Permit or tour scan detail."""
+
+
+SavedScanDetailResponse = Annotated[
+    ScanDetailResponse | OfferingScanDetailResponse,
+    Field(discriminator="destination_type"),
+]
 
 
 # ===========================================================================
@@ -1067,57 +1114,49 @@ class AdminAccessRequestUpdateRequest(BaseModel):
     status: Literal["approved", "rejected"]
 
 
-class AdminScanItem(ScanResponse):
-    """Scan summary item in admin scan list."""
+class _AdminScanFields(BaseModel):
+    """Cross-user fields shared by authorized admin scan responses."""
 
-    id: uuid.UUID
     user_id: uuid.UUID
     user_email: str
     target_id: uuid.UUID | None
-    provider_id: int
     provider_name: str = ""
-    campground_id: str | None
-    campground_name: str | None
-    start_date: datetime.date
-    end_date: datetime.date
-    is_active: bool
     is_eligible: bool
     user_scanning_enabled: bool
-    last_checked_at: Optional[UtcDateTime] = None
-    found_count: int
-    created_at: UtcDateTime
+
+
+class AdminScanItem(ScanResponse, _AdminScanFields):
+    """Campsite scan summary in the admin scan list."""
+
+
+class AdminOfferingScanItem(OfferingScanResponse, _AdminScanFields):
+    """Permit or tour summary in the admin scan list."""
+
+
+AdminSavedScanItem = Annotated[
+    AdminScanItem | AdminOfferingScanItem, Field(discriminator="destination_type")
+]
 
 
 class AdminScanListResponse(BaseModel):
     """Paginated admin scan list."""
 
-    scans: list[AdminScanItem]
+    scans: list[AdminSavedScanItem]
     total: int
 
 
-class AdminScanDetailResponse(ScanDetailResponse):
-    """Admin detailed scan view."""
+class AdminScanDetailResponse(ScanDetailResponse, _AdminScanFields):
+    """Admin detailed campsite scan view."""
 
-    id: uuid.UUID
-    user_id: uuid.UUID
-    user_email: str
-    target_id: uuid.UUID | None
-    provider_id: int
-    provider_name: str = ""
-    campground_id: str | None
-    campground_name: str | None
-    recreation_area_name: str
-    start_date: datetime.date
-    end_date: datetime.date
-    is_active: bool
-    is_eligible: bool
-    user_scanning_enabled: bool
-    min_stay_length: int
-    preferred_types: list[str] = Field(default_factory=list)
-    require_electric: bool
-    last_checked_at: Optional[UtcDateTime] = None
-    created_at: UtcDateTime
-    results: list[ScanResultItem] = Field(default_factory=list)
+
+class AdminOfferingScanDetailResponse(OfferingScanDetailResponse, _AdminScanFields):
+    """Admin detailed permit or tour scan view."""
+
+
+AdminSavedScanDetailResponse = Annotated[
+    AdminScanDetailResponse | AdminOfferingScanDetailResponse,
+    Field(discriminator="destination_type"),
+]
 
 
 class AdminScanUpdateRequest(BaseModel):

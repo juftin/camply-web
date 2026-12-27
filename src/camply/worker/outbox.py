@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import httpx2
 from pydantic import ValidationError
@@ -248,6 +249,12 @@ async def _current_offering_payload(
     provider = await session.get(Provider, offering.provider_id)
     if provider is None or not provider.enabled:
         return None
+    if offering.kind == "wilderness_permit" and offering.native_id not in (
+        target.checked_permit_zones or []
+    ):
+        if scan.end_date < now.astimezone(ZoneInfo(offering.timezone)).date():
+            return None
+        raise _OfferingAvailabilityPending
     requested = NotificationDTO.model_validate(row.payload)
     rows = await session.scalars(
         select(OpeningSnapshot)
