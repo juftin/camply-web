@@ -2,7 +2,7 @@
   src="./branding/camply-logo-animation.html"
   title="Camply logo animation from day to night"
   loading="lazy"
-  style="display: block; width: 100%; aspect-ratio: 800 / 460; border: 0; border-radius: 16px"
+  style="display: block; width: 100%; aspect-ratio: 800 / 460; border: 0; border-radius: 16px; margin-bottom: 24px"
 ></iframe>
 
 # Find your next campsite
