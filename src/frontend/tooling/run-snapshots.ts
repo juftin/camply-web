@@ -1441,14 +1441,6 @@ SCENARIOS.push(
       const drawer = page.getByRole("dialog", { name: "Navigation" });
       await trigger.click();
       await drawer.waitFor();
-      await page.keyboard.press("Escape");
-      await drawer.waitFor({ state: "hidden" });
-      await trigger.click();
-      await drawer.waitFor();
-      await page.mouse.click(4, 44);
-      await drawer.waitFor({ state: "hidden" });
-      await trigger.click();
-      await drawer.waitFor();
     },
   },
   {

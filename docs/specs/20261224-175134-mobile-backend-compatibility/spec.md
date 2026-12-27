@@ -201,17 +201,16 @@ For session authentication, the system browser MUST offer to continue with its
 current Camply account, or let the camper enter credentials for another account.
 Approving the handoff MUST create a separate app session without replacing the
 browser session. Campers without a browser session can sign in with credentials.
-For Auth0, mobile sign-in MUST let the camper choose between continuing with the
-browser's identity session and requesting fresh authentication.
+For Auth0, mobile sign-in MUST open the sign-in page directly and request fresh
+authentication. The sign-in provider handles account selection.
 
 After explicit Auth0 sign-out, the next sign-in in the same browser tab or app
 session requests fresh authentication. A successful Auth0 callback restores
-the usual sign-in options.
+the usual web sign-in behavior.
 
-Session sign-in waits for the camper to choose to open the browser. The app
-offers a password form where the deployment supports in-app sign-in. The browser
-shows a return link after issuing a code and explains how to restart incomplete
-handoffs.
+Mobile session sign-in opens the browser automatically. The app offers a password
+form where the deployment supports in-app sign-in. After approval, the browser
+opens the app and keeps a return link available if the camper needs it.
 
 When a browser account approves session sign-in, signing out from the browser
 or app MUST revoke both linked sessions and pending approvals from that browser.

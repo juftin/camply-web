@@ -7,6 +7,7 @@ import {
   useEffect,
   useCallback,
   useRef,
+  startTransition,
   type ReactNode,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -473,13 +474,14 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ queryKey: ["scans"] });
       queryClient.removeQueries({ queryKey: ["admin"] });
       if (native) {
-        setSigningOut(false);
         window.history.replaceState(
           {},
           document.title,
           import.meta.env.BASE_URL,
         );
+        // Let the router leave the protected page before exposing the signed-out state.
         window.dispatchEvent(new PopStateEvent("popstate"));
+        startTransition(() => setSigningOut(false));
       }
     } catch (err) {
       setSigningOut(false);
@@ -629,10 +631,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       {signedOut && logoutBrowserUrl && (
         <div role="alert" className="space-y-2 border-b p-4 text-center">
-          <p>
-            Signed out of Camply. Could not open the browser to finish signing
-            out.
-          </p>
+          <p>Couldn’t finish signing out. Try again.</p>
           <Button
             variant="outline"
             onClick={() => void openLogoutBrowser(logoutBrowserUrl)}

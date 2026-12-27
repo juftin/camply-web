@@ -289,11 +289,7 @@ function App() {
         });
         setConfig(loaded);
       })
-      .catch(() =>
-        setError(
-          "Unable to load authentication configuration. Please reload to try again.",
-        ),
-      );
+      .catch(() => setError("Couldn’t connect to Camply. Try again."));
   }, [connectionAttempt]);
 
   const isAuth0 = config?.auth_mode === "auth0" && !config.auto_login;
@@ -310,10 +306,10 @@ function App() {
           title="Continue in your browser"
           description={
             <>
-              Sign in to this deployment from your browser.
+              Open Camply in your browser to sign in.
               {browserError && (
                 <span role="alert" className="mt-2 block text-destructive">
-                  Could not open the browser. Please try again.
+                  Couldn’t open Camply. Try again.
                 </span>
               )}
             </>
