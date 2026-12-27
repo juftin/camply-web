@@ -121,7 +121,7 @@ def test_results_match_saved_filters_and_counts(test_client: TestClient) -> None
     assert result["available_dates"] == ["2027-07-01", "2027-07-02"]
     assert (
         result["booking_url"]
-        == f"https://www.recreation.gov/camping/campgrounds/{campground_id}"
+        == f"https://www.recreation.gov/camping/campsites/{result['campsite_id']}"
     )
     listed = test_client.get("/api/scans?limit=200").json()["scans"]
     assert next(scan for scan in listed if scan["id"] == scan_id)["found_count"] == 1

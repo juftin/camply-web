@@ -31,11 +31,19 @@
 
 /* Begin PBXTargetDependency section */
 
+		CB8100000000000000000005 = {isa = PBXTargetDependency; target = 504EC3031FED79650016851F /* App */; targetProxy = CB8100000000000000000006; };
         CA800000000000000000000C = {isa = PBXTargetDependency; target = CA800000000000000000000F; targetProxy = CA800000000000000000000B; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXContainerItemProxy section */
 
+		CB8100000000000000000006 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504EC3031FED79650016851F;
+			remoteInfo = App;
+		};
         CA800000000000000000000B = {
             isa = PBXContainerItemProxy;
             containerPortal = 504EC2FC1FED79650016851F;
@@ -60,6 +68,7 @@
 
 /* Begin PBXBuildFile section */
 
+		CB8100000000000000000002 /* HostedDeploymentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8100000000000000000001 /* HostedDeploymentTests.swift */; };
         CA8000000000000000000002 = {isa = PBXBuildFile; fileRef = CA8000000000000000000001; };
         CA8000000000000000000003 = {isa = PBXBuildFile; fileRef = CA8000000000000000000001; };
         CA8000000000000000000005 = {isa = PBXBuildFile; fileRef = CA8000000000000000000004; };
@@ -78,10 +87,13 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		2AD74724DED04374A51CDAC2 /* CamplyDeploymentPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD74724DED04374A51CDAC1 /* CamplyDeploymentPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 
+		CB8100000000000000000001 /* HostedDeploymentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/HostedDeploymentTests.swift; sourceTree = SOURCE_ROOT; };
+		CB8100000000000000000003 /* HostedShellTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HostedShellTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
         CA8000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPushKeys.swift; sourceTree = "<group>"; };
         CA8000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPushCryptoPlugin.swift; sourceTree = "<group>"; };
         CA8000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService/NotificationService.swift; sourceTree = SOURCE_ROOT; };
@@ -97,11 +109,18 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		2AD74724DED04374A51CDAC1 /* CamplyDeploymentPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamplyDeploymentPlugin.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 
+		CB810000000000000000000A = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
         CA800000000000000000000E = {
             isa = PBXFrameworksBuildPhase;
             buildActionMask = 2147483647;
@@ -125,6 +144,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				CB8100000000000000000001 /* HostedDeploymentTests.swift */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -134,6 +154,7 @@
 			children = (
                 CA8000000000000000000008,
 				504EC3041FED79650016851F /* App.app */,
+				CB8100000000000000000003 /* HostedShellTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -143,6 +164,7 @@
 			children = (
                 CA8000000000000000000001, CA8000000000000000000004, CA8000000000000000000006,
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
+				2AD74724DED04374A51CDAC1 /* CamplyDeploymentPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -160,6 +182,17 @@
 
 /* Begin PBXNativeTarget section */
 
+		CB8100000000000000000004 /* HostedShellTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CB8100000000000000000008;
+			buildPhases = (CB8100000000000000000007, CB810000000000000000000A, );
+			buildRules = ();
+			dependencies = (CB8100000000000000000005, );
+			name = HostedShellTests;
+			productName = HostedShellTests;
+			productReference = CB8100000000000000000003 /* HostedShellTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
         CA800000000000000000000F = {
             isa = PBXNativeTarget;
             buildConfigurationList = CA8000000000000000000010;
@@ -201,6 +234,9 @@
 				LastSwiftUpdateCheck = 0920;
 				LastUpgradeCheck = 0920;
 				TargetAttributes = {
+					CB8100000000000000000004 = {
+						TestTargetID = 504EC3031FED79650016851F;
+					};
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
@@ -227,6 +263,7 @@
 			targets = (
                 CA800000000000000000000F,
 				504EC3031FED79650016851F /* App */,
+				CB8100000000000000000004 /* HostedShellTests */,
 			);
 		};
 /* End PBXProject section */
@@ -249,6 +286,12 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CB8100000000000000000007 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (CB8100000000000000000002 /* HostedDeploymentTests.swift in Sources */, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 
         CA800000000000000000000D = {
             isa = PBXSourcesBuildPhase;
@@ -263,6 +306,7 @@
                 CA8000000000000000000002, CA8000000000000000000005,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				2AD74724DED04374A51CDAC2 /* CamplyDeploymentPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,6 +332,21 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		CB8100000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				PRODUCT_BUNDLE_IDENTIFIER = com.juftin.camply.HostedShellTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/App";
+			};
+			name = Debug;
+		};
 
         CA8000000000000000000012 = {
             isa = XCBuildConfiguration;
@@ -489,6 +548,12 @@
 
 /* Begin XCConfigurationList section */
 
+		CB8100000000000000000008 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (CB8100000000000000000009 /* Debug */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
         CA8000000000000000000010 = {
             isa = XCConfigurationList;
             buildConfigurations = (CA8000000000000000000011, CA8000000000000000000012, );

@@ -39,6 +39,11 @@
 
         </activity>
 
+        <activity
+            android:name=".NotificationTapActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service android:name=".WebPushService" android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

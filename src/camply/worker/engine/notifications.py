@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.eligibility import local_today
 from camply.db.models import Campground, UniqueTarget, User, UserScan
-from camply.db.notification_config import ntfy_config as ntfy_defaults
+from camply.db.notification_config import (
+    normalize_notification_providers,
+)
+from camply.db.notification_config import (
+    ntfy_config as ntfy_defaults,
+)
+from camply.notifications.token_crypto import decrypt_notification_token
 from camply.worker.config import worker_config
 from camply.worker.notifications.base import NotificationDTO
 from camply.worker.notifications.ntfy import NtfyProvider
@@ -131,12 +137,17 @@ async def send_notification(  # noqa: C901, PLR0912
             if scan_error is not None:
                 return scan_error
 
-        if channel != user.notification_provider:
+        if channel not in normalize_notification_providers(user.notification_providers):
             return {"status": "skipped", "reason": "provider_changed"}
+        ntfy_access_token = (
+            decrypt_notification_token(user.ntfy_access_token)
+            if channel == "ntfy"
+            else None
+        )
         ntfy_config = {
             "topic": user.ntfy_topic,
             "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
-            "access_token": user.ntfy_access_token,
+            "access_token": ntfy_access_token,
         }
         if channel == "pushover" and not user.pushover_token:
             logger.info(
@@ -145,11 +156,17 @@ async def send_notification(  # noqa: C901, PLR0912
             )
             return {"status": "skipped", "reason": "no_pushover_token"}
 
-        pushover_token = user.pushover_token
+        pushover_token = (
+            decrypt_notification_token(user.pushover_token)
+            if channel == "pushover"
+            else None
+        )
         web_push_targets: list[WebPushTarget] = []
         vapid_keys: VapidKeyPair | None = None
-        if channel == "web_push":
-            web_push_targets = await load_user_web_push_targets(session, user_uuid)
+        if channel in {"mobile_app", "web_push"}:
+            web_push_targets = await load_user_web_push_targets(
+                session, user_uuid, client_scope=channel
+            )
             if not web_push_targets:
                 logger.info(
                     "User has no Web Push subscriptions, skipping",
@@ -187,7 +204,7 @@ async def send_notification(  # noqa: C901, PLR0912
             )
             return {"status": "error", "reason": "invalid_payload"}
 
-    if channel == "web_push":
+    if channel in {"mobile_app", "web_push"}:
         assert vapid_keys is not None
         return await _deliver_web_push(
             user_id=user_id,

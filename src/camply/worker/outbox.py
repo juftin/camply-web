@@ -23,7 +23,13 @@ from camply.db.models import (
     User,
     UserScan,
 )
-from camply.db.notification_config import ntfy_config as ntfy_defaults
+from camply.db.notification_config import (
+    normalize_notification_providers,
+)
+from camply.db.notification_config import (
+    ntfy_config as ntfy_defaults,
+)
+from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
@@ -236,7 +242,7 @@ async def _resolve_delivery_candidate(
             row.payload_kind == "area"
             or (target is not None and scan.target_id == target.id)
         )
-        and user.notification_provider == row.channel
+        and row.channel in normalize_notification_providers(user.notification_providers)
         and user.scanning_enabled
         and scan.is_active
         and (not invite_only or user.is_invited)
@@ -259,19 +265,26 @@ async def _resolve_delivery_candidate(
             )
         except (ValidationError, ValueError, KeyError, TypeError):
             outcome, reason = "failure", "invalid_payload"
+    ntfy_access_token = (
+        decrypt_notification_token(user.ntfy_access_token)
+        if user and row.channel == "ntfy" and payload is not None
+        else None
+    )
     ntfy_config: dict[str, Any] = (
         {
             "topic": user.ntfy_topic,
             "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
-            "access_token": user.ntfy_access_token,
+            "access_token": ntfy_access_token,
         }
         if user
         else {}
     )
     token: str | None
-    if user and row.channel == "web_push":
+    if user and row.channel in {"mobile_app", "web_push"}:
         if payload is not None:
-            targets = await load_user_web_push_targets(session, user.id)
+            targets = await load_user_web_push_targets(
+                session, user.id, client_scope=row.channel
+            )
             if targets:
                 vapid_keys = await get_or_create_vapid_keys(session)
                 ntfy_config = {
@@ -284,9 +297,17 @@ async def _resolve_delivery_candidate(
         else:
             token = None
     elif user and row.channel == "ntfy":
-        token = user.ntfy_topic if user.notification_provider == "ntfy" else None
+        token = (
+            user.ntfy_topic
+            if "ntfy" in normalize_notification_providers(user.notification_providers)
+            else None
+        )
     else:
-        token = user.pushover_token if user else None
+        token = (
+            decrypt_notification_token(user.pushover_token)
+            if user and payload is not None
+            else None
+        )
     if payload is not None and not token:
         payload = None
         reason = "missing_user_credentials"
@@ -304,7 +325,7 @@ async def _deliver_outbox_payload(
     send: Callable[[str, NotificationDTO], Awaitable[bool]],
 ) -> tuple[str, str]:
     """Dispatch one claimed outbox payload through its selected channel."""
-    if channel == "web_push":
+    if channel in {"mobile_app", "web_push"}:
         targets: list[WebPushTarget] = config.get("targets", [])
         vapid_keys: VapidKeyPair = config["vapid_keys"]
         try:

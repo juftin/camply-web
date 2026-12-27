@@ -29,6 +29,8 @@ _HEADING_EMOJI_PATTERN = re.compile(
     r"^#{1,6}\s+[^\w\s`\[(\"']",
 )
 
+_MAX_PROSE_PARAGRAPH_CHARS = 600
+
 # Match GitHub blob links targeting active pages already hosted on the docs site.
 _INTERNAL_BLOB_LINK_PATTERN = re.compile(
     r"https://github\.com/juftin/camply-web/blob/main/docs/(?!specs/)[^\s)>\"']+"
@@ -162,6 +164,8 @@ class DocumentationTests(unittest.TestCase):
             DOCS_ROOT / "index.md",
             DOCS_ROOT / "using-camply.md",
             DOCS_ROOT / "cli.md",
+            DOCS_ROOT / "cli-yaml.md",
+            DOCS_ROOT / "providers.md",
             DOCS_ROOT / "technical/index.md",
             DOCS_ROOT / "CONTRIBUTING.md",
             DOCS_ROOT / "reference.md",
@@ -172,8 +176,19 @@ class DocumentationTests(unittest.TestCase):
             *sorted((DOCS_ROOT / "architecture").glob("*.md")),
             *sorted((DOCS_ROOT / "operations").glob("*.md")),
         ]
+        user_and_hosting_pages = [
+            ROOT / "README.md",
+            DOCS_ROOT / "index.md",
+            DOCS_ROOT / "using-camply.md",
+            DOCS_ROOT / "cli.md",
+            DOCS_ROOT / "cli-yaml.md",
+            DOCS_ROOT / "providers.md",
+            *sorted((DOCS_ROOT / "self-hosting").glob("*.md")),
+        ]
         self.assert_no_retired_links(rewritten_pages)
         self.assert_no_internal_github_blob_links(rewritten_pages)
+        self.assert_no_spec_links(user_and_hosting_pages)
+        self.assert_concise_paragraphs(user_and_hosting_pages)
         self.assert_editorial_standard(rewritten_pages)
         self.assertNotIn(
             "licensed under",
@@ -197,6 +212,8 @@ class DocumentationTests(unittest.TestCase):
         for included in (
             "/docs/using-camply",
             "/docs/cli",
+            "/docs/cli-yaml",
+            "/docs/providers",
             "/docs/self-hosting/standalone",
             "/docs/license",
         ):
@@ -373,6 +390,103 @@ class DocumentationTests(unittest.TestCase):
                     _INTERNAL_BLOB_LINK_PATTERN.search(text),
                     f"Use a relative Markdown link instead of GitHub blob URL in {path}",
                 )
+
+    def test_providers_doc_matches_registered_providers(self) -> None:
+        """docs/providers.md lists the exact set and count of registered providers."""
+        from camply.cli.providers import provider_entries
+
+        entries = provider_entries()
+        doc = (DOCS_ROOT / "providers.md").read_text(encoding="utf-8")
+        self.assertIn(f"{len(entries)} booking systems", doc)
+        for name in entries:
+            with self.subTest(provider=name):
+                self.assertIn(f"`{name}`", doc)
+
+    def test_cli_commands_are_documented(self) -> None:
+        """Every top-level CLI command appears in user CLI or self-hosting guides."""
+        from camply.cli.main import cli
+
+        cli_doc = (DOCS_ROOT / "cli.md").read_text(encoding="utf-8")
+        hosting_text = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((DOCS_ROOT / "self-hosting").glob("*.md"))
+        )
+        for command in cli.commands:
+            with self.subTest(command=command):
+                if command in {"serve", "db"}:
+                    self.assertIn(f"camply {command}", hosting_text)
+                else:
+                    self.assertIn(f"camply {command}", cli_doc)
+
+    def test_config_models_are_documented(self) -> None:
+        """Every CAMPLY_* field across runtime config models appears in CONFIGURATION.md."""
+        from camply.db.config import DatabaseConfig
+        from camply.providers.transport_config import ProviderTransportConfig
+        from camply.server.config import BackendConfig
+        from camply.worker.config import WorkerConfig
+
+        doc = (DOCS_ROOT / "operations/CONFIGURATION.md").read_text(encoding="utf-8")
+        models = (
+            (BackendConfig, "CAMPLY_"),
+            (WorkerConfig, "CAMPLY_"),
+            (DatabaseConfig, "CAMPLY_DB_"),
+            (ProviderTransportConfig, "CAMPLY_"),
+        )
+        for model, prefix in models:
+            for field_name in model.model_fields:
+                env_var = f"{prefix}{field_name.upper()}"
+                with self.subTest(model=model.__name__, env_var=env_var):
+                    self.assertIn(env_var, doc)
+
+    def assert_concise_paragraphs(self, paths: list[Path]) -> None:
+        """Prevent walls of prose from sneaking back into user and self-hosting guides."""
+        skip_prefixes = ("#", "|", "-", "*", ">", "<", "!", ":::", "1.", "2.", "3.")
+        for path in paths:
+            in_fence = False
+            buffer: list[str] = []
+
+            def flush(buf: list[str], source: Path = path) -> None:
+                if not buf:
+                    return
+                paragraph = " ".join(buf)
+                with self.subTest(file=source.relative_to(ROOT), start=paragraph[:50]):
+                    self.assertLessEqual(
+                        len(paragraph),
+                        _MAX_PROSE_PARAGRAPH_CHARS,
+                        f"Split long paragraph ({len(paragraph)} chars) in {source}",
+                    )
+                buf.clear()
+
+            for line in path.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped.startswith("```"):
+                    flush(buffer)
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    continue
+                if not stripped or stripped.startswith(skip_prefixes):
+                    flush(buffer)
+                    continue
+                if re.match(r"^\d+\.\s", stripped):
+                    flush(buffer)
+                    continue
+                buffer.append(stripped)
+            flush(buffer)
+
+    def assert_no_spec_links(self, paths: list[Path]) -> None:
+        """Ensure user and self-hosting docs never link into internal feature specs."""
+        link_pattern = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+        for path in paths:
+            text = path.read_text(encoding="utf-8")
+            for match in link_pattern.finditer(text):
+                raw_target = match.group(1)
+                with self.subTest(file=path.relative_to(ROOT), link=raw_target):
+                    self.assertNotIn(
+                        "specs/",
+                        raw_target,
+                        f"Remove internal specs/ link from user/self-hosting doc {path}: {raw_target}",
+                    )
 
     def assert_editorial_standard(self, paths: list[Path]) -> None:
         """Verify active rewritten pages follow plain-heading and direct-opener rules."""

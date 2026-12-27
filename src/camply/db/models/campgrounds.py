@@ -13,6 +13,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     false,
@@ -52,6 +53,8 @@ class Campground(Base):
         nullable=True
     )
     """Last refresh attempt, allowing failed batches to yield to remaining records."""
+    facility_map_url: Mapped[str | None] = mapped_column(nullable=True)
+    """Provider-supplied candidate observed in a matching facility grid."""
     city: Mapped[str | None] = mapped_column(String(50))
     country: Mapped[str | None] = mapped_column(String(50))
     state: Mapped[str | None] = mapped_column(String(50))
@@ -86,6 +89,12 @@ class Campground(Base):
     """Whether verified catalog metadata indicates ADA-accessible sites."""
     max_rv_length: Mapped[int | None] = mapped_column(Integer, nullable=True)
     """Maximum verified RV or trailer length in whole feet."""
+    campsites_attempted_at: Mapped[datetime.datetime | None] = mapped_column(
+        nullable=True
+    )
+    """Last campsite catalog ingestion attempt (advances on both success and failure)."""
+    campsites_synced_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
+    """Last successful complete campsite catalog ingestion."""
     created_at: Mapped[datetime.datetime] = mapped_column(
         default=partial(datetime.datetime.now, tz=datetime.timezone.utc),
         server_default=func.CURRENT_TIMESTAMP(),
@@ -104,6 +113,13 @@ class Campground(Base):
         ForeignKeyConstraint(
             ["recreation_area_id", "provider_id"],
             ["recreation_areas.id", "recreation_areas.provider_id"],
+        ),
+        Index(
+            "ix_campgrounds_campsites_due",
+            "provider_id",
+            "enabled",
+            "reservable",
+            "campsites_attempted_at",
         ),
     )
 

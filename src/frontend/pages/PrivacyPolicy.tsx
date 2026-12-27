@@ -37,6 +37,7 @@ export function PrivacyPolicy() {
             <li>Name (to personalize your experience)</li>
             <li>Phone number (optional, for SMS notifications)</li>
             <li>Campground preferences and search criteria</li>
+            <li>Support messages and replies linked to your account</li>
           </ul>
 
           <h3 className="text-xl font-medium mb-3">
@@ -62,6 +63,12 @@ export function PrivacyPolicy() {
             <li>Send important updates about our service</li>
             <li>Ensure the security and integrity of our platform</li>
           </ul>
+
+          <p className="mb-4">
+            Your selected Camply server stores your support threads. You and the
+            server administrators can read them. Deleting your account removes
+            your threads and replies from the server.
+          </p>
         </section>
 
         <section className="mb-8">
@@ -190,11 +197,12 @@ export function PrivacyPolicy() {
             delivered to Pushover, ntfy, or your device.
           </p>
           <p className="mb-4">
-            Some Auth0 instances also delete your Auth0 login at the same time.
-            Otherwise, Camply deletes your Camply data and signs you out, while
-            your Auth0 login stays active in Auth0. Signing in with Auth0 again
-            creates a new empty Camply account. Contact your instance
-            administrator if you also want your Auth0 login removed.
+            On some Camply instances, deleting your account also removes your
+            login at the same time. Otherwise, Camply deletes your Camply data
+            and signs you out, while your login stays active with the sign-in
+            provider. Signing in again creates a new empty Camply account.
+            Contact your instance administrator if you also want your login
+            removed.
           </p>
           <p className="mb-4">
             If you cannot access self-service deletion, or if you submitted an{" "}
@@ -228,9 +236,10 @@ export function PrivacyPolicy() {
             We retain your personal data only as long as necessary to provide
             our services and fulfill the purposes outlined in this policy,
             unless a longer retention period is required by law. Deleting your
-            account immediately removes your personal records. For Auth0 logins,
-            Camply stores a one-way hash of your Auth0 user ID for up to 24
-            hours so older access tokens cannot recreate your account.
+            account immediately removes your personal records. For external
+            sign-in accounts, Camply stores a one-way hash of your sign-in user
+            ID for up to 24 hours so older access tokens cannot recreate your
+            account.
           </p>
         </section>
 

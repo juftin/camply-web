@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
+export const MAX_SELECTED_CAMPGROUNDS = 500;
+
 /** Keep a provider/area draft's selected ID map independent of choice pagination. */
 export function AreaCoveragePicker({
   providerId,
@@ -81,6 +83,7 @@ export function AreaCoveragePicker({
     onSelectedChange(next);
   };
   const selectedEntries = Object.entries(selected);
+  const atSelectionLimit = selectedEntries.length >= MAX_SELECTED_CAMPGROUNDS;
   const triggerLabel =
     selectedEntries.length === 0
       ? "Select campgrounds…"
@@ -117,6 +120,11 @@ export function AreaCoveragePicker({
           <p role="status" aria-live="polite" className="sr-only">
             {selectedEntries.length} selected
           </p>
+          {atSelectionLimit && (
+            <p className="text-sm text-muted-foreground">
+              You can select up to {MAX_SELECTED_CAMPGROUNDS} campgrounds.
+            </p>
+          )}
           <div className="relative w-full" ref={dropdownRef}>
             <button
               type="button"
@@ -180,6 +188,7 @@ export function AreaCoveragePicker({
                         type="checkbox"
                         className="mt-0.5 shrink-0"
                         checked={item.id in selected}
+                        disabled={atSelectionLimit && !(item.id in selected)}
                         onChange={(event) =>
                           event.target.checked
                             ? onSelectedChange({

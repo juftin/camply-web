@@ -215,8 +215,8 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
                 'search.check_availability',
                 'catalog.sync_all',
                 'catalog.sync_provider',
-                'catalog.enrich_all',
                 'catalog.enrich_provider',
+                'catalog.ingest_campsites',
                 'notifications.send_pushover',
                 'notifications.prune_native_push',
                 'notifications.send_ntfy',
@@ -226,7 +226,7 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
             assert celery_app.conf.beat_schedule['schedule-availability-checks']['task'] == 'search.schedule_checks'
             assert celery_app.conf.beat_schedule['sync-provider-catalogs-daily']['task'] == 'catalog.sync_all'
             assert celery_app.conf.beat_schedule['prune-native-push-daily']['task'] == 'notifications.prune_native_push'
-            assert celery_app.conf.beat_schedule['enrich-provider-details']['task'] == 'catalog.enrich_all'
+            assert all(not entry['task'].startswith('catalog.enrich') for entry in celery_app.conf.beat_schedule.values())
             assert 'area-outbox' not in celery_app.conf.beat_schedule
         assert not any(name.startswith('camply.server') for name in sys.modules)
     """)
@@ -328,7 +328,9 @@ def test_configured_sentry_requires_extra(
         f"""
         import importlib
         try:
-            importlib.import_module({module!r})
+            mod = importlib.import_module({module!r})
+            if {runtime!r} == 'distributed':
+                mod._on_celeryd_init()
         except RuntimeError as error:
             assert 'camply-web[sentry]' in str(error), str(error)
         else:
@@ -353,7 +355,10 @@ def test_sentry_initialization_is_independent(
         from unittest.mock import patch
         assert importlib.util.find_spec({opposing!r}) is None
         with patch('sentry_sdk.init') as initialize:
-            importlib.import_module({module!r})
+            mod = importlib.import_module({module!r})
+            if {runtime!r} == 'distributed':
+                initialize.assert_not_called()
+                mod._on_celeryd_init()
         initialize.assert_called_once()
         assert any(type(value).__name__ == {integration!r} for value in initialize.call_args.kwargs['integrations'])
         assert initialize.call_args.kwargs['dsn'] == 'https://synthetic@example.invalid/1'

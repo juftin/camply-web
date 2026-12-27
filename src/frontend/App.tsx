@@ -1,4 +1,6 @@
+import { MobileNotificationPrompt } from "@/components/MobileNotificationPrompt";
 import { NativePushNavigation } from "@/components/NativePushNavigation";
+import { initSentry } from "@/lib/sentry";
 import { useState, useEffect } from "react";
 import {
   BrowserRouter as Router,
@@ -7,6 +9,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Auth0Provider, type AppState } from "@auth0/auth0-react";
+import { ResumeScan } from "@/components/ResumeScan";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Layout } from "@/components/Layout";
 import { Home } from "@/pages/Home";
@@ -14,6 +17,8 @@ import { SearchPage } from "@/pages/SearchPage";
 import { Providers } from "@/pages/Providers";
 import { Auth } from "@/pages/Auth";
 import { Dashboard } from "@/pages/Dashboard";
+import { Notifications } from "@/pages/Notifications";
+import { NotificationOnboarding } from "@/pages/NotificationOnboarding";
 import { Profile } from "@/pages/Profile";
 import { PrivacyPolicy } from "@/pages/PrivacyPolicy";
 import { TermsOfService } from "@/pages/TermsOfService";
@@ -42,15 +47,25 @@ import { AdminScans } from "@/pages/admin/AdminScans";
 import { AdminScanDetail } from "@/pages/admin/AdminScanDetail";
 import { AdminTargetDetail } from "@/pages/admin/AdminTargetDetail";
 import { AdminOperations } from "@/pages/admin/AdminOperations";
+import { AdminMessageCompose } from "@/pages/admin/AdminMessageCompose";
+import { AdminMessages, MyMessages } from "@/pages/Messages";
+import { MessageThread } from "@/pages/MessageThread";
 import { AdminAudit } from "@/pages/admin/AdminAudit";
 import { AuthProvider, AuthConfigContext } from "@/hooks/useAuth";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/api";
 import { communityPagesEnabled } from "@/lib/features";
-import { authReturnTo } from "@/lib/authRedirect";
+import { authReturnTo, clearFreshAuth0SignIn } from "@/lib/authRedirect";
 import { EXAMPLE_SCAN_PATH } from "@/lib/exampleScan";
 import {
+  hasHostedSignInBridge,
+  hasHostedNativeShell,
+  openHostedBrowserSignIn,
+  openHostedServerSettings,
+} from "@/lib/hosted-native";
+import {
   mobileAuthCallback,
-  resolveMobileAuthCallback,
+  resolveAppAuthCallback,
+  resolveHostedAuthCallback,
 } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
 import { MobileSessionCallback } from "@/components/MobileSessionCallback";
@@ -72,10 +87,16 @@ function restoreAuthDestination(appState?: AppState) {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
+function completeAuth0SignIn(appState?: AppState) {
+  clearFreshAuth0SignIn();
+  restoreAuthDestination(appState);
+}
+
 function AppRoutes() {
   return (
     <Router basename={basename}>
       <NativePushNavigation />
+      <MobileNotificationPrompt />
       <Routes>
         <Route path="/auth" element={<Auth />} />
 
@@ -97,6 +118,12 @@ function AppRoutes() {
           <Route path="scans/:scanId" element={<AdminScanDetail />} />
           <Route path="targets/:targetId" element={<AdminTargetDetail />} />
           <Route path="operations" element={<AdminOperations />} />
+          <Route path="messages" element={<AdminMessages />} />
+          <Route path="messages/new" element={<AdminMessageCompose />} />
+          <Route
+            path="messages/:messageId"
+            element={<MessageThread isAdmin />}
+          />
           <Route path="audit" element={<AdminAudit />} />
           <Route path="*" element={<NotFound />} />
         </Route>
@@ -107,7 +134,14 @@ function AppRoutes() {
             <Layout>
               <Routes>
                 <Route path="/" element={<Home />} />
-                <Route path="/search" element={<SearchPage />} />
+                <Route
+                  path="/search"
+                  element={
+                    <ResumeScan>
+                      <SearchPage />
+                    </ResumeScan>
+                  }
+                />
                 <Route path="/providers" element={<Providers />} />
                 <Route path="/ethos" element={<Ethos />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
@@ -127,10 +161,56 @@ function AppRoutes() {
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/contact" element={<Contact />} />
                 <Route
+                  path="/profile/messages"
+                  element={
+                    <ProtectedRoute requireInvite skipOnboarding>
+                      <MyMessages />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/messages"
+                  element={<Navigate to="/profile/messages" replace />}
+                />
+                <Route
+                  path="/profile/messages/:messageId"
+                  element={
+                    <ProtectedRoute requireInvite skipOnboarding>
+                      <MessageThread />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/messages/:messageId"
+                  element={
+                    <ProtectedRoute requireInvite skipOnboarding>
+                      <MessageThread />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/dashboard"
                   element={
                     <ProtectedRoute requireInvite>
-                      <Dashboard />
+                      <ResumeScan>
+                        <Dashboard />
+                      </ResumeScan>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/notifications"
+                  element={
+                    <ProtectedRoute skipOnboarding>
+                      <Notifications />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/onboarding/notifications"
+                  element={
+                    <ProtectedRoute requireInvite skipOnboarding>
+                      <NotificationOnboarding />
                     </ProtectedRoute>
                   }
                 />
@@ -152,11 +232,19 @@ function AppRoutes() {
                 />
                 <Route
                   path="/campground/:providerId/:campgroundId"
-                  element={<Campground />}
+                  element={
+                    <ResumeScan>
+                      <Campground />
+                    </ResumeScan>
+                  }
                 />
                 <Route
                   path="/rec-area/:providerId/:recreationAreaId"
-                  element={<RecreationArea />}
+                  element={
+                    <ResumeScan>
+                      <RecreationArea />
+                    </ResumeScan>
+                  }
                 />
                 <Route path="/dev/preview" element={<DevPreview />} />
                 <Route path="/invite-only" element={<InviteOnly />} />
@@ -175,6 +263,9 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [mobileServer] = useState(getMobileServer);
+  const [hostedAuth] = useState(hasHostedSignInBridge);
+  const [openingBrowser, setOpeningBrowser] = useState(false);
+  const [browserError, setBrowserError] = useState(false);
 
   useEffect(() => {
     fetchAuthConfig()
@@ -191,23 +282,78 @@ function App() {
         ) {
           throw new Error("Auth0 configuration is incomplete.");
         }
+        initSentry({
+          dsn: loaded.sentry_dsn,
+          environment: loaded.sentry_environment,
+          tracesSampleRate: loaded.sentry_traces_sample_rate,
+        });
         setConfig(loaded);
       })
-      .catch(() =>
-        setError(
-          "Unable to load authentication configuration. Please reload to try again.",
-        ),
-      );
+      .catch(() => setError("Couldn’t connect to Camply. Try again."));
   }, [connectionAttempt]);
 
   const isAuth0 = config?.auth_mode === "auth0" && !config.auto_login;
+  if (
+    hostedAuth &&
+    isAuth0 &&
+    (!config.auth0_mobile_client_id ||
+      !resolveHostedAuthCallback(config.auth0_mobile_callback_url))
+  ) {
+    return (
+      <main className="min-h-dvh bg-background flex items-center justify-center">
+        <ErrorPage
+          variant="ranger-gate"
+          title="Continue in your browser"
+          description={
+            <>
+              Open Camply in your browser to sign in.
+              {browserError && (
+                <span role="alert" className="mt-2 block text-destructive">
+                  Couldn’t open Camply. Try again.
+                </span>
+              )}
+            </>
+          }
+          actions={
+            <>
+              <Button
+                className="min-h-11"
+                disabled={openingBrowser}
+                onClick={() => {
+                  setOpeningBrowser(true);
+                  setBrowserError(false);
+                  void openHostedBrowserSignIn()
+                    .catch(() => setBrowserError(true))
+                    .finally(() => setOpeningBrowser(false));
+                }}
+              >
+                {openingBrowser
+                  ? "Opening browser…"
+                  : "Open browser to sign in"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void openHostedServerSettings()}
+              >
+                Server settings
+              </Button>
+            </>
+          }
+        />
+      </main>
+    );
+  }
   const clientId = mobileServer
     ? mobileServer.auth0ClientId ||
       config?.auth0_mobile_client_id ||
       (mobileServer.url === defaultMobileServerUrl
         ? import.meta.env.VITE_MOBILE_AUTH0_CLIENT_ID
         : undefined)
-    : config?.auth0_client_id;
+    : hostedAuth
+      ? config?.auth0_mobile_client_id
+      : config?.auth0_client_id;
   let message = error;
   if (mobileServer) {
     if (error) {
@@ -246,6 +392,15 @@ function App() {
                   Try again
                 </Button>
               )}
+              {!mobileServer && hasHostedNativeShell() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void openHostedServerSettings()}
+                >
+                  Server settings
+                </Button>
+              )}
               {mobileServer && (
                 <>
                   <Button asChild variant="outline">
@@ -270,9 +425,9 @@ function App() {
   }
 
   if (isAuth0 && clientId) {
-    const native = mobileServer !== null;
+    const native = mobileServer !== null || hostedAuth;
     const redirectUri = native
-      ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
+      ? resolveAppAuthCallback(config.auth0_mobile_callback_url)
       : new URL(import.meta.env.BASE_URL, window.location.origin).href;
 
     return (
@@ -287,12 +442,12 @@ function App() {
         useRefreshTokens={true}
         useRefreshTokensFallback={!native}
         skipRedirectCallback={native}
-        onRedirectCallback={restoreAuthDestination}
+        onRedirectCallback={completeAuth0SignIn}
       >
         {native && (
           <MobileAuthCallback
             redirectUri={redirectUri}
-            onRedirect={restoreAuthDestination}
+            onRedirect={completeAuth0SignIn}
           />
         )}
         <AuthConfigContext.Provider value={config}>
@@ -309,7 +464,7 @@ function App() {
   }
 
   const nativeSessionBrowser =
-    mobileServer !== null &&
+    (mobileServer !== null || hostedAuth) &&
     config.auth_mode === "session" &&
     Boolean(config.native_browser_login);
 

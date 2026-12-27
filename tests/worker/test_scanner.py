@@ -6,10 +6,16 @@ import datetime
 import uuid as uuid_mod
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx2
 import pytest
 
-from camply.db.models import UserScan
+from camply.db.config import DatabaseConfig
+from camply.db.models import Campground, Provider, UniqueTarget, UserScan
 from camply.providers.dto import CampsiteDTO, CampsiteType
+from camply.providers.enrichment import stale_destinations
+from camply.providers.usedirect.variations import ReserveCaliforniaProvider
+from camply.worker.engine.catalog import enrich_provider_details
+from camply.worker.engine.scanner import check_target
 from camply.worker.tasks.scanner import (
     _matches_scan_filters,
 )
@@ -367,3 +373,82 @@ class TestScannerTaskAsync:
         mock_provider_cls.get_campground_url.assert_called_once_with(
             campground_id="cg_1", rec_area_id="park_1"
         )
+
+
+@pytest.mark.anyio
+async def test_california_scan_retains_candidate_for_enrichment(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real scan transaction records a candidate for the next metadata batch."""
+    database, existing_target, existing_scan = local_data
+    async with database.get_session() as session, session.begin():
+        session.add(
+            Provider(id=2, name="Synthetic California", url="https://example.test")
+        )
+        await session.flush()
+        session.add(
+            Campground(
+                id="1",
+                provider_id=2,
+                name="Synthetic",
+                details={
+                    "source_url": "https://example.test/old-source",
+                    "fetched_at": datetime.datetime.now(
+                        datetime.timezone.utc
+                    ).isoformat(),
+                    "photos": [],
+                },
+            )
+        )
+        await session.flush()
+        target = UniqueTarget(
+            provider_id=2,
+            campground_id="1",
+            start_date=existing_target.start_date,
+            end_date=existing_target.end_date,
+        )
+        session.add(target)
+        await session.flush()
+        session.add(UserScan(user_id=existing_scan.user_id, target_id=target.id))
+    monkeypatch.setattr("camply.providers.enrichment.db", database)
+    assert not await stale_destinations(2)
+    request = AsyncMock(
+        side_effect=[
+            httpx2.Response(200, json={}),
+            httpx2.Response(
+                200,
+                json={
+                    "Facility": {
+                        "FacilityId": 1,
+                        "FacilityImage": "California/Facilities/Test Camp.jpg",
+                    }
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(ReserveCaliforniaProvider, "_request", request)
+    result = await check_target(
+        str(target.id),
+        sessions=database.get_session,
+        registry={2: ReserveCaliforniaProvider},
+    )
+    assert result["status"] == "success"
+    assert request.await_count == 2
+    (destination,) = await stale_destinations(2)
+    assert destination.facility_map_url == (
+        "https://www.reservecalifornia.com/images/California/Facilities/Test%20Camp.jpg"
+    )
+    assert destination.previous_details["photos"] == []
+    validate_image = AsyncMock(return_value=True)
+    monkeypatch.setattr(
+        "camply.providers.usedirect.enrichment._image_exists", validate_image
+    )
+    enriched = await enrich_provider_details(2, ReserveCaliforniaProvider)
+    assert enriched["status"] == "success" and not enriched["has_more"]
+    validate_image.assert_awaited_once()
+    assert validate_image.await_args.args[1].endswith("/ParkImages/Facility/1.jpg")
+    async with database.get_session() as session:
+        campground = await session.get(Campground, ("1", 2))
+        assert campground is not None and campground.details is not None
+        assert campground.details["links"][0]["url"] == destination.facility_map_url

@@ -43,6 +43,28 @@ def _command(args: list[str]) -> str:
     return result.stdout.strip()
 
 
+def _assert_static_content(client: httpx2.Client) -> None:
+    """Verify the SPA, release markers, fingerprinted assets, and bundled docs."""
+    for path in ("/", "/dashboard"):
+        page = client.get(path, headers={"Accept": "text/html"})
+        assert page.text == "synthetic Camply app"
+        assert "no-cache" in page.headers["cache-control"]
+    asset = client.get("/assets/app-123.js")
+    assert asset.text == "export {}"
+    assert "immutable" in asset.headers["cache-control"]
+    assert client.get("/assets/missing.js").status_code == 404
+    release = client.get("/release.json")
+    assert release.json() == {"revision": "synthetic"}
+    assert release.headers["cache-control"] == "no-store"
+    redirect = client.get("/docs", follow_redirects=False)
+    assert redirect.status_code == 301
+    assert redirect.headers["location"].endswith("/docs/")
+    assert client.get("/docs/").text == "camply documentation"
+    assert client.get("/docs/guide/").text == "installation guide"
+    assert client.get("/docs/search.json").json() == {"docs": []}
+    assert client.get("/docs/missing/").status_code == 404
+
+
 @pytest.mark.parametrize("use_tls", [False, True], ids=["http", "https-requires-sni"])
 def test_packaged_nginx_proxies_upstream(tmp_path: Path, use_tls: bool) -> None:
     """Serve local health and retain API routing for HTTP and SNI-required HTTPS."""
@@ -92,6 +114,10 @@ def test_packaged_nginx_proxies_upstream(tmp_path: Path, use_tls: bool) -> None:
         stack.callback(thread.join, timeout=5)
         stack.callback(upstream.shutdown)
         templates = Path(__file__).resolve().parents[2] / "src/camply/cli/nginx"
+        (tmp_path / "index.html").write_text("synthetic Camply app")
+        (tmp_path / "release.json").write_text('{"revision": "synthetic"}')
+        (tmp_path / "assets").mkdir()
+        (tmp_path / "assets/app-123.js").write_text("export {}")
         (tmp_path / "docs/guide").mkdir(parents=True)
         (tmp_path / "docs/index.html").write_text("camply documentation")
         (tmp_path / "docs/guide/index.html").write_text("installation guide")
@@ -159,13 +185,7 @@ def test_packaged_nginx_proxies_upstream(tmp_path: Path, use_tls: bool) -> None:
                 time.sleep(0.1)
             else:
                 raise AssertionError(_command(["docker", "logs", container]))
-            redirect = client.get("/docs", follow_redirects=False)
-            assert redirect.status_code == 301
-            assert redirect.headers["location"].endswith("/docs/")
-            assert client.get("/docs/").text == "camply documentation"
-            assert client.get("/docs/guide/").text == "installation guide"
-            assert client.get("/docs/search.json").json() == {"docs": []}
-            assert client.get("/docs/missing/").status_code == 404
+            _assert_static_content(client)
             response = client.get(
                 "/api/health", headers={"Host": "frontend.example.invalid"}
             )

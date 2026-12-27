@@ -9,9 +9,12 @@ database:
 valkey:
   enabled: false
   existingSecret: camply-broker
-prometheus:
+victoriaMetrics:
   enabled: false
-  externalUrl: http://prometheus.monitoring.svc:9090
+  externalUrl: http://vmsingle.observability.svc:8428
+  queryFilter: '{namespace="camply"}'
+vmServiceScrape:
+  enabled: true
 envFrom:
   - secretRef:
       name: camply-runtime

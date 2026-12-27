@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import { useData } from "vitepress";
+import { computed } from "vue";
+
+const { site } = useData();
+const appPath = computed(() =>
+  site.value.base.endsWith("/docs/") ? site.value.base.slice(0, -5) : "/",
+);
+
 defineProps<{
   variant?: "nav" | "sidebar" | "mobile";
 }>();
@@ -7,7 +15,7 @@ defineProps<{
 <template>
   <!-- Sidebar variant: at the top of the sidebar navigation -->
   <div v-if="variant === 'sidebar'" class="sidebar-back-container">
-    <a href="/" class="sidebar-back-link" target="_self">
+    <a :href="appPath" class="sidebar-back-link" target="_self">
       <span class="sidebar-back-arrow" aria-hidden="true">←</span>
       <span>Back to camply</span>
     </a>
@@ -15,7 +23,7 @@ defineProps<{
 
   <!-- Mobile screen variant: in the mobile navigation menu -->
   <div v-else-if="variant === 'mobile'" class="mobile-back-container">
-    <a href="/" class="mobile-back-button" target="_self">
+    <a :href="appPath" class="mobile-back-button" target="_self">
       <span>Back to camply</span>
       <span class="mobile-back-icon" aria-hidden="true">→</span>
     </a>
@@ -23,7 +31,7 @@ defineProps<{
 
   <!-- Navbar variant: prominent button in top navigation bar -->
   <div v-else class="nav-back-container">
-    <a href="/" class="nav-back-button" target="_self">
+    <a :href="appPath" class="nav-back-button" target="_self">
       <span>Back to camply</span>
       <svg
         class="nav-back-icon"

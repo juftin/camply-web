@@ -371,6 +371,20 @@ describe("web-push helpers", () => {
         p256dh: arrayBufferToBase64Url(p256dhBytes.buffer),
         auth: arrayBufferToBase64Url(authBytes.buffer),
         device_label: expect.any(String),
+        client_type: "browser",
+      });
+
+      // Marks standalone Home Screen launches as PWA enrollments
+      Object.defineProperty(navigator, "standalone", {
+        configurable: true,
+        value: true,
+      });
+      getSubscription.mockResolvedValueOnce(freshSub);
+      const pwaCreated = await subscribeCurrentBrowser(vapidKey);
+      expect(pwaCreated.client_type).toBe("pwa");
+      Object.defineProperty(navigator, "standalone", {
+        configurable: true,
+        value: undefined,
       });
 
       // Reuses existing subscription when VAPID key matches

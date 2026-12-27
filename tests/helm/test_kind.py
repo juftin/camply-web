@@ -158,7 +158,7 @@ def test_migration_startup_failed_upgrade_and_rollback(cluster: dict[str, str]) 
         "--set",
         "image.pullPolicy=Never",
         "--set",
-        "prometheus.enabled=false",
+        "victoriaMetrics.enabled=false",
         "--set",
         "beat.args={camply,serve,beat}",
         "--set",

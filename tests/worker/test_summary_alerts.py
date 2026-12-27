@@ -52,7 +52,10 @@ async def scanner_setup(
             start_date=datetime.date(2027, 7, 1),
             end_date=datetime.date(2027, 7, 6),
         )
-        users = [User(email=f"camper-{i}@example.com") for i in range(4)]
+        users = [
+            User(email=f"camper-{i}@example.com", notification_providers=["pushover"])
+            for i in range(4)
+        ]
         session.add_all([provider, campground, target, *users])
         await session.flush()
         scans = [
@@ -135,6 +138,11 @@ async def test_grouped_openings_and_reappearance(  # noqa: PLR0915
             assert payload["url_title"] == "View campsites"
             expected = 3 if alert["scan_id"] == scan_ids[0] else 1
             assert payload["metadata"]["new_campsite_count"] == expected
+            if expected == 1:
+                assert payload["metadata"]["campsite_id"] == "site-0"
+                assert payload["metadata"]["campground_id"] == "camp"
+            else:
+                assert "campsite_id" not in payload["metadata"]
         else:
             assert payload["booking_url"] == "https://book.example/camp"
             assert payload["url_title"] == "Book Now"

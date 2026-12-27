@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Info, Loader2 } from "lucide-react";
+import { ScanSignInNotice } from "./ScanSignInNotice";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,14 +21,21 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { AreaCoveragePicker } from "./AreaCoveragePicker";
+import {
+  AreaCoveragePicker,
+  MAX_SELECTED_CAMPGROUNDS,
+} from "./AreaCoveragePicker";
 import {
   DEFAULT_PROVIDER_FILTER_CAPABILITIES,
   useProviders,
 } from "@/hooks/useProviders";
 import { useCreateScan, useUpdateScan } from "@/hooks/useScans";
 import { useAuth } from "@/hooks/useAuth";
-import { getApiErrorMessage, searchCampgrounds } from "@/lib/api";
+import {
+  getApiErrorMessage,
+  getScanWriteErrorMessage,
+  searchCampgrounds,
+} from "@/lib/api";
 import type {
   Campground,
   ProviderFilterCapabilities,
@@ -121,6 +129,8 @@ interface ScanFormProps {
   onSuccess?: () => void;
   /** Trigger element (defaults to a "New Scan" button). */
   trigger?: ReactNode;
+  /** Reopen an in-progress scan after sign-in and clear its URL intent on close. */
+  onResumeClose?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -159,8 +169,9 @@ export function ScanForm({
   preselectedProviderId,
   onSuccess,
   trigger,
+  onResumeClose,
 }: ScanFormProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onResumeClose));
   const initialCampground = scan
     ? {
         id: scan.recreation_area_id ?? scan.campground_id ?? "",
@@ -223,8 +234,10 @@ export function ScanForm({
   const [error, setError] = useState<string | null>(null);
   const [clearedFilters, setClearedFilters] = useState<string[]>([]);
 
-  const { user } = useAuth();
-  const { data: providers = [] } = useProviders(open);
+  const { user, authMode, isLoading } = useAuth();
+  const requiresSignIn =
+    !scan && !user && (authMode === "session" || authMode === "auth0");
+  const { data: providers = [] } = useProviders(open && !requiresSignIn);
   const createScan = useCreateScan();
   const updateScan = useUpdateScan();
   const isPending = createScan.isPending || updateScan.isPending;
@@ -419,14 +432,43 @@ export function ScanForm({
       setError("Please select a campground first");
       return;
     }
+    const campgroundIds = Object.keys(selectedChoices);
     if (
       destinationType === "recreation_area" &&
       coverageMode === "selected" &&
-      !Object.keys(selectedChoices).length
+      !campgroundIds.length
     ) {
       setError("Select at least one campground");
       return;
     }
+    const keepSavedCoverage =
+      campgroundIds.length > MAX_SELECTED_CAMPGROUNDS &&
+      scan?.provider_id === providerId &&
+      scan.recreation_area_id === campground.id &&
+      scan.coverage_mode === coverageMode &&
+      campgroundIds.length === Object.keys(savedChoices).length &&
+      campgroundIds.every((id) => Object.hasOwn(savedChoices, id));
+    if (
+      destinationType === "recreation_area" &&
+      coverageMode === "selected" &&
+      campgroundIds.length > MAX_SELECTED_CAMPGROUNDS &&
+      !keepSavedCoverage
+    ) {
+      setError(`Select up to ${MAX_SELECTED_CAMPGROUNDS} campgrounds`);
+      return;
+    }
+
+    const preferredTypes = filterCaps.preferred_types
+      ? (data.preferred_types ?? [])
+      : [];
+    const keepSavedTypes =
+      preferredTypes.length > 50 &&
+      scan?.provider_id === providerId &&
+      preferredTypes.length === scan.preferred_types.length &&
+      preferredTypes.every(
+        (type, index) => type === scan.preferred_types[index],
+      );
+
     setError(null);
     try {
       const payload = {
@@ -437,7 +479,7 @@ export function ScanForm({
               recreation_area_id: campground.id,
               coverage_mode: coverageMode,
               ...(coverageMode === "selected"
-                ? { campground_ids: Object.keys(selectedChoices) }
+                ? { campground_ids: campgroundIds }
                 : {}),
             }
           : scan?.destination_type === "recreation_area"
@@ -449,7 +491,7 @@ export function ScanForm({
         start_date: data.start_date,
         end_date: data.end_date,
         min_stay_length: Number(data.min_stay_length),
-        preferred_types: filterCaps.preferred_types ? data.preferred_types : [],
+        preferred_types: preferredTypes,
         require_electric: filterCaps.require_electric
           ? data.require_electric
           : false,
@@ -467,6 +509,10 @@ export function ScanForm({
           scanId: scan.id,
           payload: {
             ...payload,
+            ...(keepSavedCoverage
+              ? { campground_ids: undefined, coverage_mode: undefined }
+              : {}),
+            ...(keepSavedTypes ? { preferred_types: undefined } : {}),
             ...(scan.row_version ? { row_version: scan.row_version } : {}),
           },
         });
@@ -478,9 +524,10 @@ export function ScanForm({
       setClearedFilters([]);
       setSearchTerm("");
       setOpen(false);
+      onResumeClose?.();
       onSuccess?.();
     } catch (err) {
-      setError(getApiErrorMessage(err));
+      setError(getScanWriteErrorMessage(err));
     }
   };
 
@@ -504,22 +551,59 @@ export function ScanForm({
     }
     setOpen(newOpen);
     if (!newOpen) {
+      onResumeClose?.();
       setClearedFilters([]);
       setError(null);
       setSearchError(null);
     }
   };
 
+  const dialogTrigger = !onResumeClose && (
+    <DialogTrigger asChild>
+      {trigger ?? (
+        <Button className="min-h-11 sm:min-h-0">
+          {scan ? "Edit Scan" : "New Scan"}
+        </Button>
+      )}
+    </DialogTrigger>
+  );
+
+  if (requiresSignIn) {
+    const intent = preselectedArea
+      ? `recreation_area/${preselectedArea.provider_id}/${preselectedArea.id}`
+      : preselectedCampground
+        ? `campground/${preselectedProviderId ?? preselectedCampground.provider_id}/${preselectedCampground.id}`
+        : "new";
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        {dialogTrigger}
+        {open &&
+          (isLoading ? (
+            <DialogContent>
+              <DialogTitle>Checking your account</DialogTitle>
+              <DialogDescription role="status">One moment…</DialogDescription>
+            </DialogContent>
+          ) : (
+            <ScanSignInNotice intent={intent} />
+          ))}
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button className="min-h-11 sm:min-h-0">
-            {scan ? "Edit Scan" : "New Scan"}
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px]">
+      {dialogTrigger}
+      <DialogContent
+        className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px]"
+        onCloseAutoFocus={
+          onResumeClose
+            ? (event) => {
+                event.preventDefault();
+                document.querySelector("main")?.focus({ preventScroll: true });
+              }
+            : undefined
+        }
+      >
         <DialogHeader className="shrink-0 px-6 pb-3 pt-6 max-sm:pr-12">
           <DialogTitle>{scan ? "Edit Scan" : "Create a New Scan"}</DialogTitle>
           <DialogDescription>

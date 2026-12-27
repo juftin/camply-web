@@ -93,6 +93,22 @@ describe("API Client", () => {
     expect(createCall!.withCredentials).toBe(true);
   });
 
+  it("uses the deployment prefix for the same-origin API", async () => {
+    vi.resetModules();
+    vi.stubEnv("BASE_URL", "/camp/trips/");
+    vi.stubEnv("VITE_CAMPLY_BASE_PATH", "/camp/trips");
+    vi.stubEnv("VITE_API_URL", "");
+    try {
+      const { default: axios } = await import("axios");
+      await import("./api");
+      expect(axios.create).toHaveBeenCalledWith(
+        expect.objectContaining({ baseURL: "/camp/trips/api" }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("uses the hydrated native server with an in-memory bearer that rotates and clears", async () => {
     vi.resetModules();
     const api = await import("./api");
@@ -879,7 +895,7 @@ describe("Token acquisition classification and bounded 401 renewal", () => {
 
     await api.fetchAuthConfig();
     await api.listProviders();
-    await api.updateMe({ notification_provider: "pushover" });
+    await api.updateMe({ notification_providers: ["pushover"] });
     await api.createScan({
       provider_id: 1,
       campground_id: "cg-1",

@@ -1,6 +1,14 @@
 import * as React from "react";
-import { Menu, LayoutDashboard, User, Shield } from "lucide-react";
+import {
+  Bell,
+  LayoutDashboard,
+  Menu,
+  Server,
+  Shield,
+  User,
+} from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -12,16 +20,26 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/hooks/useAuth";
 import { communityPagesEnabled } from "@/lib/features";
+import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 import { CamplyLogo } from "@/components/CamplyLogo";
 import { MobileServerSettings } from "@/components/MobileServerSettings";
-import { startMobileSessionLogin } from "@/lib/mobile-auth";
+import {
+  hasHostedNativeShell,
+  openHostedServerSettings,
+} from "@/lib/hosted-native";
 import { getMobileServer } from "@/lib/mobile-server";
 
 interface HeaderProps {
   showLogo?: boolean;
+  scrollOnNavigation?: boolean;
+  compactAdminNavigation?: React.ReactNode;
 }
 
-export function Header({ showLogo = true }: HeaderProps) {
+export function Header({
+  showLogo = true,
+  scrollOnNavigation = true,
+  compactAdminNavigation,
+}: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {
@@ -30,35 +48,28 @@ export function Header({ showLogo = true }: HeaderProps) {
     autoLogin,
     authMode,
     login,
-    nativeBrowserLogin,
+    inviteOnly,
+    isInvited,
   } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const mobileServer = getMobileServer();
+  const hostedServerSettings = !mobileServer && hasHostedNativeShell();
 
   const isAuthenticated = user !== null;
+  const needsNotificationSetup = shouldShowUnconfiguredBanner(user, {
+    inviteOnly,
+    isInvited,
+  });
   const isEthos = location.pathname === "/ethos";
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
-    if (authMode === "auth0") {
+    if (
+      authMode === "auth0" &&
+      (mode === "signup" || (!mobileServer && !hostedServerSettings))
+    ) {
       login(mode === "signup" ? "signup" : "login");
       return;
-    }
-    if (mobileServer !== null) {
-      if (
-        authMode === "session" &&
-        Boolean(nativeBrowserLogin) &&
-        mode !== "signup"
-      ) {
-        const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-        void startMobileSessionLogin(
-          mobileServer.url,
-          `${basePath}/dashboard`,
-        ).catch(() => {
-          navigate("/auth");
-        });
-        return;
-      }
     }
     if (location.pathname === "/auth") {
       const searchParams = new URLSearchParams(location.search);
@@ -77,6 +88,8 @@ export function Header({ showLogo = true }: HeaderProps) {
   };
 
   React.useEffect(() => {
+    if (!scrollOnNavigation) return;
+
     const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")
       ?.matches
       ? "instant"
@@ -91,7 +104,7 @@ export function Header({ showLogo = true }: HeaderProps) {
     } else {
       window.scrollTo({ top: 0, behavior });
     }
-  }, [location]);
+  }, [location, scrollOnNavigation]);
 
   React.useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -110,7 +123,7 @@ export function Header({ showLogo = true }: HeaderProps) {
     <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div
-          className={`container mx-auto px-4 py-4 flex items-center ${showLogo ? "justify-between" : "justify-center relative"}`}
+          className={`container mx-auto px-4 flex items-center ${compactAdminNavigation ? "py-2.5 md:py-4" : "py-4"} ${showLogo ? "justify-between" : "justify-center relative"}`}
         >
           <div className="flex shrink-0 items-center h-10">
             {showLogo && (
@@ -163,62 +176,92 @@ export function Header({ showLogo = true }: HeaderProps) {
             )}
           </nav>
 
-          <SheetTrigger
-            className={`md:hidden grid min-h-11 min-w-11 place-items-center ${!showLogo ? "absolute right-4" : ""}`}
-            aria-label="Toggle mobile menu"
-          >
-            <Menu className="h-6 w-6" />
-          </SheetTrigger>
           <div
-            className={`hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 ${!showLogo ? "absolute right-4" : ""}`}
+            className={`flex shrink-0 items-center gap-1 ${!showLogo ? "absolute right-4" : ""}`}
           >
-            <ThemeToggle />
-            {mobileServer && (
-              <MobileServerSettings server={mobileServer} compact />
-            )}
-            {isAuthenticated ? (
-              <>
-                {user?.is_admin && (
-                  <Button
-                    variant="outline"
-                    onClick={() => navigate("/admin")}
-                    className="border-primary/50 text-primary-ink hover:bg-primary/10"
-                  >
-                    <Shield className="hidden h-4 w-4 mr-1 lg:block" />
-                    Admin
-                  </Button>
-                )}
+            {compactAdminNavigation}
+            <SheetTrigger
+              className="md:hidden grid min-h-11 min-w-11 place-items-center"
+              aria-label="Toggle mobile menu"
+            >
+              <Menu className="h-6 w-6" />
+            </SheetTrigger>
+            <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2">
+              <ThemeToggle />
+              {mobileServer && (
+                <MobileServerSettings server={mobileServer} compact />
+              )}
+              {!mobileServer && hostedServerSettings && (
                 <Button
-                  variant="outline"
-                  onClick={() => navigate("/dashboard")}
-                >
-                  <LayoutDashboard className="hidden h-4 w-4 mr-1 lg:block" />
-                  My Scans
-                </Button>
-                <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => navigate("/profile")}
-                  aria-label="Profile"
+                  aria-label="Server settings"
+                  title="Server settings"
+                  onClick={() => void openHostedServerSettings()}
                 >
-                  <User className="h-4 w-4" />
+                  <Server className="h-4 w-4" aria-hidden="true" />
                 </Button>
-              </>
-            ) : !autoLogin ? (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={() => handleAuthNavigation()}
-                >
-                  Sign In
-                </Button>
-                {signupEnabled && (
-                  <Button onClick={() => handleAuthNavigation("signup")}>
-                    Sign Up
+              )}
+              {isAuthenticated ? (
+                <>
+                  {user?.is_admin && (
+                    <Button
+                      variant="outline"
+                      onClick={() => navigate("/admin")}
+                      className={`border-primary/50 text-primary-ink hover:bg-primary/10 ${compactAdminNavigation ? "hidden lg:inline-flex" : ""}`}
+                    >
+                      <Shield className="hidden h-4 w-4 mr-1 lg:block" />
+                      Admin
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate("/dashboard")}
+                  >
+                    <LayoutDashboard className="hidden h-4 w-4 mr-1 lg:block" />
+                    My Scans
                   </Button>
-                )}
-              </>
-            ) : null}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => navigate("/notifications")}
+                    aria-label="Notifications"
+                    className="relative"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {needsNotificationSetup && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand ring-2 ring-background"
+                      />
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => navigate("/profile")}
+                    aria-label="Profile"
+                  >
+                    <User className="h-4 w-4" />
+                  </Button>
+                </>
+              ) : !autoLogin ? (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleAuthNavigation()}
+                  >
+                    Sign In
+                  </Button>
+                  {signupEnabled && (
+                    <Button onClick={() => handleAuthNavigation("signup")}>
+                      Sign Up
+                    </Button>
+                  )}
+                </>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
@@ -281,6 +324,21 @@ export function Header({ showLogo = true }: HeaderProps) {
             <div className="flex items-center justify-between">
               <ThemeToggle />
               {mobileServer && <MobileServerSettings server={mobileServer} />}
+              {!mobileServer && hostedServerSettings && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 gap-2"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    void openHostedServerSettings();
+                  }}
+                >
+                  <Server className="h-4 w-4" aria-hidden="true" />
+                  Server settings
+                </Button>
+              )}
             </div>
             <div className="flex flex-col space-y-2">
               {isAuthenticated ? (
@@ -306,6 +364,21 @@ export function Header({ showLogo = true }: HeaderProps) {
                   >
                     <LayoutDashboard className="h-4 w-4 mr-1" />
                     My Scans
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      navigate("/notifications");
+                    }}
+                  >
+                    <Bell className="h-4 w-4 mr-1" />
+                    Notifications
+                    {needsNotificationSetup && (
+                      <Badge variant="warning" className="ml-2">
+                        Set up
+                      </Badge>
+                    )}
                   </Button>
                   <Button
                     variant="outline"

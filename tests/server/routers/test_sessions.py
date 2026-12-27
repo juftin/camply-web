@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from httpx2 import URL
 from sqlalchemy import select
 
-from camply.db.models import User, UserSession
+from camply.db.models import User, UserSession, WebPushSubscription
 from camply.server.app import app
 from camply.server.auth import hash_password, session_signing_key
 from camply.server.config import AuthMode, BackendConfig, backend_config
@@ -250,6 +250,153 @@ def test_native_login_code_rejects_bad_credentials_and_untrusted_origin(
         },
     )
     assert bad_origin.status_code == 403
+
+
+def test_native_approval_requires_browser_session_and_csrf(
+    session_mode: None, test_client: TestClient
+) -> None:
+    """Only an authenticated browser with CSRF protection can approve a handoff."""
+    from camply.server.routers.sessions import _pkce_s256_challenge
+
+    verifier = "synthetic-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
+    body = {
+        "code_challenge": _pkce_s256_challenge(verifier),
+        "expected_user_id": str(uuid.uuid4()),
+    }
+    assert test_client.post("/api/login/native-approval", json=body).status_code == 401
+    _login(test_client)
+    token = test_client.headers.pop("X-CSRF-Token")
+    browser_cookie = test_client.cookies["camply_session"]
+    assert test_client.post("/api/login/native-approval", json=body).status_code == 403
+    test_client.headers["X-CSRF-Token"] = token
+    assert test_client.post("/api/login/native-approval", json=body).status_code == 409
+    body["expected_user_id"] = test_client.get("/api/me").json()["id"]
+    response = test_client.post("/api/login/native-approval", json=body)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert test_client.cookies["camply_session"] == browser_cookie
+
+    with TestClient(app) as app_view:
+        exchange = {"code": response.json()["code"], "code_verifier": verifier}
+        headers = {
+            "Origin": "http://testserver",
+            "X-Camply-Session-Transport": "cookie",
+        }
+        assert (
+            app_view.post(
+                "/api/login/exchange",
+                json=exchange,
+                headers={**headers, "Origin": "https://untrusted.example"},
+            ).status_code
+            == 403
+        )
+        redeemed = app_view.post("/api/login/exchange", json=exchange, headers=headers)
+        assert redeemed.status_code == 200
+        assert "X-Camply-Session-Token" not in redeemed.headers
+        assert app_view.cookies["camply_session"] != browser_cookie
+        assert (
+            app_view.get("/api/me").json()["id"]
+            == test_client.get("/api/me").json()["id"]
+        )
+        assert (
+            app_view.post(
+                "/api/login/exchange", json=exchange, headers=headers
+            ).status_code
+            == 401
+        )
+
+
+@pytest.mark.parametrize(
+    ("sign_out_from_browser", "hosted"), [(True, True), (False, True), (False, False)]
+)
+def test_sign_out_revokes_browser_and_linked_app_only(
+    session_mode: None, sign_out_from_browser: bool, hosted: bool
+) -> None:
+    """Sign-out preserves independent sessions and invalidates pending approval codes."""
+    from camply.server.routers.sessions import _pkce_s256_challenge
+
+    verifier = "synthetic-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
+    with (
+        TestClient(app) as browser,
+        TestClient(app) as app_view,
+        TestClient(app) as other_device,
+    ):
+        _login(browser)
+        _login(other_device)
+        approval = {
+            "code_challenge": _pkce_s256_challenge(verifier),
+            "expected_user_id": browser.get("/api/me").json()["id"],
+        }
+        issued = browser.post("/api/login/native-approval", json=approval)
+        pending = browser.post("/api/login/native-approval", json=approval)
+        assert issued.status_code == pending.status_code == 200
+
+        headers = (
+            {"Origin": "http://testserver", "X-Camply-Session-Transport": "cookie"}
+            if hosted
+            else {"Origin": "https://localhost"}
+        )
+        redeemed = app_view.post(
+            "/api/login/exchange",
+            headers=headers,
+            json={"code": issued.json()["code"], "code_verifier": verifier},
+        )
+        assert redeemed.status_code == 200
+        if hosted:
+            app_view.headers["X-CSRF-Token"] = app_view.cookies["camply_csrf"]
+        else:
+            app_view.headers["Authorization"] = (
+                f"Bearer {redeemed.headers['X-Camply-Session-Token']}"
+            )
+
+        assert app_view.get("/api/me").status_code == 200
+        assert browser.get("/api/me").status_code == 200
+        signed_out = browser if sign_out_from_browser else app_view
+        assert signed_out.post("/api/logout").status_code == 204
+        assert app_view.get("/api/me").status_code == 401
+        assert browser.get("/api/me").status_code == 401
+        assert other_device.get("/api/me").status_code == 200
+        assert (
+            app_view.post(
+                "/api/login/exchange",
+                headers=headers,
+                json={"code": pending.json()["code"], "code_verifier": verifier},
+            ).status_code
+            == 401
+        )
+
+
+def test_browser_logout_preserves_mobile_notification_enrollment(
+    session_mode: None, test_client: TestClient
+) -> None:
+    """Browser sign-out has no authority over the phone's push registration."""
+    _login(test_client)
+    user_id = uuid.UUID(test_client.get("/api/me").json()["id"])
+    subscription_id = uuid.uuid4()
+
+    async def register_phone() -> None:
+        """Seed an active phone registration without contacting a push relay."""
+        async with maker() as session:
+            session.add(
+                WebPushSubscription(
+                    id=subscription_id,
+                    user_id=user_id,
+                    endpoint=f"https://push.example.test/{subscription_id}",
+                    p256dh="synthetic-key",
+                    auth="synthetic-auth",
+                    client_type="mobile_app",
+                )
+            )
+            await session.commit()
+
+    asyncio.run(register_phone())
+    assert test_client.post("/api/logout").status_code == 204
+    _login(test_client)
+    items = test_client.get("/api/me/web-push/subscriptions").json()["items"]
+    assert any(
+        item["id"] == str(subscription_id) and item["expired_at"] is None
+        for item in items
+    )
 
 
 @pytest.mark.parametrize("scheme", ["http", "https"])

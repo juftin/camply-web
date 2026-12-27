@@ -141,8 +141,31 @@ describe("Header", () => {
     await user.click(screen.getByRole("button", { name: "My Scans" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
 
+    await user.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/notifications");
+
     await user.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/profile");
+  });
+
+  it("shows an indicator dot on Notifications when an eligible user is unconfigured", () => {
+    mockAuthState = {
+      ...mockAuthState,
+      inviteOnly: false,
+      isInvited: true,
+      user: {
+        id: "unconf-1",
+        email: "unconf@example.test",
+        is_invited: true,
+        is_admin: false,
+        scanning_enabled: true,
+        pushover_token: null,
+        notifications_configured: false,
+      },
+    };
+    renderHeader("/");
+    const bellBtn = screen.getByRole("button", { name: "Notifications" });
+    expect(bellBtn.querySelector(".bg-brand")).toBeInTheDocument();
   });
 
   it("opens mobile sheet navigation, executes mobile actions, and closes on desktop breakpoint change", async () => {
@@ -227,6 +250,18 @@ describe("Header", () => {
       await user.click(
         within(
           screen.getByRole("navigation", { name: "Mobile navigation" }),
+        ).getByRole("button", { name: "Notifications" }),
+      );
+      expect(screen.getByTestId("location")).toHaveTextContent(
+        "/notifications",
+      );
+
+      await user.click(
+        screen.getByRole("button", { name: "Toggle mobile menu" }),
+      );
+      await user.click(
+        within(
+          screen.getByRole("navigation", { name: "Mobile navigation" }),
         ).getByRole("button", { name: "Profile" }),
       );
       expect(screen.getByTestId("location")).toHaveTextContent("/profile");
@@ -262,7 +297,7 @@ describe("Header", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/");
   });
 
-  it("launches the system browser directly from mobile Sign In when native browser login is enabled", async () => {
+  it("opens the in-app session sign-in options from the mobile menu", async () => {
     const user = userEvent.setup();
     const mobileServerModule = await import("@/lib/mobile-server");
     const mobileAuthModule = await import("@/lib/mobile-auth");
@@ -275,7 +310,6 @@ describe("Header", () => {
       .mockResolvedValue(undefined);
     mockAuthState.authMode = "session";
     mockAuthState.signupEnabled = false;
-    mockAuthState.nativeBrowserLogin = true;
 
     renderHeader("/");
 
@@ -288,14 +322,11 @@ describe("Header", () => {
       ).getByRole("button", { name: "Sign In" }),
     );
 
-    expect(startLoginSpy).toHaveBeenCalledWith(
-      "https://camply.rocks/",
-      "/dashboard",
-    );
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(startLoginSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
   });
 
-  it("launches Auth0 SSO directly from mobile Sign In and Sign Up when running in the native app", async () => {
+  it("opens the Auth0 sign-in choices and launches sign-up directly in the native app", async () => {
     const user = userEvent.setup();
     const mobileServerModule = await import("@/lib/mobile-server");
     vi.spyOn(mobileServerModule, "getMobileServer").mockReturnValue({
@@ -315,8 +346,8 @@ describe("Header", () => {
         screen.getByRole("navigation", { name: "Mobile navigation" }),
       ).getByRole("button", { name: "Sign In" }),
     );
-    expect(mockAuthState.login).toHaveBeenCalledWith("login");
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(mockAuthState.login).not.toHaveBeenCalled();
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
 
     await user.click(
       screen.getByRole("button", { name: "Toggle mobile menu" }),
@@ -327,7 +358,7 @@ describe("Header", () => {
       ).getByRole("button", { name: "Sign Up" }),
     );
     expect(mockAuthState.login).toHaveBeenCalledWith("signup");
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    expect(screen.getByTestId("location")).toHaveTextContent("/auth");
   });
 
   it("scrolls to hash targets respecting prefers-reduced-motion", () => {

@@ -482,3 +482,55 @@ def test_area_scan_supports_require_accessible_and_min_rv_length(
     assert updated.json()["require_accessible"] is False
     assert updated.json()["min_rv_length"] == 26
     assert test_client.delete(f"/api/scans/{scan['id']}").status_code == 204
+
+
+def test_dates_edit_preserves_saved_selected_coverage_above_limit(
+    test_client: TestClient,
+) -> None:
+    """Date edits preserve saved coverage while new oversized selections fail."""
+    area_id = "legacy-large-area"
+    campground_id = "legacy-large-area-park"
+    seed_data(
+        [
+            RecreationArea(id=area_id, provider_id=1, name="Synthetic Area"),
+            Campground(
+                id=campground_id,
+                provider_id=1,
+                recreation_area_id=area_id,
+                name="Synthetic Campground",
+            ),
+        ]
+    )
+    created = test_client.post(
+        "/api/scans",
+        json={
+            "provider_id": 1,
+            "destination_type": "recreation_area",
+            "recreation_area_id": area_id,
+            "coverage_mode": "selected",
+            "campground_ids": [campground_id],
+            "start_date": "2027-07-01",
+            "end_date": "2027-07-05",
+        },
+    )
+    assert created.status_code == 201
+    scan_id = created.json()["id"]
+    campground_ids = [campground_id, *[f"retired-{i:03d}" for i in range(500)]]
+
+    async def save_legacy_coverage() -> None:
+        """Store a saved selection that predates the request limit."""
+        async with maker() as session:
+            scan = await session.get(UserScan, uuid.UUID(scan_id))
+            assert scan is not None
+            scan.selected_campgrounds = [
+                {"id": value, "name": value} for value in campground_ids
+            ]
+            await session.commit()
+
+    asyncio.run(save_legacy_coverage())
+    route = f"/api/scans/{scan_id}"
+    edited = test_client.patch(route, json={"end_date": "2027-07-06"})
+    assert edited.status_code == 200
+    assert edited.json()["campground_ids"] == campground_ids
+    rejected = test_client.patch(route, json={"campground_ids": campground_ids})
+    assert rejected.status_code == 422

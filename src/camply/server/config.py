@@ -51,6 +51,8 @@ class BackendConfig(BaseSettings):
     auth_mode: AuthMode = AuthMode.NONE
     invite_only: bool = False
     """Require an invitation before users can manage scans."""
+    max_active_scans_per_user: int = Field(default=5, ge=1)
+    """Maximum active scans per non-admin user; admins are unlimited."""
     auth0_domain: Optional[str] = None
     auth0_audience: Optional[str] = None
     auth0_client_id: Optional[str] = None
@@ -81,14 +83,17 @@ class BackendConfig(BaseSettings):
 
     # Sentry
     sentry_dsn: Optional[str] = None
+    frontend_sentry_dsn: Optional[str] = None
     sentry_traces_sample_rate: float = 0.0
 
     # Prometheus multiprocess
     prometheus_multiproc_dir: Optional[str] = None
 
-    # Operations & Prometheus monitoring dependencies
+    # Operations & Prometheus / VictoriaMetrics monitoring dependencies
     valkey_url: str = "redis://localhost:6379/0"
     prometheus_url: str = "http://localhost:9090"
+    prometheus_extra_filter: Optional[str] = None
+    """Optional PromQL label matcher (e.g. 'namespace="camply"') injected into Trends queries."""
 
     # Hosted mobile push relay
     push_bridge_origin: str | None = None

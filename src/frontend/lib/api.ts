@@ -7,8 +7,18 @@ import type {
   Provider,
   Campground,
   CampgroundDetail,
+  AdminMessageCreateRequest,
+  AdminMessageCreateResponse,
+  AdminMessageThreadResponse,
+  AdminMessageListResponse,
+  AdminMessageStartRequest,
+  MessageInboxParams,
+  NativeLoginApprovalRequest,
+  NativeLoginCodeRequest,
+  NativeLoginCodeResponse,
   MeResponse,
   MeUpdateRequest,
+  NotificationTestRequest,
   NotificationTestResponse,
   WebPushConfigResponse,
   WebPushSubscriptionCreateRequest,
@@ -57,7 +67,11 @@ let isMobileApi = false;
 let mobileSessionToken: string | null = null;
 
 const api = axios.create({
-  baseURL: apiUrl || "/api",
+  baseURL:
+    apiUrl ||
+    (import.meta.env.VITE_CAMPLY_BASE_PATH
+      ? `${import.meta.env.BASE_URL}api`
+      : "/api"),
   timeout: 10000,
   withCredentials: true,
   xsrfCookieName: "camply_csrf",
@@ -331,6 +345,10 @@ async function acquireAccessToken(
   return _getAccessToken(options);
 }
 
+export async function getHostedPushAccessToken(): Promise<string | null> {
+  return _authMode === "auth0" ? acquireAccessToken() : null;
+}
+
 api.interceptors.request.use(async (config) => {
   const retryConfig = config as RetryableRequestConfig;
   if (mobileSessionToken && config.url !== "/login") {
@@ -443,6 +461,17 @@ export function getApiErrorMessage(error: unknown): string {
   return "An unexpected error occurred";
 }
 
+/** A lost response or server failure can leave a dispatched scan write committed. */
+export function getScanWriteErrorMessage(error: unknown): string {
+  if (
+    axios.isAxiosError(error) &&
+    (error.response ? error.response.status >= 500 : Boolean(error.request))
+  ) {
+    return "We couldn't confirm the scan change. Reload My Scans to check before trying again.";
+  }
+  return getApiErrorMessage(error);
+}
+
 // ---------------------------------------------------------------------------
 // Auth config
 // ---------------------------------------------------------------------------
@@ -461,6 +490,9 @@ export interface AuthConfig {
   native_browser_login?: boolean;
   account_deletion_enabled?: boolean;
   auth0_identity_deletion_enabled?: boolean;
+  sentry_dsn?: string | null;
+  sentry_environment?: string | null;
+  sentry_traces_sample_rate?: number;
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
@@ -683,24 +715,51 @@ export async function createNativeLoginCode(
   password: string,
   codeChallenge: string,
 ): Promise<string> {
-  const response = await api.post<{ code: string }>("/login/native-code", {
+  const body: NativeLoginCodeRequest = {
     username,
     password,
     code_challenge: codeChallenge,
-  });
+  };
+  const response = await api.post<NativeLoginCodeResponse>(
+    "/login/native-code",
+    body,
+  );
   return response.data.code;
 }
 
-/** Exchange a single-use PKCE handoff code for a native password-session bearer. */
+/** Approve an app sign-in using the current browser session. */
+export async function approveNativeLogin(
+  codeChallenge: string,
+  expectedUserId: string,
+): Promise<string> {
+  const body: NativeLoginApprovalRequest = {
+    expected_user_id: expectedUserId,
+    code_challenge: codeChallenge,
+  };
+  const response = await api.post<NativeLoginCodeResponse>(
+    "/login/native-approval",
+    body,
+  );
+  return response.data.code;
+}
+
+/** Redeem the handoff code for a hosted WebView cookie or a bundled app bearer. */
 export async function exchangeNativeLoginCode(
   code: string,
   codeVerifier: string,
+  hosted = false,
 ): Promise<MeResponse> {
-  const response = await api.post<MeResponse>("/login/exchange", {
-    code,
-    code_verifier: codeVerifier,
-  });
-  rememberMobileSession(response.headers);
+  const response = await api.post<MeResponse>(
+    "/login/exchange",
+    {
+      code,
+      code_verifier: codeVerifier,
+    },
+    hosted
+      ? { headers: { "X-Camply-Session-Transport": "cookie" } }
+      : undefined,
+  );
+  if (!hosted) rememberMobileSession(response.headers);
   return response.data;
 }
 
@@ -725,6 +784,69 @@ export async function changePassword(
   return response.data;
 }
 
+export async function sendAdminMessage(
+  payload: AdminMessageCreateRequest,
+): Promise<AdminMessageCreateResponse> {
+  const { data } = await api.post<AdminMessageCreateResponse>(
+    "/me/messages",
+    payload,
+  );
+  return data;
+}
+
+export async function listAdminMessages(
+  params: MessageInboxParams,
+): Promise<AdminMessageListResponse> {
+  const { data } = await api.get<AdminMessageListResponse>("/admin/messages", {
+    params,
+  });
+  return data;
+}
+
+export async function listMyMessages(
+  params: MessageInboxParams,
+): Promise<AdminMessageListResponse> {
+  const { data } = await api.get<AdminMessageListResponse>("/me/messages", {
+    params,
+  });
+  return data;
+}
+
+export async function startAdminMessage(
+  payload: AdminMessageStartRequest,
+): Promise<AdminMessageCreateResponse> {
+  const { data } = await api.post<AdminMessageCreateResponse>(
+    "/admin/messages",
+    payload,
+  );
+  return data;
+}
+
+export async function getMessageThread(
+  scope: "admin" | "me",
+  messageId: string,
+  params: { limit: number; offset: number },
+): Promise<AdminMessageThreadResponse> {
+  const { data } = await api.get<AdminMessageThreadResponse>(
+    `/${scope}/messages/${encodeURIComponent(messageId)}`,
+    { params },
+  );
+  return data;
+}
+
+export async function sendMessageReply(
+  scope: "admin" | "me",
+  messageId: string,
+  message: string,
+): Promise<void> {
+  await api.post(
+    `/${scope}/messages/${encodeURIComponent(messageId)}/replies`,
+    {
+      message,
+    },
+  );
+}
+
 export async function getMe(): Promise<MeResponse> {
   const response = await api.get<MeResponse>("/me");
   return response.data;
@@ -736,7 +858,7 @@ export async function updateMe(payload: MeUpdateRequest): Promise<MeResponse> {
 }
 
 export async function sendTestNotification(
-  payload: MeUpdateRequest,
+  payload: NotificationTestRequest,
 ): Promise<NotificationTestResponse> {
   try {
     const response = await api.post<NotificationTestResponse>(
@@ -789,18 +911,54 @@ export async function listWebPushSubscriptions(): Promise<WebPushSubscriptionLis
 
 export async function registerWebPushSubscription(
   payload: WebPushSubscriptionCreateRequest,
+  expectedAccountId?: string,
 ): Promise<WebPushSubscriptionItem> {
   const response = await api.post<WebPushSubscriptionItem>(
     "/me/web-push/subscriptions",
     payload,
+    expectedAccountId
+      ? { params: { expected_account_id: expectedAccountId } }
+      : undefined,
   );
   return response.data;
 }
 
 export async function deleteWebPushSubscription(
   subscriptionId: string,
+  expectedAccountId?: string,
 ): Promise<void> {
-  await api.delete(`/me/web-push/subscriptions/${subscriptionId}`);
+  const url = `/me/web-push/subscriptions/${subscriptionId}`;
+  if (expectedAccountId) {
+    await api.delete(url, {
+      params: { expected_account_id: expectedAccountId },
+    });
+  } else {
+    await api.delete(url);
+  }
+}
+
+export async function stageWebPushReplacement(
+  payload: WebPushSubscriptionCreateRequest,
+  expectedAccountId: string,
+): Promise<WebPushSubscriptionItem> {
+  const response = await api.post<WebPushSubscriptionItem>(
+    "/me/web-push/subscriptions/stage-replacement",
+    payload,
+    { params: { expected_account_id: expectedAccountId } },
+  );
+  return response.data;
+}
+
+export async function confirmWebPushReplacement(
+  subscriptionId: string,
+  expectedAccountId: string,
+): Promise<WebPushSubscriptionItem> {
+  const response = await api.post<WebPushSubscriptionItem>(
+    `/me/web-push/subscriptions/${subscriptionId}/confirm-replacement`,
+    undefined,
+    { params: { expected_account_id: expectedAccountId } },
+  );
+  return response.data;
 }
 
 // ---------------------------------------------------------------------------

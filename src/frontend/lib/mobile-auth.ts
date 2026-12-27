@@ -1,5 +1,11 @@
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
+import {
+  hasHostedSignInBridge,
+  openHostedSessionSignIn,
+  openHostedAuth0,
+  supportsHostedHttpsCallback,
+} from "@/lib/hosted-native";
 
 export const mobileAuthCallback = "com.juftin.camply://auth/callback";
 
@@ -19,6 +25,23 @@ export function resolveMobileAuthCallback(configured?: string | null): string {
     // Fall back to custom URL scheme when callback URL is invalid.
   }
   return mobileAuthCallback;
+}
+
+export function resolveAppAuthCallback(configured?: string | null): string {
+  return hasHostedSignInBridge()
+    ? (resolveHostedAuthCallback(configured) ?? mobileAuthCallback)
+    : resolveMobileAuthCallback(configured);
+}
+
+export function resolveHostedAuthCallback(
+  configured?: string | null,
+): string | null {
+  if (!configured || configured === mobileAuthCallback)
+    return mobileAuthCallback;
+  return configured === "https://camply.rocks/auth/callback" &&
+    supportsHostedHttpsCallback()
+    ? configured
+    : null;
 }
 const pendingBrowserKey = "camply.mobile.auth-browser";
 const pendingSessionKey = "camply.mobile.session-browser";
@@ -55,7 +78,8 @@ async function computePkceChallenge(verifier: string): Promise<string> {
 }
 
 export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
-  if (!Capacitor.isNativePlatform()) return {};
+  const hosted = hasHostedSignInBridge();
+  if (!Capacitor.isNativePlatform() && !hosted) return {};
   return {
     openUrl: async (url: string) => {
       const state =
@@ -66,7 +90,15 @@ export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
       const pending = state ? `login:${state}` : "logout";
       sessionStorage.setItem(pendingBrowserKey, pending);
       try {
-        await Browser.open({ url });
+        if (hosted) {
+          await openHostedAuth0(url);
+          if (
+            flow === "logout" &&
+            sessionStorage.getItem(pendingBrowserKey) === pending
+          ) {
+            sessionStorage.removeItem(pendingBrowserKey);
+          }
+        } else await Browser.open({ url });
       } catch (error) {
         if (sessionStorage.getItem(pendingBrowserKey) === pending) {
           sessionStorage.removeItem(pendingBrowserKey);
@@ -79,7 +111,7 @@ export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
 
 export function hasPendingMobileAuth(): boolean {
   return (
-    Capacitor.isNativePlatform() &&
+    (Capacitor.isNativePlatform() || hasHostedSignInBridge()) &&
     sessionStorage.getItem(pendingBrowserKey) !== null
   );
 }
@@ -122,13 +154,19 @@ export async function startMobileSessionLogin(
   loginUrl.searchParams.set("state", state);
   loginUrl.searchParams.set("code_challenge", challenge);
   try {
-    await Browser.open({ url: loginUrl.href });
+    if (hasHostedSignInBridge())
+      await openHostedSessionSignIn(state, challenge);
+    else await Browser.open({ url: loginUrl.href });
   } catch (error) {
     if (sessionStorage.getItem(pendingSessionKey) === serialized) {
       sessionStorage.removeItem(pendingSessionKey);
     }
     throw error;
   }
+}
+
+export function cancelMobileSessionLogin(): void {
+  sessionStorage.removeItem(pendingSessionKey);
 }
 
 export function consumeMobileSessionCallback({

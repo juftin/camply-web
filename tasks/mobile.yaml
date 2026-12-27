@@ -3,7 +3,7 @@ version: "3"
 
 tasks:
   bundle:
-    desc: Build the shared React app for Capacitor
+    desc: Build the Capacitor app or the hosted WebView candidate when CAMPLY_HOSTED_MOBILE_SHELL=1
     deps: [":frontend:install"]
     env:
       CAMPLY_MOBILE_BUILD: "1"
@@ -53,6 +53,22 @@ tasks:
         -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator'
         -derivedDataPath build/mobile-ios CODE_SIGNING_ALLOWED=NO build
 
+  ios:hosted:test:
+    desc: Run hosted deployment tests on the iOS Simulator identified by IOS_SIMULATOR_UDID
+    requires:
+      vars: [IOS_SIMULATOR_UDID]
+    env:
+      CAMPLY_HOSTED_MOBILE_SHELL: "1"
+      IOS_SIMULATOR_UDID: "{{.IOS_SIMULATOR_UDID}}"
+    cmds:
+      - task: sync
+        vars:
+          CLI_ARGS: ios
+      - >-
+        xcodebuild -project src/ios/App/App.xcodeproj
+        -scheme HostedShellTests -configuration Debug -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID"
+        -derivedDataPath build/mobile-ios -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+
   push-bridge:test:
     desc: Verify the hosted mobile push relay
     cmds:
@@ -68,6 +84,15 @@ tasks:
         vars:
           CLI_ARGS: android
       - ./gradlew :app:testDebugUnitTest
+
+  android:instrumentation:
+    desc: Run Android device tests, or pass assembleDebugAndroidTest to build them
+    dir: "{{.ROOT_DIR}}/src/android"
+    cmds:
+      - task: sync
+        vars:
+          CLI_ARGS: android
+      - ./gradlew :app:{{.CLI_ARGS | default "connectedDebugAndroidTest"}}
 
   ios:push:test:
     desc: Run the RFC 8291 vector against the iOS decryptor on macOS

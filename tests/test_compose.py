@@ -15,7 +15,7 @@ DISTRIBUTED_COMPOSE = ROOT / "deploy/compose/docker-compose.yaml"
 STANDALONE_COMPOSE = ROOT / "deploy/compose/docker-compose.standalone.yaml"
 PRODUCTION_COMPOSE = ROOT / "deploy/compose/docker-compose.production.yaml"
 PRODUCTION_ENV_EXAMPLE = ROOT / "deploy/compose/production.env.example"
-PROMETHEUS_CONFIG = ROOT / "deploy/monitoring/prometheus/prometheus.yml"
+VICTORIA_METRICS_CONFIG = ROOT / "deploy/monitoring/victoria-metrics/scrape.yml"
 
 DEPLOY_COMPOSE_FILES = [DISTRIBUTED_COMPOSE, STANDALONE_COMPOSE, PRODUCTION_COMPOSE]
 ALL_COMPOSE_FILES = [ROOT_COMPOSE, *DEPLOY_COMPOSE_FILES]
@@ -96,7 +96,7 @@ def test_root_compose_preserves_dev_distributed_contract() -> None:
         "db",
         "celery-worker",
         "celery-beat",
-        "prometheus",
+        "victoria-metrics",
         "frontend",
     }
 
@@ -143,7 +143,7 @@ def test_deploy_default_compose_is_ghcr_distributed_quick_start() -> None:
         "backend",
         "celery-worker",
         "celery-beat",
-        "prometheus",
+        "victoria-metrics",
         "frontend",
     }
 
@@ -220,7 +220,7 @@ def test_production_compose_is_hardened_and_self_contained() -> None:
         "backend",
         "celery-worker",
         "celery-beat",
-        "prometheus",
+        "victoria-metrics",
         "frontend",
     }
     assert set(services) == expected_services
@@ -247,7 +247,7 @@ def test_production_compose_is_hardened_and_self_contained() -> None:
     for internal_service in (
         "db",
         "valkey",
-        "prometheus",
+        "victoria-metrics",
         "backend",
         "celery-worker",
         "celery-beat",
@@ -264,7 +264,7 @@ def test_production_compose_is_hardened_and_self_contained() -> None:
     assert {
         "db_data",
         "valkey_data",
-        "prometheus_data",
+        "victoria_metrics_data",
         "camply_cache",
     } <= defined_volumes
     for name, service in services.items():
@@ -322,32 +322,34 @@ def test_production_compose_is_hardened_and_self_contained() -> None:
     [DISTRIBUTED_COMPOSE, PRODUCTION_COMPOSE],
     ids=lambda p: p.name,
 )
-def test_inline_prometheus_config_matches_source_file(path: Path) -> None:
-    """Embedded Prometheus config in deploy/compose/ distributed stacks matches prometheus.yml."""
+def test_inline_victoria_metrics_config_matches_source_file(path: Path) -> None:
+    """Embedded VictoriaMetrics config in deploy/compose/ distributed stacks matches scrape.yml."""
     data = _load_yaml(path)
     configs = data.get("configs", {})
-    assert "prometheus_config" in configs
-    inline_content = configs["prometheus_config"]["content"]
-    source_content = PROMETHEUS_CONFIG.read_text(encoding="utf-8")
+    assert "victoria_metrics_config" in configs
+    inline_content = configs["victoria_metrics_config"]["content"]
+    source_content = VICTORIA_METRICS_CONFIG.read_text(encoding="utf-8")
     assert inline_content.strip() == source_content.strip()
 
     # Inline config itself must also be valid YAML with expected scrape jobs.
-    parsed_prom = yaml.safe_load(inline_content)
-    jobs = {job["job_name"] for job in parsed_prom["scrape_configs"]}
-    assert jobs == {"camply-backend", "camply-worker", "prometheus"}
+    parsed_vm = yaml.safe_load(inline_content)
+    jobs = {job["job_name"] for job in parsed_vm["scrape_configs"]}
+    assert jobs == {"camply-backend", "camply-worker", "victoria-metrics"}
 
-    # Prometheus service mounts the inline config and omits removed v2 flags.
-    prom = data["services"]["prometheus"]
-    assert prom["configs"] == [
+    # VictoriaMetrics service mounts the inline config and uses native healthcheck.
+    vm = data["services"]["victoria-metrics"]
+    assert vm["configs"] == [
         {
-            "source": "prometheus_config",
-            "target": "/etc/prometheus/prometheus.yml",
+            "source": "victoria_metrics_config",
+            "target": "/etc/victoria-metrics/scrape.yml",
             "mode": 0o444,
         }
     ]
-    command_args = " ".join(prom["command"])
-    assert "--web.console.libraries" not in command_args
-    assert "--web.console.templates" not in command_args
+    assert vm["healthcheck"]["test"] == [
+        "CMD",
+        "/victoria-metrics-prod",
+        "-healthcheck",
+    ]
 
 
 def test_production_env_example_covers_required_variables() -> None:

@@ -22,8 +22,116 @@ import {
   upsertPagesPreviewComment,
 } from "../.github/actions/cloudflare-pages/preview.mjs";
 import { waitForPagesArtifact } from "../.github/actions/github-pages/wait-artifact.mjs";
+import { verifyHostedRelease } from "../scripts/verify-hosted-release.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("hosted release task passes command-line variables to the verifier", () => {
+  const env = { ...process.env };
+  delete env.CAMPLY_CANDIDATE_URL;
+  delete env.CAMPLY_EXPECTED_REVISION;
+  const result = spawnSync(
+    "task",
+    [
+      "release:verify-hosted",
+      "CAMPLY_CANDIDATE_URL=http://stage.example.invalid/",
+      "CAMPLY_EXPECTED_REVISION=" + "a".repeat(40),
+    ],
+    { cwd: root, encoding: "utf8", env },
+  );
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Expected an HTTPS deployment URL/);
+});
+
+test("hosted release verification checks both revisions under the candidate path", async () => {
+  const revision = "a".repeat(40);
+  const urls = [];
+  await verifyHostedRelease(
+    "https://stage.example.invalid/camp/trips",
+    revision,
+    async (url, options) => {
+      urls.push(url.href);
+      assert.equal(options.redirect, "error");
+      assert.equal(options.cache, "no-store");
+      return url.pathname.endsWith("/trips/")
+        ? hostedEntry(revision)
+        : Response.json({ revision });
+    },
+  );
+  assert.deepEqual(urls, [
+    "https://stage.example.invalid/camp/trips/",
+    "https://stage.example.invalid/camp/trips/release.json",
+    "https://stage.example.invalid/camp/trips/api/release",
+  ]);
+});
+
+function hostedEntry(revision) {
+  return new Response(
+    `<!doctype html><html><head><meta name="camply-release-revision" content="${revision}"></head></html>`,
+    { headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+}
+
+test("hosted release verification rejects stale entry HTML with current release files", async () => {
+  const revision = "a".repeat(40);
+  await assert.rejects(
+    verifyHostedRelease(
+      "https://stage.example.invalid",
+      revision,
+      async (url) =>
+        url.pathname === "/"
+          ? hostedEntry("b".repeat(40))
+          : Response.json({ revision }),
+    ),
+    /Entry HTML does not match/,
+  );
+});
+
+test("hosted release verification rejects a stale or missing candidate part", async () => {
+  const revision = "a".repeat(40);
+  const candidate = "https://stage.example.invalid";
+  await assert.rejects(
+    verifyHostedRelease(candidate, revision, async (url) =>
+      url.pathname === "/"
+        ? hostedEntry(revision)
+        : Response.json({
+            revision:
+              url.pathname === "/api/release" ? "b".repeat(40) : revision,
+          }),
+    ),
+    /api\/release does not match/,
+  );
+  await assert.rejects(
+    verifyHostedRelease(candidate, revision, async (url) =>
+      url.pathname === "/"
+        ? hostedEntry(revision)
+        : url.pathname === "/release.json"
+          ? new Response(null, { status: 404 })
+          : Response.json({ revision }),
+    ),
+    /release\.json returned HTTP 404/,
+  );
+});
+
+test("manual publication workflow verifies a hosted candidate without release writes", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const job = workflow.match(
+    /^  verify-hosted-candidate:\n([\s\S]*?)\n\n/m,
+  )?.[1];
+  assert.ok(job);
+  assert.match(job, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(job, /permissions:\s+contents: read/);
+  assert.match(job, /run: task release:verify-hosted\b/);
+  assert.match(
+    job,
+    /CAMPLY_EXPECTED_REVISION: \$\{\{ inputs\.candidate_revision \}\}/,
+  );
+  assert.doesNotMatch(job, /secrets\.|write/);
+});
 
 function fixture(t, { sources = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "camply-release-"));
@@ -264,21 +372,6 @@ test("runtime defaults and compatibility checks preserve the Python support poli
   assert.match(ci, /task: backend:test/);
 });
 
-test("push bridge release image includes Firebase without changing the default image", (t) => {
-  const result = task(fixture(t), ["release:push-bridge", "--", "--print"], {
-    CI: "true",
-    RELEASE_VERSION: "2.3.4",
-    GITHUB_SHA: "0123456789abcdef",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  const target = JSON.parse(result.stdout).target["backend-push-bridge"];
-  assert.equal(target.args.CAMPLY_INSTALL_PUSH_BRIDGE, "1");
-  assert.deepEqual(target.tags, [
-    "ghcr.io/juftin/camply-web:v2.3.4-push-bridge",
-    "ghcr.io/juftin/camply-web:latest-push-bridge",
-  ]);
-});
-
 for (const [version, major] of [
   ["1.2.3", "v1"],
   ["2.3.4", "v2"],
@@ -288,7 +381,7 @@ for (const [version, major] of [
     const result = task(directory, ["publish", "--", "--print"], {
       CI: "true",
       RELEASE_VERSION: version,
-      GITHUB_SHA: "0123456789abcdef",
+      GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
     });
     assert.equal(result.status, 0, result.stderr);
     const plan = JSON.parse(result.stdout);
@@ -303,7 +396,11 @@ for (const [version, major] of [
     assert.equal(target.labels["org.opencontainers.image.version"], version);
     assert.equal(
       target.labels["org.opencontainers.image.revision"],
-      "0123456789abcdef",
+      "0123456789abcdef0123456789abcdef01234567",
+    );
+    assert.equal(
+      target.args.CAMPLY_BUILD_REVISION,
+      target.labels["org.opencontainers.image.revision"],
     );
     assert.equal(
       target.labels["org.opencontainers.image.source"],
@@ -318,7 +415,7 @@ for (const [version, major] of [
 test("main builds publish SHA and latest without changing numbered release tags", (t) => {
   const result = task(fixture(t), ["publish:latest", "--", "--print"], {
     CI: "true",
-    GITHUB_SHA: "0123456789abcdef",
+    GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
     RELEASE_VERSION: "2.3.4",
   });
   assert.equal(result.status, 0, result.stderr);
@@ -330,18 +427,18 @@ test("main builds publish SHA and latest without changing numbered release tags"
   ]);
   assert.equal(
     target.labels["org.opencontainers.image.version"],
-    "sha-0123456789abcdef",
+    "sha-0123456789abcdef0123456789abcdef01234567",
   );
   assert.equal(
     target.labels["org.opencontainers.image.revision"],
-    "0123456789abcdef",
+    "0123456789abcdef0123456789abcdef01234567",
   );
 });
 
 test("main publication requires CI and a source revision", (t) => {
   const directory = fixture(t);
   for (const env of [
-    { GITHUB_SHA: "0123456789abcdef" },
+    { GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567" },
     { CI: "true", GITHUB_SHA: "" },
   ]) {
     const result = task(directory, ["publish:latest", "--", "--print"], env);
@@ -355,6 +452,7 @@ test("release publication requires a valid Git revision for its SHA tag", (t) =>
   for (const revision of [
     "",
     "123456",
+    "0123456789abcdef",
     "not-a-git-sha",
     "0123456; touch unexpected-file",
   ]) {
@@ -378,7 +476,7 @@ test("publication requires CI and a stable release version", (t) => {
     { CI: "true", RELEASE_VERSION: "2.3.4-beta.1" },
   ]) {
     const result = task(directory, ["publish", "--", "--print"], {
-      GITHUB_SHA: "0123456789abcdef",
+      GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
       ...env,
     });
     assert.notEqual(result.status, 0, JSON.stringify(env));
@@ -441,18 +539,6 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   ]) {
     assert.throws(() => resolve(context));
   }
-});
-
-test("standard Helm chart publication precedes the optional push bridge image", () => {
-  const workflow = readFileSync(
-    join(root, ".github/workflows/publish.yaml"),
-    "utf8",
-  );
-  const chart = workflow.indexOf("name: helm - publish matching chart tags");
-  const bridge = workflow.indexOf(
-    "name: docker - publish hosted push bridge image",
-  );
-  assert.ok(chart >= 0 && bridge > chart);
 });
 
 test("publish workflow does not publish camply-web to PyPI", () => {
@@ -521,18 +607,63 @@ test("mobile release builds use the event revision and publish both assets only 
   assert.match(release, /continue-on-error: true/);
   assert.match(release, /steps\.play-upload\.outcome == 'failure'/);
   assert.match(publish, /github\.event_name == 'release'/);
-  assert.match(publish, /needs: \[android-release, ios-simulator\]/);
+  assert.match(publish, /needs: \[android-changes, android-release\]/);
   assert.match(release, /name: camply-android-release/);
-  assert.match(release, /name: camply-ios/);
   assert.match(publish, /pattern: camply-\*/);
   for (const filename of [
     "camply-android-release.apk",
     "camply-android-release.aab",
-    "camply-ios-simulator.zip",
   ]) {
     assert.ok(release.includes(filename), filename);
     assert.ok(publish.includes(filename), filename);
   }
+});
+
+test("a stable web release skips Android publication and still publishes its assets and checksums", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/publish.yaml"),
+    "utf8",
+  );
+  const github = {
+    repository: "juftin/camply-web",
+    event_name: "release",
+    event: { release: { body: "Server release notes" } },
+  };
+  const needs = {
+    publish: { result: "success" },
+    "android-changes": { outputs: { changed: "false" } },
+    "mobile-publish": { result: "skipped" },
+  };
+  function runs(job) {
+    const block = workflow.split(`\n  ${job}:\n`)[1].split(/\n  \S/)[0];
+    const condition = block
+      .match(/    if: >-\n([\s\S]*?)\n    \S/)[1]
+      .replace(/\$\{\{|\}\}/g, "")
+      .replace(/needs\.android-changes/g, 'needs["android-changes"]')
+      .replace(/needs\.mobile-publish/g, 'needs["mobile-publish"]');
+    return new Function(
+      "github",
+      "needs",
+      "cancelled",
+      `return (${condition})`,
+    )(github, needs, () => false);
+  }
+  assert.equal(runs("publish"), true);
+  assert.equal(runs("android-changes"), true);
+  assert.equal(runs("android-release"), false);
+  assert.equal(runs("mobile-publish"), false);
+  assert.equal(runs("checksums"), true);
+  needs["android-changes"].outputs.changed = "true";
+  assert.equal(runs("android-release"), true);
+  assert.equal(runs("mobile-publish"), true);
+  assert.equal(runs("checksums"), false);
+  needs["mobile-publish"].result = "failure";
+  assert.equal(runs("checksums"), false);
+  needs["mobile-publish"].result = "success";
+  assert.equal(runs("checksums"), true);
+  github.event.release.prerelease = true;
+  assert.equal(runs("android-changes"), false);
+  assert.equal(runs("android-release"), false);
 });
 
 test("mobile Android release requires matching Firebase configuration and an HTTPS relay origin", (t) => {
@@ -676,15 +807,58 @@ test("the final PR CI status comment includes both mobile builds", () => {
   );
   assert.match(
     ci,
-    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request' && !contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\)\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
+    /^  mobile:\n(?:^    .*\n)*?^    if: github\.event_name == 'pull_request'\n(?:^    .*\n)*?^    uses: \.\/\.github\/workflows\/mobile-build\.yaml$/m,
   );
   assert.match(
     ci,
     /^  status-final:\n    name: ci - status \(final\)\n    needs: \[[^\n]+\bmobile\b[^\n]*\]$/m,
   );
   assert.match(build, /platform: android\n\s+description: .+/);
-  assert.match(build, /platform: ios\n\s+description: .+/);
+  assert.doesNotMatch(build, /^\s+- name: mobile - ios simulator app$/m);
   assert.ok(render.includes("mobile-build.yaml"));
+});
+
+test("a manual mobile build verifies the hosted candidate on both platforms without uploading a release", () => {
+  const workflow = readFileSync(
+    join(root, ".github/workflows/mobile-build.yaml"),
+    "utf8",
+  );
+  assert.match(workflow, /^  workflow_dispatch:$/m);
+  assert.match(workflow, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
+  assert.match(
+    workflow,
+    /^  ios-candidate:[\s\S]*?if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'[\s\S]*?task: mobile:ios:simulator/m,
+  );
+  assert.match(
+    workflow,
+    /^  ios-candidate:[\s\S]*?task mobile:ios:hosted:test IOS_SIMULATOR_UDID=.*?[\s\S]*?archive simulator app/m,
+  );
+  assert.match(
+    workflow,
+    /android - run hosted WebView instrumentation\s+if: matrix\.platform == 'android'[\s\S]*?task mobile:android:instrumentation/,
+  );
+  const taskfile = readFileSync(join(root, "tasks/mobile.yaml"), "utf8");
+  assert.match(
+    taskfile,
+    /-scheme HostedShellTests[\s\S]*?CODE_SIGNING_ALLOWED=NO test/,
+  );
+  const project = readFileSync(
+    join(root, "src/ios/App/App.xcodeproj/project.pbxproj"),
+    "utf8",
+  );
+  const scheme = readFileSync(
+    join(
+      root,
+      "src/ios/App/App.xcodeproj/xcshareddata/xcschemes/HostedShellTests.xcscheme",
+    ),
+    "utf8",
+  );
+  const target = scheme.match(
+    /BlueprintIdentifier="([A-F0-9]+)" BuildableName="HostedShellTests\.xctest"/,
+  );
+  assert.ok(target);
+  assert.ok(project.includes(`${target[1]} /* HostedShellTests */ =`));
+  assert.doesNotMatch(workflow, /uploadReleaseAsset|secrets\./);
 });
 
 test("mobile release retries keep existing uploads and use the original release ID", async () => {
@@ -693,7 +867,7 @@ test("mobile release retries keep existing uploads and use the original release 
     "utf8",
   );
   const script = workflow.match(
-    /release - attach Android and iOS builds[\s\S]*?script: \|\n([\s\S]*?)(?=\n  checksums:)/,
+    /release - attach Android builds[\s\S]*?script: \|\n([\s\S]*?)(?=\n  checksums:)/,
   )?.[1];
   assert.ok(script, "mobile release upload script");
   const execute = new Function(
@@ -711,12 +885,11 @@ test("mobile release retries keep existing uploads and use the original release 
   const target = { ...context.repo, release_id: 42 };
   const apk = "camply-android-release.apk";
   const aab = "camply-android-release.aab";
-  const zip = "camply-ios-simulator.zip";
   const existing = [];
   const uploads = [];
   let liveTag = "v2.3.4";
   let liveSha = context.sha;
-  let uploadFailure = zip;
+  let uploadFailure = aab;
   const github = {
     rest: {
       repos: {
@@ -756,14 +929,14 @@ test("mobile release retries keep existing uploads and use the original release 
     });
 
   await assert.rejects(run, /temporary upload failure/);
-  assert.deepEqual(uploads.splice(0), [apk, aab, zip]);
+  assert.deepEqual(uploads.splice(0), [apk, aab]);
   uploadFailure = undefined;
   await run();
-  assert.deepEqual(uploads.splice(0), [zip]);
+  assert.deepEqual(uploads.splice(0), [aab]);
   await run();
   assert.deepEqual(uploads, []);
 
-  existing.splice(0, 2, { name: apk, state: "starter", size: 0 });
+  existing.splice(0, 1, { name: apk, state: "starter", size: 0 });
   await assert.rejects(run, /camply-android-release\.apk.*starter/);
   assert.deepEqual(uploads, []);
   existing.length = 0;
@@ -834,7 +1007,7 @@ test("an older release keeps versioned and SHA image tags and skips latest", (t)
   const env = {
     CI: "true",
     RELEASE_VERSION: "2.3.4",
-    GITHUB_SHA: "0123456789abcdef",
+    GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
     PUBLISH_LATEST: "false",
   };
   const release = task(directory, ["publish", "--", "--print"], env);
@@ -849,12 +1022,6 @@ test("an older release keeps versioned and SHA image tags and skips latest", (t)
   assert.deepEqual(JSON.parse(main.stdout).target.backend.tags, [
     "ghcr.io/juftin/camply-web:0123456",
   ]);
-  const bridge = task(directory, ["release:push-bridge", "--", "--print"], env);
-  assert.equal(bridge.status, 0, bridge.stderr);
-  assert.deepEqual(
-    JSON.parse(bridge.stdout).target["backend-push-bridge"].tags,
-    ["ghcr.io/juftin/camply-web:v2.3.4-push-bridge"],
-  );
 });
 
 test("the current main revision controls latest for every publisher", async () => {
@@ -896,7 +1063,7 @@ test("the current main revision controls latest for every publisher", async () =
   assert.equal(
     workflow.match(/PUBLISH_LATEST: \$\{\{ steps.latest.outputs.eligible \}\}/g)
       .length,
-    4,
+    3,
   );
 });
 
@@ -967,7 +1134,7 @@ test("published Python assets are uploaded once and reject a moved tag", async (
   assert.equal(assets.length, 2);
 });
 
-test("checksum manifest covers uploaded release assets and is retry-safe", async () => {
+test("checksum manifest covers only the requested release assets and is retry-safe", async () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
     "utf8",
@@ -981,6 +1148,7 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
     "require",
     "core",
     "Buffer",
+    "process",
     "return (async () => {" + script + "})()",
   );
   const sha = "a".repeat(40);
@@ -989,7 +1157,6 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
     "camply_web-2.3.4.tar.gz",
     "camply-android-release.apk",
     "camply-android-release.aab",
-    "camply-ios-simulator.zip",
   ];
   const assets = names.map((name) => ({
     name,
@@ -999,8 +1166,14 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
   const context = {
     repo: { owner: "example", repo: "camply" },
     sha,
-    payload: { release: { id: 42, tag_name: "v2.3.4" } },
+    payload: {
+      release: {
+        id: 42,
+        tag_name: "v2.3.4",
+      },
+    },
   };
+  const proc = { env: { ANDROID_RELEASE: "true" } };
   let uploaded;
   const github = {
     rest: {
@@ -1040,6 +1213,7 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
       },
       { info() {} },
       Buffer,
+      proc,
     );
   await execute();
   const manifest = JSON.parse(uploaded);
@@ -1047,11 +1221,20 @@ test("checksum manifest covers uploaded release assets and is retry-safe", async
   for (const digest of Object.values(manifest.sha256))
     assert.equal(digest, "a".repeat(64));
   const crypto = await import("node:crypto");
-  await run(github, context, () => crypto, { info() {} }, Buffer);
-  assert.equal(assets.length, 6);
+  await run(github, context, () => crypto, { info() {} }, Buffer, proc);
+  assert.equal(assets.length, 5);
   assets.pop();
   assets[0].digest = null;
   await assert.rejects(execute, /missing a SHA-256 digest/);
+
+  proc.env.ANDROID_RELEASE = "false";
+  assets[0].digest = "sha256:" + "a".repeat(64);
+  assets.splice(2);
+  await execute();
+  assert.deepEqual(Object.keys(JSON.parse(uploaded).sha256).sort(), [
+    "camply_web-2.3.4-py3-none-any.whl",
+    "camply_web-2.3.4.tar.gz",
+  ]);
 });
 
 test("same-repository PRs use Release Drafter's Gitmoji Autolabeler", () => {
@@ -1100,8 +1283,9 @@ test("Check PR sees current labels and uses the proposed config when the base ha
   assert.match(workflow, /needs: labels/);
   assert.match(
     workflow,
-    /uses: release-drafter\/release-drafter\/check-pr@[a-f0-9]{40}/,
+    /RELEASE_DRAFTER_SHA: [a-f0-9]{40}[\s\S]*?"GITHUB_EVENT_PATH=\$EVENT_PATH"[\s\S]*?node "\$action_dir\/dist\/actions\/check-pr\/run\.js"/,
   );
+  assert.doesNotMatch(workflow, /^\s+GITHUB_EVENT_PATH:/m);
   const script = workflow.match(
     /load current labels and select config[\s\S]*?script: \|\n([\s\S]*?)(?=\n      - name:)/,
   )[1];
@@ -1114,7 +1298,8 @@ test("Check PR sees current labels and uses the proposed config when the base ha
     "return (async () => {" + script + "})()",
   );
   for (const baseConfigExists of [false, true]) {
-    const path = "/event.json";
+    const tempDir = "/runner-temp";
+    const expectedEventPath = `${tempDir}/release-labels-event.json`;
     const labels = [{ name: "minor" }];
     const repo = { owner: "example", repo: "camply-web" };
     const payload = {
@@ -1142,28 +1327,35 @@ test("Check PR sees current labels and uses the proposed config when the base ha
         },
       },
     };
+    const outputs = {};
     await run(
       github,
       { repo, payload },
-      () => ({
-        writeFileSync(file, contents) {
-          assert.equal(file, path);
-          assert.deepEqual(JSON.parse(contents).pull_request.labels, labels);
-        },
-      }),
-      { env: { GITHUB_EVENT_PATH: path } },
+      (mod) =>
+        mod === "node:path"
+          ? { join: (...parts) => parts.join("/") }
+          : {
+              writeFileSync(file, contents) {
+                assert.equal(file, expectedEventPath);
+                assert.deepEqual(
+                  JSON.parse(contents).pull_request.labels,
+                  labels,
+                );
+              },
+            },
+      { env: { RUNNER_TEMP: tempDir } },
       {
         setOutput(name, value) {
-          assert.equal(name, "config-name");
-          assert.equal(
-            value,
-            baseConfigExists
-              ? "release-drafter.yml"
-              : "release-drafter.yml@refs/pull/42/head",
-          );
+          outputs[name] = value;
         },
       },
     );
+    assert.deepEqual(outputs, {
+      "event-path": expectedEventPath,
+      "config-name": baseConfigExists
+        ? "release-drafter.yml"
+        : "release-drafter.yml@refs/pull/42/head",
+    });
   }
 });
 
@@ -1172,11 +1364,10 @@ test("one Python and Nginx image serves every application role", () => {
   assert.match(dockerfile, /AS application-build/i);
   assert.equal((dockerfile.match(/RUN uv build/g) ?? []).length, 1);
   assert.match(dockerfile, /FROM python-base AS camply[\s\S]*USER camply/);
-  assert.match(dockerfile, /^ARG CAMPLY_INSTALL_PUSH_BRIDGE=0$/m);
-  assert.equal((dockerfile.match(/--extra push-bridge/g) ?? []).length, 1);
+  assert.doesNotMatch(dockerfile, /CAMPLY_INSTALL_PUSH_BRIDGE/);
   assert.match(
     dockerfile,
-    /if \[ "\$CAMPLY_INSTALL_PUSH_BRIDGE" = "1" \]; then set -- "\$@" --extra push-bridge/,
+    /uv sync --locked --no-dev [^\n]*--extra push-bridge/,
   );
   assert.match(dockerfile, /apt-get install[^\n]*nginx/);
   assert.match(dockerfile, /CMD \["camply", "serve", "backend"\]/);
@@ -1249,10 +1440,7 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
   ]) {
     assert.ok(eligibility.includes(condition), condition);
   }
-  assert.match(
-    pagesAction,
-    /task: \$\{\{ inputs\.skip-ci == 'true' && 'frontend:build:standalone' \|\| 'frontend:pages:check' \}\}/,
-  );
+  assert.match(pagesAction, /task: frontend:pages:check/);
   const preview = pagesAction.match(
     /- name: pages - publish preview\n([\s\S]*?)\n\n/,
   )?.[1];
@@ -1268,31 +1456,26 @@ test("Pages previews run after the Pages check and stay on same-repository PRs",
   );
 });
 
-test("skip-ci gates PR checks while preserving eligible Pages previews", () => {
+test("CI runs full checks, Pages, and verification without skip-ci gating", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
-  assert.match(
-    ci,
-    /types: \[opened, synchronize, reopened, labeled, unlabeled\]/,
-  );
+  assert.match(ci, /types: \[opened, synchronize, reopened\]/);
+  assert.doesNotMatch(ci, /skip-ci|SKIP_CI/);
   assert.match(
     ci,
     /^concurrency:\n  group: ci-workflow-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/m,
   );
-  const fullCI =
-    "github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')";
   assert.ok(
     ci.includes(
-      `    name: full ci checks\n    if: ${fullCI}\n    uses: ./.github/workflows/ci-checks.yaml`,
+      "    name: full ci checks\n    uses: ./.github/workflows/ci-checks.yaml",
     ),
   );
   assert.doesNotMatch(ci, /name: \$\{\{ matrix\./);
-  const pages = ci.match(/^  pages:\n([\s\S]*?)^  status-start:/m)?.[1];
+  const pages = ci.match(/^  pages:\n([\s\S]*?)^  mobile:/m)?.[1];
   assert.ok(pages);
   assert.match(pages, /uses: \.\/\.github\/actions\/cloudflare-pages/);
-  assert.match(pages, /skip-ci: \$\{\{ env\.SKIP_CI \}\}/);
   const verification = ci.match(/^  verification:\n([\s\S]*)/m)?.[1];
   assert.ok(verification);
-  assert.ok(verification.includes(`if: always() && (${fullCI})`));
+  assert.match(verification, /if: always\(\)\n/);
   assert.match(verification, /needs: \[checks, pages, mobile\]/);
 });
 
@@ -1330,6 +1513,11 @@ test("Pages production deploys the verified static bundle after main CI", () => 
   );
   assert.match(deploy, bundle);
   assert.match(deploy, /task frontend:pages:deploy -- --branch main/);
+  assert.match(deploy, /vars\.CAMPLY_HOSTED_RELEASE_MODE != 'paired'/);
+  assert.doesNotMatch(
+    ci.match(/PUBLISH_PAGES_PREVIEW: >-\n([\s\S]*?)\n    steps:/)?.[1] ?? "",
+    /CAMPLY_HOSTED_RELEASE_MODE/,
+  );
 });
 
 test("Pages posts and updates a dedicated sticky deployment comment", async () => {
@@ -1530,7 +1718,7 @@ async function renderCiStatus(directory, stage, checkRuns, releaseChecks = []) {
           return {
             data: {
               head: { sha: "0123456789abcdef" },
-              labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+              labels: [],
             },
           };
         },
@@ -1575,7 +1763,7 @@ async function renderCiStatus(directory, stage, checkRuns, releaseChecks = []) {
       pull_request: {
         number: 12,
         head: { sha: "0123456789abcdef" },
-        labels: stage === "skipped" ? [{ name: "skip-ci" }] : [],
+        labels: [],
       },
     },
   };
@@ -1653,7 +1841,7 @@ test("CI status renders the current workflow's check suite", async (t) => {
   assert.match(missingComment, /In progress/);
 });
 
-test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", async (t) => {
+test("CI status workflow uses running and complete stages with sparse checkout", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yaml"), "utf8");
   const ciStatus = readFileSync(
     join(root, ".github/workflows/ci-status.yaml"),
@@ -1666,10 +1854,7 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     /if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.head\.repo\.fork\n/,
   );
   assert.match(status, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
-  assert.match(
-    status,
-    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'running' \}\}/,
-  );
+  assert.match(status, /stage: running/);
   const final = ci.match(/^  status-final:\n([\s\S]*?)^  verification:/m)?.[1];
   assert.ok(final);
   assert.match(
@@ -1677,143 +1862,10 @@ test("skip-ci renders skipped jobs alongside the live Cloudflare Pages check", a
     /needs: \[checks, pages, mobile, status-start, verification\]/,
   );
   assert.match(final, /uses: \.\/\.github\/workflows\/ci-status\.yaml/);
-  assert.match(
-    final,
-    /stage: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'skip-ci'\) && 'skipped' \|\| 'complete' \}\}/,
-  );
+  assert.match(final, /stage: complete/);
   assert.match(
     ciStatus,
     /sparse-checkout: \|\n\s+\.github\/actions\/ci-status-comment\n\s+\.github\/actions\/lib\n\s+\.github\/workflows\n/,
-  );
-
-  if (spawnSync("yq", ["--version"]).error?.code === "ENOENT") {
-    t.skip("yq is required to render skipped jobs locally");
-    return;
-  }
-  const directory = mkdtempSync(join(tmpdir(), "camply-skipped-ci-comment-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const workflows = join(directory, ".github/workflows");
-  mkdirSync(workflows, { recursive: true });
-  writeFileSync(
-    join(workflows, "ci-checks.yaml"),
-    `jobs:
-  backend:
-    strategy:
-      matrix:
-        include:
-          - name: backend - test - 3.15
-            description: Run backend pytest suite on Python 3.15
-          - name: backend - lint
-            description: Lint Python code
-  smoke:
-    name: smoke check
-    env:
-      CI_DESCRIPTION: Run smoke verification
-  status-checks:
-    name: ci - status (checks)
-`,
-  );
-  writeFileSync(
-    join(workflows, "ci.yaml"),
-    `jobs:
-  pages:
-    name: frontend - cloudflare pages
-    env:
-      CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
-`,
-  );
-  writeFileSync(
-    join(workflows, "mobile-build.yaml"),
-    `jobs:
-  debug:
-    name: mobile - android debug apk
-`,
-  );
-  const run = "https://github.com/example/camply/actions/runs/42";
-  const pagesLog = `${run}/job/7`;
-  const releaseChecks = [
-    {
-      name: "release - label pull request",
-      status: "completed",
-      conclusion: "success",
-    },
-    {
-      name: "release - check pull request",
-      status: "completed",
-      conclusion: "success",
-    },
-  ];
-  const comment = await renderCiStatus(
-    directory,
-    "skipped",
-    [
-      {
-        name: "frontend - cloudflare pages",
-        details_url: pagesLog,
-        status: "completed",
-        conclusion: "success",
-        started_at: "2026-01-01T00:00:00Z",
-        completed_at: "2026-01-01T00:01:02Z",
-      },
-      { name: "full ci checks", status: "completed", conclusion: "skipped" },
-    ],
-    releaseChecks,
-  );
-  assert.match(comment, /### ⏭️ CI Status — 3 passed, 4 skipped/);
-  assert.match(comment, /Full CI checks skipped.*`skip-ci` label/);
-  assert.match(comment, /<summary>Show 7 jobs<\/summary>/);
-  assert.ok(comment.includes("| Job | Description | Status | Duration |"));
-  assert.deepEqual(comment.match(/^\| .+ \| ⏭️ skipped \| — \|$/gm), [
-    "| backend - lint | Lint Python code | ⏭️ skipped | — |",
-    "| backend - test - 3.15 | Run backend pytest suite on Python 3.15 | ⏭️ skipped | — |",
-    "| mobile - android debug apk | — | ⏭️ skipped | — |",
-    "| smoke check | Run smoke verification | ⏭️ skipped | — |",
-  ]);
-  assert.ok(
-    comment.includes(
-      `| [frontend - cloudflare pages](${pagesLog}) | Verify Pages bundle and deploy PR preview | ✅ success | 1m 2s |`,
-    ),
-  );
-  assert.ok(comment.includes(`[CI workflow run](${run})`));
-
-  const failedComment = await renderCiStatus(
-    directory,
-    "skipped",
-    [
-      {
-        name: "frontend - cloudflare pages",
-        details_url: pagesLog,
-        status: "completed",
-        conclusion: "failure",
-        started_at: "2026-01-01T00:00:00Z",
-        completed_at: "2026-01-01T00:01:02Z",
-      },
-    ],
-    releaseChecks,
-  );
-  assert.match(
-    failedComment,
-    /### ❌ CI Status — 1 failed, 2 passed, 4 skipped/,
-  );
-
-  const runningComment = await renderCiStatus(
-    directory,
-    "skipped",
-    [
-      {
-        name: "frontend - cloudflare pages",
-        details_url: pagesLog,
-        status: "in_progress",
-        conclusion: null,
-        started_at: "2026-01-01T00:00:00Z",
-        completed_at: null,
-      },
-    ],
-    releaseChecks,
-  );
-  assert.match(
-    runningComment,
-    /### ⏳ CI Status — 2 passed, 1 running\/queued, 4 skipped/,
   );
 });
 
@@ -1839,13 +1891,13 @@ test("distributed Compose retains services, persistent storage, and API relation
     "celery-worker",
     "db",
     "frontend",
-    "prometheus",
     "valkey",
+    "victoria-metrics",
   ]);
   assert.deepEqual(Object.keys(config.volumes).sort(), [
     "db_data",
-    "prometheus_data",
     "valkey_data",
+    "victoria_metrics_data",
   ]);
   for (const name of ["backend", "celery-worker", "celery-beat"]) {
     const service = config.services[name];
@@ -1926,10 +1978,10 @@ test("distributed Compose retains services, persistent storage, and API relation
     ]);
   }
   assert.ok(
-    config.services.prometheus.volumes.some(
+    config.services["victoria-metrics"].volumes.some(
       (volume) =>
         volume.source.endsWith(
-          "/deploy/monitoring/prometheus/prometheus.yml",
+          "/deploy/monitoring/victoria-metrics/scrape.yml",
         ) && volume.read_only,
     ),
   );
@@ -1976,8 +2028,8 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
         "celery-worker",
         "db",
         "frontend",
-        "prometheus",
         "valkey",
+        "victoria-metrics",
       ],
     ],
     ["deploy/compose/docker-compose.standalone.yaml", {}, ["camply"]],
@@ -1993,8 +2045,8 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
         "celery-worker",
         "db",
         "frontend",
-        "prometheus",
         "valkey",
+        "victoria-metrics",
       ],
     ],
   ]) {

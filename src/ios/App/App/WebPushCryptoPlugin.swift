@@ -9,6 +9,7 @@ import UserNotifications
 final class CamplyBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(WebPushCryptoPlugin())
+        bridge?.registerPluginInstance(CamplyDeploymentPlugin())
     }
 }
 
@@ -24,7 +25,7 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     static weak var current: WebPushCryptoPlugin?
-    static var pendingRoute: String?
+    static var pendingAlert: PushAlert?
     private static var registrationCallback: ((Data?) -> Void)?
 
     override func load() { Self.current = self }
@@ -114,15 +115,21 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     static func tap(_ userInfo: [AnyHashable: Any]) {
         guard let alert = try? WebPushKeys.notification(from: userInfo) else { return }
-        pendingRoute = alert.route
+        pendingAlert = alert
         current?.notifyListeners("notificationTap", data: [:])
     }
 
     @objc func consumeRoute(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            let route = Self.pendingRoute
-            Self.pendingRoute = nil
-            if let route { call.resolve(["url": route]) } else { call.resolve() }
+            let alert = Self.pendingAlert
+            Self.pendingAlert = nil
+            var result: [String: Any] = [:]
+            if let alert {
+                result["url"] = alert.route
+                result["subscriptionId"] = alert.subscriptionId
+                result["registrationId"] = alert.registrationId
+            }
+            call.resolve(result)
         }
     }
 
@@ -130,7 +137,7 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             do {
                 try WebPushKeys.clear()
-                Self.pendingRoute = nil
+                Self.pendingAlert = nil
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                 call.resolve()
             } catch {

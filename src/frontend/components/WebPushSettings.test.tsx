@@ -1,11 +1,19 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WebPushSettings } from "@/components/WebPushSettings";
 import * as api from "@/lib/api";
+import * as nativeWebPush from "@/lib/native-web-push";
 import * as webPush from "@/lib/web-push";
 import type { WebPushSubscriptionItem } from "@/lib/structs";
+
+vi.mock("@/lib/native-web-push", () => ({
+  currentNativeSubscription: vi.fn().mockResolvedValue(null),
+  enableNativePush: vi.fn(),
+  nativePushAvailable: vi.fn().mockReturnValue(false),
+  removeCurrentNativeSubscription: vi.fn().mockResolvedValue(false),
+}));
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
@@ -33,6 +41,7 @@ const sampleSub: WebPushSubscriptionItem = {
   id: "sub-1",
   endpoint: "https://push.example/device-1",
   device_label: "Chrome on macOS",
+  client_type: "browser",
   created_at: "not-a-valid-date",
   last_used_at: "2026-10-10T12:00:00Z",
 };
@@ -40,9 +49,10 @@ const sampleSub: WebPushSubscriptionItem = {
 function renderPanel(
   props: {
     subscriptions?: WebPushSubscriptionItem[];
+    nativeAccount?: string;
     isLoading?: boolean;
     loadError?: unknown;
-    savedProvider?: "pushover" | "ntfy" | "web_push";
+    isEnabled?: boolean;
   } = {},
 ) {
   const client = new QueryClient({
@@ -52,9 +62,10 @@ function renderPanel(
     <QueryClientProvider client={client}>
       <WebPushSettings
         subscriptions={props.subscriptions ?? []}
+        nativeAccount={props.nativeAccount}
         isLoading={props.isLoading ?? false}
         loadError={props.loadError ?? null}
-        savedProvider={props.savedProvider ?? "web_push"}
+        isEnabled={props.isEnabled ?? true}
       />
     </QueryClientProvider>,
   );
@@ -103,25 +114,28 @@ describe("WebPushSettings", () => {
 
     const { rerender } = renderPanel({
       subscriptions: [sampleSub],
-      savedProvider: "pushover",
+      isEnabled: false,
     });
+
+    // Paused state explains how to resume enrolled devices
+    expect(screen.getByText("Devices enrolled (paused)")).toBeInTheDocument();
 
     // Subscribe error surfaces alert
     await user.click(
       screen.getByRole("button", {
-        name: /Enable notifications on this device/i,
+        name: /enable notifications on this device/i,
       }),
     );
     expect(await screen.findByText("Permission dismissed")).toBeInTheDocument();
 
-    // Subscribe success when savedProvider !== web_push reminds user to save settings
+    // Subscribe success reports immediate enrollment without needing a second save button
     await user.click(
       screen.getByRole("button", {
-        name: /Enable notifications on this device/i,
+        name: /enable notifications on this device/i,
       }),
     );
     expect(
-      await screen.findByText(/Click Save notification settings below/i),
+      await screen.findByText("Notifications enabled on this device."),
     ).toBeInTheDocument();
 
     // Remove device: first fails with error, then succeeds and unsubscribes browser
@@ -145,11 +159,13 @@ describe("WebPushSettings", () => {
           subscriptions={[]}
           isLoading={true}
           loadError={null}
-          savedProvider="web_push"
+          isEnabled={true}
         />
       </QueryClientProvider>,
     );
-    expect(screen.getByText(/Loading registered devices/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Loading registered devices/i).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it.each([
@@ -223,5 +239,192 @@ describe("WebPushSettings", () => {
 
     await user.click(installBtn);
     expect(await screen.findByText("Install failed")).toBeInTheDocument();
+  });
+
+  it.each([false, true])(
+    "offers hosted native enrollment only with a shared capability (%s)",
+    async (nativePush) => {
+      const endpoint =
+        "https://relay.example.test/api/push/v1/push/" + "a".repeat(32);
+      const replies: Record<string, unknown> = {
+        capabilities: { version: 1, nativePush },
+        reconcilePush: { subscriptionId: null },
+        preparePush: {
+          enrollmentId: "test-enrollment",
+          endpoint,
+          p256dh: "k",
+          auth: "a",
+          deviceLabel: "Camply",
+        },
+        commitPush: { ok: true },
+      };
+      const postMessage = vi.fn(async (message: string) => {
+        const { requestId, operation } = JSON.parse(message);
+        return JSON.stringify({ requestId, result: replies[operation] });
+      });
+      vi.stubGlobal("camplyNativeDocument", "current-document");
+      vi.stubGlobal("webkit", {
+        messageHandlers: { camplyNative: { postMessage } },
+      });
+      vi.mocked(nativeWebPush.nativePushAvailable).mockReturnValue(false);
+      vi.mocked(api.getWebPushConfig).mockResolvedValue({
+        vapid_public_key: "vapid",
+      });
+      vi.mocked(api.registerWebPushSubscription).mockResolvedValue({
+        ...sampleSub,
+        endpoint,
+        client_type: "mobile_app",
+      });
+      try {
+        renderPanel({ nativeAccount: "user-1" });
+        await waitFor(() => expect(postMessage).toHaveBeenCalled());
+        const name = "Enable notifications on this device";
+        const mobile = within(
+          screen.getByRole("region", { name: "Mobile App notifications" }),
+        );
+        const browser = within(
+          screen.getByRole("region", { name: "Browser & PWA notifications" }),
+        );
+        expect(browser.getByRole("button", { name })).toBeVisible();
+        if (nativePush) {
+          await userEvent.click(await mobile.findByRole("button", { name }));
+          await waitFor(() =>
+            expect(api.registerWebPushSubscription).toHaveBeenCalledWith(
+              expect.objectContaining({ endpoint, client_type: "mobile_app" }),
+              "user-1",
+            ),
+          );
+        } else {
+          expect(
+            mobile.queryByRole("button", { name }),
+          ).not.toBeInTheDocument();
+          expect(api.registerWebPushSubscription).not.toHaveBeenCalled();
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it("shows prominent Mobile App enrolled status and Refresh button in native app mode", async () => {
+    vi.mocked(webPush.getWebPushSupportState).mockReturnValue("native_app");
+    vi.mocked(nativeWebPush.nativePushAvailable).mockReturnValue(true);
+    vi.mocked(nativeWebPush.currentNativeSubscription).mockResolvedValue(
+      "sub-native",
+    );
+
+    const nativeSub: WebPushSubscriptionItem = {
+      id: "sub-native",
+      endpoint:
+        "https://relay.example.test/api/push/v1/push/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      device_label: "Camply on iOS",
+      client_type: "mobile_app",
+      created_at: "2026-12-01T12:00:00Z",
+      last_used_at: null,
+    };
+    const pwaSub: WebPushSubscriptionItem = {
+      id: "sub-pwa",
+      endpoint: "https://push.example.test/pwa-1",
+      device_label: "Safari on iPhone",
+      client_type: "pwa",
+      created_at: "2026-12-02T12:00:00Z",
+      last_used_at: null,
+    };
+
+    renderPanel({
+      nativeAccount: "user-1",
+      subscriptions: [nativeSub, pwaSub],
+    });
+
+    expect(
+      await screen.findByText("Enrolled in Mobile App notifications"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Also enrolled in PWA (1).")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Refresh device registration/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Mobile App").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("This device").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("distinguishes Mobile App, PWA, and expired enrollments on desktop browser and demotes extra CTA", () => {
+    const mobileSub: WebPushSubscriptionItem = {
+      id: "sub-mobile",
+      endpoint:
+        "https://relay.example.test/api/push/v1/push/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      device_label: "Camply on iOS",
+      client_type: "mobile_app",
+      created_at: "2026-12-01T12:00:00Z",
+      last_used_at: null,
+    };
+    const pwaSub: WebPushSubscriptionItem = {
+      id: "sub-pwa",
+      endpoint: "https://push.example.test/pwa-2",
+      device_label: "Safari on iPhone",
+      client_type: "pwa",
+      created_at: "2026-12-02T12:00:00Z",
+      last_used_at: null,
+    };
+    const expiredSub: WebPushSubscriptionItem = {
+      id: "sub-expired",
+      endpoint: "https://push.example.test/old",
+      device_label: "Firefox on Linux",
+      client_type: "browser",
+      created_at: "2026-11-01T12:00:00Z",
+      last_used_at: null,
+      expired_at: "2026-12-10T12:00:00Z",
+    };
+
+    renderPanel({ subscriptions: [mobileSub, pwaSub, expiredSub] });
+
+    expect(
+      screen.getByText("Already enrolled in Mobile App & PWA notifications"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 Mobile App · 1 PWA")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Registration expired — re-enable notifications/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: /Also enable notifications on this device/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("collapses iOS PWA install instructions when already enrolled in Mobile App notifications", () => {
+    vi.mocked(webPush.getWebPushSupportState).mockReturnValue(
+      "ios_needs_install",
+    );
+    vi.mocked(webPush.detectWebPushEnvironment).mockReturnValue({
+      browser: "safari",
+      platform: "ios",
+      deviceLabel: "Safari on iPhone",
+      isStandalone: false,
+    });
+
+    const mobileSub: WebPushSubscriptionItem = {
+      id: "sub-mobile",
+      endpoint:
+        "https://relay.example.test/api/push/v1/push/cccccccccccccccccccccccccccccccc",
+      device_label: "Camply on iOS",
+      client_type: "mobile_app",
+      created_at: "2026-12-01T12:00:00Z",
+      last_used_at: null,
+    };
+
+    renderPanel({ subscriptions: [mobileSub] });
+
+    expect(
+      screen.getByText("Already enrolled in Mobile App notifications"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/You don’t need to install the Home Screen PWA/i),
+    ).toBeInTheDocument();
+    const disclosure = screen
+      .getByText("Also want Home Screen PWA notifications on this device?")
+      .closest("details");
+    expect(disclosure).not.toBeNull();
+    expect(disclosure).not.toHaveAttribute("open");
   });
 });

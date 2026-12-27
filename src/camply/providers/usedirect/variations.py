@@ -132,7 +132,9 @@ class FairfaxCountyParksProvider(UseDirectProvider):
 class OregonMetroProvider(UseDirectProvider):
     """Scan Oregon Metro and open its reservation search application."""
 
-    api_url = "https://oregonrdr.usedirect.com/oregonmetrordr/rdr"
+    api_url = (
+        "https://prod-om-rdr.recreation-management.tylerapp.com/oregonmetrordr/rdr"
+    )
     booking_url = "https://reservemetro.usedirect.com/MetroWeb"
     state_code = "OR"
     booking_path_params = False

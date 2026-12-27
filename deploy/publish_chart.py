@@ -1,4 +1,4 @@
-"""Publish Helm-compatible OCI aliases, each selecting its matching image tag."""
+"""Publish a single Helm OCI chart tagged with its SemVer version."""
 
 import json
 import os
@@ -14,7 +14,7 @@ SOURCE = "https://github.com/juftin/camply-web"
 
 
 def main() -> None:
-    """Validate the publication context, package chart variants, and upload them."""
+    """Validate the publication context, package the chart once, and push it."""
     release = os.environ.get("RELEASE_VERSION", "")
     revision = os.environ.get("GITHUB_SHA", "")
     if os.environ.get("CI") != "true":
@@ -31,53 +31,51 @@ def main() -> None:
         )
 
     short_sha = revision[:7]
-    version = release or f"0.0.0-sha-{short_sha}"
-    tags = [short_sha]
     if release:
-        tags = [f"v{release}", short_sha, f"v{release.split('.')[0]}"]
-    if os.environ.get("PUBLISH_LATEST", "true") == "true":
-        tags.append("latest")
+        version = release
+        app_version = f"v{release}"
+    else:
+        version = f"0.0.0-sha-{short_sha}"
+        app_version = short_sha
+
     subprocess.run(["helm", "lint", "deploy/helm", "--strict"], check=True)
-    for tag in tags:
-        destination = Path("dist/helm") / tag
-        destination.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            [
-                "helm",
-                "package",
-                "deploy/helm",
-                "--destination",
-                str(destination),
-                "--version",
-                version,
-                "--app-version",
-                tag,
-            ],
-            check=True,
-        )
-        archive = destination / f"camply-web-{version}.tgz"
-        with tarfile.open(archive) as package:
-            metadata_file = package.extractfile("camply-web/Chart.yaml")
-            if metadata_file is None:
-                raise SystemExit("Packaged chart metadata is missing.")
-            metadata = yaml.safe_load(metadata_file)
-        (destination / "config.json").write_text(json.dumps(metadata))
-        # Keep the original SemVer tag for existing Helm consumers.
-        aliases = f"{release},{tag}" if tag == f"v{release}" else tag
-        subprocess.run(
-            [
-                "oras",
-                "push",
-                "--config",
-                "config.json:application/vnd.cncf.helm.config.v1+json",
-                "--annotation",
-                f"org.opencontainers.image.source={SOURCE}",
-                f"{REGISTRY}:{aliases}",
-                f"{archive.name}:application/vnd.cncf.helm.chart.content.v1.tar+gzip",
-            ],
-            cwd=destination,
-            check=True,
-        )
+    destination = Path("dist/helm")
+    destination.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            "helm",
+            "package",
+            "deploy/helm",
+            "--destination",
+            str(destination),
+            "--version",
+            version,
+            "--app-version",
+            app_version,
+        ],
+        check=True,
+    )
+    archive = destination / f"camply-web-{version}.tgz"
+    with tarfile.open(archive) as package:
+        metadata_file = package.extractfile("camply-web/Chart.yaml")
+        if metadata_file is None:
+            raise SystemExit("Packaged chart metadata is missing.")
+        metadata = yaml.safe_load(metadata_file)
+    (destination / "config.json").write_text(json.dumps(metadata))
+    subprocess.run(
+        [
+            "oras",
+            "push",
+            "--config",
+            "config.json:application/vnd.cncf.helm.config.v1+json",
+            "--annotation",
+            f"org.opencontainers.image.source={SOURCE}",
+            f"{REGISTRY}:{version}",
+            f"{archive.name}:application/vnd.cncf.helm.chart.content.v1.tar+gzip",
+        ],
+        cwd=destination,
+        check=True,
+    )
 
 
 if __name__ == "__main__":

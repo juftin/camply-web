@@ -90,12 +90,12 @@ class TestCeleryTaskRegistration:
             beat_schedule["sync-provider-catalogs-daily"]["task"] == "catalog.sync_all"
         )
 
-    def test_enrichment_is_scheduled_independently_of_daily_catalogs(self) -> None:
-        """Existing unfilled snapshots resume after deployment on every heartbeat."""
-        schedule = celery_app.conf.beat_schedule["enrich-provider-details"]
-        assert schedule["task"] == "catalog.enrich_all"
-        assert schedule["schedule"] == worker_config.heartbeat_interval
-        assert "catalog.enrich_all" in celery_app.tasks
+    def test_enrichment_has_no_independent_schedule(self) -> None:
+        """Beat drives enrichment through successful catalog syncs."""
+        assert not any(
+            entry["task"].startswith("catalog.enrich")
+            for entry in celery_app.conf.beat_schedule.values()
+        )
         assert "catalog.enrich_provider" in celery_app.tasks
 
     def test_native_push_retention_runs_daily(self) -> None:
@@ -122,6 +122,33 @@ class TestCeleryLifecycleSignals:
         kwargs = mock_configure.call_args.kwargs
         assert kwargs["cache_logger_on_first_use"] is True
         assert len(kwargs["processors"]) >= 5
+
+    def test_sentry_initializes_on_daemon_signals_only(self) -> None:
+        """Sentry is initialized once on worker/beat start, not at import time."""
+        from unittest.mock import MagicMock, patch
+
+        from camply.worker import celery_app as celery_mod
+
+        fake_sentry = MagicMock()
+        fake_celery_integration = MagicMock()
+        with (
+            patch.dict(
+                "sys.modules",
+                {
+                    "sentry_sdk": fake_sentry,
+                    "sentry_sdk.integrations": MagicMock(),
+                    "sentry_sdk.integrations.celery": MagicMock(
+                        CeleryIntegration=fake_celery_integration
+                    ),
+                },
+            ),
+            patch.object(celery_mod.worker_config, "sentry_dsn", "https://k@o/1"),
+            patch.dict(celery_mod._sentry_state, {"initialized": False}),
+        ):
+            celery_mod._on_celeryd_init()
+            celery_mod._on_beat_init()
+
+        fake_sentry.init.assert_called_once()
 
     def test_on_worker_init_starts_metrics_only_when_port_positive(self) -> None:
         """Worker init starts Prometheus HTTP server iff metrics_port > 0."""

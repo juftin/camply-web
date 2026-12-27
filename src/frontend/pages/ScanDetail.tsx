@@ -1,4 +1,9 @@
-import { useParams, useNavigate } from "react-router-dom";
+import {
+  useParams,
+  useNavigate,
+  useSearchParams,
+  useLocation,
+} from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +14,26 @@ import { useScanDetail } from "@/hooks/useScans";
 import { getCampground, getRecreationArea } from "@/lib/api";
 
 export function ScanDetail() {
+  const { key } = useLocation();
+  const [searchParams] = useSearchParams();
+  const notifiedCampsiteId = searchParams.get("campsite_id");
+
+  return (
+    <ScanDetailPage
+      key={notifiedCampsiteId ? key : undefined}
+      notifiedCampsiteId={notifiedCampsiteId}
+      notifiedCampgroundId={searchParams.get("campground_id")}
+    />
+  );
+}
+
+function ScanDetailPage({
+  notifiedCampsiteId,
+  notifiedCampgroundId,
+}: {
+  notifiedCampsiteId: string | null;
+  notifiedCampgroundId: string | null;
+}) {
   const { scanId } = useParams<{ scanId: string }>();
   const navigate = useNavigate();
   const {
@@ -17,7 +42,8 @@ export function ScanDetail() {
     error,
     refetch,
     isFetching,
-  } = useScanDetail(scanId ?? null);
+    isFetchedAfterMount,
+  } = useScanDetail(scanId ?? null, Boolean(notifiedCampsiteId));
   const { data: campground } = useQuery({
     queryKey: [
       scan?.destination_type ?? "campground",
@@ -80,6 +106,10 @@ export function ScanDetail() {
         scan={scan}
         campgroundUrl={campground?.url}
         editAction={<ScanForm scan={scan} />}
+        notifiedCampsiteId={
+          isFetchedAfterMount && !error ? notifiedCampsiteId : null
+        }
+        notifiedCampgroundId={notifiedCampgroundId}
         notice={
           error && (
             <div

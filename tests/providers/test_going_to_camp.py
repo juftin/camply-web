@@ -960,6 +960,22 @@ def _synthetic_metadata_catalogs() -> tuple[
             "localizedValues": [{"cultureName": "en-US", "fullName": "Orphan"}],
         },
     ]
+    park_photo = "https://washington.goingtocamp.com/images/00000000-0000-4000-8000-000000000001.jpg"
+    campground_photo = "https://washington.goingtocamp.com/images/00000000-0000-4000-8000-000000000002.avif"
+    parks[0]["photos"] = [{"photoUrlResult": {"url": park_photo}}]
+    facilities[0]["photos"] = [
+        {
+            "photoUrlResult": {
+                "url": "https://example.test/images/00000000-0000-4000-8000-000000000003.jpg"
+            }
+        },
+        {"photoUrlResult": {"avifUrl": campground_photo}},
+        {"photoUrlResult": {"avifUrl": campground_photo}},
+    ]
+    facilities[0]["localizedValues"][0].update(
+        drivingDirections="Follow the signed campground entrance.",
+        website="https://parks.example.test/campground",
+    )
     catalogs = {
         "/api/transactionlocation": parks,
         "/api/resourceLocation": facilities,
@@ -989,6 +1005,23 @@ async def _assert_ingested_catalog(maker: async_sessionmaker[Any]) -> None:
         assert len(wa_campgrounds) == 2
         overnight_cg = next(c for c in wa_campgrounds if c.id == "-2147483631")
         day_use_cg = next(c for c in wa_campgrounds if c.id == "-2147483630")
+        assert overnight_cg.details is not None
+        assert [photo["url"] for photo in overnight_cg.details["photos"]] == [
+            "https://washington.goingtocamp.com/images/00000000-0000-4000-8000-000000000002.avif"
+        ]
+        assert (
+            overnight_cg.details["directions"]
+            == "Follow the signed campground entrance."
+        )
+        assert (
+            overnight_cg.details["links"][0]["url"]
+            == "https://parks.example.test/campground"
+        )
+        park = next(p for p in wa_parks if p.id == "-2147483640")
+        assert park.details is not None
+        assert [photo["url"] for photo in park.details["photos"]] == [
+            "https://washington.goingtocamp.com/images/00000000-0000-4000-8000-000000000001.jpg"
+        ]
         assert overnight_cg.name == "Cranberry Lake Campground"
         assert overnight_cg.city == "Oak Harbor"
         assert overnight_cg.state == "WA"
@@ -1042,15 +1075,18 @@ async def test_metadata_ingestion_atomicity_and_provider_isolation(
         SimpleNamespace(get_session=maker),
     )
     parks, facilities, catalogs = _synthetic_metadata_catalogs()
+    requests: list[str] = []
 
     def respond(request: httpx2.Request) -> httpx2.Response:
         assert request.method == "GET"
+        requests.append(request.url.path)
         return httpx2.Response(200, json=catalogs[request.url.path])
 
     provider.async_client = httpx2.AsyncClient(transport=httpx2.MockTransport(respond))
     try:
         await provider.sync_metadata()
         await _assert_ingested_catalog(maker)
+        assert requests == list(catalogs)
 
         parks[0]["localizedValues"][0]["fullName"] = "Uncommitted Rename"
         with monkeypatch.context() as patch:

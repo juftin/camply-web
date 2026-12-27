@@ -266,6 +266,7 @@ forbidden_modules = [
   "sentry_sdk"
 ]
 ignore_imports = [
+  "camply.notifications.token_crypto -> cryptography",
   "camply.notifications.web_push -> cryptography",
   "camply.notifications.web_push -> pywebpush"
 ]

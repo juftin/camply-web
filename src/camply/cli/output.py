@@ -8,6 +8,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import TYPE_CHECKING
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import click
 import rich.traceback
@@ -246,10 +247,24 @@ def render_discovery(
 
 
 def stay_booking_url(stay: "AvailabilityStay") -> str:
-    """Resolve campsite-level booking URL when using Recreation.gov campground URLs."""
-    if stay.booking_url.startswith("https://www.recreation.gov/camping/campgrounds/"):
-        return f"https://www.recreation.gov/camping/campsites/{stay.campsite_id}"
-    return stay.booking_url
+    """Resolve a direct campsite booking URL with stay dates when using Recreation.gov."""
+    parsed = urlsplit(stay.booking_url)
+    if parsed.netloc not in {"www.recreation.gov", "recreation.gov"}:
+        return stay.booking_url
+    if parsed.path.startswith("/camping/campgrounds/"):
+        path = f"/camping/campsites/{stay.campsite_id}"
+    elif parsed.path.startswith("/camping/campsites/"):
+        path = parsed.path
+    else:
+        return stay.booking_url
+    query = dict(parse_qsl(parsed.query))
+    query.update(
+        {
+            "startDate": stay.arrival.isoformat(),
+            "endDate": stay.checkout.isoformat(),
+        }
+    )
+    return urlunsplit(("https", parsed.netloc, path, urlencode(query), ""))
 
 
 _stay_booking_url = stay_booking_url

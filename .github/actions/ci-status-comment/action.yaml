@@ -5,7 +5,7 @@ description: Post or update a sticky pull request comment summarizing CI workflo
 
 inputs:
   stage:
-    description: Workflow checkpoint stage (running, checks, complete, or skipped)
+    description: Workflow checkpoint stage (running, checks, or complete)
     default: running
 
 runs:

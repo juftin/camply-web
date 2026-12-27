@@ -2,7 +2,7 @@
 
 This chart deploys the distributed application using one `camply-web` image for
 Nginx, Gunicorn, Celery worker, beat, and migrations. It includes optional single
-instance PostgreSQL 17, Valkey, and Prometheus services. Kubernetes 1.26+ and Helm
+instance PostgreSQL 18, Valkey, and VictoriaMetrics services. Kubernetes 1.26+ and Helm
 3 or 4 are supported. Gateway API resources additionally require the v1 CRDs and
 a compatible controller; Ingress needs an installed ingress controller.
 
@@ -15,46 +15,31 @@ and optionally `database.passwordKey`.
 
 Copy one of the examples into your own values file, replacing the example
 domain, secret references, and storage class. Charts are published to
-`oci://ghcr.io/juftin/charts/camply-web`, with image defaults matching each OCI tag:
+`oci://ghcr.io/juftin/charts/camply-web` using exact SemVer tags, with image
+defaults matching each published build:
 
-| Chart tag                   | Default upstream image tag  | Updated by                                                  |
-| --------------------------- | --------------------------- | ----------------------------------------------------------- |
-| `v1`                        | `v1`                        | Stable releases in major 1                                  |
-| `v1.2.3`                    | `v1.2.3`                    | Release 1.2.3                                               |
-| `<seven-character-git-sha>` | `<seven-character-git-sha>` | Successful builds or releases for the current main revision |
-| `latest`                    | `latest`                    | Releases and successful main builds                         |
+| Chart tag                | Default upstream image tag | Updated by                                      |
+| ------------------------ | -------------------------- | ----------------------------------------------- |
+| `2.54.0`                 | `v2.54.0`                  | Release 2.54.0                                  |
+| `0.0.0-sha-<7-char-sha>` | `<7-char-sha>`             | Successful builds for the current main revision |
 
-The original `1.2.3` chart tag remains available and selects `v1.2.3`.
 Install a specific release with:
 
 ```sh
 helm upgrade --install camply oci://ghcr.io/juftin/charts/camply-web \
-  --version v1.2.3 --namespace camply --create-namespace \
+  --version 2.54.0 --namespace camply --create-namespace \
   -f my-values.yaml --wait --wait-for-jobs --timeout 15m
 ```
 
-Helm 3/4 filter tags through semantic version rules. To reliably select any OCI
-alias, including `latest` and Git SHAs, resolve it with ORAS and install that chart
-digest. For example, to select the chart whose default image is `latest`:
-
-```sh
-helm upgrade --install camply \
-  "oci://ghcr.io/juftin/charts/camply-web@$(oras resolve ghcr.io/juftin/charts/camply-web:latest)" \
-  --namespace camply --create-namespace \
-  -f my-values.yaml --wait --wait-for-jobs --timeout 15m
-```
-
-Replace `latest` in the resolve command with `v1`, `v1.2.3`, or the short SHA to
-select another tag. For GitOps, use a client that supports arbitrary OCI tags
-or supply the resolved chart digest. The chart digest fixes the chart content;
-moving upstream image tags still move. Set `image.digest` when the container image must also be immutable.
+For a main build, pass `--version 0.0.0-sha-<short-sha>` instead. Pin
+`image.digest` when the container image itself must be immutable.
 
 For a source checkout, choose a published image tag or digest explicitly:
 
 ```sh
 helm upgrade --install camply ./deploy/helm \
   --namespace camply --create-namespace \
-  --set image.tag=v1.2.3 \
+  --set image.tag=v2.54.0 \
   -f my-values.yaml --wait --wait-for-jobs --timeout 15m
 ```
 
@@ -73,6 +58,18 @@ For password sessions, use the secret references in
 the public origin for notification links, and `CAMPLY_CORS_ORIGINS` to a JSON
 array of trusted origins for login and CSRF. HTTPS cookies are enabled by
 default; local HTTP password sessions require `CAMPLY_SESSION_COOKIE_SECURE=false`.
+
+To encrypt stored notification tokens (`pushover_token` and `ntfy_access_token`)
+at rest, create a Secret containing a URL-safe base64 32-byte Fernet key and
+reference it under `encryption`. The chart mounts it read-only at
+`/var/run/camply-encryption/encryption.key` on `backend`, `worker`, and `beat`
+and sets `CAMPLY_ENCRYPTION_KEY_FILE` (the key itself is not exposed as an env var):
+
+```yaml
+encryption:
+  existingSecret: camply-encryption
+  secretKey: CAMPLY_ENCRYPTION_KEY
+```
 
 ## Migration ordering and upgrades
 
@@ -137,6 +134,10 @@ sharing a database. Beat uses one replica and `Recreate` to avoid overlapping
 schedulers. Its default `--sync-providers` argument queues an initial catalog
 sync; replace `beat.args` with `[camply, serve, beat]` to omit it.
 
+Backend, worker, and beat pods initialize a private data directory as the Camply
+user before startup. Recreation.gov catalog downloads use the directory as a
+cache for the lifetime of the pod.
+
 ## Ingress and gateways
 
 | Configuration                           | Controller support                                                       | Example                                   |
@@ -163,7 +164,7 @@ Gateways selected through parentRefs, or their CRDs.
 
 ## Persistent storage and external services
 
-PostgreSQL (10Gi), Valkey (2Gi), and Prometheus (5Gi) each have independent
+PostgreSQL (10Gi), Valkey (2Gi), and VictoriaMetrics (5Gi) each have independent
 `COMPONENT.persistence` settings:
 
 | Setting                              | Behavior                                                                      |
@@ -194,8 +195,11 @@ Disable bundled services and set their connection settings using
 `database.host`, `port`, `username`, `name`, and the password Secret apply to the
 migration Job and all database consumers. External Valkey accepts `valkey.url`
 or a Secret reference containing the complete `redis://` or `rediss://` URL.
-`prometheus.externalUrl` provides the API's trend query endpoint when bundled
-Prometheus is disabled. An empty external URL leaves trends unavailable.
+`victoriaMetrics.externalUrl` provides the API's trend query endpoint when bundled
+VictoriaMetrics is disabled. Set `victoriaMetrics.queryFilter` (for example
+`{namespace="camply"}`) when sharing a VictoriaMetrics instance across multiple
+releases so in-app Trends stay isolated. An empty external URL leaves trends
+unavailable.
 
 ## Runtime configuration and monitoring
 
@@ -216,22 +220,25 @@ literally, preserving external-secrets template syntax. Secret managers and
 reloader must already be installed; the chart never reads secret contents.
 
 Each role has startup, readiness, and liveness probes using the application's
-health endpoints/CLI. Frontend shutdown sends Nginx `SIGQUIT`; all roles receive
-a 60-second termination grace period. API/worker Prometheus multiprocess data
-lives in per-pod `/tmp` emptyDir storage. Optional Prometheus retains 30 days of
-metrics and discovers individual API/worker replicas through headless Services;
-changes to its rendered scrape configuration restart Prometheus automatically.
-No Kubernetes discovery RBAC is needed. An external Prometheus can scrape the
-same `FULLNAME-backend-metrics` and `FULLNAME-worker-metrics` Services. Backend
-and worker replicas, resources, container security context, and per-component
-pod security contexts are configurable. Beat and backing services remain single
-instances.
+health endpoints/CLI. Frontend shutdown sends Nginx `SIGQUIT`, and backend
+shutdown sleeps briefly by default so ingress/gateway endpoints drain cleanly;
+both `lifecycle` and `terminationGracePeriodSeconds` are configurable per role.
+API/worker Prometheus multiprocess data lives in per-pod `/tmp` emptyDir storage.
+Optional bundled VictoriaMetrics retains 30 days of metrics and discovers
+individual API/worker replicas through headless Services; changes to its rendered
+scrape configuration restart VictoriaMetrics automatically. No Kubernetes
+discovery RBAC is needed. An external VictoriaMetrics or Prometheus instance can
+scrape the same `FULLNAME-backend-metrics` and `FULLNAME-worker-metrics` Services.
+Frontend, backend, and worker support configurable replicas (or `replicas: null`
+for KEDA/external autoscalers), native `autoscaling` (HPA), `podDisruptionBudget`,
+`strategy`, `minReadySeconds`, and per-role `nodeSelector`/`affinity`/`tolerations`/
+`topologySpreadConstraints`. Beat and backing services remain single instances.
 
 ## Moving from home-ops
 
 [examples/home-ops.yaml](examples/home-ops.yaml) preserves session auth secret
 references, node-local PVC sizing, reloader annotations, Envoy parentRefs,
-Prometheus, initial provider sync, and the seven application components from
+VictoriaMetrics, initial provider sync, and the seven application components from
 [the custom deployment](https://github.com/juftin/home-ops/blob/main/kubernetes/apps/default/camply/app/values.yaml).
 Continue managing the `camply-home-ops` ExternalSecret in home-ops or supply it
 via `extraObjects`; this chart consumes the resulting Secret.
@@ -239,7 +246,7 @@ via `extraObjects`; this chart consumes the resulting Secret.
 Before moving an existing installation, stop its old controllers so two
 PostgreSQL/beat processes cannot use the same data/schedule. Confirm actual PVC
 names with Kubernetes and set `postgresql.persistence.existingClaim`,
-`valkey.persistence.existingClaim`, and `prometheus.persistence.existingClaim` to
+`valkey.persistence.existingClaim`, and `victoriaMetrics.persistence.existingClaim` to
 those names. The chart's database service is `FULLNAME-postgresql`, and all
 internal connections are generated accordingly. Merely setting
 `fullnameOverride: camply` does not adopt app-template's existing PVCs or rename
@@ -278,12 +285,12 @@ PR's image rather than a published image. Standard chart checks run against Helm
 
 Publication runs `task helm:publish` after the matching images are available.
 It requires `CI=true`, the checked-out `GITHUB_SHA`, Helm, ORAS, and an authenticated
-Docker registry session. Set `RELEASE_VERSION=1.2.3` for a stable release, or leave
-it empty for a successful main build. Each variant is packaged under
-`dist/helm/TAG/` with appVersion equal to its upstream image tag, without modifying
-source metadata. Chart.version remains semantic: `1.2.3` for release variants,
-`0.0.0-sha-<short-sha>` for main builds. ORAS publishes the registry aliases with
-Helm config/content media types, reusing Docker's GHCR credentials. See
+Docker registry session. Set `RELEASE_VERSION=2.54.0` for a stable release, or leave
+it empty for a successful main build. It packages a single chart at
+`dist/helm/camply-web-<version>.tgz` (version `2.54.0` with appVersion `v2.54.0`
+for releases, or `0.0.0-sha-<short-sha>` with appVersion `<short-sha>` for main
+builds) without modifying source metadata. ORAS publishes that exact SemVer tag
+with Helm config/content media types, reusing Docker's GHCR credentials. See
 [release operations](../../docs/operations/RELEASES.md#helm-chart) for permissions
 and recovery. Tests verify real packages and local OCI round trips without
 contacting GHCR.
@@ -320,29 +327,53 @@ and returns HTTP 503 when unavailable. Standalone also checks its supervised loc
 loops. Keeping these checks separate avoids restarting the API during a temporary
 database outage. Worker and beat retain their role-specific CLI health probes.
 
-## Existing Prometheus Operator installations
+## Existing VictoriaMetrics or Prometheus Operator installations
 
-Enable `serviceMonitor.enabled` to create one ServiceMonitor for the headless API
-and worker metrics Services. The existing Operator must already supply the
-`monitoring.coreos.com/v1` ServiceMonitor CRD and select the monitor's labels and
-namespace. The chart does not install CRDs or a monitoring controller.
+Enable `vmServiceScrape.enabled` (for VictoriaMetrics Operator) or
+`serviceMonitor.enabled` (for Prometheus Operator) to scrape the headless API
+and worker metrics Services. The chart does not install CRDs or a monitoring
+controller.
 
 ```yaml
-prometheus:
+victoriaMetrics:
   enabled: false
-  externalUrl: http://prometheus.monitoring.svc:9090
-serviceMonitor:
+  externalUrl: http://vmsingle.observability.svc:8428
+  queryFilter: '{namespace="camply"}'
+vmServiceScrape:
   enabled: true
-  labels:
-    release: monitoring
   interval: 30s
   scrapeTimeout: 10s
 ```
 
-Match `labels.release` to your Prometheus installation's selectors; that label is
-an example rather than a universal convention. Set `prometheus.externalUrl` so
-Camply can query its existing historical trends. The monitor scrapes individual
-pod endpoints using the Services' `metrics` port and omits workers when disabled.
+Set `victoriaMetrics.externalUrl` so Camply can query its historical trends, and
+set `victoriaMetrics.queryFilter` when sharing a cluster VictoriaMetrics instance
+across environments (such as `camply` and `camply-dev`). The scrape resource
+targets individual pod endpoints using the Services' `metrics` port and omits
+workers when disabled.
+
+## High availability and KEDA / HPA autoscaling
+
+For HA deployments, externalize PostgreSQL (for example CloudNativePG), Valkey,
+and VictoriaMetrics, then enable PDBs and topology spread per role. To attach
+KEDA `ScaledObject`s without GitOps replica drift, set `replicas: null` on the
+scaled role and optionally set `migrations.waitForBackend: false` for faster
+worker scale-ups:
+
+```yaml
+migrations:
+  waitForBackend: false
+backend:
+  replicas: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+worker:
+  replicas: null
+  terminationGracePeriodSeconds: 180
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+```
 
 ## Installation checks and troubleshooting
 

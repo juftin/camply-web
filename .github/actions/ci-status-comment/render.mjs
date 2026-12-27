@@ -17,7 +17,6 @@ function readWorkflow(cwd, filename) {
 
 function readJobCatalog(cwd) {
   const descriptions = new Map();
-  const skippedJobs = [];
   for (const filename of [
     "ci-checks.yaml",
     "mobile-build.yaml",
@@ -32,19 +31,11 @@ function readJobCatalog(cwd) {
         { name: job.name ?? id, description: job.env?.CI_DESCRIPTION },
       ];
       for (const entry of entries) {
-        const name = entry.name;
-        if (entry.description) descriptions.set(name, entry.description);
-        if (filename === "ci-checks.yaml" || filename === "mobile-build.yaml") {
-          skippedJobs.push({
-            name,
-            status: "completed",
-            conclusion: "skipped",
-          });
-        }
+        if (entry.description) descriptions.set(entry.name, entry.description);
       }
     }
   }
-  return { descriptions, skippedJobs };
+  return descriptions;
 }
 
 function formatHeading(jobs, stage) {
@@ -58,23 +49,6 @@ function formatHeading(jobs, stage) {
     ({ conclusion }) => conclusion === "cancelled",
   ).length;
   const pending = jobs.filter(({ status }) => status !== "completed").length;
-  if (stage === "skipped") {
-    const skipped = jobs.filter(
-      ({ conclusion }) => conclusion === "skipped",
-    ).length;
-    const counts = [];
-    if (failed) counts.push(`${failed} failed`);
-    if (passed) counts.push(`${passed} passed`);
-    if (cancelled) counts.push(`${cancelled} cancelled`);
-    if (pending) counts.push(`${pending} running/queued`);
-    if (skipped) counts.push(`${skipped} skipped`);
-    const icon = failed ? "❌" : pending ? "⏳" : cancelled ? "🚫" : "⏭️";
-    return [
-      `### ${icon} CI Status — ${counts.join(", ")}`,
-      "",
-      "Full CI checks skipped because this pull request has the `skip-ci` label.",
-    ];
-  }
   if (stage === "complete" && pending === 0) {
     if (failed)
       return [`### ❌ CI Status — ${failed} failed, ${passed} passed`];
@@ -165,10 +139,7 @@ export async function renderCiStatusComment({
     getChecks(ciRun),
     getChecks(releaseRun),
   ]);
-  const { descriptions, skippedJobs } = readJobCatalog(cwd);
-  const stage = currentPr.labels?.some(({ name }) => name === "skip-ci")
-    ? "skipped"
-    : env.STAGE;
+  const descriptions = readJobCatalog(cwd);
   const jobs = ciChecks
     .map((job) => ({
       ...job,
@@ -177,12 +148,7 @@ export async function renderCiStatusComment({
           ? "ci - verification"
           : job.name.replace(/^(?:full ci checks|mobile) \/ /, ""),
     }))
-    .filter(({ name }) =>
-      stage === "skipped"
-        ? name === "frontend - cloudflare pages"
-        : !name.startsWith("ci - status"),
-    );
-  if (stage === "skipped") jobs.push(...skippedJobs);
+    .filter(({ name }) => !name.startsWith("ci - status"));
   for (const name of [
     "release - label pull request",
     "release - check pull request",
@@ -193,8 +159,7 @@ export async function renderCiStatusComment({
   if (!ciRun)
     jobs.push({ name: "ci - workflow", status: "queued", conclusion: null });
   const pending = jobs.some(({ status }) => status !== "completed");
-  const displayStage =
-    stage === "skipped" ? stage : pending ? "running" : "complete";
+  const displayStage = pending ? "running" : "complete";
   jobs.sort((left, right) => left.name.localeCompare(right.name));
 
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${ciRun?.id ?? context.runId}`;

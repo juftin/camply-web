@@ -2,6 +2,9 @@
 Celery Application Configuration
 """
 
+import tempfile
+from pathlib import Path
+
 import structlog
 
 try:
@@ -13,7 +16,13 @@ except ModuleNotFoundError as exc:
         "The worker requires installing 'camply-web[distributed]'."
     ) from exc
 from celery.schedules import crontab
-from celery.signals import setup_logging, worker_init
+from celery.signals import (
+    beat_init,
+    celeryd_init,
+    setup_logging,
+    worker_init,
+    worker_ready,
+)
 
 from camply.worker.config import worker_config
 
@@ -50,11 +59,16 @@ def create_celery_app() -> Celery:
     # Result expiry: 1 hour (we don't need results long-term)
     app.conf.result_expires = 3600
 
+    # Store the beat schedule database in the temp directory so read-only
+    # container root filesystems work without writing to WORKDIR.
+    app.conf.beat_schedule_filename = str(
+        Path(tempfile.gettempdir()) / "celerybeat-schedule"
+    )
+
     # Beat schedule:
     # - search.schedule_checks every 5 minutes (configurable via CAMPLY_HEARTBEAT_INTERVAL)
     # - catalog.sync_all daily at midnight UTC
     # - notifications.prune_native_push daily at midnight UTC
-    # - catalog.enrich_all each heartbeat to resume the persisted details backlog
     app.conf.beat_schedule = {
         "schedule-availability-checks": {
             "task": "search.schedule_checks",
@@ -67,10 +81,6 @@ def create_celery_app() -> Celery:
         "prune-native-push-daily": {
             "task": "notifications.prune_native_push",
             "schedule": crontab(minute=0, hour=0),
-        },
-        "enrich-provider-details": {
-            "task": "catalog.enrich_all",
-            "schedule": worker_config.heartbeat_interval,
         },
     }
 
@@ -131,8 +141,38 @@ def _on_worker_init(**kwargs: object) -> None:
         start_metrics_server(port=worker_config.metrics_port)
 
 
-# Conditional Sentry initialization
-if worker_config.sentry_dsn:
+def _maybe_bootstrap_catalog_on_start() -> bool:
+    """Dispatch initial catalog sync once when opted in and campgrounds is empty."""
+    if not worker_config.bootstrap_catalog_on_start:
+        return False
+    import asyncio
+
+    from camply.providers.campsite_catalog import catalog_is_empty
+
+    try:
+        if not asyncio.run(catalog_is_empty()):
+            return False
+        celery_app.send_task(name="catalog.sync_all")
+        logger.info("Triggered initial catalog bootstrap on empty database")
+        return True
+    except Exception:
+        logger.exception("Failed to trigger optional startup catalog bootstrap")
+        return False
+
+
+@worker_ready.connect
+def _on_worker_ready(**kwargs: object) -> None:
+    """Trigger optional non-blocking catalog bootstrap after the worker is ready."""
+    _maybe_bootstrap_catalog_on_start()
+
+
+_sentry_state = {"initialized": False}
+
+
+def _init_sentry() -> None:
+    """Initialize Sentry for long-running Celery worker and beat processes only."""
+    if _sentry_state["initialized"] or not worker_config.sentry_dsn:
+        return
     try:
         import sentry_sdk
     except ModuleNotFoundError as exc:
@@ -149,4 +189,17 @@ if worker_config.sentry_dsn:
         integrations=[CeleryIntegration()],
         environment=worker_config.environment,
     )
-    logger.info("Sentry initialized for Celery worker")
+    _sentry_state["initialized"] = True
+    logger.info("Sentry initialized for Celery process")
+
+
+@celeryd_init.connect
+def _on_celeryd_init(**kwargs: object) -> None:
+    """Enable Sentry when starting a worker daemon, not during inspect/ping CLI probes."""
+    _init_sentry()
+
+
+@beat_init.connect
+def _on_beat_init(**kwargs: object) -> None:
+    """Enable Sentry when starting Celery beat."""
+    _init_sentry()

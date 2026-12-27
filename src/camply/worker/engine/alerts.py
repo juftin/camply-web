@@ -80,6 +80,18 @@ def summarize_openings(
     count = len(openings)
     park_name = openings[0].park_name
     date_range = format_date_range(target.start_date, target.end_date)
+    metadata: dict[str, object] = {
+        "scan_id": str(scan.id),
+        "target_id": str(target.id),
+        "new_campsite_count": count,
+        "openings": [opening.model_dump(mode="json") for opening in openings],
+    }
+    if count == 1:
+        # A single opening can deep-link to its campsite; summaries never can.
+        for key in ("campground_id", "campsite_id"):
+            value = openings[0].metadata.get(key)
+            if isinstance(value, str) and value.strip():
+                metadata[key] = value.strip()
     return NotificationDTO(
         title=f"{count} new campsite{'s' if count != 1 else ''}: {park_name}",
         message=f"{count} campsite{'s' if count != 1 else ''} available · {date_range}",
@@ -89,10 +101,5 @@ def summarize_openings(
         campsite_name="",
         start_date=target.start_date,
         end_date=target.end_date,
-        metadata={
-            "scan_id": str(scan.id),
-            "target_id": str(target.id),
-            "new_campsite_count": count,
-            "openings": [opening.model_dump(mode="json") for opening in openings],
-        },
+        metadata=metadata,
     )

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createScan,
@@ -50,9 +51,12 @@ const savedScan: ScanResponse = {
   created_at: "2027-01-01T00:00:00Z",
 };
 
-function renderForm(scan: ScanResponse | undefined = savedScan) {
+function renderForm(scan: ScanResponse | undefined = savedScan, retries = 0) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: retries },
+    },
   });
   const props = scan ? { scan } : {};
   const view = render(
@@ -309,6 +313,23 @@ describe("ScanForm editing", () => {
     expect(updateScan).toHaveBeenCalledTimes(2);
   });
 
+  it("asks the camper to check a scan after an interrupted save without replaying the write", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateScan).mockRejectedValueOnce(
+      new AxiosError("Network Error", "ERR_NETWORK", undefined, {}),
+    );
+    const view = renderForm(savedScan, 1);
+    await user.click(screen.getByRole("button", { name: "Edit Scan" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't confirm the scan change. Reload My Scans to check before trying again.",
+    );
+    view.unmount();
+    renderForm(savedScan, 1);
+    expect(updateScan).toHaveBeenCalledTimes(1);
+  });
+
   it("disables repeat saves and closing while the update is pending", async () => {
     const user = userEvent.setup();
     let complete!: (scan: ScanResponse) => void;
@@ -379,6 +400,33 @@ describe("ScanForm editing", () => {
       ),
     );
     expect(updateScan).not.toHaveBeenCalled();
+  });
+
+  it("preserves a saved area selection above the limit while editing dates", async () => {
+    const user = userEvent.setup();
+    const areaScan: ScanResponse = {
+      ...savedScan,
+      destination_type: "recreation_area",
+      destination_name: "Synthetic Area",
+      recreation_area_id: "area-1",
+      campground_id: null,
+      coverage_mode: "selected",
+      campground_ids: Array.from({ length: 501 }, (_, index) => `cg-${index}`),
+    };
+    vi.mocked(updateScan).mockResolvedValue(areaScan);
+    renderForm(areaScan);
+    await user.click(screen.getByRole("button", { name: "Edit Scan" }));
+    await selectDate(user, "Check-out", "2027-07-08");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() =>
+      expect(updateScan).toHaveBeenCalledWith(
+        areaScan.id,
+        expect.objectContaining({ end_date: "2027-07-08" }),
+      ),
+    );
+    const patch = vi.mocked(updateScan).mock.lastCall?.[1];
+    expect(patch?.campground_ids).toBeUndefined();
+    expect(patch?.coverage_mode).toBeUndefined();
   });
 
   it("creates selected recreation area scan and supports editing coverage mode", async () => {

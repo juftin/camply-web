@@ -367,8 +367,11 @@ async def test_usedirect_enrichment_and_catalog_preserve_capabilities(
     await provider.async_client.aclose()
 
     display_limit = True
+    facility_ids = [10]
+    park_detail_requests = 0
 
     def respond(request: httpx2.Request) -> httpx2.Response:
+        nonlocal park_detail_requests
         url = str(request.url)
         if url.endswith("/fd/places"):
             return httpx2.Response(
@@ -388,14 +391,16 @@ async def test_usedirect_enrichment_and_catalog_preserve_capabilities(
                 200,
                 json=[
                     {
-                        "FacilityId": 10,
+                        "FacilityId": facility_id,
                         "PlaceId": 1,
                         "Name": "Redwood Loop",
                         "AllowWebBooking": True,
                     }
+                    for facility_id in facility_ids
                 ],
             )
         if url.endswith("/fd/placeinfo/additional-place-info/1"):
+            park_detail_requests += 1
             return httpx2.Response(
                 200,
                 json={
@@ -409,7 +414,7 @@ async def test_usedirect_enrichment_and_catalog_preserve_capabilities(
                     "DisplayMaxTrailerLengthOnWeb": display_limit,
                 },
             )
-        if url.endswith("/Place/1.jpg") or url.endswith("/Facility/10.jpg"):
+        if url.endswith(("/Place/1.jpg", "/Facility/10.jpg", "/Facility/11.jpg")):
             return httpx2.Response(404)
         raise AssertionError(f"Unexpected request: {request.method} {url}")
 
@@ -428,9 +433,13 @@ async def test_usedirect_enrichment_and_catalog_preserve_capabilities(
         await provider.enrich_metadata()
         await _assert_usedirect_max_rv_length(maker, provider.provider.id, 32)
 
-        # A subsequent catalog refresh without re-enrichment retains max_rv_length
+        facility_ids.append(11)
         await provider.sync_metadata()
         await _assert_usedirect_max_rv_length(maker, provider.provider.id, 32)
+        async with maker() as session:
+            new_campground = await session.get(Campground, ("11", provider.provider.id))
+            assert new_campground is not None and new_campground.max_rv_length == 32
+        assert park_detail_requests == 1
 
         # When park enrichment hides or removes vehicle limits, stale max_rv_length is cleared
         display_limit = False

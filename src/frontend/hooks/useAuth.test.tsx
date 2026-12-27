@@ -520,7 +520,8 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
         [],
       );
 
-      // Sign out clears user, scan, and admin caches
+      // Sign out clears caches even when native notification cleanup fails.
+      vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
       await act(async () => {
         await result.current.auth.signOut();
       });
@@ -535,7 +536,9 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
       );
 
       expect(localStorage.length).toBe(0);
-      expect(sessionStorage.length).toBe(0);
+      expect({ ...sessionStorage }).toEqual({
+        [`camply.auth0.fresh-sign-in:${import.meta.env.BASE_URL}`]: "1",
+      });
       const loggedText = [
         ...consoleSpy.mock.calls,
         ...warnSpy.mock.calls,
@@ -751,11 +754,16 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
       new Error("Unavailable"),
     );
 
-    await act(async () => {
-      await result.current.deleteAccount({
-        confirm_email: "camper@example.test",
+    vi.stubEnv("BASE_URL", "/camp/trips/");
+    try {
+      await act(async () => {
+        await result.current.deleteAccount({
+          confirm_email: "camper@example.test",
+        });
       });
-    });
+    } finally {
+      vi.unstubAllEnvs();
+    }
 
     expect(clearNativePush).toHaveBeenCalledTimes(1);
     expect(unsubscribeCurrentBrowser).toHaveBeenCalledTimes(1);
@@ -765,7 +773,7 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
     );
     expect(auth0.logout).toHaveBeenCalledWith({
       logoutParams: {
-        returnTo: window.location.origin,
+        returnTo: `${window.location.origin}/camp/trips/`,
       },
     });
   });
@@ -888,15 +896,18 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
       expect(result.current.user?.pushover_token).toBe("tok-123"),
     );
 
-    // 500 on logout surfaces error and keeps user cached
+    // Logout failure reaches the caller without blocking the current page.
     logoutBehavior = "500";
     await act(async () => {
-      await result.current.signOut();
+      await expect(result.current.signOut()).rejects.toMatchObject({
+        response: { status: 500 },
+      });
     });
-    expect(result.current.error).toBe("Logout failed");
+    expect(result.current.error).toBeNull();
     expect(result.current.user?.id).toBe("sess-1");
 
-    // 401 on logout still clears caches cleanly
+    // An expired session still clears caches if native notification cleanup fails.
+    vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
     client.setQueryData(["scans", "list"], { scans: [], total: 0 });
     logoutBehavior = "401";
     await act(async () => {

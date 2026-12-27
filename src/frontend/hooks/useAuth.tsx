@@ -7,6 +7,7 @@ import {
   useEffect,
   useCallback,
   useRef,
+  startTransition,
   type ReactNode,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,8 +15,17 @@ import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { Button } from "@/components/ui/button";
 import {
+  hasHostedSignInBridge,
+  updateHostedPushAccount,
+} from "@/lib/hosted-native";
+import {
+  needsFreshAuth0SignIn,
+  requireFreshAuth0SignIn,
+} from "@/lib/authRedirect";
+import {
   auth0BrowserOptions,
-  resolveMobileAuthCallback,
+  cancelMobileSessionLogin,
+  resolveAppAuthCallback,
 } from "@/lib/mobile-auth";
 import {
   getMe,
@@ -61,7 +71,6 @@ export interface AuthState {
   inviteOnly: boolean;
   autoLogin: boolean;
   signupEnabled: boolean;
-  nativeBrowserLogin?: boolean;
   accountDeletionEnabled: boolean;
   auth0IdentityDeletionEnabled: boolean;
   accountPath: string;
@@ -109,6 +118,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     queryFn: getMe,
     retry: false,
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: config.auth_mode === "session" ? "always" : undefined,
   });
 
   const signedOut =
@@ -168,13 +178,16 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (config.auto_login) return;
+    cancelMobileSessionLogin();
     try {
-      await clearNativePush();
+      await Promise.allSettled([
+        clearNativePush(),
+        updateHostedPushAccount(user?.id, "retirePushAccount"),
+      ]);
       await logoutSession();
     } catch (error) {
       if (!(error instanceof AxiosError && error.response?.status === 401)) {
-        setHasError(getApiErrorMessage(error));
-        return;
+        throw error;
       }
     }
     await queryClient.cancelQueries();
@@ -184,7 +197,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     });
     queryClient.setQueryData(["me"], null);
     setHasError(null);
-  }, [config.auto_login, queryClient]);
+  }, [config.auto_login, queryClient, user?.id]);
   const deleteAccount = useCallback(
     async (payload: AccountDeleteRequest): Promise<AccountDeleteResponse> => {
       const result = await deleteMyAccount(payload);
@@ -231,7 +244,6 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
-    nativeBrowserLogin: Boolean(config.native_browser_login),
     accountDeletionEnabled,
     auth0IdentityDeletionEnabled: false,
     accountPath:
@@ -248,6 +260,13 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------------------
 // Auth0-mode provider
 // ---------------------------------------------------------------------------
+
+function webLogoutReturnUrl(): string {
+  const base = import.meta.env.BASE_URL;
+  return base === "/"
+    ? window.location.origin
+    : new URL(base, window.location.origin).href;
+}
 
 function Auth0AuthProvider({ children }: { children: ReactNode }) {
   const config = useContext(AuthConfigContext);
@@ -434,13 +453,17 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     const native = Boolean(auth0BrowserOptions().openUrl);
     setSigningOut(true);
     try {
-      await clearNativePush();
+      await Promise.allSettled([
+        clearNativePush(),
+        updateHostedPushAccount(user?.id, "retirePushAccount"),
+      ]);
+      requireFreshAuth0SignIn();
       await logout({
         ...(native && { openUrl: openLogoutBrowser }),
         logoutParams: {
           returnTo: native
-            ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
-            : window.location.origin,
+            ? resolveAppAuthCallback(config.auth0_mobile_callback_url)
+            : webLogoutReturnUrl(),
         },
       });
       lastSubRef.current = undefined;
@@ -451,13 +474,14 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ queryKey: ["scans"] });
       queryClient.removeQueries({ queryKey: ["admin"] });
       if (native) {
-        setSigningOut(false);
         window.history.replaceState(
           {},
           document.title,
           import.meta.env.BASE_URL,
         );
+        // Let the router leave the protected page before exposing the signed-out state.
         window.dispatchEvent(new PopStateEvent("popstate"));
+        startTransition(() => setSigningOut(false));
       }
     } catch (err) {
       setSigningOut(false);
@@ -468,6 +492,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     logout,
     openLogoutBrowser,
     config.auth0_mobile_callback_url,
+    user?.id,
   ]);
 
   const deleteAccount = useCallback(
@@ -494,8 +519,8 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
           ...(native && { openUrl: openLogoutBrowser }),
           logoutParams: {
             returnTo: native
-              ? resolveMobileAuthCallback(config.auth0_mobile_callback_url)
-              : window.location.origin,
+              ? resolveAppAuthCallback(config.auth0_mobile_callback_url)
+              : webLogoutReturnUrl(),
           },
         });
         if (native) {
@@ -527,13 +552,26 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     (screenHint?: "login" | "signup") => {
       setSessionError(null);
       setSignedOut(false);
-      if (screenHint) {
-        loginWithRedirect({
-          ...auth0BrowserOptions(),
-          authorizationParams: { screen_hint: screenHint },
+      const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+      const fresh = screenHint !== "signup" && needsFreshAuth0SignIn();
+      const pending = loginWithRedirect({
+        ...auth0BrowserOptions(),
+        ...((screenHint || fresh) && {
+          authorizationParams: {
+            ...(screenHint && { screen_hint: screenHint }),
+            ...(fresh && { prompt: "login" as const }),
+          },
+        }),
+        ...(screenHint === "signup" && {
+          appState: {
+            returnTo: `${base}/onboarding/notifications?from=signup`,
+          },
+        }),
+      });
+      if (hasHostedSignInBridge()) {
+        void pending.catch(() => {
+          setSessionError("Could not open the sign-in page. Please try again.");
         });
-      } else {
-        loginWithRedirect(auth0BrowserOptions());
       }
     },
     [loginWithRedirect],
@@ -579,7 +617,6 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     inviteOnly: config.invite_only,
     autoLogin: config.auto_login,
     signupEnabled: config.signup_enabled,
-    nativeBrowserLogin: Boolean(config.native_browser_login),
     accountDeletionEnabled,
     auth0IdentityDeletionEnabled,
     accountPath:
@@ -594,10 +631,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       {signedOut && logoutBrowserUrl && (
         <div role="alert" className="space-y-2 border-b p-4 text-center">
-          <p>
-            Signed out of Camply. Could not open the browser to finish signing
-            out of Auth0.
-          </p>
+          <p>Couldn’t finish signing out. Try again.</p>
           <Button
             variant="outline"
             onClick={() => void openLogoutBrowser(logoutBrowserUrl)}

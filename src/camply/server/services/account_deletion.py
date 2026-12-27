@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from camply.db.models import (
     AccessRequest,
     AdminAuditEvent,
+    AdminMessage,
+    AdminMessageReply,
     DeletedIdentity,
     NotificationOutbox,
     ScanTarget,
@@ -198,6 +200,19 @@ async def _erase_user_records(
             delete(ScanTarget).where(ScanTarget.scan_id.in_(scan_ids))
         )
     await session.execute(delete(UserScan).where(UserScan.user_id == user_id))
+    owned_conversations = or_(
+        AdminMessage.sender_id == user_id, AdminMessage.initiator_admin_id == user_id
+    )
+    owned_messages = select(AdminMessage.id).where(owned_conversations)
+    await session.execute(
+        delete(AdminMessageReply).where(
+            or_(
+                AdminMessageReply.author_id == user_id,
+                AdminMessageReply.message_id.in_(owned_messages),
+            )
+        )
+    )
+    await session.execute(delete(AdminMessage).where(owned_conversations))
     await session.execute(delete(UserSession).where(UserSession.user_id == user_id))
     await session.execute(
         delete(WebPushSubscription).where(WebPushSubscription.user_id == user_id)
@@ -305,7 +320,7 @@ async def delete_user_account(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail={
                     "error": "ERR_AUTH0_DELETION_FAILED",
-                    "message": "Camply could not delete the Auth0 login right now. No account data changed. Try again in a moment.",
+                    "message": "Camply could not delete the login right now. No account data changed. Try again in a moment.",
                 },
             ) from None
 

@@ -20,6 +20,7 @@ const baseScan: ScanDetailResponse = {
   require_electric: false,
   require_accessible: false,
   min_rv_length: null,
+  coverage_status: "complete",
   found_count: 3,
   last_checked_at: "2027-01-01T12:00:00Z",
   created_at: "2027-01-01T00:00:00Z",
@@ -65,15 +66,84 @@ const baseScan: ScanDetailResponse = {
   ],
 };
 
-function renderFound(scan: ScanDetailResponse = baseScan) {
+function renderFound(
+  scan: ScanDetailResponse = baseScan,
+  notifiedCampsiteId?: string,
+  notifiedCampgroundId?: string,
+) {
   return render(
     <MemoryRouter>
-      <FoundCampsites scan={scan} />
+      <FoundCampsites
+        scan={scan}
+        notifiedCampsiteId={notifiedCampsiteId}
+        notifiedCampgroundId={notifiedCampgroundId}
+      />
     </MemoryRouter>,
   );
 }
 
 describe("FoundCampsites", () => {
+  it("shows a brief message when a notification-linked campsite is no longer available", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderFound(baseScan, "99");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Dang, that site isn’t available anymore.");
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Dismissing persists for the same notified site.
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites scan={baseScan} notifiedCampsiteId="99" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // An available notified site never triggers the notice.
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites scan={baseScan} notifiedCampsiteId="10" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("only shows the stale notice once coverage is complete and active", () => {
+    const { rerender } = renderFound(
+      { ...baseScan, coverage_status: "partial" },
+      "99",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites
+          scan={{ ...baseScan, status: "paused" }}
+          notifiedCampsiteId="99"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("matches the notified campsite within its campground when known", () => {
+    const { rerender } = renderFound(baseScan, "10", "cg-1");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <FoundCampsites
+          scan={baseScan}
+          notifiedCampsiteId="10"
+          notifiedCampgroundId="cg-2"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Dang, that site isn’t available anymore.",
+    );
+  });
+
   it("renders deduplicated campsite cards with capabilities, fallback names, and a single disclaimer", () => {
     renderFound();
 
@@ -262,6 +332,33 @@ describe("FoundCampsites", () => {
     expect(cardsBtn).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("status")).toHaveTextContent(
       "2 sites · 2 openings",
+    );
+  });
+
+  it("books the selected dates inside a longer available stay", async () => {
+    const user = userEvent.setup();
+    renderFound({
+      ...baseScan,
+      results: [
+        {
+          ...baseScan.results[1],
+          booking_url: "https://www.recreation.gov/camping/campsites/11",
+        },
+      ],
+    });
+    const calendar = screen.getByRole("region", {
+      name: "Availability calendar",
+    });
+    await user.click(
+      within(calendar).getByRole("button", { name: /Jul 2, 2027/ }),
+    );
+    await user.click(
+      within(calendar).getByRole("button", { name: /Jul 4, 2027/ }),
+    );
+    const link = screen.getByRole("link", { name: /View Loop B Site 11/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://www.recreation.gov/camping/campsites/11?startDate=2027-07-02&endDate=2027-07-04",
     );
   });
 

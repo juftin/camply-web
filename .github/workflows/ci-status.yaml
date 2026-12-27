@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       stage:
-        description: Workflow checkpoint stage (running, checks, complete, or skipped)
+        description: Workflow checkpoint stage (running, checks, or complete)
         type: string
         required: true
 

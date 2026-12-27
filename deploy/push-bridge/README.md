@@ -5,7 +5,7 @@ The relay runs as routes in the hosted Camply API. Only the app distributor enab
 ## Configure the hosted API
 
 1. Register the release apps you intend to support in your Firebase project. Configure Play Integrity on Android; for iOS, upload the APNs `.p8` key and configure App Attest. Grant the hosted API identity Firebase Cloud Messaging send and Firebase App Check Token Verifier permissions.
-2. Use the published `ghcr.io/juftin/camply-web:latest-push-bridge` image, or its versioned `v<version>-push-bridge` equivalent. Standard images omit Firebase Admin. A Python deployment outside the image needs the `camply-web[server,distributed,push-bridge]` extras. Supply these settings only to the hosted API.
+2. Use the standard published `ghcr.io/juftin/camply-web:latest` image, or its versioned `v<version>` equivalent; Firebase Admin is included in the image. A Python deployment outside the image needs the `camply-web[server,distributed,push-bridge]` extras. Supply these settings only to the hosted API.
 
 | Setting                                                              | Value                                                                                                                                                          |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

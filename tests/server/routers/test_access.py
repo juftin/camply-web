@@ -523,3 +523,47 @@ class TestMeInvitationStatus:
             assert patch_res.json()["invitation_status"] == "rejected"
         finally:
             app.dependency_overrides.pop(resolve_current_user, None)
+
+    @pytest.mark.asyncio
+    async def test_access_request_notifies_all_enabled_methods_for_one_admin(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An admin with both ntfy and Pushover enabled receives alerts on both methods."""
+        await _disable_existing_admins()
+        monkeypatch.setattr(PushoverProvider.config, "app_token", "synthetic-app")
+        tag = _tag()
+        async with maker() as session:
+            admin = User(
+                email=f"multi-admin-{tag}@example.test",
+                is_admin=True,
+                is_invited=True,
+                scanning_enabled=True,
+                notification_providers=["ntfy", "pushover"],
+                ntfy_topic=f"multi-topic-{tag}",
+                pushover_token="po-admin-key",
+            )
+            session.add(admin)
+            await session.commit()
+
+        with (
+            patch.object(
+                NtfyProvider, "send_accepted", new_callable=AsyncMock, return_value=True
+            ) as ntfy_send,
+            patch.object(
+                PushoverProvider,
+                "send_accepted",
+                new_callable=AsyncMock,
+                return_value=True,
+            ) as po_send,
+        ):
+            async with httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app=app),
+                base_url="http://test",
+            ) as client:
+                response = await client.post(
+                    "/api/request-access",
+                    json={"email": f"multi-req-{tag}@example.test"},
+                )
+        assert response.status_code == 201
+        ntfy_send.assert_awaited_once()
+        po_send.assert_awaited_once()

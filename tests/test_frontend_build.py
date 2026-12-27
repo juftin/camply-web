@@ -79,7 +79,7 @@ def prepare(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def compile_assets(*args: Any, **kwargs: Any) -> None:
         """Write representative build outputs during the synthetic build command."""
         assert kwargs["env"]["CAMPLY_STANDALONE_BUILD"] == "1"
-        assert kwargs["env"]["VITE_API_URL"] == "/api"
+        assert "VITE_API_URL" not in kwargs["env"]
         assert "VITE_UNSUPPORTED_PRIVATE" not in kwargs["env"]
         if args[0][1:] == ["install", "--frozen-lockfile"]:
             return
@@ -88,7 +88,7 @@ def prepare(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assets.mkdir(parents=True)
         (assets / "map-worker.js").write_text("synthetic worker", encoding="utf-8")
         (project / "build/frontend/index.html").write_text(
-            "synthetic page", encoding="utf-8"
+            "<html><head></head><body>synthetic page</body></html>", encoding="utf-8"
         )
         docs = project / "build/frontend/docs"
         docs.mkdir()
@@ -368,17 +368,37 @@ def test_manifest_records_only_supported_public_settings(
         "VITE_MAP_TILE_URL", "https://tiles.example.invalid/{z}/{x}/{y}.png"
     )
     monkeypatch.setenv("VITE_UNSUPPORTED_PRIVATE", "synthetic-private-option")
+    monkeypatch.setenv("VITE_CAMPLY_BASE_PATH", "/camp/trips")
     monkeypatch.setenv("VITE_API_URL", "https://wrong.example.invalid/api")
     prepare(project, monkeypatch)
     manifest = json.loads(
         (project / "build/frontend-manifest.json").read_text(encoding="utf-8")
     )
     assert manifest["settings"] == {
+        "VITE_CAMPLY_BASE_PATH": "/camp/trips",
         "VITE_MAP_STYLE_URL": "https://tiles.example.invalid/styles/liberty",
         "VITE_MAP_TILE_URL": "https://tiles.example.invalid/{z}/{x}/{y}.png",
     }
     assert "synthetic-private-option" not in json.dumps(manifest)
     assert "wrong.example.invalid" not in json.dumps(manifest)
+
+
+def test_packaged_release_records_its_source_revision(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Record the revision with the frontend assets prepared for the wheel."""
+    revision = "a" * 40
+    monkeypatch.setenv("CAMPLY_BUILD_REVISION", revision)
+    prepare(project, monkeypatch)
+
+    release = project / "build/frontend/release.json"
+    assert json.loads(release.read_text(encoding="utf-8")) == {"revision": revision}
+    entry = (release.parent / "index.html").read_text(encoding="utf-8")
+    assert f'<meta name="camply-release-revision" content="{revision}">' in entry
+    manifest = json.loads(
+        (project / "build/frontend-manifest.json").read_text(encoding="utf-8")
+    )
+    assert "release.json" in manifest["assets"]
 
 
 def test_ignored_frontend_files_do_not_change_archive_inputs(project: Path) -> None:

@@ -5,7 +5,7 @@ import {
   Loader2,
   Frown,
   LogOut,
-  Settings,
+  Bell,
   AlertTriangle,
   ChevronDown,
 } from "lucide-react";
@@ -15,6 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { ScanCard } from "@/components/ScanCard";
 import { ScanForm } from "@/components/ScanForm";
 import { useAuth } from "@/hooks/useAuth";
+import { useSignOut } from "@/hooks/useSignOut";
+import { getNotificationStatusSummary } from "@/lib/notifications";
+import { getScanWriteErrorMessage } from "@/lib/api";
 import {
   useScans,
   useUpdateScan,
@@ -27,13 +30,9 @@ import { formatDate, toTitleCase } from "@/lib/utils";
 const SCANS_PER_PAGE = 50;
 
 export function Dashboard() {
-  const {
-    user,
-    isReady,
-    isLoading: authLoading,
-    signOut,
-    autoLogin,
-  } = useAuth();
+  const { user, isReady, isLoading: authLoading, autoLogin } = useAuth();
+
+  const { handleSignOut, signingOut, signOutError } = useSignOut();
 
   const [page, setPage] = useState(0);
   const offset = page * SCANS_PER_PAGE;
@@ -66,7 +65,7 @@ export function Dashboard() {
           payload: { is_active: isActive },
         });
       } catch (err) {
-        setActionError(getApiErrorMessage(err));
+        setActionError(getScanWriteErrorMessage(err));
       }
     },
     [updateScan, user?.scanning_enabled],
@@ -137,19 +136,30 @@ export function Dashboard() {
             </Button>
           )}
           <Button variant="outline" size="sm" asChild>
-            <Link to="/profile#notifications">
-              <Settings className="h-4 w-4 mr-1" />
-              Settings
+            <Link to="/notifications">
+              <Bell className="h-4 w-4 mr-1" />
+              Notifications
             </Link>
           </Button>
           {!autoLogin && (
-            <Button variant="ghost" size="sm" onClick={signOut}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              disabled={signingOut}
+            >
               <LogOut className="h-4 w-4 mr-1" />
               Sign Out
             </Button>
           )}
         </div>
       </div>
+
+      {signOutError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {signOutError}
+        </p>
+      )}
 
       {/* ---- Suspension Alert ---- */}
       {user?.scanning_enabled === false && (
@@ -171,7 +181,10 @@ export function Dashboard() {
 
       {/* ---- Action Error Alert ---- */}
       {actionError && (
-        <div className="mb-6 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive flex items-center justify-between text-sm">
+        <div
+          className="mb-6 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive flex items-center justify-between text-sm"
+          role="alert"
+        >
           <span>{actionError}</span>
           <Button
             variant="ghost"
@@ -254,13 +267,13 @@ export function Dashboard() {
                 <Plus className="h-4 w-4 mr-1" /> Create Scan (Suspended)
               </Button>
             )}
-            {user?.scanning_enabled !== false &&
-              (user?.notification_provider ?? "pushover") === "pushover" &&
-              !user?.pushover_token && (
+            {user &&
+              user.scanning_enabled !== false &&
+              (user.notifications_configured === false ||
+                (user.notifications_configured === undefined &&
+                  !getNotificationStatusSummary(user).configured)) && (
                 <Button variant="link" className="mt-2 min-h-11" asChild>
-                  <Link to="/profile#notifications">
-                    Set up campsite alerts
-                  </Link>
+                  <Link to="/notifications">Set up campsite alerts</Link>
                 </Button>
               )}
           </CardContent>

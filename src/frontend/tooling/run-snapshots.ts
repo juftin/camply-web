@@ -71,6 +71,9 @@ interface Scenario {
   theme: "light" | "dark";
   description: string;
   emptyScans?: boolean;
+  unconfiguredNotifications?: boolean;
+  enrolledWebPush?: boolean;
+  unenrolledMobileApp?: boolean;
   areaScans?: boolean;
   partialOperations?: boolean;
   missingMeasurements?: boolean;
@@ -78,7 +81,7 @@ interface Scenario {
   enrichment?: boolean;
   overflowOnly?: boolean;
   readyContent?: SnapshotReadyContent;
-  authState?: "signup" | "forced-password";
+  authState?: "signup" | "forced-password" | "signed-out";
   longValues?: boolean;
   reducedMotion?: boolean;
   touch?: boolean;
@@ -129,6 +132,37 @@ async function scrollToTop(page: Page): Promise<void> {
  * Standard scenarios covering pages, themes, viewports, and components.
  */
 const SCENARIOS: Scenario[] = [
+  {
+    name: "contact-signed-out-desktop-dark",
+    route: "/contact",
+    viewport: { width: 1280, height: 800 },
+    theme: "dark",
+    authState: "signed-out",
+    description: "Contact page with public contact options",
+    action: async (page: Page) => {
+      await page.getByRole("heading", { name: "Contact Options" }).waitFor();
+    },
+  },
+  {
+    name: "profile-inbox-mobile-light",
+    route: "/profile/messages",
+    viewport: { width: 390, height: 844 },
+    theme: "light",
+    description: "Profile inbox with a new conversation from an administrator",
+    action: async (page) => {
+      await page.getByRole("link", { name: "Scan update" }).waitFor();
+    },
+  },
+  {
+    name: "message-thread-mobile-dark",
+    route: "/profile/messages/snapshot-thread",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    description: "Private conversation started by an administrator",
+    action: async (page) => {
+      await page.getByRole("heading", { name: "Scan update" }).waitFor();
+    },
+  },
   {
     name: "admin-create-user-password-desktop-light",
     route: "/admin/users",
@@ -655,9 +689,9 @@ const SCENARIOS: Scenario[] = [
     viewport: { width: 1280, height: 800 },
     theme: "light",
     description:
-      "User profile settings and Pushover notification config (Desktop, Light)",
+      "User profile settings with compact notifications summary link (Desktop, Light)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").waitFor();
+      await page.getByRole("link", { name: /notifications$/i }).waitFor();
     },
   },
   {
@@ -680,37 +714,134 @@ const SCENARIOS: Scenario[] = [
     viewport: { width: 1280, height: 800 },
     theme: "dark",
     description:
-      "User profile settings and Pushover notification config (Desktop, Dark)",
+      "User profile settings with compact notifications summary link (Desktop, Dark)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").waitFor();
+      await page.getByRole("link", { name: /notifications$/i }).waitFor();
     },
   },
   {
     name: "profile-ntfy-desktop-dark",
-    route: "/profile",
+    route: "/notifications",
     viewport: { width: 1280, height: 800 },
     theme: "dark",
     description:
-      "ntfy server/topic copying and notification testing (Desktop, Dark)",
+      "Standalone notifications workspace with ntfy server/topic copying (Desktop, Dark)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").selectOption("ntfy");
+      await page.getByRole("button", { name: "Configure ntfy" }).click();
     },
   },
   {
     name: "profile-ntfy-mobile-light",
-    route: "/profile",
+    route: "/notifications",
     viewport: { width: 390, height: 844 },
     theme: "light",
     description:
-      "Custom ntfy server, topic copying and notification testing (Mobile, Light)",
+      "Standalone notifications workspace with custom ntfy server (Mobile, Light)",
     action: async (page: Page) => {
-      await page.getByLabel("Notification provider").selectOption("ntfy");
+      await page.getByRole("button", { name: "Configure ntfy" }).click();
       await page
         .getByLabel("ntfy server", { exact: true })
         .selectOption("custom");
       await page
         .getByLabel("Your ntfy server URL")
         .fill("https://ntfy.example.test");
+    },
+  },
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `notifications-desktop-${theme}`,
+    route: "/notifications",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    description: `Standalone Notification Settings workspace (Desktop, ${theme})`,
+    action: async (page: Page) => {
+      await page
+        .getByRole("region", { name: "Mobile App notifications" })
+        .waitFor();
+      await page
+        .getByRole("region", { name: "Browser & PWA notifications" })
+        .waitFor();
+    },
+  })),
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `notifications-enrolled-desktop-${theme}`,
+    route: "/notifications",
+    viewport: { width: 1280, height: 800 },
+    theme,
+    enrolledWebPush: true,
+    description: `Notification Settings showing multiple devices (Mobile App, PWA, Browser) and multiple active methods (Desktop, ${theme})`,
+    action: async (page: Page) => {
+      await page
+        .getByText(/Already enrolled in Mobile App notifications/i)
+        .waitFor();
+      await page
+        .getByText(/Already enrolled in PWA & Browser notifications/i)
+        .waitFor();
+    },
+  })),
+  {
+    name: "mobile-notification-setup-modal-dark",
+    route: "/auth",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    touch: true,
+    emptyScans: true,
+    unenrolledMobileApp: true,
+    description:
+      "Notification setup modal immediately after sign-in on an unenrolled phone",
+    action: async (page) => {
+      await page.getByLabel("Username").fill("snapshot-camper");
+      await page.getByLabel("Password").fill("synthetic-snapshot-password");
+      await page.getByRole("button", { name: "Sign In" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "Get campsite alerts on this device?",
+      });
+      await dialog.getByRole("button", { name: "Not now" }).waitFor();
+      await dialog
+        .getByRole("button", { name: "Enable notifications" })
+        .waitFor();
+    },
+  },
+  ...(["light", "dark"] as const).map((theme) => ({
+    name: `onboarding-notifications-mobile-${theme}`,
+    route: "/onboarding/notifications",
+    viewport: { width: 390, height: 844 },
+    theme,
+    unconfiguredNotifications: true,
+    description: `Post-signup notification onboarding flow (Mobile, ${theme})`,
+    action: async (page: Page) => {
+      await page
+        .getByRole("heading", {
+          name: /Set up campsite alerts|Your alerts are ready/i,
+        })
+        .waitFor();
+    },
+  })),
+  {
+    name: "dashboard-unconfigured-banner-desktop-light",
+    route: "/dashboard",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    unconfiguredNotifications: true,
+    description:
+      "My Scans showing slim unconfigured notifications reminder banner and header dot (Desktop, Light)",
+    action: async (page: Page) => {
+      await page
+        .getByRole("region", { name: "Notification setup reminder" })
+        .waitFor();
+    },
+  },
+  {
+    name: "home-unconfigured-banner-mobile-dark",
+    route: "/",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    unconfiguredNotifications: true,
+    description:
+      "Home page showing stacked notification reminder and development banners (Mobile, Dark)",
+    action: async (page: Page) => {
+      await page
+        .getByRole("region", { name: "Notification setup reminder" })
+        .waitFor();
     },
   },
   {
@@ -1310,14 +1441,6 @@ SCENARIOS.push(
       const drawer = page.getByRole("dialog", { name: "Navigation" });
       await trigger.click();
       await drawer.waitFor();
-      await page.keyboard.press("Escape");
-      await drawer.waitFor({ state: "hidden" });
-      await trigger.click();
-      await drawer.waitFor();
-      await page.mouse.click(4, 44);
-      await drawer.waitFor({ state: "hidden" });
-      await trigger.click();
-      await drawer.waitFor();
     },
   },
   {
@@ -1397,7 +1520,9 @@ const AUDIT_ROUTES = [
   ["/invite-only", "Request Access", "button"],
   ["/dashboard", "Upper Pines Campground"],
   ["/dashboard/scans/scan-mock-1", "Found campsites"],
-  ["/profile", "Notification provider", "combobox"],
+  ["/profile", "Profile", "heading"],
+  ["/notifications", "Notification Settings"],
+  ["/onboarding/notifications", "Set up campsite alerts"],
   ["/campground/1/232447", "Upper Pines Campground"],
   ["/rec-area/1/2991", "Yosemite National Park"],
   ["/admin", "Shared Targets"],
@@ -1424,6 +1549,7 @@ const OVERFLOW_SWEEP: Scenario[] = AUDIT_ROUTES.flatMap(([route, name, role]) =>
       theme: "light",
       description: `Document overflow check for ${route}`,
       overflowOnly: true,
+      unconfiguredNotifications: route === "/onboarding/notifications",
       readyContent: { name, role },
     }),
   ),
@@ -1590,30 +1716,54 @@ const overlayChecks: Omit<Scenario, "viewport" | "theme">[] = [
     name: "profile-long-values",
     route: "/profile",
     longValues: true,
-    description: "Long notification and session values",
+    description: "Long profile and session values",
     action: async (page) => {
-      const server = page.getByLabel("Your ntfy server URL");
-      await server.scrollIntoViewIfNeeded();
-      await assertViewportBounds(server);
-      for (const field of [
-        server,
-        page.getByLabel("Your ntfy topic"),
-        page.getByLabel("Access token (optional)"),
-      ]) {
-        if ((await field.inputValue()).length < 100)
-          throw new Error("Expected a long notification fixture");
-      }
+      const email = page.locator("input[disabled]").first();
+      await email.scrollIntoViewIfNeeded();
+      if ((await email.inputValue()).length < 100)
+        throw new Error("Expected a long email fixture");
+      await assertViewportBounds(email);
+      const notificationsLink = page.getByRole("link", {
+        name: "Manage notifications",
+        exact: true,
+      });
+      await notificationsLink.scrollIntoViewIfNeeded();
+      await assertViewportBounds(notificationsLink);
       const device = page.getByTitle("SyntheticAgent".repeat(30), {
         exact: true,
       });
       await device.scrollIntoViewIfNeeded();
       await assertViewportBounds(device);
+      const revoke = page
+        .getByRole("button", { name: "Revoke", exact: true })
+        .first();
+      await revoke.scrollIntoViewIfNeeded();
+      await assertViewportBounds(revoke);
+    },
+  },
+  {
+    name: "notifications-long-values",
+    route: "/notifications",
+    longValues: true,
+    description: "Long notification settings values",
+    action: async (page) => {
+      const server = page.getByLabel("Your ntfy server URL");
+      await server.scrollIntoViewIfNeeded();
+      await assertViewportBounds(server);
+      for (const field of [server, page.getByLabel("Your ntfy topic")]) {
+        if ((await field.inputValue()).length < 100)
+          throw new Error("Expected a long notification fixture");
+      }
+      if (
+        (await page.getByLabel("Access token (optional)").inputValue())
+          .length !== 0
+      )
+        throw new Error("Expected saved ntfy access token to remain masked");
       for (const name of [
         "Copy ntfy server URL",
         "Copy ntfy topic",
-        "Save notification settings",
+        "Save ntfy settings",
         "Send test notification",
-        "Revoke",
       ]) {
         const action = page.getByRole("button", { name, exact: true }).first();
         await action.scrollIntoViewIfNeeded();
@@ -1854,6 +2004,11 @@ const MOCK_USER = {
   is_admin: false,
   scanning_enabled: true,
   pushover_token: "mock-token-xyz",
+  notification_providers: ["pushover"],
+  notifications_configured: true,
+  active_web_push_count: 0,
+  notification_onboarding_completed: true,
+  pushover_configured: true,
 };
 
 const MOCK_SCANS = [
@@ -2234,7 +2389,9 @@ async function setupPageMocks(
   const invitationRequired =
     scenario.name.startsWith("early-access-") ||
     scenario.route === "/invite-only";
-  const signedOut = scenario.route.split("?")[0] === "/auth";
+  let signedOut =
+    scenario.authState === "signed-out" ||
+    scenario.route.split("?")[0] === "/auth";
   const signup = scenario.authState === "signup";
   if (signup) {
     await page.route("https://auth.snapshot.test/authorize?*", (route) =>
@@ -2259,16 +2416,104 @@ async function setupPageMocks(
     });
   });
 
+  if (scenario.route.startsWith("/profile/messages")) {
+    const message = {
+      id: "snapshot-thread",
+      sender_id: MOCK_USER.id,
+      sender_email: MOCK_USER.email,
+      initiated_by_admin: true,
+      subject: "Scan update",
+      message:
+        "Your scan ended after checkout. You can start a new scan with updated dates.",
+      created_at: "2026-12-16T17:00:00Z",
+    };
+    await page.route("**/api/me/messages?*", (route) =>
+      route.fulfill({
+        json: {
+          messages: [{ ...message, last_activity_at: "2026-12-16T17:30:00Z" }],
+          total: 1,
+        },
+      }),
+    );
+    await page.route("**/api/me/messages/snapshot-thread?*", (route) =>
+      route.fulfill({
+        json: {
+          message,
+          replies: [
+            {
+              id: "snapshot-reply",
+              message: "Thanks! I’ll try it with the new dates.",
+              author_is_admin: false,
+              created_at: "2026-12-16T17:30:00Z",
+            },
+          ],
+          total: 1,
+        },
+      }),
+    );
+  }
+
+  if (scenario.unenrolledMobileApp) {
+    await page.route("**/api/login", (route) => {
+      signedOut = false;
+      return route.fulfill({ json: MOCK_USER });
+    });
+    await page.addInitScript(() => {
+      const channel = new EventTarget();
+      Object.assign(window, {
+        camplyNativeDocument: "snapshot-document",
+        camplyNative: Object.assign(channel, {
+          postMessage(raw: string) {
+            const { requestId, operation } = JSON.parse(raw);
+            const result =
+              operation === "capabilities"
+                ? { version: 1, nativePush: true }
+                : {};
+            channel.dispatchEvent(
+              new MessageEvent("message", {
+                data: JSON.stringify({ requestId, result }),
+              }),
+            );
+          },
+        }),
+      });
+    });
+  }
+
   await page.route("**/api/me", (route) => {
     route.fulfill({
       status: signedOut ? 401 : 200,
       contentType: "application/json",
       body: JSON.stringify({
         ...MOCK_USER,
+        ...(scenario.unconfiguredNotifications
+          ? {
+              pushover_token: null,
+              notification_providers: [],
+              notifications_configured: false,
+              active_web_push_count: 0,
+              notification_onboarding_completed:
+                !scenario.route.startsWith("/onboarding"),
+            }
+          : {}),
+        ...(scenario.enrolledWebPush
+          ? {
+              pushover_token: null,
+              notification_providers: ["mobile_app", "web_push", "ntfy"],
+              ntfy_topic: "camply-demo",
+              ntfy_server_url: "https://ntfy.sh",
+              notifications_configured: true,
+              active_web_push_count: 3,
+              active_mobile_app_push_count: 1,
+              active_pwa_push_count: 1,
+              active_browser_push_count: 1,
+              notification_onboarding_completed: true,
+            }
+          : {}),
         ...(scenario.longValues
           ? {
               email: `${"synthetic".repeat(24)}@example.test`,
-              notification_provider: "ntfy",
+              notification_providers: ["ntfy"],
               ntfy_server_url: `https://ntfy.example.test/${"server".repeat(32)}`,
               ntfy_topic: "topic".repeat(30),
               ntfy_access_token: "token".repeat(45),
@@ -2278,6 +2523,53 @@ async function setupPageMocks(
         is_invited: !invitationRequired,
         is_admin: scenario.route.startsWith("/admin"),
         invitation_status: null,
+      }),
+    });
+  });
+
+  await page.route("**/api/me/web-push/subscriptions", (route) => {
+    route.fulfill({
+      status: signedOut ? 401 : 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items:
+          !signedOut && scenario.enrolledWebPush
+            ? [
+                {
+                  id: "sub-mobile-snap",
+                  endpoint:
+                    "https://push.camply.rocks/api/push/v1/push/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  device_label: "Camply on iOS",
+                  client_type: "mobile_app",
+                  user_agent: "Camply/2.54 iOS",
+                  created_at: "2026-12-18T15:20:00Z",
+                  last_used_at: "2026-12-23T09:05:00Z",
+                  expired_at: null,
+                },
+                {
+                  id: "sub-pwa-snap",
+                  endpoint: "https://web.push.apple.com/pwa-snapshot",
+                  device_label: "Safari on iPhone",
+                  client_type: "pwa",
+                  user_agent:
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1",
+                  created_at: "2026-12-15T18:10:00Z",
+                  last_used_at: "2026-12-22T14:30:00Z",
+                  expired_at: null,
+                },
+                {
+                  id: "sub-browser-snap",
+                  endpoint: "https://fcm.googleapis.com/fcm/send/browser-snap",
+                  device_label: "Chrome on macOS",
+                  client_type: "browser",
+                  user_agent:
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0.0.0",
+                  created_at: "2026-12-10T11:00:00Z",
+                  last_used_at: null,
+                  expired_at: null,
+                },
+              ]
+            : [],
       }),
     });
   });

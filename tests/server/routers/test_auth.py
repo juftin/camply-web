@@ -80,14 +80,16 @@ class TestMeEndpoint:
         assert data["is_invited"] is True
 
     def test_patch_me_pushover_token(self, test_client: TestClient) -> None:
-        """PATCH /api/me should update pushover_token."""
+        """PATCH /api/me should encrypt pushover_token and mask it in responses."""
         response = test_client.patch(
             "/api/me",
             json={"pushover_token": "test_token_abc123"},
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["pushover_token"] == "test_token_abc123"
+        assert data["pushover_token"] is None
+        assert data["pushover_token_configured"] is True
+        assert "test_token_abc123" not in response.text
 
     def test_patch_me_clear_pushover(self, test_client: TestClient) -> None:
         """PATCH /api/me with null should clear the token."""
@@ -96,7 +98,8 @@ class TestMeEndpoint:
             json={"pushover_token": "temp_token"},
         )
         assert set_resp.status_code == 200
-        assert set_resp.json()["pushover_token"] == "temp_token"
+        assert set_resp.json()["pushover_token"] is None
+        assert set_resp.json()["pushover_token_configured"] is True
 
         clear_resp = test_client.patch(
             "/api/me",
@@ -104,6 +107,7 @@ class TestMeEndpoint:
         )
         assert clear_resp.status_code == 200
         assert clear_resp.json()["pushover_token"] is None
+        assert clear_resp.json()["pushover_token_configured"] is False
 
 
 class TestProvidersEndpoint:
@@ -207,7 +211,9 @@ class TestAuth0Mode:
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["pushover_token"] == "po_token_abc"
+        assert data["pushover_token"] is None
+        assert data["pushover_token_configured"] is True
+        assert "po_token_abc" not in response.text
 
     def test_auth0_public_endpoints_still_open(
         self,
@@ -419,6 +425,29 @@ def test_auth_config_includes_api_audience(
     assert response.json()["signup_enabled"] is True
 
 
+def test_auth_config_exposes_frontend_sentry_when_configured(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Public auth config exposes frontend Sentry settings only when configured."""
+    from camply.server.config import backend_config
+
+    monkeypatch.setattr(backend_config, "frontend_sentry_dsn", None)
+    unconfigured = test_client.get("/api/auth-config").json()
+    assert unconfigured["sentry_dsn"] is None
+    assert unconfigured["sentry_environment"] is None
+    assert unconfigured["sentry_traces_sample_rate"] == 0.0
+
+    monkeypatch.setattr(
+        backend_config, "frontend_sentry_dsn", "https://synthetic@example.invalid/1"
+    )
+    monkeypatch.setattr(backend_config, "environment", "production")
+    monkeypatch.setattr(backend_config, "sentry_traces_sample_rate", 0.0)
+    configured = test_client.get("/api/auth-config").json()
+    assert configured["sentry_dsn"] == "https://synthetic@example.invalid/1"
+    assert configured["sentry_environment"] == "production"
+    assert configured["sentry_traces_sample_rate"] == 0.0
+
+
 def test_android_assetlinks_well_known(
     test_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -541,12 +570,12 @@ class TestNtfySettings:
     def test_defaults_and_partial_updates(self, test_client: TestClient) -> None:
         user = test_client.get("/api/me").json()
         assert user["ntfy_topic"] == f"camply-{user['id'][:7]}"
-        assert user["notification_provider"] == "pushover"
+        assert user["notification_providers"] == []
         test_client.patch("/api/me", json={"pushover_token": "keep-me"})
         response = test_client.patch(
             "/api/me",
             json={
-                "notification_provider": "ntfy",
+                "notification_providers": ["ntfy"],
                 "ntfy_server_url": "http://ntfy.internal/prefix/",
                 "ntfy_access_token": "synthetic",
             },
@@ -555,10 +584,14 @@ class TestNtfySettings:
         data = response.json()
         assert data["ntfy_topic"] == user["ntfy_topic"]
         assert data["ntfy_server_url"] == "http://ntfy.internal/prefix"
-        assert data["pushover_token"] == "keep-me"
+        assert data["pushover_token"] is None
+        assert data["pushover_token_configured"] is True
+        assert "keep-me" not in response.text
         data = test_client.patch("/api/me", json={"pushover_token": None}).json()
-        assert data["notification_provider"] == "ntfy"
-        assert data["ntfy_access_token"] == "synthetic"
+        assert data["notification_providers"] == ["ntfy"]
+        assert data["pushover_token_configured"] is False
+        assert data["ntfy_access_token"] is None
+        assert data["ntfy_access_token_configured"] is True
 
     @pytest.mark.parametrize(
         "server",
@@ -616,11 +649,13 @@ class TestNtfySettings:
         response = test_client.patch(
             "/api/me", json={"ntfy_server_url": "https://old.example.test/"}
         )
-        assert response.json()["ntfy_access_token"] == "synthetic-old"
+        assert response.json()["ntfy_access_token"] is None
+        assert response.json()["ntfy_access_token_configured"] is True
         response = test_client.patch(
             "/api/me", json={"ntfy_server_url": "https://new.example.test"}
         )
         assert response.json()["ntfy_access_token"] is None
+        assert response.json()["ntfy_access_token_configured"] is False
         response = test_client.patch(
             "/api/me",
             json={
@@ -628,12 +663,14 @@ class TestNtfySettings:
                 "ntfy_access_token": "synthetic-replacement",
             },
         )
-        assert response.json()["ntfy_access_token"] == "synthetic-replacement"
+        assert response.json()["ntfy_access_token"] is None
+        assert response.json()["ntfy_access_token_configured"] is True
+        assert "synthetic-replacement" not in response.text
 
     def test_invalid_notification_provider(self, test_client: TestClient) -> None:
         assert (
             test_client.patch(
-                "/api/me", json={"notification_provider": "unknown"}
+                "/api/me", json={"notification_providers": ["unknown"]}
             ).status_code
             == 422
         )
@@ -652,7 +689,7 @@ class TestNtfySettings:
         test_client.patch("/api/me", json={"ntfy_server_url": None})
         for response in [
             test_client.get("/api/me"),
-            test_client.patch("/api/me", json={"notification_provider": "ntfy"}),
+            test_client.patch("/api/me", json={"notification_providers": ["ntfy"]}),
         ]:
             assert response.status_code == 200
             assert response.json()["ntfy_server_url"] is None

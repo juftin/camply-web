@@ -15,7 +15,7 @@ def test_web_push_migration_round_trip(tmp_path: Path) -> None:
     config = get_alembic_config(DatabaseConfig(HOST=f"/{db_path}"))
 
     command.upgrade(config, "a1c3e5f7b9d2")
-    command.upgrade(config, "head")
+    command.upgrade(config, "c7e4f9a2d813")
 
     engine = sa.create_engine(f"sqlite:///{db_path}")
     try:

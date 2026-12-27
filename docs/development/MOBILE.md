@@ -94,7 +94,7 @@ Play's auto-generated **app signing key** is the one to use by accepting Play Ap
 
 ### Publish to Google Play
 
-Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. After that, the release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. Without that secret the step logs a warning and skips, so GitHub Releases keep working.
+Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. A stable release automatically builds and publishes an Android update when files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, or `capacitor.config.ts` changed since the previous stable release tag. The release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. GitHub Release assets are available without that secret.
 
 One-time setup:
 
@@ -149,7 +149,7 @@ Set the app’s Version and Build in the `App` target’s **General** tab and ch
 
 ## CI and GitHub Release assets
 
-Pull request CI builds both platforms and lists them in the CI status comment. When a GitHub Release is published, the **mobile** release workflow builds signed Android artifacts and an unsigned iOS Simulator app for the release revision, then attaches them to the release.
+Pull request CI builds an Android debug APK and lists it in the CI status comment. Stable releases with the Android opt-in build and attach signed Android artifacts for the release revision. The manual **mobile build** workflow produces hosted-shell test artifacts, including the iOS Simulator app.
 
 Android release signing uses these repository secrets:
 
@@ -183,9 +183,34 @@ Password sessions open the configured server's `/auth` page in the system browse
 
 For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.juftin.camply://auth/callback` (and optionally `https://camply.rocks/auth/callback` when using Android App Links). Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. Set `CAMPLY_AUTH0_MOBILE_CLIENT_ID` on the backend so `/api/auth-config` advertises the public mobile client ID automatically to fresh app installs (users can still override it under **Server settings → Auth0 options**, and builds can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment). To eliminate Auth0's non-verifiable custom-scheme "Authorize App" prompt on Android, also set `CAMPLY_ANDROID_APP_LINK_SHA256` (comma-separated signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`) and `CAMPLY_AUTH0_MOBILE_CALLBACK_URL=https://camply.rocks/auth/callback`. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
 
+### Auth0 in the hosted shell candidate
+
+Advertise the native client with `CAMPLY_AUTH0_MOBILE_CLIENT_ID` and add the
+selected deployment's HTTPS origin to that client's **Allowed Origins
+(CORS)**. Register `com.juftin.camply://auth/callback` in both callback and
+logout URL lists. Android can also use `https://camply.rocks/auth/callback`
+when the deployment advertises that URL and the Android App Link is
+verified. For deployments without a native client ID or with a callback the
+installed app cannot receive, **Open browser to sign in** opens the
+deployment's normal sign-in page in the system browser. Continue using
+Camply in that browser session.
+
+The app checks the sign-in URL against the deployment's public authentication
+configuration before opening the system browser. The callback returns to
+the WebView that initiated the attempt. Switching deployments or reloading
+that document ends the attempt. [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react)
+
 ## Native push builds
 
 Camply-operated signed builds use the [central push bridge](https://github.com/juftin/camply-web/tree/main/deploy/push-bridge). Before running the mobile bundle task, set `VITE_CAMPLY_PUSH_BRIDGE_URL` to its HTTPS origin. The Firebase client configuration belongs in `src/android/app/google-services.json` and `src/ios/App/App/GoogleService-Info.plist`. The iOS build copies its file into the app when present.
+
+To test enrollment in a signed hosted-shell candidate, build with
+`CAMPLY_HOSTED_MOBILE_SHELL=1` and `VITE_CAMPLY_HOSTED_PUSH_CANDIDATE=1`,
+alongside the relay origin and Firebase configuration. Standard hosted-shell
+builds advertise push as unavailable. The candidate checks the selected
+deployment and signed-in account before saving an enrollment. Keep the
+candidate flag scoped to test builds until the signed-device enrollment,
+delivery, and tap checks are complete.
 
 ### Connect the Android Firebase app
 

@@ -25,7 +25,7 @@ graph TD
     G --> H[Acquire target lock & check provider]
     H --> I[Replace scan_results snapshot]
     I --> J[Match active UserScans]
-    J --> K[Queue Pushover or ntfy alerts]
+    J --> K[Queue Web Push, Pushover, or ntfy alerts]
 ```
 
 ## Target lifecycle and concurrency

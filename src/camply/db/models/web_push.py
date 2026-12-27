@@ -76,6 +76,8 @@ class WebPushSubscription(Base):
     """Base64url-encoded 16-byte Web Push authentication secret."""
     device_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
     """Human-readable browser or device label."""
+    client_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    """Enrolled client runtime (``mobile_app``, ``pwa``, or ``browser``)."""
     user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)
     """Truncated User-Agent recorded when the subscription was registered."""
     created_at: Mapped[datetime.datetime] = mapped_column(
@@ -102,6 +104,11 @@ class WebPushSubscription(Base):
         DateTime(timezone=True), nullable=True
     )
     """Time the native endpoint stopped accepting deliveries."""
+
+    pending_replacement_of: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    """Prior subscription for a staged, inactive native replacement."""
 
     user: Mapped["User"] = relationship(
         "User",

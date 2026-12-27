@@ -139,11 +139,6 @@ jobs:
             description: Build multi-role application Docker image
             task: build
             buildx: true
-
-          - name: backend - push bridge image
-            description: Build the Firebase-enabled hosted push bridge image
-            task: release:push-bridge-build
-            buildx: true
     steps:
       - name: checkout - repository source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,8 +1,10 @@
 import { BookOpen, CheckCircle2, CircleHelp, Mail, X } from "lucide-react";
+import { Browser } from "@capacitor/browser";
 import * as React from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
+import { NotificationBanner } from "@/components/NotificationBanner";
 import { Button } from "@/components/ui/button";
 import {
   ACCOUNT_DELETED_EVENT,
@@ -45,6 +47,7 @@ export function Layout({ children }: LayoutProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <Header />
+      <NotificationBanner />
 
       {deletedNotice && (
         <div
@@ -60,10 +63,10 @@ export function Layout({ children }: LayoutProps) {
               <p>
                 {deletedNotice.authMode === "auth0" &&
                 !deletedNotice.auth0IdentityDeleted
-                  ? "Camply deleted your account and data. Your Auth0 login stays active. Signing in again creates a new empty account."
+                  ? "Camply deleted your account and data. Your login stays active. Signing in again creates a new empty account."
                   : deletedNotice.authMode === "auth0" &&
                       deletedNotice.auth0IdentityDeleted
-                    ? "Camply deleted your account, data, and Auth0 login."
+                    ? "Camply deleted your account, data, and login."
                     : "Camply deleted your account and data."}
               </p>
             </div>
@@ -82,7 +85,9 @@ export function Layout({ children }: LayoutProps) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1" tabIndex={-1}>
+        {children}
+      </main>
 
       <footer className="border-t">
         <div className="container mx-auto px-4 py-2 sm:px-6">
@@ -100,6 +105,14 @@ export function Layout({ children }: LayoutProps) {
               </NavLink>
               <a
                 href={`${getMobileServer()?.url ?? import.meta.env.BASE_URL}docs/`}
+                onClick={(event) => {
+                  if (!getMobileServer()) return;
+                  event.preventDefault();
+                  const url = event.currentTarget.href;
+                  void Browser.open({ url }).catch(() => {
+                    window.location.href = url;
+                  });
+                }}
               >
                 <BookOpen aria-hidden="true" className="size-3.5" />
                 Docs

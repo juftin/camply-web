@@ -20,6 +20,7 @@ const ACTION_LABELS: Record<string, string> = {
   "user.is_admin": "Administrator access",
   "user.is_invited": "Invitation access",
   "user.delete": "Account deleted",
+  "message.start": "Conversation started",
   "access_request.approve": "Invitation approved",
   "access_request.reject": "Invitation rejected",
 };
@@ -31,6 +32,7 @@ const ACTION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "user.is_admin", label: "Administrator access" },
   { value: "user.is_invited", label: "Invitation access" },
   { value: "user.delete", label: "Account deleted" },
+  { value: "message.start", label: "Conversation started" },
   { value: "access_request.approve", label: "Invitation approved" },
   { value: "access_request.reject", label: "Invitation rejected" },
 ];
@@ -47,6 +49,7 @@ function changeLabel(
   value: boolean | null | undefined,
 ): string {
   if (value == null) return "Not recorded";
+  if (action === "message.start") return "Started";
   if (action === "user.scanning_enabled")
     return value ? "Enabled" : "Suspended";
   if (action === "scan.is_active") return value ? "Active" : "Paused";

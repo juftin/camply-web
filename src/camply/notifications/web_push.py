@@ -16,8 +16,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from typing import Any
-from urllib.parse import urlsplit
+from typing import Any, Literal
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import getproxies, proxy_bypass
 
 import httpx2
@@ -441,7 +441,17 @@ def resolve_notification_route(
 
     resolved_scan_id = scan_id or payload.metadata.get("scan_id")
     if isinstance(resolved_scan_id, str) and resolved_scan_id.strip():
-        return f"/dashboard/scans/{resolved_scan_id.strip()}#results"
+        route = f"/dashboard/scans/{resolved_scan_id.strip()}"
+        params: dict[str, str] = {}
+        for key in ("campground_id", "campsite_id"):
+            value = payload.metadata.get(key)
+            if isinstance(value, str) and value.strip():
+                params[key] = value.strip()
+        if params:
+            # ``quote_via=quote`` keeps spaces as ``%20`` so the frontend
+            # route allowlist can validate percent-encoded ids.
+            route = f"{route}?{urlencode(params, quote_via=quote)}"
+        return f"{route}#results"
 
     relative_booking = _safe_relative_route(payload.booking_url)
     if relative_booking is not None:
@@ -458,15 +468,25 @@ def resolve_notification_route(
 
 
 def build_web_push_payload(
-    payload: NotificationDTO, *, scan_id: str | None = None
+    payload: NotificationDTO,
+    *,
+    scan_id: str | None = None,
+    subscription_id: uuid.UUID | None = None,
+    registration_id: str | None = None,
 ) -> bytes:
-    """Serialize a ``NotificationDTO`` into a compact JSON payload for ``sw.js``."""
+    """Serialize a notification with the registration ID for native recipients."""
     resolved_scan_id = scan_id or (
         str(payload.metadata["scan_id"]) if payload.metadata.get("scan_id") else None
     )
     target_url = resolve_notification_route(payload, scan_id=resolved_scan_id)
     tag = f"camply-scan-{resolved_scan_id}" if resolved_scan_id else "camply-alert"
+    tap_context = (
+        {"subscription_id": str(subscription_id), "registration_id": registration_id}
+        if subscription_id and registration_id
+        else {}
+    )
     body = {
+        **tap_context,
         "title": _truncate(payload.title or "Camply Alert", _MAX_TITLE_CHARS),
         "body": _truncate(payload.message or "", _MAX_BODY_CHARS),
         "icon": "/icons/notification-icon-192.png",
@@ -489,6 +509,7 @@ def build_web_push_payload(
     if len(tag.encode()) > _COMPACT_TAG_BYTES:
         tag = hashlib.sha256(tag.encode()).hexdigest()
     compact = {
+        **tap_context,
         "title": body["title"],
         "body": _truncate(payload.message or "", 220),
         "url": route,
@@ -499,7 +520,10 @@ def build_web_push_payload(
 
 
 async def load_user_web_push_targets(
-    session: AsyncSession, user_id: uuid.UUID
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    client_scope: Literal["mobile_app", "web_push"] | None = None,
 ) -> list[WebPushTarget]:
     """Load plain subscription snapshots for one user ordered newest first."""
     rows = (
@@ -512,6 +536,10 @@ async def load_user_web_push_targets(
             .order_by(WebPushSubscription.created_at.desc())
         )
     ).all()
+    if client_scope == "mobile_app":
+        rows = [row for row in rows if is_native_web_push_endpoint(row.endpoint)]
+    elif client_scope == "web_push":
+        rows = [row for row in rows if not is_native_web_push_endpoint(row.endpoint)]
     return [
         WebPushTarget(
             id=row.id,
@@ -692,7 +720,18 @@ class WebPushProvider(BaseNotificationProvider):
                     send_request=send_request,
                     sub=sub,
                     vapid_keys=vapid_keys,
-                    plaintext=plaintext,
+                    plaintext=(
+                        build_web_push_payload(
+                            payload,
+                            scan_id=scan_id,
+                            subscription_id=sub.id,
+                            registration_id=urlsplit(sub.endpoint).path.rsplit("/", 1)[
+                                -1
+                            ],
+                        )
+                        if is_native_web_push_endpoint(sub.endpoint)
+                        else plaintext
+                    ),
                     result=result,
                 )
 

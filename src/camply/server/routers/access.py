@@ -15,10 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import db
 from camply.db.models import AccessRequest, User
-from camply.db.notification_config import ntfy_config
+from camply.db.notification_config import (
+    normalize_notification_providers,
+    ntfy_config,
+)
 from camply.notifications.base import NotificationDTO
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import (
     VapidKeyPair,
     WebPushProvider,
@@ -62,46 +66,46 @@ async def _load_admin_notification_targets(
     has_pushover_app_token = bool(PushoverProvider.config.app_token)
     vapid_keys: VapidKeyPair | None = None
     for admin in admins:
-        if admin.notification_provider == "ntfy":
-            if admin.ntfy_topic and admin.ntfy_topic.strip():
-                targets.append(
-                    {
-                        "provider": "ntfy",
-                        "user_id": str(admin.id),
-                        "config": {
-                            "topic": admin.ntfy_topic,
-                            "server_url": ntfy_config.publish_server(
-                                admin.ntfy_server_url
-                            ),
-                            "access_token": admin.ntfy_access_token,
-                        },
-                    }
-                )
-        elif admin.notification_provider == "web_push":
-            subscriptions = await load_user_web_push_targets(session, admin.id)
-            if subscriptions:
-                if vapid_keys is None:
-                    vapid_keys = await get_or_create_vapid_keys(session)
-                targets.append(
-                    {
-                        "provider": "web_push",
-                        "user_id": str(admin.id),
-                        "subscriptions": subscriptions,
-                        "vapid_keys": vapid_keys,
-                    }
-                )
-        elif (
-            admin.notification_provider == "pushover"
-            and admin.pushover_token
-            and has_pushover_app_token
-        ):
+        enabled = normalize_notification_providers(admin.notification_providers)
+        if "ntfy" in enabled and admin.ntfy_topic and admin.ntfy_topic.strip():
+            ntfy_token = decrypt_notification_token(admin.ntfy_access_token)
             targets.append(
                 {
-                    "provider": "pushover",
+                    "provider": "ntfy",
                     "user_id": str(admin.id),
-                    "pushover_token": admin.pushover_token,
+                    "config": {
+                        "topic": admin.ntfy_topic,
+                        "server_url": ntfy_config.publish_server(admin.ntfy_server_url),
+                        "access_token": ntfy_token,
+                    },
                 }
             )
+        for push_provider in ("mobile_app", "web_push"):
+            if push_provider in enabled:
+                subscriptions = await load_user_web_push_targets(
+                    session, admin.id, client_scope=push_provider
+                )
+                if subscriptions:
+                    if vapid_keys is None:
+                        vapid_keys = await get_or_create_vapid_keys(session)
+                    targets.append(
+                        {
+                            "provider": push_provider,
+                            "user_id": str(admin.id),
+                            "subscriptions": subscriptions,
+                            "vapid_keys": vapid_keys,
+                        }
+                    )
+        if "pushover" in enabled and admin.pushover_token and has_pushover_app_token:
+            pushover_token = decrypt_notification_token(admin.pushover_token)
+            if pushover_token:
+                targets.append(
+                    {
+                        "provider": "pushover",
+                        "user_id": str(admin.id),
+                        "pushover_token": pushover_token,
+                    }
+                )
     return targets
 
 
@@ -160,7 +164,7 @@ async def _notify_admins_of_access_request(
         try:
             if provider_name == "ntfy":
                 accepted = await ntfy_provider.send_accepted(target["config"], payload)
-            elif provider_name == "web_push":
+            elif provider_name in {"mobile_app", "web_push"}:
                 delivery = await web_push_provider.send_to_subscriptions(
                     subscriptions=target["subscriptions"],
                     vapid_keys=target["vapid_keys"],

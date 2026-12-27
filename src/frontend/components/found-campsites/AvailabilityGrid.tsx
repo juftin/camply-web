@@ -252,6 +252,7 @@ export function AvailabilityGrid({
             <div className="flex items-center gap-2 self-start">
               <SiteProviderAction
                 site={inspected.site}
+                stay={inspected.stay}
                 exampleProviderUrl={exampleProviderUrl}
                 className="gap-1.5"
               />

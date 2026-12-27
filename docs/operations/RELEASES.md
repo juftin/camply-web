@@ -6,7 +6,9 @@ CI, GitHub release drafting, container images, Helm charts, and documentation pu
 
 Every push to `main` starts `.github/workflows/release.yaml` and runs the full CI suite. After CI succeeds, [Release Drafter](https://github.com/release-drafter/release-drafter) resolves the next version from Camply’s Gitmoji rules and updates the GitHub draft targeting the exact verified commit, while `.github/workflows/publish.yaml` publishes main-branch assets: the verified frontend bundle to Cloudflare Pages, the documentation mirror to GitHub Pages, and the SHA and eligible `latest` container images and Helm charts.
 
-A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, builds and publishes the mobile releases (including Google Play internal track), and attaches `manifest.json` checksums.
+A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, and attaches `manifest.json` checksums.
+
+A stable release automatically builds and attaches the signed Android APK and AAB whenever files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, or `capacitor.config.ts` changed since the previous stable release tag. It also uploads the AAB to the Google Play internal track when the repository has Play credentials. Web-only releases skip Android publication automatically.
 
 Main runs are serialized without cancelling an active run. Artifact publication shares a queue across both entrypoints. Pending runs stay queued when another run arrives, up to GitHub’s queue limit.
 
@@ -19,7 +21,8 @@ flowchart LR
     CI --> Main[Publish SHA and eligible latest tags]
     Draft --> Review[Maintainer publishes release]
     Review --> Tagged[Check out exact release tag]
-    Tagged --> Assets[Build and attach Python and mobile artifacts]
+    Tagged --> Assets[Build and attach Python artifacts]
+    Tagged --> Android[Build and attach Android artifacts on opt-in]
     Tagged --> Versioned[Publish versioned images and charts]
 ```
 
@@ -33,9 +36,7 @@ Run `CI=true task frontend:test` or `CI=true task backend:test` locally to produ
 
 With Cloudflare configured, the Pages check publishes a stable `pr-<number>.camply-81r.pages.dev` preview for same-repository pull requests. A dedicated sticky Cloudflare Pages comment shows the latest commit, deployment status, and workflow logs. On success it links both the individual deployment and the stable PR preview. The stable link also appears in the workflow run summary. Fork and Dependabot PRs run the build and integration checks without deployment credentials. The main-branch release workflow publishes the CI-built bundle and matching Pages Functions after CI succeeds. [Cloudflare Pages cutover](CONFIGURATION.md#switch-the-existing-project-to-github-actions)
 
-Add the `skip-ci` label to a pull request to run only the Cloudflare Pages preview build and deployment. The usual preview eligibility rules apply. Adding or removing a label starts a new CI run and cancels the older run for that pull request. Remove `skip-ci` to run the full suite again. Main-branch release runs and manual CI runs always use the full suite.
-
-After the Python and mobile uploads succeed, the publisher attaches `manifest.json` with SHA-256 checksums for all five downloadable artifacts.
+The publisher attaches `manifest.json` with SHA-256 checksums for the wheel and sdist. Android releases also include APK and AAB checksums after both uploads succeed.
 
 The publication job runs `task release:prepare RELEASE_VERSION=1.2.3` and `task dist` at the release tag. Preparation stamps the Python and frontend versions. Retries preserve complete existing assets and report incomplete assets for investigation.
 
@@ -91,66 +92,90 @@ One image includes Python, Nginx, and every application runtime extra. Compose r
 
 Each release publishes full-version, major, and SHA tags for that image. The current main revision also publishes `latest`. The SHA tag is the first seven characters of the checked-out release commit, without a prefix (for example `0123456`). Publication requires `GITHUB_SHA`; the workflow supplies the full checked-out revision and retains it in the OCI revision label.
 
-SHA images are published on every successful `main` build, including documentation and CI changes. Main builds carry development package versions and a `sha-<commit>` OCI version label. A main build or published release updates `latest` and `latest-push-bridge` only when its source SHA is the current head of `main` at publication. A moving major tag such as `v1` advances only on stable releases within that major; a `2.0.0` release updates `v2` and leaves `v1` unchanged. Docker Bake maintains the image aliases, while the publish workflow advances the corresponding Git aliases.
+SHA images are published on every successful `main` build, including documentation and CI changes. Main builds carry development package versions and a `sha-<commit>` OCI version label. A main build or published release updates `latest` only when its source SHA is the current head of `main` at publication. A moving major tag such as `v1` advances only on stable releases within that major; a `2.0.0` release updates `v2` and leaves `v1` unchanged. Docker Bake maintains the image aliases, while the publish workflow advances the corresponding Git aliases.
 
 Pin a full version or image digest when selecting an exact deployment version. The existing development Compose configuration builds local images; setting `CAMPLY_VERSION` alone does not switch it to pulling released images.
 
+### Staging a paired web and API release
+
+Push the candidate commit to a `staging/*` branch in `juftin/camply-web`.
+The **publish staging image** workflow publishes the seven-character commit tag
+and reports its digest in the run summary. The workflow leaves release and
+`latest` tags alone. For the home lab, pin this digest in
+`juftin/home-ops` under `kubernetes/workloads/apps/camply-dev/values.yaml`.
+
+The mobile WebView migration relies on one public URL serving both the UI and
+its API. For staging, select a published application image by digest and verify
+its `org.opencontainers.image.revision` matches the intended source commit.
+Serve the bundled frontend and API from that digest. In a distributed
+deployment, pin both the frontend and backend services to the same digest.
+The image includes the full source revision in the HTML entry, web release
+file (`release.json`), and API release endpoint (`api/release`).
+
+Before moving production traffic, dispatch the **publish** workflow with the
+staged HTTPS URL and full source commit SHA. The verification job checks all
+three responses at that URL. To run the same check locally, set
+`CAMPLY_CANDIDATE_URL` and `CAMPLY_EXPECTED_REVISION` and run
+`task release:verify-hosted`. Then check sign-in, campground search, and a
+scan edit through the staged public URL, including the same-origin `/api/` path.
+For a supported rollback, restore the prior digest for both services after
+checking database migration compatibility. Repeat the smoke checks after the
+rollback.
+
+Production currently serves the Pages bundle with a separate API upstream.
+At cutover, route the public hostname's web and API traffic to the paired
+deployment and verify the public URL with the same check. Set the repository
+variable `CAMPLY_HOSTED_RELEASE_MODE=paired` to stop independent production
+Pages publication. Pull request previews keep their existing Pages deployment.
+Keep the last known-good paired digest available for rollback.
+
+### Hosted mobile compatibility and migration
+
+The hosted shell is a release candidate. The store builds still ship the
+bundled frontend. The first hosted-shell release requires an in-place app
+update. Install that update over the existing app to retain a valid saved
+HTTPS server address, including its path prefix. Open Camply and sign in as
+needed. If the server address has changed, open **Server settings** and enter
+the new deployment URL or restore the hosted default.
+
+| Feature         | Compatibility policy                                                                                                                                                                                                                                                       | Candidate status                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Core web access | Verify the current store shell against the new paired server release. Verify the candidate shell against both that new release and the supported prior deployment used for rollback. Track the tested builds and deployment revisions for both platforms.                  | Native upgrade and rollback exercise pending.            |
+| Native push     | Publish each supported shell and server combination after version negotiation, enrollment, background delivery, and account-bound tap handling pass on both platforms. A pairing without shared push capability uses the deployment's available web notification channels. | Version 1 capability discovery reports push unavailable. |
+
+After the migration, ordinary changes to the deployment's UI and API ship
+together in the server release. Changes to the installed shell or native
+integrations still ship as app updates.
+
+Before enabling the hosted shell for the stores, record the results and exact
+supported builds in the [mobile compatibility exercise](../specs/20261224-175134-mobile-backend-compatibility/quickstart.md).
+Verify saved-address migration, hosted sign-in, connection recovery, and
+server and account isolation on both platforms. Run the upgrade and rollback
+with the same installed builds and verify signed-device alerts for each
+advertised push combination.
+
 ## Helm chart
 
-The publisher uploads `oci://ghcr.io/juftin/charts/camply-web` after the
-corresponding images succeed. Each stable release publishes chart tags `vMAJOR`,
-`vMAJOR.MINOR.PATCH` and the seven-character checked-out Git SHA. The current main revision also publishes `latest`.
-Each chart variant defaults to the identically tagged upstream image, including
-`latest` selecting `ghcr.io/juftin/camply-web:latest`. The unprefixed semantic tag
-(`1.2.3`) is retained for existing consumers and selects `v1.2.3`. Successful main builds publish the SHA and, for the current main revision, `latest`.
+The publisher uploads `oci://ghcr.io/juftin/charts/camply-web` after the corresponding images succeed, using exact SemVer tags only:
 
-Chart metadata retains a valid semantic version (`1.2.3` for release variants,
-`0.0.0-sha-<short-sha>` for main builds), while appVersion records each variant's
-image tag. The chart name is `camply-web`; `nameOverride: camply` preserves resource
-names and selectors. Explicit `image.tag` and `image.digest` still override the
-packaged default. Source metadata is unchanged by packaging.
+| Build          | Chart tag                | Default `appVersion` / image tag |
+| -------------- | ------------------------ | -------------------------------- |
+| Stable release | `2.54.0`                 | `v2.54.0`                        |
+| Main branch    | `0.0.0-sha-<7-char-sha>` | `<7-char-sha>`                   |
 
-The publisher installs Helm and ORAS, reuses the Docker login with the runtime
-`GITHUB_TOKEN`, and runs `task helm:publish` after image publication. The task
-validates `CI=true`, `GITHUB_SHA`, and an optional stable `RELEASE_VERSION`, then
-packages separate variants under `dist/helm/TAG/` and uploads them with Helm OCI
-config/content media types. ORAS supplies the registry aliases that `helm push`
-restricts to semantic versions. Upload failures fail the workflow.
+`task helm:publish` validates `CI=true`, `GITHUB_SHA`, and an optional stable `RELEASE_VERSION`, packages one archive at `dist/helm/camply-web-<version>.tgz`, and pushes it with ORAS using Helm OCI config/content media types. Source `Chart.yaml` metadata stays untouched (`0.0.0` placeholders), and explicit `image.tag` or `image.digest` values override the packaged default.
 
-Provision the namespace and database Secret as described in the
-[chart guide](https://github.com/juftin/camply-web/blob/main/deploy/helm/README.md), then install a published release:
+Provision the namespace and database Secret as described in the [chart guide](https://github.com/juftin/camply-web/blob/main/deploy/helm/README.md), then install a published release:
 
 ```sh
 helm upgrade --install camply oci://ghcr.io/juftin/charts/camply-web \
-  --version v1.2.3 --namespace camply --create-namespace \
+  --version 2.54.0 --namespace camply --create-namespace \
   -f my-values.yaml --wait --wait-for-jobs --timeout 15m
 ```
 
-For `latest`, major, or SHA aliases, resolve the exact chart digest to bypass
-Helm's semantic version tag filtering:
+For a main build, pass `--version 0.0.0-sha-<short-sha>`. Use `image.digest` when the container image itself must be immutable.
 
-```sh
-helm upgrade --install camply \
-  "oci://ghcr.io/juftin/charts/camply-web@$(oras resolve ghcr.io/juftin/charts/camply-web:latest)" \
-  --namespace camply --create-namespace \
-  -f my-values.yaml --wait --wait-for-jobs --timeout 15m
-```
-
-Replace `latest` with another desired chart tag. This fixes chart content; use
-`image.digest` to fix a moving image tag as well. See the
-[Helm OCI rules](https://docs.helm.sh/docs/v3/topics/registries/) and
-[ORAS push reference](https://oras.land/docs/commands/oras_push/).
-
-`task helm:test` verifies real archive metadata/rendered images for every tag,
-invalid contexts, upload failure propagation, and workflow ordering. With ORAS
-installed, it also publishes to local OCI layouts and installs every alias by
-digest through a read-only test registry with Helm 3/4. Tests do not contact GHCR.
-`task helm:package` still creates a development archive, or accepts
-`-- --version 1.2.3 --app-version v1.2.3` to inspect a release locally. Hosted
-publication requires package write access to `juftin/charts/camply-web`; configure
-its Actions access and visibility separately from the image package. If chart
-publication fails after the image succeeds, rerun the same **publish** workflow
-to complete its tags. Do not create or delete release tags to retry an upload.
+`task helm:test` verifies packaged metadata, rendered images, upload failure propagation, and workflow ordering (with local OCI round trips when ORAS is installed, without contacting GHCR). `task helm:package` builds a development archive or accepts `-- --version 2.54.0 --app-version v2.54.0`. If chart publication fails after images succeed, rerun the **publish** workflow instead of deleting or recreating release tags.
 
 ## Repository setup
 
@@ -173,6 +198,6 @@ CI=true RELEASE_VERSION=1.2.3 GITHUB_SHA=$(git rev-parse HEAD) task publish -- -
 CI=true GITHUB_SHA=$(git rev-parse HEAD) task publish:latest -- --print
 ```
 
-After merging, inspect the `release` workflow and draft. After a maintainer publishes the draft, inspect the `publish` workflow, the GitHub release's wheel/sdist pair, the GHCR image tags, the matching version at `ghcr.io/juftin/charts/camply-web`, and the matching Git major alias. The publisher also creates `latest-push-bridge` and, for a release, `v<version>-push-bridge`; these variants include Firebase Admin for the hosted relay. Confirm the OCI revision label and major alias match the released full Git tag. Publishing to GitHub and GHCR is exercised only by the hosted workflow; local checks do not create releases.
+After merging, inspect the `release` workflow and draft. After a maintainer publishes the draft, inspect the `publish` workflow, the GitHub release's wheel/sdist pair, the GHCR image tags, the matching version at `ghcr.io/juftin/charts/camply-web`, and the matching Git major alias. Confirm the OCI revision label and major alias match the released full Git tag. Publishing to GitHub and GHCR is exercised only by the hosted workflow; local checks do not create releases.
 
 If draft preparation fails, rerun the draft job. If artifact publication fails, rerun the affected **publish** jobs. They build from the same release tag. A published release can appear in GitHub while its artifacts are still building.

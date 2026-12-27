@@ -47,11 +47,11 @@ export function DismissibleBanner({
     <div className={className}>
       <div
         className={cn(
-          "container relative mx-auto",
-          dismissible && "max-sm:flex max-sm:items-center max-sm:gap-2",
+          "container relative mx-auto px-4 sm:px-6",
+          dismissible && "px-12 sm:px-14",
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 text-center">
           {Icon && <Icon className="h-5 w-5 flex-shrink-0" />}
           {children}
           {Icon && <Icon className="h-5 w-5 flex-shrink-0" />}
@@ -60,7 +60,7 @@ export function DismissibleBanner({
           <button
             type="button"
             onClick={handleDismiss}
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:absolute sm:right-0 sm:top-1/2 sm:h-auto sm:w-auto sm:-translate-y-1/2 sm:p-1 ${closeButtonClassName}`}
+            className={`absolute right-2 top-1/2 grid h-11 w-11 shrink-0 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-6 sm:h-8 sm:w-8 ${closeButtonClassName}`}
             aria-label="Close banner"
           >
             <X className="h-4 w-4" />

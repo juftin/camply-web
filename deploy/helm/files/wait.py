@@ -110,7 +110,8 @@ def main() -> None:
             lambda: tcp_ready(str(broker.hostname), broker.port or 6379),
             deadline=deadline,
         )
-        wait_until(lambda: api_ready(args.api_url), deadline=deadline)
+        if args.api_url:
+            wait_until(lambda: api_ready(args.api_url), deadline=deadline)
 
 
 if __name__ == "__main__":

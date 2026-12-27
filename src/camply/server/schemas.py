@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Optional
 from pydantic import (
     AfterValidator,
     BaseModel,
+    ConfigDict,
     Field,
     field_validator,
     model_validator,
@@ -19,6 +20,8 @@ from pydantic import (
 from camply.db.eligibility import ScanStatus
 from camply.db.notification_config import (
     NotificationProviderName,
+    WebPushClientType,
+    normalize_notification_providers,
     validate_ntfy_url,
     validate_web_push_endpoint,
 )
@@ -41,6 +44,88 @@ def _ensure_utc(v: datetime.datetime) -> datetime.datetime:
 
 
 UtcDateTime = Annotated[datetime.datetime, AfterValidator(_ensure_utc)]
+
+
+def _validate_message_text(value: str) -> str:
+    """Trim text and reject blank values and null characters."""
+    value = value.strip()
+    if not value or "\x00" in value:
+        raise ValueError("Enter text without null characters.")
+    return value
+
+
+MessageText = Annotated[str, AfterValidator(_validate_message_text)]
+
+
+class AdminMessageCreateRequest(BaseModel):
+    """Subject and plain-text body submitted by an authenticated user."""
+
+    subject: MessageText = Field(min_length=1, max_length=120)
+    message: MessageText = Field(min_length=1, max_length=5000)
+
+
+class AdminMessageStartRequest(AdminMessageCreateRequest):
+    """An administrator's opening message to a user account."""
+
+    participant_id: uuid.UUID
+
+
+MessageInitiator = Literal["user", "admin"]
+MessageInboxSort = Literal["activity", "newest", "oldest"]
+
+
+class AdminMessageReplyRequest(BaseModel):
+    """Plain-text reply from an authorized participant."""
+
+    message: MessageText = Field(min_length=1, max_length=5000)
+
+
+class AdminMessageCreateResponse(BaseModel):
+    """Receipt for a stored message."""
+
+    id: uuid.UUID
+
+
+class AdminMessageItem(BaseModel):
+    """Opening message with the conversation participant's current account details."""
+
+    id: uuid.UUID
+    sender_id: uuid.UUID
+    sender_email: str
+    subject: str
+    message: str
+    initiated_by_admin: bool
+    created_at: UtcDateTime
+
+
+class AdminMessageListItem(AdminMessageItem):
+    """Inbox entry with the most recent post timestamp."""
+
+    last_activity_at: UtcDateTime
+
+
+class AdminMessageListResponse(BaseModel):
+    """Page of conversations available to the signed-in account."""
+
+    messages: list[AdminMessageListItem]
+    total: int
+
+
+class AdminMessageReplyItem(BaseModel):
+    """Reply and the role of the participant who sent it."""
+
+    id: uuid.UUID
+    message: str
+    author_is_admin: bool
+    created_at: UtcDateTime
+
+
+class AdminMessageThreadResponse(BaseModel):
+    """Opening message and a newest-first page of replies."""
+
+    message: AdminMessageItem
+    replies: list[AdminMessageReplyItem]
+    total: int
 
 
 # ===========================================================================
@@ -83,8 +168,16 @@ class MeResponse(BaseModel):
     is_invited: bool
     is_admin: bool = False
     scanning_enabled: bool = True
-    pushover_token: Optional[str] = None
-    notification_provider: NotificationProviderName = "pushover"
+    pushover_token: Optional[str] = Field(
+        default=None,
+        repr=False,
+        description="Always null in responses; use pushover_token_configured to check whether a key is saved.",
+    )
+    pushover_token_configured: bool = False
+    notification_providers: list[NotificationProviderName] = Field(
+        default_factory=list,
+        description="Enabled notification methods delivering campsite alerts.",
+    )
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = Field(
         default=None,
@@ -98,7 +191,19 @@ class MeResponse(BaseModel):
         default="https://ntfy.sh",
         description="Effective public subscription server. The deployment publish URL is never exposed.",
     )
-    ntfy_access_token: str | None = Field(default=None, repr=False)
+    ntfy_access_token: str | None = Field(
+        default=None,
+        repr=False,
+        description="Always null in responses; use ntfy_access_token_configured to check whether a token is saved.",
+    )
+    ntfy_access_token_configured: bool = False
+    notifications_configured: bool = False
+    active_web_push_count: int = 0
+    active_mobile_app_push_count: int = 0
+    active_pwa_push_count: int = 0
+    active_browser_push_count: int = 0
+    notification_onboarding_completed: bool = False
+    pushover_configured: bool = False
     must_change_password: bool = False
     invitation_status: Optional[Literal["pending", "approved", "rejected"]] = None
 
@@ -110,7 +215,65 @@ class MeUpdateRequest(BaseModel):
     ntfy_topic: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
-    notification_provider: NotificationProviderName = "pushover"
+    notification_providers: list[NotificationProviderName] | None = Field(
+        default=None,
+        description="Enabled notification methods (any combination of web_push, ntfy, and pushover).",
+    )
+    ntfy_server_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description="Custom server used for publishing and subscribing; null restores deployment defaults.",
+    )
+    ntfy_access_token: str | None = Field(default=None, max_length=1024, repr=False)
+    notification_onboarding_completed: bool | None = Field(
+        default=None,
+        description="Set to true when the user completes or skips notification onboarding.",
+    )
+
+    @field_validator("notification_providers")
+    @classmethod
+    def validate_notification_providers(
+        cls, value: list[NotificationProviderName] | None
+    ) -> list[NotificationProviderName] | None:
+        """Deduplicate and order enabled notification methods canonically."""
+        return normalize_notification_providers(value) if value is not None else None
+
+    @field_validator("ntfy_topic")
+    @classmethod
+    def validate_ntfy_topic(cls, value: str | None) -> str:
+        """Omit the field to preserve a topic; explicit null is not a topic."""
+        if value is None:
+            raise ValueError("Topic cannot be null")
+        return value
+
+    @field_validator("ntfy_server_url")
+    @classmethod
+    def validate_ntfy_server(cls, value: str | None) -> str | None:
+        """Validate an optional custom server without exposing deployment internals."""
+        return validate_ntfy_url(value) if value is not None else None
+
+    @field_validator("ntfy_access_token")
+    @classmethod
+    def validate_ntfy_token(cls, value: str | None) -> str | None:
+        """Reject header control characters."""
+        if value and any(
+            not char.isprintable() or not char.isascii() for char in value
+        ):
+            raise ValueError("Access token must contain printable ASCII characters")
+        return value or None
+
+
+class NotificationTestRequest(BaseModel):
+    """Payload for ``POST /me/notifications/test``; never persists preferences."""
+
+    notification_provider: NotificationProviderName | None = Field(
+        default=None,
+        description="Specific notification method to test without saving preferences.",
+    )
+    pushover_token: Optional[str] = None
+    ntfy_topic: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
+    )
     ntfy_server_url: str | None = Field(
         default=None,
         max_length=2048,
@@ -183,7 +346,15 @@ class WebPushSubscriptionCreateRequest(BaseModel):
         max_length=120,
         description="Optional human-readable browser or device label.",
     )
+    client_type: WebPushClientType | None = Field(
+        default=None,
+        description="Client runtime enrolling this subscription (mobile_app, pwa, or browser).",
+    )
 
+    subscription_id: uuid.UUID | None = Field(
+        default=None,
+        description="Identifier prepared by a hosted mobile shell for enrollment recovery.",
+    )
     replace_subscription_id: uuid.UUID | None = Field(
         default=None,
         description="Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.",
@@ -225,6 +396,10 @@ class WebPushSubscriptionItem(BaseModel):
     id: uuid.UUID
     endpoint: str
     device_label: str | None = None
+    client_type: WebPushClientType = Field(
+        default="browser",
+        description="Resolved client runtime for this push subscription.",
+    )
     user_agent: str | None = None
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None = None
@@ -251,14 +426,24 @@ class SessionLoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024, repr=False)
 
 
-class NativeLoginCodeRequest(SessionLoginRequest):
-    """Credentials plus a PKCE S256 challenge for browser-to-app login handoff."""
+class NativeLoginChallenge(BaseModel):
+    """PKCE challenge for browser-to-app login handoff."""
 
     code_challenge: str = Field(
         min_length=43,
         max_length=128,
         pattern=r"^[A-Za-z0-9_-]{43,128}$",
     )
+
+
+class NativeLoginCodeRequest(SessionLoginRequest, NativeLoginChallenge):
+    """Credentials and challenge for browser-to-app login handoff."""
+
+
+class NativeLoginApprovalRequest(NativeLoginChallenge):
+    """Browser account the camper explicitly approved."""
+
+    expected_user_id: uuid.UUID
 
 
 class NativeLoginCodeResponse(BaseModel):
@@ -379,13 +564,15 @@ AllowedWeekdays = Annotated[
 """Nonempty booking weekdays, using Monday=0 through Sunday=6."""
 
 
-class ScanCreateRequest(BaseModel):
-    """Payload for creating a new user scan."""
+class ScanDefinition(BaseModel):
+    """Validate a complete scan definition, including previously saved selections."""
+
+    model_config = ConfigDict(extra="forbid")
 
     provider_id: int = Field(..., description="Provider identifier")
     destination_type: Literal["campground", "recreation_area"] = "campground"
-    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
-    recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
+    campground_id: str | None = None
+    recreation_area_id: str | None = None
     coverage_mode: Literal["all", "selected"] | None = None
     campground_ids: list[str] | None = None
     start_date: datetime.date = Field(..., description="Check-in date")
@@ -393,10 +580,7 @@ class ScanCreateRequest(BaseModel):
     min_stay_length: int = Field(
         default=1, ge=1, description="Minimum consecutive nights"
     )
-    preferred_types: list[str] = Field(
-        default_factory=list,
-        description="Preferred campsite types (TENT, RV, CABIN, …)",
-    )
+    preferred_types: list[str] = Field(default_factory=list)
     require_electric: bool = Field(
         default=False, description="Only alert on electric hookup sites"
     )
@@ -415,7 +599,7 @@ class ScanCreateRequest(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_destination(self) -> ScanCreateRequest:
+    def validate_destination(self) -> ScanDefinition:
         """Reject mixed shapes and impossible date/stay definitions before writes."""
         if self.end_date <= self.start_date:
             raise ValueError("Check-out must be after check-in")
@@ -442,21 +626,42 @@ class ScanCreateRequest(BaseModel):
         return self
 
 
+class ScanCreateRequest(ScanDefinition):
+    """Payload for creating a new user scan."""
+
+    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
+    recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
+    preferred_types: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Preferred campsite types (TENT, RV, CABIN, …)",
+    )
+
+
 class ScanUpdateRequest(BaseModel):
     """Payload for ``PATCH /scans/{id}`` — all fields optional."""
+
+    model_config = ConfigDict(extra="forbid")
 
     destination_type: Literal["campground", "recreation_area"] | None = None
     recreation_area_id: str | None = Field(default=None, min_length=1, max_length=128)
     coverage_mode: Literal["all", "selected"] | None = None
-    campground_ids: list[str] | None = None
+    campground_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = (
+        Field(default=None, max_length=500)
+    )
     row_version: int | None = Field(default=None, ge=1)
     is_active: Optional[bool] = None
     provider_id: int | None = Field(default=None, ge=1)
-    campground_id: str | None = Field(default=None, min_length=1)
+    campground_id: str | None = Field(default=None, min_length=1, max_length=128)
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
     min_stay_length: Optional[int] = Field(default=None, ge=1)
-    preferred_types: Optional[list[str]] = None
+    preferred_types: Optional[
+        list[Annotated[str, Field(min_length=1, max_length=64)]]
+    ] = Field(default=None, max_length=50)
     require_electric: Optional[bool] = None
     require_accessible: Optional[bool] = None
     min_rv_length: Optional[int] = Field(default=None, ge=1, le=200)

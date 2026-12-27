@@ -16,15 +16,15 @@ export function Home() {
     <>
       <DismissibleBanner
         id="home-development"
-        className="border-b bg-muted py-1.5 text-muted-foreground"
+        className="border-b bg-muted py-2 text-muted-foreground"
         closeButtonClassName="hover:bg-background"
         storageType="session"
       >
-        <p className="text-center text-sm">
+        <p className="text-center text-[13px] leading-snug sm:text-sm">
           camply is in development and isn’t ready for use.{" "}
           <a
             href="https://github.com/juftin/camply-web"
-            className="font-semibold text-foreground underline underline-offset-3"
+            className="whitespace-nowrap font-semibold text-foreground underline underline-offset-3"
           >
             Follow our progress on GitHub
           </a>

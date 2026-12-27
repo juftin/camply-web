@@ -3,11 +3,30 @@ Health check tests
 """
 
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def test_release_reports_the_packaged_revision(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Compare the API package's release identity with its paired web build."""
+    from camply.server.routers import health
+
+    release = tmp_path / "release.json"
+    monkeypatch.setattr(health, "PACKAGED_RELEASE", release, raising=False)
+    assert test_client.get("/api/release").status_code == 404
+
+    revision = "a" * 40
+    release.write_text(f'{{"revision":"{revision}"}}', encoding="utf-8")
+    response = test_client.get("/api/release")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"revision": revision}
 
 
 @pytest.mark.anyio

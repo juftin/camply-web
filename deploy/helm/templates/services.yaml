@@ -1,6 +1,14 @@
 {{- $root := . -}}
-{{- range $role := list "frontend" "backend" "worker" "postgresql" "valkey" "prometheus" -}}
-{{- $config := index $root.Values $role -}}
+{{- range $item := list
+  (dict "key" "frontend" "name" "frontend")
+  (dict "key" "backend" "name" "backend")
+  (dict "key" "worker" "name" "worker")
+  (dict "key" "postgresql" "name" "postgresql")
+  (dict "key" "valkey" "name" "valkey")
+  (dict "key" "victoriaMetrics" "name" "victoria-metrics")
+-}}
+{{- $role := $item.name -}}
+{{- $config := index $root.Values $item.key -}}
 {{- if or (eq $role "backend") $config.enabled }}
 ---
 apiVersion: v1
@@ -33,8 +41,8 @@ spec:
       port: 6379
       targetPort: 6379
       {{- else }}
-      port: 9090
-      targetPort: 9090
+      port: 8428
+      targetPort: 8428
       {{- end }}
 {{- end }}
 {{- end }}

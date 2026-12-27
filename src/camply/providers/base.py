@@ -1227,6 +1227,19 @@ class BaseProvider(ABC):
         Get the URL for a campground, with park context when required.
         """
 
+    @classmethod
+    def get_campsite_url(
+        cls,
+        *,
+        campground_id: str,
+        campsite_id: str,
+        rec_area_id: str | None = None,
+    ) -> str:
+        """
+        Get the URL for a campsite, falling back to its campground page.
+        """
+        return cls.get_campground_url(campground_id, rec_area_id=rec_area_id)
+
 
 class NullHandler(BaseModel):
     """

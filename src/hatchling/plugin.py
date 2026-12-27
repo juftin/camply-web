@@ -18,10 +18,12 @@ from typing import Any, NamedTuple
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 from hatchling.builders.sdist import SdistBuilder
 
-RECIPE = "camply-frontend-v2"
+RECIPE = "camply-frontend-v5"
 """Change this identity when the frontend build procedure changes."""
 
 PUBLIC_SETTINGS = (
+    "CAMPLY_BUILD_REVISION",
+    "VITE_CAMPLY_BASE_PATH",
     "VITE_ENABLE_COMMUNITY_PAGES",
     "VITE_MAP_STYLE_URL",
     "VITE_MAP_TILE_URL",
@@ -300,12 +302,14 @@ class FrontendBuildHook(BuildHookInterface):
         spec = read_frontend_spec(root)
         pnpm_cmd = resolve_pnpm_command(spec)
         settings = {k: os.environ[k] for k in PUBLIC_SETTINGS if k in os.environ}
+        revision = settings.get("CAMPLY_BUILD_REVISION")
+        if revision and not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise RuntimeError("CAMPLY_BUILD_REVISION must be a full Git commit SHA.")
         env = {k: v for k, v in os.environ.items() if not k.startswith("VITE_")}
         env.update(
             settings,
             CAMPLY_STANDALONE_BUILD="1",
             CAMPLY_BUILD_PYTHON=sys.executable,
-            VITE_API_URL="/api",
         )
 
         if assets.exists():
@@ -324,6 +328,24 @@ class FrontendBuildHook(BuildHookInterface):
                     f"Frontend {step} failed (exit code {error.returncode}) running "
                     f"`{shlex.join(command)}`. Check the command output above for details."
                 ) from error
+
+        if revision:
+            entry = assets / "index.html"
+            head, separator, rest = entry.read_text(encoding="utf-8").partition(
+                "</head>"
+            )
+            if not separator:
+                raise RuntimeError(
+                    "Built frontend entry is missing its closing head tag."
+                )
+            entry.write_text(
+                f'{head}<meta name="camply-release-revision" content="{revision}">\n'
+                f"{separator}{rest}",
+                encoding="utf-8",
+            )
+            (assets / "release.json").write_text(
+                json.dumps({"revision": revision}) + "\n", encoding="utf-8"
+            )
 
         manifest = {
             "schema": 1,

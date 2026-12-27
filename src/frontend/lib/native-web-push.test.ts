@@ -114,13 +114,17 @@ describe("native Web Push", () => {
         },
       }),
     );
-    expect(mocks.saveSubscription).toHaveBeenCalledWith({
-      endpoint,
-      p256dh: "public",
-      auth: "auth",
-      device_label: "Camply on Android",
-      replace_subscription_id: "old",
-    });
+    expect(mocks.saveSubscription).toHaveBeenCalledWith(
+      {
+        endpoint,
+        p256dh: "public",
+        auth: "auth",
+        device_label: "Camply on Android",
+        client_type: "mobile_app",
+        replace_subscription_id: "old",
+      },
+      "account",
+    );
     expect(mocks.request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: "DELETE",
@@ -235,7 +239,14 @@ describe("native Web Push", () => {
     const route =
       "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834#results";
     expect(notificationRoute(route)).toBe(route);
+    const campsiteRoute =
+      "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834?campsite_id=site-42#results";
+    expect(notificationRoute(campsiteRoute)).toBe(campsiteRoute);
+    const encodedRoute =
+      "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834?campground_id=cg%207&campsite_id=site%2042#results";
+    expect(notificationRoute(encodedRoute)).toBe(encodedRoute);
     expect(notificationRoute("/dashboard")).toBe("/dashboard");
+    expect(notificationRoute("/notifications")).toBe("/notifications");
     expect(notificationRoute("//evil.example.test")).toBeUndefined();
     expect(notificationRoute("/dashboard/../admin")).toBeUndefined();
     expect(notificationRoute("/dashboard\n")).toBeUndefined();

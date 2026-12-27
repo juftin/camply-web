@@ -1,8 +1,22 @@
-import type { components } from "./api/generated/schema";
+import type { components, paths } from "./api/generated/schema";
 
 // =========================================================================
 // Shared type definitions matching the backend API.
 // =========================================================================
+
+export type AdminMessageCreateRequest =
+  components["schemas"]["AdminMessageCreateRequest"];
+export type AdminMessageStartRequest =
+  components["schemas"]["AdminMessageStartRequest"];
+export type MessageInboxParams = NonNullable<
+  paths["/api/me/messages"]["get"]["parameters"]["query"]
+>;
+export type AdminMessageCreateResponse =
+  components["schemas"]["AdminMessageCreateResponse"];
+export type AdminMessageThreadResponse =
+  components["schemas"]["AdminMessageThreadResponse"];
+export type AdminMessageListResponse =
+  components["schemas"]["AdminMessageListResponse"];
 
 export interface SearchResult {
   id: string;
@@ -104,7 +118,22 @@ export type InvitationStatus = NonNullable<
   components["schemas"]["MeResponse"]["invitation_status"]
 >;
 
-export type NotificationProvider = "pushover" | "ntfy" | "web_push";
+export type NotificationProvider =
+  | "mobile_app"
+  | "web_push"
+  | "ntfy"
+  | "pushover";
+
+export type WebPushClientType = "mobile_app" | "pwa" | "browser";
+
+export type NativeLoginApprovalRequest =
+  components["schemas"]["NativeLoginApprovalRequest"];
+
+export type NativeLoginCodeRequest =
+  components["schemas"]["NativeLoginCodeRequest"];
+
+export type NativeLoginCodeResponse =
+  components["schemas"]["NativeLoginCodeResponse"];
 
 export interface MeResponse {
   id: string;
@@ -113,18 +142,30 @@ export interface MeResponse {
   is_admin: boolean;
   scanning_enabled: boolean;
   pushover_token: string | null;
-  notification_provider?: NotificationProvider;
+  pushover_token_configured?: boolean;
+  notification_providers?: NotificationProvider[];
   ntfy_topic?: string | null;
   ntfy_server_url?: string | null;
   ntfy_subscription_url?: string;
   ntfy_default_subscription_url?: string | null;
   ntfy_access_token?: string | null;
+  ntfy_access_token_configured?: boolean;
+  notifications_configured?: boolean;
+  active_web_push_count?: number;
+  active_mobile_app_push_count?: number;
+  active_pwa_push_count?: number;
+  active_browser_push_count?: number;
+  notification_onboarding_completed?: boolean;
+  pushover_configured?: boolean;
   must_change_password?: boolean;
   invitation_status?: InvitationStatus | null;
 }
 
 export type ChangePasswordRequest =
   components["schemas"]["ChangePasswordRequest"];
+
+export type NotificationTestRequest =
+  components["schemas"]["NotificationTestRequest"];
 
 export type NotificationTestResponse =
   components["schemas"]["NotificationTestResponse"];
@@ -149,9 +190,10 @@ export type AccountDeleteResponse =
 export interface MeUpdateRequest {
   ntfy_topic?: string;
   pushover_token?: string | null;
-  notification_provider?: NotificationProvider;
+  notification_providers?: NotificationProvider[];
   ntfy_server_url?: string | null;
   ntfy_access_token?: string | null;
+  notification_onboarding_completed?: boolean;
 }
 
 // ---- Scans ----

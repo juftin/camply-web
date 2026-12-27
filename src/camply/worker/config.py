@@ -67,5 +67,15 @@ class WorkerConfig(BaseSettings):
     # Prometheus metrics HTTP server port (0 = disabled)
     metrics_port: int = 8001
 
+    # Campsite catalog ingestion settings
+    campsite_catalog_batch_size: int = Field(default=25, ge=1)
+    """Maximum campgrounds whose individual campsites are ingested per batch."""
+    campsite_catalog_refresh_days: int = Field(default=28, ge=1)
+    """Days before a successfully ingested campground is refreshed again."""
+    campsite_catalog_retry_hours: int = Field(default=24, ge=1)
+    """Hours before a failed campground ingestion attempt is retried."""
+    bootstrap_catalog_on_start: bool = False
+    """When True, trigger a non-blocking initial catalog sync if campgrounds is empty."""
+
 
 worker_config = WorkerConfig()

@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import User as UserDB
@@ -30,10 +30,11 @@ from camply.server.auth import (
 )
 from camply.server.config import NATIVE_WEBVIEW_ORIGINS, AuthMode, backend_config
 from camply.server.dependencies import SessionDep
-from camply.server.routers.me import build_me_response, get_invitation_status
+from camply.server.routers.me import serialize_me_response
 from camply.server.schemas import (
     ChangePasswordRequest,
     MeResponse,
+    NativeLoginApprovalRequest,
     NativeLoginCodeRequest,
     NativeLoginCodeResponse,
     NativeLoginExchangeRequest,
@@ -74,7 +75,11 @@ def _extract_client_ip(request: Request) -> str | None:
 
 
 async def _create_user_session(
-    session: AsyncSession, user: UserDB, request: Request
+    session: AsyncSession,
+    user: UserDB,
+    request: Request,
+    *,
+    browser_session_id: uuid.UUID | None = None,
 ) -> UserSession:
     """Persist a new server-side session and prune long-expired rows for this user."""
     now = datetime.datetime.now(tz=datetime.timezone.utc)
@@ -89,6 +94,7 @@ async def _create_user_session(
     user_agent = raw_user_agent[:_MAX_USER_AGENT_LENGTH] if raw_user_agent else None
     db_session = UserSession(
         user_id=user.id,
+        browser_session_id=browser_session_id,
         user_agent=user_agent,
         ip_address=_extract_client_ip(request),
         created_at=now,
@@ -215,18 +221,13 @@ async def login(
     session_id = db_session.id
     await session.commit()
     await session.refresh(user)
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
     _issue_password_session(
         response,
         user=user,
         session_id=session_id,
         native=transport == "bearer",
     )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 @session_router.post("/login/native-code")
@@ -242,9 +243,59 @@ async def create_native_login_code(
     user = await _authenticate_password_credentials(
         session=session, username=body.username, password=body.password
     )
+    return await _issue_native_code(
+        session, user, request, response, body.code_challenge
+    )
+
+
+@session_router.post("/login/native-approval")
+async def approve_native_login(
+    body: NativeLoginApprovalRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> NativeLoginCodeResponse:
+    """Approve a native sign-in using an authenticated browser session."""
+    require_session_mode()
+    require_trusted_origin(request)
+    if current_user.native_session or current_user.session_id is None:
+        raise HTTPException(status_code=403, detail="Browser session required")
+    if current_user.id != body.expected_user_id:
+        raise HTTPException(
+            status_code=409, detail="The browser account changed. Reload to continue."
+        )
+    user = await session.get(UserDB, current_user.id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Session expired")
+    return await _issue_native_code(
+        session,
+        user,
+        request,
+        response,
+        body.code_challenge,
+        browser_session_id=current_user.session_id,
+    )
+
+
+async def _issue_native_code(
+    session: AsyncSession,
+    user: UserDB,
+    request: Request,
+    response: Response,
+    challenge: str,
+    *,
+    browser_session_id: uuid.UUID | None = None,
+) -> NativeLoginCodeResponse:
+    """Issue a short-lived single-use handoff code."""
     now = datetime.datetime.now(tz=datetime.timezone.utc)
+    if browser_session_id is not None and not await _lock_active_browser(
+        session, user.id, browser_session_id, now
+    ):
+        raise HTTPException(status_code=401, detail="Browser session expired")
     handoff_session = UserSession(
         user_id=user.id,
+        browser_session_id=browser_session_id,
         user_agent=None,
         ip_address=_extract_client_ip(request),
         created_at=now,
@@ -259,7 +310,7 @@ async def create_native_login_code(
             "sub": user.email,
             "jti": str(handoff_id),
             "credentials": session_credential_version(user),
-            "code_challenge": body.code_challenge,
+            "code_challenge": challenge,
             "aud": _NATIVE_LOGIN_CODE_AUDIENCE,
             "exp": int(time.time()) + _NATIVE_LOGIN_CODE_TTL_SECONDS,
         },
@@ -270,16 +321,43 @@ async def create_native_login_code(
     return NativeLoginCodeResponse(code=code)
 
 
+async def _lock_active_browser(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    browser_id: uuid.UUID,
+    now: datetime.datetime,
+) -> bool:
+    """Serialize approval and redemption with sign-out of the linked sessions."""
+    stmt = (
+        select(UserSession.id)
+        .where(
+            UserSession.id == browser_id,
+            UserSession.user_id == user_id,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+        )
+        .with_for_update()
+    )
+    return (await session.scalar(stmt)) is not None
+
+
 @session_router.post("/login/exchange", responses=_SESSION_RESPONSE)
 async def exchange_native_login_code(
     body: NativeLoginExchangeRequest,
     request: Request,
     response: Response,
     session: SessionDep,
+    transport: Annotated[
+        Literal["cookie"] | None, Header(alias="X-Camply-Session-Transport")
+    ] = None,
 ) -> MeResponse:
-    """Exchange a single-use PKCE handoff code for a native password-session bearer."""
+    """Exchange a single-use handoff code for an isolated app session."""
     require_session_mode()
-    if request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
+    if transport == "cookie":
+        if not request.headers.get("Origin"):
+            raise HTTPException(status_code=403, detail="Browser origin required")
+        require_trusted_origin(request)
+    elif request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
         raise HTTPException(status_code=403, detail="Untrusted native login origin")
 
     invalid_code = HTTPException(
@@ -311,6 +389,17 @@ async def exchange_native_login_code(
         raise invalid_code
 
     now = datetime.datetime.now(tz=datetime.timezone.utc)
+    browser_session_id = await session.scalar(
+        select(UserSession.browser_session_id).where(
+            UserSession.id == handoff_id,
+            UserSession.user_id == user.id,
+        )
+    )
+    if browser_session_id is not None and not await _lock_active_browser(
+        session, user.id, browser_session_id, now
+    ):
+        raise invalid_code
+
     consumed = (
         await session.execute(
             delete(UserSession)
@@ -327,22 +416,22 @@ async def exchange_native_login_code(
         await session.rollback()
         raise invalid_code
 
-    db_session = await _create_user_session(session=session, user=user, request=request)
+    db_session = await _create_user_session(
+        session=session,
+        user=user,
+        request=request,
+        browser_session_id=browser_session_id,
+    )
     session_id = db_session.id
     await session.commit()
     await session.refresh(user)
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
     _issue_password_session(
         response,
         user=user,
         session_id=session_id,
-        native=True,
+        native=transport != "cookie",
     )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 @session_router.post("/change-password", responses=_SESSION_RESPONSE)
@@ -391,32 +480,48 @@ async def change_password(
     new_session_id = new_db_session.id
     await session.commit()
     await session.refresh(user)
-    invitation_status = await get_invitation_status(
-        session=session,
-        user_id=user.id,
-        email=user.email,
-    )
     _issue_password_session(
         response,
         user=user,
         session_id=new_session_id,
         native=current_user.native_session,
     )
-    return build_me_response(user=user, invitation_status=invitation_status)
+    return await serialize_me_response(session=session, user=user)
 
 
 @session_router.post("/logout", status_code=204)
 async def logout(current_user: CurrentUserDep, session: SessionDep) -> Response:
-    """Revoke the current session and clear session and CSRF cookies."""
+    """Revoke the current session and sessions linked by browser approval."""
     require_session_mode()
     if current_user.session_id is not None:
+        browser_id = (
+            await session.scalar(
+                select(UserSession.browser_session_id).where(
+                    UserSession.id == current_user.session_id,
+                    UserSession.user_id == current_user.id,
+                )
+            )
+            or current_user.session_id
+        )
+        # Approval and redemption lock the same browser record before adding a linked session.
+        await session.scalar(
+            select(UserSession.id)
+            .where(
+                UserSession.id == browser_id,
+                UserSession.user_id == current_user.id,
+            )
+            .with_for_update()
+        )
         now = datetime.datetime.now(tz=datetime.timezone.utc)
         await session.execute(
             update(UserSession)
             .where(
-                UserSession.id == current_user.session_id,
                 UserSession.user_id == current_user.id,
                 UserSession.revoked_at.is_(None),
+                or_(
+                    UserSession.id == browser_id,
+                    UserSession.browser_session_id == browser_id,
+                ),
             )
             .values(revoked_at=now)
         )

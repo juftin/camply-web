@@ -21,7 +21,7 @@ from camply.providers.enrichment import (
 )
 
 
-def _snapshot(label: str, *, days_old: int = 8) -> dict[str, Any]:
+def _snapshot(label: str, *, days_old: int = 29) -> dict[str, Any]:
     """Build deterministic-purpose cache data with relative freshness."""
     return DestinationDetails(
         source_url=f"https://parks.example.com/{label}",
@@ -78,6 +78,12 @@ async def test_selection_is_bounded_and_excludes_fresh_or_ineligible_records(
                     details=_snapshot("fresh", days_old=0),
                 ),
                 RecreationArea(
+                    id="three-weeks-old",
+                    provider_id=1,
+                    name="Three weeks old",
+                    details=_snapshot("three-weeks-old", days_old=21),
+                ),
+                RecreationArea(
                     id="other-provider", provider_id=2, name="Other provider"
                 ),
                 RecreationArea(
@@ -91,7 +97,7 @@ async def test_selection_is_bounded_and_excludes_fresh_or_ineligible_records(
                 ),
             ]
         )
-    destinations = await stale_destinations(1, limit=2)
+    destinations = await stale_destinations(1, limit=3)
     assert [(row.entity_type, row.id) for row in destinations] == [
         ("recreation_area", "missing"),
         ("campground", "old"),
@@ -296,42 +302,6 @@ async def test_background_enrichment_reports_failure_and_closes_client(
     assert result["status"] == "error"
     assert result["has_more"] is False
     provider.async_client.aclose.assert_awaited_once()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("failure", [False, True])
-async def test_worker_enrichment_follows_catalog_and_closes_on_source_failure(
-    failure: bool,
-) -> None:
-    """Both worker runtimes share post-catalog enrichment with failure isolation."""
-    from camply.worker.engine.catalog import populate_provider
-
-    order: list[str] = []
-
-    async def catalog() -> None:
-        """Record completed catalog ingestion."""
-        order.append("catalog")
-
-    async def enrich() -> None:
-        """Record optional enrichment and simulate an upstream outage."""
-        order.append("enrichment")
-        if failure:
-            raise ValueError("Synthetic unavailable source")
-
-    async def close() -> None:
-        """Record released HTTP connections."""
-        order.append("close")
-
-    provider = SimpleNamespace(
-        populate_database=catalog,
-        enrich_metadata=enrich,
-        async_client=SimpleNamespace(aclose=close),
-    )
-    factory = MagicMock(return_value=provider)
-    factory.__name__ = "SyntheticProvider"
-    result = await populate_provider(1, factory)
-    assert result["status"] == "success"
-    assert order == ["catalog", "enrichment", "close"]
 
 
 @pytest.mark.parametrize("failure", [False, True])

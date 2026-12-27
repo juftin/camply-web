@@ -96,8 +96,8 @@ export function DeleteAccountSection() {
           data.
           {authMode === "auth0"
             ? auth0IdentityDeletionEnabled
-              ? " This also deletes your Auth0 login."
-              : " Your Auth0 login stays active."
+              ? " This also deletes your login."
+              : " Your login stays active."
             : null}
         </p>
       </div>
@@ -139,8 +139,8 @@ export function DeleteAccountSection() {
               {authMode === "auth0" && (
                 <p>
                   {auth0IdentityDeletionEnabled
-                    ? "Camply also deletes your Auth0 login."
-                    : "Camply signs you out, but it does not delete your Auth0 login. Signing in with Auth0 again creates a new empty account."}
+                    ? "Camply also deletes your login."
+                    : "Camply signs you out, but it does not delete your login. Signing in again creates a new empty account."}
                 </p>
               )}
             </div>

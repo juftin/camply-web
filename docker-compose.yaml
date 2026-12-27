@@ -31,7 +31,7 @@ volumes:
     driver: local
   valkey_data:
     driver: local
-  prometheus_data:
+  victoria_metrics_data:
     driver: local
 
 services:
@@ -84,7 +84,7 @@ services:
       PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus_multiproc"
       CAMPLY_PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus_multiproc"
       CAMPLY_VALKEY_URL: "redis://valkey:6379/0"
-      CAMPLY_PROMETHEUS_URL: "http://prometheus:9090"
+      CAMPLY_PROMETHEUS_URL: "http://victoria-metrics:8428"
       CAMPLY_HEARTBEAT_INTERVAL: ${CAMPLY_HEARTBEAT_INTERVAL:-300}
       CAMPLY_TARGET_COOLDOWN: ${CAMPLY_TARGET_COOLDOWN:-55}
       PUSHOVER_APP_TOKEN: ${PUSHOVER_APP_TOKEN:-}
@@ -109,13 +109,13 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-camply}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-camply}
       POSTGRES_DB: ${POSTGRES_DB:-camply}
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - db_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-camply}"]
       interval: 30s
@@ -209,33 +209,24 @@ services:
       start_period: 40s
     restart: unless-stopped
 
-  prometheus:
-    image: prom/prometheus:latest@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
     command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
-      - "--web.console.templates=/usr/share/prometheus/consoles"
-      - "--storage.tsdb.retention.time=30d"
+      - "-promscrape.config=/etc/victoria-metrics/scrape.yml"
+      - "-storageDataPath=/victoria-metrics-data"
+      - "-retentionPeriod=30d"
+      - "-httpListenAddr=:8428"
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--no-verbose",
-          "--tries=1",
-          "--spider",
-          "http://localhost:9090/-/healthy",
-        ]
+      test: ["CMD", "/victoria-metrics-prod", "-healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 10s
     ports:
-      - "9090:9090"
+      - "8428:8428"
     volumes:
-      - ./deploy/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
+      - ./deploy/monitoring/victoria-metrics/scrape.yml:/etc/victoria-metrics/scrape.yml:ro
+      - victoria_metrics_data:/victoria-metrics-data
     restart: unless-stopped
 
   frontend:

@@ -75,6 +75,11 @@
   text-decoration-thickness: 1.5px;
 }
 
+.vp-doc img {
+  border-radius: 0.5rem;
+  border: 1px solid var(--vp-c-border);
+}
+
 /* Back to App Controls */
 .nav-back-container {
   display: flex;

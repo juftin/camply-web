@@ -127,6 +127,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/login/native-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Native Login
+         * @description Approve a native sign-in using an authenticated browser session.
+         */
+        post: operations["approve_native_login_api_login_native_approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/login/exchange": {
         parameters: {
             query?: never;
@@ -138,7 +158,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange Native Login Code
-         * @description Exchange a single-use PKCE handoff code for a native password-session bearer.
+         * @description Exchange a single-use handoff code for an isolated app session.
          */
         post: operations["exchange_native_login_code_api_login_exchange_post"];
         delete?: never;
@@ -178,7 +198,7 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Revoke the current session and clear session and CSRF cookies.
+         * @description Revoke the current session and sessions linked by browser approval.
          */
         post: operations["logout_api_logout_post"];
         delete?: never;
@@ -521,6 +541,70 @@ export interface paths {
         patch: operations["update_scan_api_scans__scan_id__patch"];
         trace?: never;
     };
+    "/api/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Messages
+         * @description List conversations belonging to the signed-in user.
+         */
+        get: operations["list_my_messages_api_me_messages_get"];
+        put?: never;
+        /**
+         * Send Admin Message
+         * @description Start a conversation with the instance administrators.
+         */
+        post: operations["send_admin_message_api_me_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Message Thread
+         * @description Read a conversation belonging to the signed-in user.
+         */
+        get: operations["get_my_message_thread_api_me_messages__message_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/messages/{message_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To My Message Thread
+         * @description Reply to a conversation belonging to the signed-in user.
+         */
+        post: operations["reply_to_my_message_thread_api_me_messages__message_id__replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -609,7 +693,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/me/web-push/subscriptions/{subscription_id}": {
+    "/api/me/web-push/subscriptions/stage-replacement": {
         parameters: {
             query?: never;
             header?: never;
@@ -618,12 +702,56 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stage Native Push Replacement
+         * @description Create an inactive replacement without modifying the existing subscription.
+         */
+        post: operations["stage_native_push_replacement_api_me_web_push_subscriptions_stage_replacement_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Web Push Subscription
+         * @description Verify ownership of a registered or staged subscription without secrets.
+         */
+        get: operations["get_web_push_subscription_api_me_web_push_subscriptions__subscription_id__get"];
+        put?: never;
         post?: never;
         /**
          * Delete Web Push Subscription
          * @description Delete one Web Push subscription owned by the authenticated user.
          */
         delete: operations["delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/web-push/subscriptions/{subscription_id}/confirm-replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Web Push Replacement
+         * @description Atomically activate a confirmed replacement and retire its predecessor.
+         */
+        post: operations["confirm_web_push_replacement_api_me_web_push_subscriptions__subscription_id__confirm_replacement_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -719,6 +847,70 @@ export interface paths {
          * @description Update a user's scanning access, invitation, role, or credentials and audit changes.
          */
         patch: operations["update_user_api_admin_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Admin Messages
+         * @description List conversations by latest activity.
+         */
+        get: operations["list_admin_messages_api_admin_messages_get"];
+        put?: never;
+        /**
+         * Start Admin Message Thread
+         * @description Start a conversation with a selected user.
+         */
+        post: operations["start_admin_message_thread_api_admin_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Message Thread
+         * @description Read a conversation from the administrator inbox.
+         */
+        get: operations["get_admin_message_thread_api_admin_messages__message_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/messages/{message_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To Admin Message Thread
+         * @description Send an administrator reply to a user's conversation.
+         */
+        post: operations["reply_to_admin_message_thread_api_admin_messages__message_id__replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/access-requests": {
@@ -1154,6 +1346,154 @@ export interface components {
             targets_enqueued: number;
             /** Status */
             status: string;
+        };
+        /**
+         * AdminMessageCreateRequest
+         * @description Subject and plain-text body submitted by an authenticated user.
+         */
+        AdminMessageCreateRequest: {
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * AdminMessageCreateResponse
+         * @description Receipt for a stored message.
+         */
+        AdminMessageCreateResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * AdminMessageItem
+         * @description Opening message with the conversation participant's current account details.
+         */
+        AdminMessageItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sender Id
+             * Format: uuid
+             */
+            sender_id: string;
+            /** Sender Email */
+            sender_email: string;
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+            /** Initiated By Admin */
+            initiated_by_admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AdminMessageListItem
+         * @description Inbox entry with the most recent post timestamp.
+         */
+        AdminMessageListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sender Id
+             * Format: uuid
+             */
+            sender_id: string;
+            /** Sender Email */
+            sender_email: string;
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+            /** Initiated By Admin */
+            initiated_by_admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Activity At
+             * Format: date-time
+             */
+            last_activity_at: string;
+        };
+        /**
+         * AdminMessageListResponse
+         * @description Page of conversations available to the signed-in account.
+         */
+        AdminMessageListResponse: {
+            /** Messages */
+            messages: components["schemas"]["AdminMessageListItem"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * AdminMessageReplyItem
+         * @description Reply and the role of the participant who sent it.
+         */
+        AdminMessageReplyItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string;
+            /** Author Is Admin */
+            author_is_admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AdminMessageReplyRequest
+         * @description Plain-text reply from an authorized participant.
+         */
+        AdminMessageReplyRequest: {
+            /** Message */
+            message: string;
+        };
+        /**
+         * AdminMessageStartRequest
+         * @description An administrator's opening message to a user account.
+         */
+        AdminMessageStartRequest: {
+            /** Subject */
+            subject: string;
+            /** Message */
+            message: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+        };
+        /**
+         * AdminMessageThreadResponse
+         * @description Opening message and a newest-first page of replies.
+         */
+        AdminMessageThreadResponse: {
+            message: components["schemas"]["AdminMessageItem"];
+            /** Replies */
+            replies: components["schemas"]["AdminMessageReplyItem"][];
+            /** Total */
+            total: number;
         };
         /**
          * AdminOperationsResponse
@@ -2106,6 +2446,15 @@ export interface components {
              * @default false
              */
             auth0_identity_deletion_enabled: boolean;
+            /** Sentry Dsn */
+            sentry_dsn?: string | null;
+            /** Sentry Environment */
+            sentry_environment?: string | null;
+            /**
+             * Sentry Traces Sample Rate
+             * @default 0
+             */
+            sentry_traces_sample_rate: number;
         };
         /**
          * AuthMode
@@ -2317,14 +2666,21 @@ export interface components {
              * @default true
              */
             scanning_enabled: boolean;
-            /** Pushover Token */
+            /**
+             * Pushover Token
+             * @description Always null in responses; use pushover_token_configured to check whether a key is saved.
+             */
             pushover_token?: string | null;
             /**
-             * Notification Provider
-             * @default pushover
-             * @enum {string}
+             * Pushover Token Configured
+             * @default false
              */
-            notification_provider: "pushover" | "ntfy" | "web_push";
+            pushover_token_configured: boolean;
+            /**
+             * Notification Providers
+             * @description Enabled notification methods delivering campsite alerts.
+             */
+            notification_providers?: ("mobile_app" | "web_push" | "ntfy" | "pushover")[];
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -2343,8 +2699,51 @@ export interface components {
              * @default https://ntfy.sh
              */
             ntfy_subscription_url: string;
-            /** Ntfy Access Token */
+            /**
+             * Ntfy Access Token
+             * @description Always null in responses; use ntfy_access_token_configured to check whether a token is saved.
+             */
             ntfy_access_token?: string | null;
+            /**
+             * Ntfy Access Token Configured
+             * @default false
+             */
+            ntfy_access_token_configured: boolean;
+            /**
+             * Notifications Configured
+             * @default false
+             */
+            notifications_configured: boolean;
+            /**
+             * Active Web Push Count
+             * @default 0
+             */
+            active_web_push_count: number;
+            /**
+             * Active Mobile App Push Count
+             * @default 0
+             */
+            active_mobile_app_push_count: number;
+            /**
+             * Active Pwa Push Count
+             * @default 0
+             */
+            active_pwa_push_count: number;
+            /**
+             * Active Browser Push Count
+             * @default 0
+             */
+            active_browser_push_count: number;
+            /**
+             * Notification Onboarding Completed
+             * @default false
+             */
+            notification_onboarding_completed: boolean;
+            /**
+             * Pushover Configured
+             * @default false
+             */
+            pushover_configured: boolean;
             /**
              * Must Change Password
              * @default false
@@ -2363,11 +2762,10 @@ export interface components {
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
-             * Notification Provider
-             * @default pushover
-             * @enum {string}
+             * Notification Providers
+             * @description Enabled notification methods (any combination of web_push, ntfy, and pushover).
              */
-            notification_provider: "pushover" | "ntfy" | "web_push";
+            notification_providers?: ("mobile_app" | "web_push" | "ntfy" | "pushover")[] | null;
             /**
              * Ntfy Server Url
              * @description Custom server used for publishing and subscribing; null restores deployment defaults.
@@ -2375,6 +2773,11 @@ export interface components {
             ntfy_server_url?: string | null;
             /** Ntfy Access Token */
             ntfy_access_token?: string | null;
+            /**
+             * Notification Onboarding Completed
+             * @description Set to true when the user completes or skips notification onboarding.
+             */
+            notification_onboarding_completed?: boolean | null;
         };
         /**
          * MonitoringCampground
@@ -2415,16 +2818,29 @@ export interface components {
             catalog_revision: number;
         };
         /**
+         * NativeLoginApprovalRequest
+         * @description Browser account the camper explicitly approved.
+         */
+        NativeLoginApprovalRequest: {
+            /** Code Challenge */
+            code_challenge: string;
+            /**
+             * Expected User Id
+             * Format: uuid
+             */
+            expected_user_id: string;
+        };
+        /**
          * NativeLoginCodeRequest
-         * @description Credentials plus a PKCE S256 challenge for browser-to-app login handoff.
+         * @description Credentials and challenge for browser-to-app login handoff.
          */
         NativeLoginCodeRequest: {
+            /** Code Challenge */
+            code_challenge: string;
             /** Username */
             username: string;
             /** Password */
             password: string;
-            /** Code Challenge */
-            code_challenge: string;
         };
         /**
          * NativeLoginCodeResponse
@@ -2445,6 +2861,28 @@ export interface components {
             code_verifier: string;
         };
         /**
+         * NotificationTestRequest
+         * @description Payload for ``POST /me/notifications/test``; never persists preferences.
+         */
+        NotificationTestRequest: {
+            /**
+             * Notification Provider
+             * @description Specific notification method to test without saving preferences.
+             */
+            notification_provider?: ("mobile_app" | "web_push" | "ntfy" | "pushover") | null;
+            /** Pushover Token */
+            pushover_token?: string | null;
+            /** Ntfy Topic */
+            ntfy_topic?: string | null;
+            /**
+             * Ntfy Server Url
+             * @description Custom server used for publishing and subscribing; null restores deployment defaults.
+             */
+            ntfy_server_url?: string | null;
+            /** Ntfy Access Token */
+            ntfy_access_token?: string | null;
+        };
+        /**
          * NotificationTestResponse
          * @description Explicit upstream acceptance of a test message, without saving preferences.
          */
@@ -2459,7 +2897,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pushover" | "ntfy" | "web_push";
+            provider: "mobile_app" | "web_push" | "ntfy" | "pushover";
         };
         /**
          * ProviderFilterCapabilitiesResponse
@@ -3482,6 +3920,16 @@ export interface components {
              */
             device_label?: string | null;
             /**
+             * Client Type
+             * @description Client runtime enrolling this subscription (mobile_app, pwa, or browser).
+             */
+            client_type?: ("mobile_app" | "pwa" | "browser") | null;
+            /**
+             * Subscription Id
+             * @description Identifier prepared by a hosted mobile shell for enrollment recovery.
+             */
+            subscription_id?: string | null;
+            /**
              * Replace Subscription Id
              * @description Existing enrollment to replace during renewal. A removed enrollment cannot be renewed.
              */
@@ -3501,6 +3949,13 @@ export interface components {
             endpoint: string;
             /** Device Label */
             device_label?: string | null;
+            /**
+             * Client Type
+             * @description Resolved client runtime for this push subscription.
+             * @default browser
+             * @enum {string}
+             */
+            client_type: "mobile_app" | "pwa" | "browser";
             /** User Agent */
             user_agent?: string | null;
             /**
@@ -3680,10 +4135,45 @@ export interface operations {
             };
         };
     };
-    exchange_native_login_code_api_login_exchange_post: {
+    approve_native_login_api_login_native_approval_post: {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeLoginApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeLoginCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_native_login_code_api_login_exchange_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Camply-Session-Transport"?: "cookie" | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4426,6 +4916,143 @@ export interface operations {
             };
         };
     };
+    list_my_messages_api_me_messages_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                search?: string | null;
+                initiator?: ("user" | "admin") | null;
+                sort?: "activity" | "newest" | "oldest";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_admin_message_api_me_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_message_thread_api_me_messages__message_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_to_my_message_thread_api_me_messages__message_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageReplyItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_me_api_me_get: {
         parameters: {
             query?: never;
@@ -4488,7 +5115,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MeUpdateRequest"];
+                "application/json": components["schemas"]["NotificationTestRequest"];
             };
         };
         responses: {
@@ -4554,7 +5181,9 @@ export interface operations {
     };
     register_web_push_subscription_api_me_web_push_subscriptions_post: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_account_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4585,9 +5214,79 @@ export interface operations {
             };
         };
     };
+    stage_native_push_replacement_api_me_web_push_subscriptions_stage_replacement_post: {
+        parameters: {
+            query: {
+                expected_account_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebPushSubscriptionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_web_push_subscription_api_me_web_push_subscriptions__subscription_id__get: {
+        parameters: {
+            query: {
+                expected_account_id: string;
+            };
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_web_push_subscription_api_me_web_push_subscriptions__subscription_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_account_id?: string | null;
+            };
             header?: never;
             path: {
                 subscription_id: string;
@@ -4602,6 +5301,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_web_push_replacement_api_me_web_push_subscriptions__subscription_id__confirm_replacement_post: {
+        parameters: {
+            query: {
+                expected_account_id: string;
+            };
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushSubscriptionItem"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4819,6 +5551,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admin_messages_api_admin_messages_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                search?: string | null;
+                initiator?: ("user" | "admin") | null;
+                sort?: "activity" | "newest" | "oldest";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_admin_message_thread_api_admin_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_message_thread_api_admin_messages__message_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_to_admin_message_thread_api_admin_messages__message_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminMessageReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMessageReplyItem"];
                 };
             };
             /** @description Validation Error */

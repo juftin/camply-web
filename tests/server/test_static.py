@@ -13,6 +13,7 @@ from camply.server.static import attach_frontend
 def site(tmp_path: Path) -> TestClient:
     """Host a synthetic build after a real API route."""
     (tmp_path / "index.html").write_text("<html>synthetic app</html>")
+    (tmp_path / "legacy.html").write_text("<html>synthetic standalone page</html>")
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets/app-123.js").write_text("export {}")
     (tmp_path / "docs/guide").mkdir(parents=True)
@@ -39,6 +40,39 @@ def test_deep_link_and_asset_caching(site: TestClient) -> None:
     assert "immutable" in site.get("/assets/app-123.js").headers["cache-control"]
     assert site.head("/").status_code == 200
     assert site.get("/api/health").json() == {"ready": True}
+
+
+@pytest.mark.parametrize("path", ["/", "/dashboard", "/legacy", "/legacy.html"])
+def test_document_entry_points_revalidate(site: TestClient, path: str) -> None:
+    """A published document must revalidate before reusing prior release assets."""
+    response = site.get(path, headers={"Accept": "text/html"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_cached_entry_gets_active_release(site: TestClient, tmp_path: Path) -> None:
+    """Serve the new entry after a deploy even when the client presents an old ETag."""
+    original = site.get("/")
+    entry = tmp_path / "index.html"
+    entry.write_text("<html>updated Camply deployment</html>")
+
+    updated = site.get("/", headers={"If-None-Match": original.headers["etag"]})
+    assert updated.status_code == 200
+    assert updated.text == "<html>updated Camply deployment</html>"
+    assert updated.headers["etag"] != original.headers["etag"]
+
+
+def test_app_and_api_share_the_deployment_prefix(site: TestClient) -> None:
+    """A subpath can forward the entire app through one mount."""
+    app = FastAPI()
+    app.mount("/camp/trips", site.app)
+    with TestClient(app) as client:
+        entry = client.get("/camp/trips/dashboard", headers={"Accept": "text/html"})
+        assert entry.status_code == 200
+        assert entry.headers["cache-control"] == "no-cache"
+        assert client.get("/camp/trips/assets/app-123.js").text == "export {}"
+        assert client.get("/camp/trips/api/health").json() == {"ready": True}
+        assert client.get("/camp/trips/api/missing").status_code == 404
 
 
 @pytest.mark.parametrize(

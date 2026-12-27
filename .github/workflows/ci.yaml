@@ -4,7 +4,7 @@ name: ci
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
   workflow_call:
   workflow_dispatch:
 
@@ -24,21 +24,11 @@ permissions:
 
 jobs:
   checks:
-    # Gate the workflow call so GitHub can name the skipped check without expanding a matrix.
     name: full ci checks
-    if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')
     uses: ./.github/workflows/ci-checks.yaml
 
   pages:
     name: frontend - cloudflare pages
-    if: >-
-      github.event_name != 'pull_request' ||
-      !contains(github.event.pull_request.labels.*.name, 'skip-ci') ||
-      (github.repository == 'juftin/camply-web' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.actor != 'dependabot[bot]' &&
-       github.event.pull_request.user.login != 'dependabot[bot]' &&
-       vars.CLOUDFLARE_ACCOUNT_ID != '')
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
@@ -46,7 +36,6 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
       CI_DESCRIPTION: Verify Pages bundle and deploy PR preview
-      SKIP_CI: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
       PUBLISH_PAGES_PREVIEW: >-
         ${{ github.event_name == 'pull_request' &&
             github.repository == 'juftin/camply-web' &&
@@ -61,7 +50,6 @@ jobs:
       - name: pages - check and publish preview
         uses: ./.github/actions/cloudflare-pages
         with:
-          skip-ci: ${{ env.SKIP_CI }}
           publish-preview: ${{ env.PUBLISH_PAGES_PREVIEW }}
           check-run-id: ${{ job.check_run_id }}
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -83,7 +71,7 @@ jobs:
 
   mobile:
     name: mobile
-    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-ci')
+    if: github.event_name == 'pull_request'
     concurrency:
       group: ci-mobile-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -94,7 +82,7 @@ jobs:
     if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     uses: ./.github/workflows/ci-status.yaml
     with:
-      stage: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') && 'skipped' || 'running' }}
+      stage: running
 
   status-final:
     name: ci - status (final)
@@ -102,12 +90,12 @@ jobs:
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     uses: ./.github/workflows/ci-status.yaml
     with:
-      stage: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') && 'skipped' || 'complete' }}
+      stage: complete
 
   verification:
     name: verification
     needs: [checks, pages, mobile]
-    if: always() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci'))
+    if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

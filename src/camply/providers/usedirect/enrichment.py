@@ -6,14 +6,19 @@ _ENTERPRISES : dict[int, str]
     Verified image-directory names on the configured public booking origins.
 _IMAGE_PREFIX_BYTES : int
     Maximum decoded prefix consumed while validating a static destination image.
+_IMAGE_MISS_FRESHNESS : timedelta
+    Minimum time before probing a confirmed missing image again.
 """
 
 import re
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from typing import TYPE_CHECKING
+from urllib.parse import quote, unquote
 
-from pydantic import BaseModel
+import structlog
+from pydantic import BaseModel, Field
 from sqlalchemy import update
 
 from camply.db.config import db
@@ -43,7 +48,43 @@ _ENTERPRISES = {
     10: "OregonMetro",
     11: "NorthernTerritory",
 }
+_GRID_MAP_HOSTS = {
+    2: "https://www.reservecalifornia.com/images",
+    7: "https://arizona-content.usedirect.com/images",
+    8: "https://msp-content.usedirect.com/images",
+    9: "https://fairfax.usedirect.com/FairfaxFCPAWeb/images",
+    11: "https://parkbookings.nt.gov.au/Web/images",
+}
+logger = structlog.get_logger(__name__)
+
 _IMAGE_PREFIX_BYTES = 32
+_IMAGE_MISS_FRESHNESS = timedelta(days=90)
+
+
+class UseDirectDetails(DestinationDetails):
+    """Persist image lookup state alongside the public detail snapshot."""
+
+    facility_map_source_url: str | None = None
+    photo_misses: dict[str, str] = Field(default_factory=dict)
+
+
+def facility_map_url(provider_id: int, raw: object) -> str | None:
+    """Resolve the grid map on a verified deployment-specific asset host."""
+    if (
+        not isinstance(raw, str)
+        or (asset_root := _GRID_MAP_HOSTS.get(provider_id)) is None
+    ):
+        return None
+    path = unquote(raw.strip())
+    enterprise = _ENTERPRISES[provider_id]
+    if not re.fullmatch(
+        rf"{enterprise}/Facilities/[a-zA-Z0-9 _().-]+\.(?i:jpe?g|png|webp)", path
+    ):
+        return None
+    filename = path.rsplit("/", 1)[-1].lower()
+    if filename.startswith(("no_place_template.", "no-image.", "nomapimage.")):
+        return None
+    return f"{asset_root}/{quote(path)}"
 
 
 class ParkInformation(BaseModel):
@@ -120,6 +161,51 @@ def _park_facts(details: DestinationDetails, information: ParkInformation) -> No
                 details.vehicle_limits.append(DestinationFact(label=label, value=value))
 
 
+async def _refresh_media(
+    provider: "UseDirectProvider",
+    destination: Destination,
+    legacy_url: str,
+    source_url: str,
+    candidate: str | None,
+) -> UseDirectDetails:
+    """Refresh the photo cache and publish a known map independently."""
+    now = datetime.now(tz=timezone.utc)
+    previous_misses = destination.previous_details.get("photo_misses")
+    expires = (
+        previous_misses.get(legacy_url) if isinstance(previous_misses, dict) else None
+    )
+    details = UseDirectDetails(source_url=source_url, fetched_at=now)
+    if candidate:
+        details.links = [
+            DestinationLink(label="Provider campground map", url=candidate)
+        ]
+    try:
+        if isinstance(expires, str) and expires > now.isoformat():
+            details.photo_misses[legacy_url] = expires
+        elif await _image_exists(provider, legacy_url):
+            details.photos = [
+                DestinationPhoto(url=legacy_url, source_url=source_url, is_primary=True)
+            ]
+        else:
+            details.photo_misses[legacy_url] = (now + _IMAGE_MISS_FRESHNESS).isoformat()
+    except Exception:
+        if not candidate:
+            raise
+        # Publish the API-supplied map while leaving the photo due for retry.
+        if destination.previous_details:
+            details.photos = DestinationDetails.model_validate(
+                destination.previous_details
+            ).photos
+        logger.warning(
+            "UseDirect photo probe failed; campground map retained",
+            provider_id=provider.provider.id,
+            campground_id=destination.id,
+        )
+    else:
+        details.facility_map_source_url = candidate
+    return details
+
+
 async def fetch_details(
     provider: "UseDirectProvider", destination: Destination
 ) -> DestinationDetails | None:
@@ -147,23 +233,30 @@ async def fetch_details(
         )
         folder = "Facility"
         information = None
-    image_url = (
+    legacy_url = (
         f"{provider.booking_url.rstrip('/')}/images/{enterprise}/ParkImages/"
         f"{folder}/{destination.id}.jpg"
     )
-    photos = (
-        [DestinationPhoto(url=image_url, source_url=source_url, is_primary=True)]
-        if await _image_exists(provider, image_url)
-        else []
-    )
-    details = DestinationDetails(
-        source_url=source_url,
-        fetched_at=datetime.now(tz=timezone.utc),
-        photos=photos,
+    candidate = destination.facility_map_url if folder == "Facility" else None
+    details = await _refresh_media(
+        provider, destination, legacy_url, source_url, candidate
     )
     if information is not None:
         _park_facts(details, information)
     return details
+
+
+def max_vehicle_length(values: Iterable[object]) -> int | None:
+    """Return the largest parseable published UseDirect vehicle limit."""
+    return max(
+        (
+            length
+            for value in values
+            if isinstance(value, (str, int, float))
+            if (length := parse_vehicle_length_feet(value)) is not None
+        ),
+        default=None,
+    )
 
 
 async def enrich_metadata(provider: "UseDirectProvider") -> None:
@@ -176,12 +269,7 @@ async def enrich_metadata(provider: "UseDirectProvider") -> None:
         nonlocal updated
         if destination.entity_type != "recreation_area":
             return
-        parsed = [
-            length
-            for fact in details.vehicle_limits
-            if (length := parse_vehicle_length_feet(fact.value)) is not None
-        ]
-        max_len = max(parsed) if parsed else None
+        max_len = max_vehicle_length(fact.value for fact in details.vehicle_limits)
         async with db.get_session() as session:
             async with session.begin():
                 await session.execute(

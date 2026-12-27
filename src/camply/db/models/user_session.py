@@ -33,6 +33,10 @@ class UserSession(Base):
         nullable=False,
     )
     """Owner of this password session."""
+    browser_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), index=True, nullable=True
+    )
+    """Browser session that approved this handoff or app session."""
     user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)
     """Truncated User-Agent header recorded when the session was issued."""
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)

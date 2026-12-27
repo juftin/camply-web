@@ -22,12 +22,16 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .python-version ./
 COPY src/ src/
 COPY docs/ docs/
 ARG VITE_ENABLE_COMMUNITY_PAGES=false
+ARG VITE_CAMPLY_BASE_PATH
+ARG CAMPLY_BUILD_REVISION
 ARG VITE_MAP_STYLE_URL
 ARG VITE_MAP_TILE_URL
 ARG VITE_MAP_ATTRIBUTION_TEXT
 ARG VITE_MAP_ATTRIBUTION_URL
 ARG VITE_MAP_MAX_NATIVE_ZOOM=19
 ENV VITE_ENABLE_COMMUNITY_PAGES=$VITE_ENABLE_COMMUNITY_PAGES \
+    CAMPLY_BUILD_REVISION=$CAMPLY_BUILD_REVISION \
+    VITE_CAMPLY_BASE_PATH=$VITE_CAMPLY_BASE_PATH \
     VITE_MAP_STYLE_URL=$VITE_MAP_STYLE_URL \
     VITE_MAP_TILE_URL=$VITE_MAP_TILE_URL \
     VITE_MAP_ATTRIBUTION_TEXT=$VITE_MAP_ATTRIBUTION_TEXT \
@@ -36,7 +40,6 @@ ENV VITE_ENABLE_COMMUNITY_PAGES=$VITE_ENABLE_COMMUNITY_PAGES \
 RUN uv build --out-dir dist
 
 FROM python-base AS camply
-ARG CAMPLY_INSTALL_PUSH_BRIDGE=0
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl nginx && \
     rm -rf /var/lib/apt/lists/* && \
@@ -44,9 +47,7 @@ RUN apt-get update && \
     adduser --system --uid 1000 --gid 1000 camply
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    set -- --extra server --extra distributed --extra postgres --extra sentry; \
-    if [ "$CAMPLY_INSTALL_PUSH_BRIDGE" = "1" ]; then set -- "$@" --extra push-bridge; fi; \
-    uv sync --locked --no-dev "$@" --no-install-project
+    uv sync --locked --no-dev --extra server --extra distributed --extra postgres --extra sentry --extra push-bridge --no-install-project
 COPY --from=application-build /app/dist/ /app/dist/
 RUN uv pip install --no-deps /app/dist/*.whl && rm -rf /app/dist
 COPY deploy/entrypoint.sh /app/entrypoint.sh

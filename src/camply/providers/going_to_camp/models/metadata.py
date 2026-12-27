@@ -53,6 +53,7 @@ class LocalizedText(BaseModel):
     name: str | None = None
     value: str | None = None
     description: str | None = None
+    drivingDirections: str | None = None
     city: str | None = None
     websiteUrl: str | None = None
     website: str | None = None
@@ -109,6 +110,7 @@ class TransactionLocation(BaseModel):
     gpsCoordinates: str | None = None
     regionCode: str | None = None
     rootMapId: int | None = None
+    photos: object = None
     localizedValues: list[LocalizedText] = Field(default_factory=list)
 
     @property
@@ -142,6 +144,7 @@ class ResourceLocation(BaseModel):
     region: str | None = None
     country: str | None = None
     resourceCategoryIds: list[int] = Field(default_factory=list)
+    photos: object = None
     localizedValues: list[LocalizedText] = Field(default_factory=list)
 
     @property
