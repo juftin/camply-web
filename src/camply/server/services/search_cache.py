@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 logger = structlog.getLogger(__name__)
 
 SEARCH_CACHE_PREFIX = "camply:search:v1"
+SEARCH_CACHE_EPOCH_KEY = f"{SEARCH_CACHE_PREFIX}:epoch"
 SEARCH_CACHE_TTL_SECONDS = 2_592_000  # 30 days (keeps keys volatile for LFU eviction)
 _FAILURE_BACKOFF_SECONDS = 30.0
 _SOCKET_TIMEOUT_SECONDS = 0.5
@@ -82,15 +83,30 @@ def _mark_unavailable(exc: Exception) -> None:
     )
 
 
-def build_search_cache_key(endpoint: str, params: dict[str, Any]) -> str:
-    """Build a deterministic Valkey key for an endpoint and normalized parameters."""
+def build_search_cache_key(
+    endpoint: str,
+    params: dict[str, Any],
+    epoch: str = "0",
+) -> str:
+    """Build a deterministic Valkey key for an epoch, endpoint, and normalized params."""
     canonical = json.dumps(params, sort_keys=True, separators=(",", ":"), default=str)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    return f"{SEARCH_CACHE_PREFIX}:{endpoint}:{digest}"
+    return f"{SEARCH_CACHE_PREFIX}:{epoch}:{endpoint}:{digest}"
+
+
+async def _get_epoch(client: Redis) -> str:
+    """Fetch the current catalog cache epoch from Valkey (defaults to '0')."""
+    raw = await client.get(SEARCH_CACHE_EPOCH_KEY)
+    if raw is None:
+        return "0"
+    if isinstance(raw, bytes):
+        return raw.decode("utf-8", errors="replace") or "0"
+    return str(raw) or "0"
 
 
 async def get_cached_search(
-    key: str,
+    endpoint: str,
+    params: dict[str, Any],
     adapter: TypeAdapter[T],
     ttl_seconds: int = SEARCH_CACHE_TTL_SECONDS,
 ) -> T | None:
@@ -101,6 +117,8 @@ async def get_cached_search(
     if client is None:
         return None
     try:
+        epoch = await _get_epoch(client)
+        key = build_search_cache_key(endpoint, params, epoch=epoch)
         raw = await client.getex(key, ex=ttl_seconds)
     except (RedisError, OSError, TimeoutError) as exc:
         _mark_unavailable(exc)
@@ -117,7 +135,8 @@ async def get_cached_search(
 
 
 async def set_cached_search(
-    key: str,
+    endpoint: str,
+    params: dict[str, Any],
     adapter: TypeAdapter[T],
     value: T,
     ttl_seconds: int = SEARCH_CACHE_TTL_SECONDS,
@@ -129,6 +148,8 @@ async def set_cached_search(
     if client is None:
         return
     try:
+        epoch = await _get_epoch(client)
+        key = build_search_cache_key(endpoint, params, epoch=epoch)
         payload = adapter.dump_json(value)
         await client.set(key, payload, ex=ttl_seconds)
     except (RedisError, OSError, TimeoutError) as exc:

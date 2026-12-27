@@ -23,9 +23,18 @@ class _FakeRedis:
         self.set_calls: list[tuple[str, bytes, int | None]] = []
         self.closed = False
 
+    async def get(self, key: str) -> bytes | None:
+        return self.store.get(key)
+
     async def getex(self, key: str, ex: int | None = None) -> bytes | None:
         self.get_calls.append((key, ex))
         return self.store.get(key)
+
+    async def incr(self, key: str) -> int:
+        current = int((self.store.get(key) or b"0").decode("utf-8"))
+        nxt = current + 1
+        self.store[key] = str(nxt).encode("utf-8")
+        return nxt
 
     async def set(self, key: str, value: bytes, ex: int | None = None) -> bool:
         self.set_calls.append((key, value, ex))
@@ -57,7 +66,7 @@ def test_build_search_cache_key_normalizes_params() -> None:
     )
     assert k1 == k2
     assert k1 != k3
-    assert k1.startswith(f"{search_cache.SEARCH_CACHE_PREFIX}:search:")
+    assert k1.startswith(f"{search_cache.SEARCH_CACHE_PREFIX}:0:search:")
 
 
 def test_search_uses_valkey_cache_on_repeat_requests(
@@ -184,6 +193,7 @@ def test_valkey_error_falls_back_and_backs_off(
 ) -> None:
     """A Valkey connection/command error falls back to DB and triggers backoff."""
     failing_client = MagicMock()
+    failing_client.get = AsyncMock(side_effect=OSError("connection refused"))
     failing_client.getex = AsyncMock(side_effect=OSError("connection refused"))
     failing_client.set = AsyncMock(side_effect=OSError("connection refused"))
 
@@ -194,11 +204,33 @@ def test_valkey_error_falls_back_and_backs_off(
 
     first = test_client.get("/api/search", params={"q": "pines"})
     assert first.status_code == 200
-    assert failing_client.getex.await_count == 1
-    # Because getex() failed and triggered backoff, set() was skipped as well.
+    assert failing_client.get.await_count == 1
+    # Because get() failed and triggered backoff, set() was skipped as well.
     assert failing_client.set.await_count == 0
 
     # Subsequent request during backoff window does not call Valkey at all.
     second = test_client.get("/api/search", params={"q": "pines"})
     assert second.status_code == 200
-    assert failing_client.getex.await_count == 1
+    assert failing_client.get.await_count == 1
+
+
+def test_epoch_bump_invalidates_cached_search(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bumping the Valkey epoch invalidates prior search cache entries in O(1)."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+
+    algo_mock = AsyncMock(return_value=[])
+    monkeypatch.setattr(Search, "algorithm", algo_mock)
+
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    assert algo_mock.await_count == 1
+
+    # Simulate catalog sync bumping the shared epoch key.
+    fake_redis.store[search_cache.SEARCH_CACHE_EPOCH_KEY] = b"1"
+    assert test_client.get("/api/search", params={"q": "yosemite"}).status_code == 200
+    assert algo_mock.await_count == 2

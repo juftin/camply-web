@@ -34,7 +34,6 @@ from camply.server.schemas import (
     SearchResultResponse,
 )
 from camply.server.services.search_cache import (
-    build_search_cache_key,
     get_cached_search,
     set_cached_search,
 )
@@ -116,24 +115,21 @@ async def search(
     provider_ids = [provider_id] if provider_id is not None else None
     entity_types = [entity_type] if entity_type else None
 
-    cache_key = build_search_cache_key(
-        "search",
-        {
-            "term": search_term,
-            "limit": limit,
-            "provider_ids": provider_ids,
-            "entity_types": entity_types,
-            "state": state,
-            "has_electric": has_electric,
-            "pets_allowed": pets_allowed,
-            "ada_accessible": ada_accessible,
-            "min_rv_length": min_rv_length,
-            "lat": lat,
-            "lng": lng,
-            "radius_miles": radius_miles,
-        },
-    )
-    cached = await get_cached_search(cache_key, _SEARCH_LIST_ADAPTER)
+    cache_params = {
+        "term": search_term,
+        "limit": limit,
+        "provider_ids": provider_ids,
+        "entity_types": entity_types,
+        "state": state,
+        "has_electric": has_electric,
+        "pets_allowed": pets_allowed,
+        "ada_accessible": ada_accessible,
+        "min_rv_length": min_rv_length,
+        "lat": lat,
+        "lng": lng,
+        "radius_miles": radius_miles,
+    }
+    cached = await get_cached_search("search", cache_params, _SEARCH_LIST_ADAPTER)
     if cached is not None:
         SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
         return cached
@@ -154,7 +150,7 @@ async def search(
         radius_miles=radius_miles,
     )
     results = [_row_to_result(row) for row in search_rows]
-    await set_cached_search(cache_key, _SEARCH_LIST_ADAPTER, results)
+    await set_cached_search("search", cache_params, _SEARCH_LIST_ADAPTER, results)
     SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
 
     return results
@@ -207,27 +203,24 @@ async def search_explore(
     provider_ids = [provider_id] if provider_id is not None else None
     entity_types = [entity_type] if entity_type else None
 
-    cache_key = build_search_cache_key(
-        "explore",
-        {
-            "term": search_term,
-            "page": page,
-            "page_size": page_size,
-            "sort_by": sort_by,
-            "provider_ids": provider_ids,
-            "entity_types": entity_types,
-            "state": state,
-            "has_electric": has_electric,
-            "pets_allowed": pets_allowed,
-            "ada_accessible": ada_accessible,
-            "min_rv_length": min_rv_length,
-            "lat": lat,
-            "lng": lng,
-            "radius_miles": radius_miles,
-            "bounds": asdict(bounds) if bounds is not None else None,
-        },
-    )
-    cached = await get_cached_search(cache_key, _SEARCH_EXPLORE_ADAPTER)
+    cache_params = {
+        "term": search_term,
+        "page": page,
+        "page_size": page_size,
+        "sort_by": sort_by,
+        "provider_ids": provider_ids,
+        "entity_types": entity_types,
+        "state": state,
+        "has_electric": has_electric,
+        "pets_allowed": pets_allowed,
+        "ada_accessible": ada_accessible,
+        "min_rv_length": min_rv_length,
+        "lat": lat,
+        "lng": lng,
+        "radius_miles": radius_miles,
+        "bounds": asdict(bounds) if bounds is not None else None,
+    }
+    cached = await get_cached_search("explore", cache_params, _SEARCH_EXPLORE_ADAPTER)
     if cached is not None:
         SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
         return cached
@@ -265,7 +258,7 @@ async def search_explore(
             entity_types=facets.get("entity_types", {}),
         ),
     )
-    await set_cached_search(cache_key, _SEARCH_EXPLORE_ADAPTER, response)
+    await set_cached_search("explore", cache_params, _SEARCH_EXPLORE_ADAPTER, response)
     SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
     return response
 
@@ -327,14 +320,18 @@ async def search_map_summary(
     """Get global filtered counts and initial circular map bounds."""
     start = time.monotonic()
     TOTAL_SEARCH_REQUESTS.inc()
-    cache_key = build_search_cache_key("map_summary", {"filters": filters})
-    cached = await get_cached_search(cache_key, _SEARCH_MAP_SUMMARY_ADAPTER)
+    cache_params = {"filters": filters}
+    cached = await get_cached_search(
+        "map_summary", cache_params, _SEARCH_MAP_SUMMARY_ADAPTER
+    )
     if cached is not None:
         SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
         return cached
     result = await map_summary(session, filters=filters)
     response = SearchMapSummaryResponse(**asdict(result))
-    await set_cached_search(cache_key, _SEARCH_MAP_SUMMARY_ADAPTER, response)
+    await set_cached_search(
+        "map_summary", cache_params, _SEARCH_MAP_SUMMARY_ADAPTER, response
+    )
     SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
     return response
 
@@ -349,11 +346,8 @@ async def search_map(
     """Represent all matching visible places in bounded geographic groups."""
     start = time.monotonic()
     TOTAL_SEARCH_REQUESTS.inc()
-    cache_key = build_search_cache_key(
-        "map",
-        {"filters": filters, "bounds": asdict(bounds), "zoom": zoom},
-    )
-    cached = await get_cached_search(cache_key, _SEARCH_MAP_ADAPTER)
+    cache_params = {"filters": filters, "bounds": asdict(bounds), "zoom": zoom}
+    cached = await get_cached_search("map", cache_params, _SEARCH_MAP_ADAPTER)
     if cached is not None:
         SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
         return cached
@@ -380,7 +374,7 @@ async def search_map(
         represented_total=sum(cell.count for cell in result.cells),
         features=features,
     )
-    await set_cached_search(cache_key, _SEARCH_MAP_ADAPTER, response)
+    await set_cached_search("map", cache_params, _SEARCH_MAP_ADAPTER, response)
     SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
     return response
 
@@ -401,17 +395,16 @@ async def search_map_members(
         raise HTTPException(status_code=422, detail=str(error)) from error
     start = time.monotonic()
     TOTAL_SEARCH_REQUESTS.inc()
-    cache_key = build_search_cache_key(
-        "map_members",
-        {
-            "filters": filters,
-            "bounds": asdict(bounds),
-            "cell_id": cell_id,
-            "after_id": after_id,
-            "page_size": page_size,
-        },
+    cache_params = {
+        "filters": filters,
+        "bounds": asdict(bounds),
+        "cell_id": cell_id,
+        "after_id": after_id,
+        "page_size": page_size,
+    }
+    cached = await get_cached_search(
+        "map_members", cache_params, _SEARCH_MAP_MEMBERS_ADAPTER
     )
-    cached = await get_cached_search(cache_key, _SEARCH_MAP_MEMBERS_ADAPTER)
     if cached is not None:
         SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
         return cached
@@ -428,6 +421,8 @@ async def search_map_members(
         total=result.total,
         next_cursor=result.next_cursor,
     )
-    await set_cached_search(cache_key, _SEARCH_MAP_MEMBERS_ADAPTER, response)
+    await set_cached_search(
+        "map_members", cache_params, _SEARCH_MAP_MEMBERS_ADAPTER, response
+    )
     SEARCH_DURATION_SECONDS.observe(time.monotonic() - start)
     return response
