@@ -24,6 +24,7 @@
     "format": "cd ${INIT_CWD} && oxfmt -c src/frontend/.oxfmtrc.json --ignore-path src/frontend/.oxfmtignore"
   },
   "dependencies": {
+    "@atroo/capacitor-secure-storage-plugin": "8.0.0",
     "@auth0/auth0-react": "^2.30.0",
     "@capacitor/app": "8.1.2",
     "@capacitor/browser": "8.0.5",

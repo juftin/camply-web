@@ -438,7 +438,7 @@ function App() {
           redirect_uri: redirectUri,
           audience: config.auth0_audience!,
         }}
-        cacheLocation="memory"
+        cacheLocation={native ? "localstorage" : "memory"}
         useRefreshTokens={true}
         useRefreshTokensFallback={!native}
         skipRedirectCallback={native}
