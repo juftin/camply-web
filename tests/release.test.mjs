@@ -412,7 +412,7 @@ for (const [version, major] of [
   });
 }
 
-test("main builds publish SHA and latest without changing numbered release tags", (t) => {
+test("main builds publish SHA and main without changing latest or numbered release tags", (t) => {
   const result = task(fixture(t), ["publish:latest", "--", "--print"], {
     CI: "true",
     GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
@@ -423,7 +423,7 @@ test("main builds publish SHA and latest without changing numbered release tags"
   const target = plan.target.backend;
   assert.deepEqual(target.tags, [
     "ghcr.io/juftin/camply-web:0123456",
-    "ghcr.io/juftin/camply-web:latest",
+    "ghcr.io/juftin/camply-web:main",
   ]);
   assert.equal(
     target.labels["org.opencontainers.image.version"],
