@@ -14,10 +14,13 @@ from offline downloads (RIDB zip, recreation areas, facilities).
 
 import asyncio
 
+import redis
 import structlog
 
+from camply.core.search import SEARCH_CACHE_EPOCH_KEY
 from camply.providers import PROVIDERS
 from camply.worker.celery_app import celery_app
+from camply.worker.config import worker_config
 from camply.worker.engine.catalog import (
     enrich_provider_details as _enrich_provider_details_async,
 )
@@ -29,6 +32,32 @@ from camply.worker.engine.catalog import (
 )
 
 logger = structlog.getLogger(__name__)
+
+
+def _bump_search_cache_epoch() -> None:
+    """Advance the Valkey search cache epoch after a provider catalog sync."""
+    if not worker_config.valkey_url:
+        return
+    client: redis.Redis | None = None
+    try:
+        client = redis.Redis.from_url(
+            worker_config.valkey_url,
+            socket_timeout=1.0,
+            socket_connect_timeout=1.0,
+        )
+        client.incr(SEARCH_CACHE_EPOCH_KEY)
+    except Exception:
+        logger.warning(
+            "Failed to bump search cache epoch after provider sync", exc_info=True
+        )
+    finally:
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                logger.debug(
+                    "Ignoring error while closing Valkey epoch client", exc_info=True
+                )
 
 
 @celery_app.task(name="catalog.ingest_campsites", ignore_result=True)
@@ -64,12 +93,15 @@ def enrich_provider_details(provider_id: int) -> dict:
             "reason": "unknown_provider",
         }
     result = asyncio.run(_enrich_provider_details_async(provider_id, provider_cls))
-    if result["status"] == "success" and result["has_more"]:
-        celery_app.send_task(
-            name="catalog.enrich_provider",
-            kwargs={"provider_id": provider_id},
-            countdown=1,
-        )
+    if result["status"] == "success":
+        if result["has_more"]:
+            celery_app.send_task(
+                name="catalog.enrich_provider",
+                kwargs={"provider_id": provider_id},
+                countdown=1,
+            )
+        else:
+            _bump_search_cache_epoch()
     return result
 
 
@@ -156,6 +188,8 @@ def populate_provider_database(self, provider_id: int) -> dict:
             provider_name=provider_name,
         )
         raise self.retry(exc=exc) from exc
+    if result.get("status") == "success":
+        _bump_search_cache_epoch()
     if result.pop("enrichment_pending", False):
         try:
             celery_app.send_task(
