@@ -60,22 +60,6 @@ def _bump_search_cache_epoch() -> None:
                 )
 
 
-@celery_app.task(name="catalog.enrich_all", ignore_result=True)
-def enrich_all_provider_details() -> dict:
-    """Resume due detail batches independently of daily full catalog imports."""
-    for provider_id in PROVIDERS:
-        celery_app.send_task(
-            name="catalog.enrich_provider",
-            kwargs={"provider_id": provider_id},
-        )
-    return {
-        "status": "ok",
-        "provider_name": "All Providers",
-        "search_name": "Discover Destination Enrichment",
-        "providers_fanned_out": len(PROVIDERS),
-    }
-
-
 @celery_app.task(name="catalog.ingest_campsites", ignore_result=True)
 def ingest_provider_campsites(provider_id: int, limit: int | None = None) -> dict:
     """Ingest one bounded batch of campsite metadata and continue if due work remains."""
