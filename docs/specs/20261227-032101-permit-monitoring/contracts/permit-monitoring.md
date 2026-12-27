@@ -2,7 +2,7 @@
 
 ## Discovery
 
-Add public `GET /api/offerings` with bounded `q`, inventory `kind`, and pagination. Search active verified offerings by name or facility. Return `offering_id`, `kind`, `name`, `facility_name`, `provider_id`, an IANA `timezone`, a verified `booking_url`, and `party_limit` when known. The discovery page offers separate Campgrounds, Wilderness permits, and Scheduled tours selections. Permit and tour queries use this catalog and search by offering or facility name. Campgrounds retains its existing search, map, filters, and response shape. Results identify their type, provider, and parent destination.
+Add public `GET /api/offerings` with bounded `q`, inventory `kind`, and pagination. Search active verified offerings by name or facility. Return `offering_id`, `kind`, `name`, `facility_name`, `provider_id`, an IANA `timezone`, a verified `booking_url`, and `party_limit` when known. The discovery page offers separate Campgrounds, Wilderness Permits, and Tickets and Tours selections. Permit and tour queries use this catalog and search by offering or facility name. Campgrounds retains its existing search, map, filters, and response shape. Results identify their type, provider, and parent destination.
 
 ## Scan lifecycle
 

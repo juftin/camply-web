@@ -4,7 +4,7 @@ The web app and the `camply` CLI monitor campsites across 26 booking systems in 
 
 ## Recreation.gov permit and tour pilot
 
-In Explore, choose **Wilderness permits** for seasonal overnight zones in [Desolation Wilderness](https://www.recreation.gov/permits/233261), or **Scheduled tours** for the [Broadway Tour at Mammoth Cave](https://www.recreation.gov/ticket/234640/ticket/92). Select one offering, a party size, and up to seven inclusive dates. Your saved scans and openings appear in My Scans. Complete the reservation on Recreation.gov.
+In Explore, choose **Wilderness Permits** for seasonal overnight zones in [Desolation Wilderness](https://www.recreation.gov/permits/233261), or **Tickets and Tours** for the [Broadway Tour at Mammoth Cave](https://www.recreation.gov/ticket/234640/ticket/92). Select one offering, a party size, and up to seven inclusive dates. Your saved scans and openings appear in My Scans. Complete the reservation on Recreation.gov.
 
 The pilot uses public quota and ticket inventory exposed by Recreation.gov. Lottery, walk-up, and off-season permit inventory are outside its coverage. Self-hosted instances load pilot offerings during the Recreation.gov catalog sync. Permit and tour scans are available in the web app.
 

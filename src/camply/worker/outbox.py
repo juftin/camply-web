@@ -21,7 +21,6 @@ from camply.db.models import (
     DeletedIdentity,
     NotificationOutbox,
     Offering,
-    OpeningSnapshot,
     Provider,
     UniqueTarget,
     User,
@@ -33,7 +32,7 @@ from camply.db.notification_config import (
 from camply.db.notification_config import (
     ntfy_config as ntfy_defaults,
 )
-from camply.db.offering_availability import opening_matches
+from camply.db.offering_availability import opening_matches, read_offering_snapshot
 from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
@@ -80,8 +79,13 @@ async def finish_delivery(
     while True:
         try:
             async with database.get_session() as session:
-                row = await session.get(NotificationOutbox, row_id)
-                if row is None:
+                row = await session.get(
+                    NotificationOutbox, row_id, with_for_update=True
+                )
+                if row is None or (
+                    row.payload_kind == OFFERING_PAYLOAD_KIND
+                    and row.status != "sending"
+                ):
                     return False
                 row.status = {
                     "success": "sent",
@@ -183,7 +187,11 @@ async def recover_deliveries(
     """Recover interrupted attempts, respecting the finite persisted retry budget."""
     now = dt.datetime.now(dt.timezone.utc)
     async with database.get_session() as session:
-        stmt = select(NotificationOutbox).where(NotificationOutbox.status == "sending")
+        stmt = (
+            select(NotificationOutbox)
+            .where(NotificationOutbox.status == "sending")
+            .with_for_update(skip_locked=True)
+        )
         if offering_only:
             stmt = stmt.where(NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND)
         rows = (await session.scalars(stmt)).all()
@@ -249,28 +257,22 @@ async def _current_offering_payload(
     provider = await session.get(Provider, offering.provider_id)
     if provider is None or not provider.enabled:
         return None
-    if offering.kind == "wilderness_permit" and offering.native_id not in (
-        target.checked_permit_zones or []
-    ):
+    check, rows = await read_offering_snapshot(session, target.id, offering.id)
+    if check is None:
         if scan.end_date < now.astimezone(ZoneInfo(offering.timezone)).date():
             return None
         raise _OfferingAvailabilityPending
     requested = NotificationDTO.model_validate(row.payload)
-    rows = await session.scalars(
-        select(OpeningSnapshot)
-        .where(
-            OpeningSnapshot.target_id == target.id,
-            OpeningSnapshot.offering_id == offering.id,
-            OpeningSnapshot.native_key.in_(requested.metadata["opening_ids"]),
-        )
-        .order_by(OpeningSnapshot.local_date, OpeningSnapshot.starts_at)
-    )
+    opening_ids = set(requested.metadata["opening_ids"])
     matches = [
-        opening for opening in rows if opening_matches(opening, offering, scan, now)
+        opening
+        for opening in rows
+        if opening.native_key in opening_ids
+        and opening_matches(opening, offering, scan, now)
     ]
     if not matches:
         return None
-    if target.attempt_error_category is not None:
+    if check.failed:
         raise _OfferingAvailabilityPending
     return opening_notification(
         offering,
@@ -493,31 +495,36 @@ async def deliver_next(
                 await session.commit()
                 continue
             channel = row.channel
-            if payload is not None:
-                claimed = await session.execute(
-                    update(NotificationOutbox)
-                    .where(
-                        NotificationOutbox.id == row.id,
-                        NotificationOutbox.status.in_(["pending", "retry"]),
-                        NotificationOutbox.payload_version == row.payload_version,
-                        NotificationOutbox.attempt_count == row.attempt_count,
-                    )
-                    .values(
-                        status="sending",
-                        attempt_count=row.attempt_count + 1,
-                        next_attempt_at=now + dt.timedelta(seconds=45),
-                    )
-                    .returning(NotificationOutbox.id)
-                    .execution_options(synchronize_session=False)
+            changes = (
+                {
+                    "status": "sending",
+                    "attempt_count": row.attempt_count + 1,
+                    "next_attempt_at": now + dt.timedelta(seconds=45),
+                }
+                if payload is not None
+                else {
+                    "status": "failed" if outcome == "failure" else "skipped",
+                    "error_category": reason,
+                    "finished_at": now,
+                }
+            )
+            claimed = await session.execute(
+                update(NotificationOutbox)
+                .where(
+                    NotificationOutbox.id == row.id,
+                    NotificationOutbox.status == row.status,
+                    NotificationOutbox.payload_version == row.payload_version,
+                    NotificationOutbox.attempt_count == row.attempt_count,
+                    NotificationOutbox.next_attempt_at <= now,
                 )
-                if claimed.scalar_one_or_none() is None:
-                    await session.rollback()
-                    continue
-                await session.refresh(row)
-            else:
-                row.status = "failed" if outcome == "failure" else "skipped"
-                row.error_category = reason
-                row.finished_at = now
+                .values(**changes)
+                .returning(NotificationOutbox.id)
+                .execution_options(synchronize_session=False)
+            )
+            if claimed.scalar_one_or_none() is None:
+                await session.rollback()
+                continue
+            await session.refresh(row)
             job_id, attempt, target_id, scan_id = (
                 row.id,
                 row.attempt_count,

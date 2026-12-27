@@ -10,7 +10,6 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
-    JSON,
     CheckConstraint,
     Date,
     ForeignKey,
@@ -52,8 +51,6 @@ class UniqueTarget(Base):
     end_date: Mapped[datetime.date] = mapped_column(Date)
     hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     last_checked_at: Mapped[datetime.datetime | None] = mapped_column()
-    checked_permit_zones: Mapped[list[str] | None] = mapped_column(JSON)
-    """Division IDs covered by the latest successful permit snapshot."""
     attempt_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     """Latest shared provider attempt, independent of the successful snapshot."""
     attempt_started_at: Mapped[datetime.datetime | None] = mapped_column()

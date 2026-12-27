@@ -13,6 +13,7 @@ from camply.db.data.providers import RecreationDotGov
 from camply.db.models import (
     NotificationOutbox,
     Offering,
+    OfferingCheck,
     OpeningSnapshot,
     Provider,
     UniqueTarget,
@@ -89,7 +90,39 @@ async def _subscribers(
     return [tuple(row) for row in (await session.execute(stmt)).all()]
 
 
-def _record_matches(
+async def _invalidate_lost_openings(
+    session: AsyncSession, scan: UserScan, lost: set[str], now: dt.datetime
+) -> None:
+    """Remove lost matches from durable intents before their IDs can reopen."""
+    intents = await session.scalars(
+        select(NotificationOutbox)
+        .where(
+            NotificationOutbox.scan_id == scan.id,
+            NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND,
+            NotificationOutbox.scan_revision == scan.definition_revision,
+            NotificationOutbox.status.in_(["pending", "retry", "sending"]),
+        )
+        .with_for_update()
+    )
+    for intent in intents:
+        metadata = intent.payload.get("metadata", {})
+        opening_ids = metadata.get("opening_ids", [])
+        remaining = [key for key in opening_ids if key not in lost]
+        if len(remaining) == len(opening_ids):
+            continue
+        intent.payload_version += 1
+        if remaining:
+            intent.payload = {
+                **intent.payload,
+                "metadata": {**metadata, "opening_ids": remaining},
+            }
+        else:
+            intent.status = "skipped"
+            intent.finished_at = now
+            intent.error_category = "opening_lost"
+
+
+async def _record_matches(
     session: AsyncSession,
     scan: UserScan,
     user: User,
@@ -106,7 +139,11 @@ def _record_matches(
         if scan.observed_definition_revision == scan.definition_revision
         else set()
     )
-    scan.last_matching_openings = sorted(row.native_key for row in matched)
+    current = {row.native_key for row in matched}
+    lost = previous - current
+    if lost:
+        await _invalidate_lost_openings(session, scan, lost, now)
+    scan.last_matching_openings = sorted(current)
     scan.observed_definition_revision = scan.definition_revision
     new = [row for row in matched if row.native_key not in previous]
     if not new:
@@ -137,64 +174,55 @@ async def _publish(
     database: DatabaseConfig,
     target: UniqueTarget,
     attempt: uuid.UUID,
-    openings: list[RecreationOpening] | None,
+    availability: dict[str, list[RecreationOpening] | None],
     *,
     invite_only: bool,
     direct: bool,
     app_url: str,
-    checked_zones: set[str] | None = None,
 ) -> None:
-    """Publish only the inventory evaluated by this attempt."""
+    """Publish complete offering windows and preserve only failed offerings' snapshots."""
     now = dt.datetime.now(dt.UTC)
-    success_fields: dict[str, object] = {}
-    if openings is not None:
-        success_fields["last_checked_at"] = now
-        if checked_zones is not None:
-            success_fields["checked_permit_zones"] = sorted(checked_zones)
+    complete = {
+        native_id for native_id, rows in availability.items() if rows is not None
+    }
     async with database.get_session() as session:
         result = await session.execute(
             update(UniqueTarget)
             .where(UniqueTarget.id == target.id, UniqueTarget.attempt_id == attempt)
             .values(
                 attempt_finished_at=now,
-                attempt_error_category="provider_error" if openings is None else None,
-                **success_fields,
+                attempt_error_category="provider_error"
+                if len(complete) < len(availability)
+                else None,
+                **({"last_checked_at": now} if complete else {}),
             )
             .returning(UniqueTarget.id)
         )
         if result.scalar_one_or_none() is None:
             return
-        if openings is not None:
-            subscribers = await _subscribers(
-                session, target.id, invite_only=invite_only
+        catalog = await session.scalars(
+            select(Offering).where(
+                Offering.provider_id == target.provider_id,
+                Offering.kind == target.kind,
+                Offering.facility_id == target.facility_id,
+                Offering.native_id.in_(availability),
             )
-            if checked_zones is not None:
-                subscribers = [
-                    row for row in subscribers if row[2].native_id in checked_zones
-                ]
-            native_ids = {opening.offering_id for opening in openings}
-            if checked_zones is not None:
-                native_ids &= checked_zones
-            catalog = (
-                dict(
-                    (
-                        await session.execute(
-                            select(Offering.native_id, Offering.id).where(
-                                Offering.provider_id == target.provider_id,
-                                Offering.kind == target.kind,
-                                Offering.facility_id == target.facility_id,
-                                Offering.native_id.in_(native_ids),
-                            )
-                        )
-                    ).all()
-                )
-                if native_ids
-                else {}
-            )
-            rows = [
+        )
+        successful: dict[uuid.UUID, list[OpeningSnapshot]] = {}
+        for offering in catalog:
+            check = await session.get(OfferingCheck, (target.id, offering.id))
+            if check is None:
+                check = OfferingCheck(target_id=target.id, offering_id=offering.id)
+                session.add(check)
+            openings = availability[offering.native_id]
+            check.failed = openings is None
+            if openings is None:
+                continue
+            check.last_checked_at = now
+            successful[offering.id] = [
                 OpeningSnapshot(
                     target_id=target.id,
-                    offering_id=catalog[item.offering_id],
+                    offering_id=offering.id,
                     native_key=item.native_key,
                     local_date=item.local_date,
                     remaining=item.remaining,
@@ -204,23 +232,30 @@ async def _publish(
                     closes_at=item.closes_at.isoformat() if item.closes_at else None,
                 )
                 for item in openings
-                if item.offering_id in catalog
             ]
+        if successful:
             await session.execute(
-                delete(OpeningSnapshot).where(OpeningSnapshot.target_id == target.id)
-            )
-            session.add_all(rows)
-            for scan, user, offering in subscribers:
-                _record_matches(
-                    session,
-                    scan,
-                    user,
-                    offering,
-                    rows,
-                    now=now,
-                    direct=direct,
-                    app_url=app_url,
+                delete(OpeningSnapshot).where(
+                    OpeningSnapshot.target_id == target.id,
+                    OpeningSnapshot.offering_id.in_(successful),
                 )
+            )
+            for rows in successful.values():
+                session.add_all(rows)
+            for scan, user, offering in await _subscribers(
+                session, target.id, invite_only=invite_only
+            ):
+                if offering.id in successful:
+                    await _record_matches(
+                        session,
+                        scan,
+                        user,
+                        offering,
+                        successful[offering.id],
+                        now=now,
+                        direct=direct,
+                        app_url=app_url,
+                    )
         await session.commit()
 
 
@@ -327,29 +362,32 @@ async def poll_offering_windows(
                 permits = {}
                 tours = await provider.fetch_tour_dates(set(dates), now)
             for target, attempt, days, native_ids in windows:
-                results = (
-                    [
+                availability: dict[str, list[RecreationOpening] | None] = {}
+                for native_id in native_ids:
+                    results = [
                         permits.get((day, native_id))
+                        if kind == "wilderness_permit"
+                        else tours.get(day)
                         for day in sorted(days)
-                        for native_id in sorted(native_ids)
                     ]
-                    if kind == "wilderness_permit"
-                    else [tours.get(day) for day in sorted(days)]
-                )
-                openings = (
-                    None
-                    if any(result is None for result in results)
-                    else [opening for result in results for opening in result or []]
-                )
+                    availability[native_id] = (
+                        None
+                        if any(result is None for result in results)
+                        else [
+                            opening
+                            for result in results
+                            for opening in result or []
+                            if opening.offering_id == native_id
+                        ]
+                    )
                 await _publish(
                     database,
                     target,
                     attempt,
-                    openings,
+                    availability,
                     invite_only=invite_only,
                     direct=direct,
                     app_url=app_url,
-                    checked_zones=native_ids if kind == "wilderness_permit" else None,
                 )
     finally:
         await close_provider(provider)

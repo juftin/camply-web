@@ -8,12 +8,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { listOfferings } from "@/lib/api";
 import type { OfferingKind } from "@/lib/structs";
 
+const permitTitle = ["Wilderness", "Permits"] as const;
+const tourTitle = ["Tickets and", "Tours"] as const;
+
 export function InventoryNavigation({ active }: { active?: OfferingKind }) {
   const [params] = useSearchParams();
   const modes = [
     [undefined, "Campgrounds"],
-    ["wilderness_permit", "Wilderness permits"],
-    ["scheduled_tour", "Scheduled tours"],
+    ["wilderness_permit", permitTitle.join(" ")],
+    ["scheduled_tour", tourTitle.join(" ")],
   ] as const;
   return (
     <nav
@@ -55,8 +58,9 @@ export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
     Number.isSafeInteger(rawPage) && rawPage >= 1 && rawPage <= 1000
       ? rawPage
       : 1;
-  const title =
-    kind === "wilderness_permit" ? "Wilderness permits" : "Scheduled tours";
+  const [prefix, highlight] =
+    kind === "wilderness_permit" ? permitTitle : tourTitle;
+  const title = `${prefix} ${highlight}`;
   const results = useQuery({
     queryKey: ["offerings", kind, query, page],
     queryFn: () => listOfferings(kind, query, (page - 1) * 30),
@@ -64,7 +68,7 @@ export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
   return (
     <div className="container mx-auto px-4 py-6 lg:py-8">
       <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
-        {title}
+        {prefix} <span className="text-brand-heading">{highlight}</span>
       </h1>
       <InventoryNavigation active={kind} />
       <section className="max-w-3xl space-y-4" aria-label={title}>

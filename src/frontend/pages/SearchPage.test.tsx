@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -573,6 +573,23 @@ it("offers Monitor recreation area action for recreation area explore results", 
     screen.getByRole("button", { name: "Monitor recreation area" }),
   ).toBeInTheDocument();
 });
+
+it.each([
+  ["wilderness_permit", "Wilderness Permits", "Permits"],
+  ["scheduled_tour", "Tickets and Tours", "Tours"],
+])(
+  "labels the %s section and highlights its inventory word",
+  (kind, title, word) => {
+    vi.mocked(listOfferings).mockResolvedValue([]);
+    renderSearchPage([`/search?inventory=${kind}`]);
+    const heading = screen.getByRole("heading", { level: 1, name: title });
+    expect(within(heading).getByText(word)).toHaveClass("text-brand-heading");
+    expect(screen.getByRole("link", { name: title })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
 
 it("searches permits separately and opens the watch setup", async () => {
   vi.mocked(listOfferings).mockResolvedValue([

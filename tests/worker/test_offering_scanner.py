@@ -23,7 +23,8 @@ from camply.worker.outbox import deliver_next
 
 
 @pytest.mark.anyio
-async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
+@pytest.mark.parametrize("direct", [True, False])
+async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch, direct):
     database, _, old_scan = local_data
     first = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=2)
     second = first + dt.timedelta(days=1)
@@ -66,13 +67,20 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
         remaining=3,
         unit="tickets",
     )
+    persistent = RecreationOpening(
+        offering_id="92",
+        native_key="still-open",
+        local_date=second,
+        remaining=3,
+        unit="tickets",
+    )
     mock = AsyncMock(
         side_effect=[
-            {first: [], second: [opening]},
-            {first: [], second: [opening]},
-            {first: None, second: [opening]},
-            {first: [], second: []},
-            {first: [], second: [opening]},
+            {first: [], second: [opening, persistent]},
+            {first: [], second: [opening, persistent]},
+            {first: None, second: [opening, persistent]},
+            {first: [], second: [persistent]},
+            {first: [], second: [opening, persistent]},
         ]
     )
     monkeypatch.setattr(RecreationGovProvider, "fetch_tour_dates", mock)
@@ -107,7 +115,7 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
             database,
             cooldown=0,
             invite_only=False,
-            direct=True,
+            direct=direct,
             app_url="https://example.test",
         )
         if attempt == 2:
@@ -130,12 +138,12 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
     assert all(call.args[0] == {first, second} for call in mock.await_args_list)
     async with database.get_session() as session:
         rows = (await session.scalars(select(NotificationOutbox))).all()
-        assert len(rows) == 4
-        assert all(
-            row.status == "pending" and row.delivery_key == "departure" for row in rows
-        )
-        matches = (await session.scalars(select(OpeningSnapshot))).all()
-        assert len(matches) == 2
+        pending = [row for row in rows if row.status == "pending"]
+        assert len(pending) == 4
+        by_opening = [row.payload["metadata"]["opening_ids"] for row in pending]
+        assert by_opening.count(["departure"]) == 2
+        assert by_opening.count(["still-open"]) == 2
+        assert len((await session.scalars(select(OpeningSnapshot))).all()) == 4
 
     send = AsyncMock(return_value=True)
     for _ in range(4):
@@ -143,6 +151,9 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch):
         assert result is not None and result["outcome"] == "success"
     assert await deliver_next(database, offering_only=True, send=send) is None
     assert send.await_count == 4
+    assert [
+        call.args[1].metadata["opening_ids"] for call in send.await_args_list
+    ].count(["departure"]) == 2
 
 
 @pytest.mark.anyio
@@ -170,7 +181,7 @@ async def test_superseded_attempt_does_not_replace_snapshot(local_data):
         database,
         target,
         uuid4(),
-        [],
+        {},
         invite_only=False,
         direct=True,
         app_url="https://example.test",
@@ -372,18 +383,36 @@ async def test_permit_zone_added_during_fetch_waits_for_its_own_check(
     first = await add_scan("first")
     scans = [first]
 
+    poll_number = 0
+
     async def fetch(dates, now):
+        nonlocal poll_number
+        poll_number += 1
         if len(scans) == 1:
             assert dates == {day: {"first"}}
             scans.append(await add_scan("late"))
         return {
-            (date, native_id): [] for date, ids in dates.items() for native_id in ids
+            (date, native_id): (
+                None
+                if poll_number == 3 and native_id == "late"
+                else [
+                    RecreationOpening(
+                        offering_id=native_id,
+                        native_key=day.isoformat(),
+                        local_date=day,
+                        remaining=3,
+                        unit="people",
+                    )
+                ]
+            )
+            for date, ids in dates.items()
+            for native_id in ids
         }
 
     monkeypatch.setattr(
         RecreationGovProvider, "fetch_permit_dates", AsyncMock(side_effect=fetch)
     )
-    for expected in ("pending", "success"):
+    for expected in ("pending", "success", "failed", "success"):
         await poll_offering_windows(
             database,
             cooldown=0,
@@ -400,4 +429,6 @@ async def test_permit_zone_added_during_fetch_waits_for_its_own_check(
                 assert (scan.observed_definition_revision is None) == (
                     status == "pending"
                 )
-                assert openings == []
+                assert len(openings) == (0 if status == "pending" else 1)
+                if openings:
+                    assert openings[0].is_stale is (status == "failed")

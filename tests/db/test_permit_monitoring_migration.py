@@ -167,6 +167,30 @@ def assert_pilot_upgrade(connection: Connection) -> None:
             connection.execute(sa.text(invalid))
 
 
+def seed_covered_permit(connection: Connection) -> None:
+    """Seed a successful permit window using the preceding coverage column."""
+    targets = sa.Table("unique_targets", sa.MetaData(), autoload_with=connection)
+    connection.execute(
+        targets.update()
+        .where(targets.c.hash == "permit")
+        .values(
+            checked_permit_zones=["233261"],
+            last_checked_at=sa.func.current_timestamp(),
+        )
+    )
+
+
+def assert_check_backfill(connection: Connection) -> None:
+    """Keep known coverage and its timestamp when upgrading a populated pilot."""
+    assert connection.execute(
+        sa.text(
+            "SELECT c.last_checked_at = t.last_checked_at, c.failed, o.native_id "
+            "FROM offering_checks c JOIN unique_targets t ON t.id=c.target_id "
+            "JOIN offerings o ON o.id=c.offering_id"
+        )
+    ).one() == (True, False, "233261")
+
+
 def test_pilot_upgrade_preserves_legacy_targets(tmp_path: Path) -> None:
     """Populate a previous SQLite schema and check the resulting upgrade."""
     database = tmp_path / "pilot.db"
@@ -178,10 +202,15 @@ def test_pilot_upgrade_preserves_legacy_targets(tmp_path: Path) -> None:
         command.upgrade(config, PILOT_PARENT)
         with engine.begin() as connection:
             seed_campsite_watches(connection)
-        command.upgrade(config, "head")
+        command.upgrade(config, "b041c76d2fa8")
         with engine.begin() as connection:
             connection.exec_driver_sql("PRAGMA foreign_keys=ON")
             assert_pilot_upgrade(connection)
+            seed_covered_permit(connection)
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            assert_check_backfill(connection)
             assert not connection.exec_driver_sql("PRAGMA foreign_key_check").all()
     finally:
         engine.dispose()

@@ -33,3 +33,18 @@ class OpeningSnapshot(Base):
     starts_at: Mapped[str | None] = mapped_column(String(48))
     closes_at: Mapped[str | None] = mapped_column(String(48))
     observed_at: Mapped[datetime.datetime] = mapped_column()
+
+
+class OfferingCheck(Base):
+    """Latest check outcome and successful observation for one offering window."""
+
+    __tablename__ = "offering_checks"
+
+    target_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("unique_targets.id", ondelete="CASCADE"), primary_key=True
+    )
+    offering_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("offerings.id"), primary_key=True
+    )
+    last_checked_at: Mapped[datetime.datetime | None] = mapped_column()
+    failed: Mapped[bool] = mapped_column()

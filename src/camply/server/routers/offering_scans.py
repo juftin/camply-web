@@ -12,11 +12,10 @@ from camply.db.eligibility import ScanStatus
 from camply.db.models import (
     NotificationOutbox,
     Offering,
-    OpeningSnapshot,
     Provider,
     UserScan,
 )
-from camply.db.offering_availability import opening_matches
+from camply.db.offering_availability import opening_matches, read_offering_snapshot
 from camply.server.schemas import (
     OfferingOpeningItem,
     OfferingScanCreateRequest,
@@ -152,33 +151,17 @@ async def offering_response(
     offering = (
         await session.get(Offering, scan.offering_id) if scan.offering_id else None
     )
-    target = scan.target
     provider = await session.get(Provider, scan.provider_id)
     active = bool(offering and offering.active and provider and provider.enabled)
     now = dt.datetime.now(dt.UTC)
-    stale = bool(target and target.attempt_error_category)
-    covered = bool(
-        target
-        and offering
-        and (
-            offering.kind != "wilderness_permit"
-            or offering.native_id in (target.checked_permit_zones or [])
-        )
+    check, rows = (
+        await read_offering_snapshot(session, scan.target_id, offering.id)
+        if offering and scan.target_id and active
+        else (None, [])
     )
+    stale = bool(check and check.failed)
     matches = []
-    if offering and target and active and covered:
-        rows = await session.scalars(
-            select(OpeningSnapshot)
-            .where(
-                OpeningSnapshot.offering_id == offering.id,
-                OpeningSnapshot.target_id == target.id,
-            )
-            .order_by(
-                OpeningSnapshot.local_date,
-                OpeningSnapshot.starts_at,
-                OpeningSnapshot.native_key,
-            )
-        )
+    if offering:
         for row in rows:
             if row.unit not in ("people", "tickets") or not opening_matches(
                 row, offering, scan, now
@@ -203,7 +186,7 @@ async def offering_response(
                         {**fields, "unit": "tickets", "starts_at": row.starts_at}
                     )
                 )
-    last_check = target.last_checked_at if target and covered else None
+    last_check = check.last_checked_at if check else None
     check_status = (
         "retired"
         if not active

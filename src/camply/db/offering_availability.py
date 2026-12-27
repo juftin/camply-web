@@ -1,9 +1,13 @@
 """Shared matching for published permit and tour openings."""
 
 import datetime as dt
+import uuid
 from zoneinfo import ZoneInfo
 
-from camply.db.models import Offering, OpeningSnapshot, UserScan
+from sqlalchemy import and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from camply.db.models import Offering, OfferingCheck, OpeningSnapshot, UserScan
 
 
 def opening_matches(
@@ -28,4 +32,37 @@ def opening_matches(
         and (
             not opening.closes_at or dt.datetime.fromisoformat(opening.closes_at) > now
         )
+    )
+
+
+async def read_offering_snapshot(
+    session: AsyncSession, target_id: uuid.UUID, offering_id: uuid.UUID
+) -> tuple[OfferingCheck | None, list[OpeningSnapshot]]:
+    """Read check status and openings with one database statement."""
+    rows = (
+        await session.execute(
+            select(OfferingCheck, OpeningSnapshot)
+            .outerjoin(
+                OpeningSnapshot,
+                and_(
+                    OpeningSnapshot.target_id == OfferingCheck.target_id,
+                    OpeningSnapshot.offering_id == OfferingCheck.offering_id,
+                ),
+            )
+            .where(
+                OfferingCheck.target_id == target_id,
+                OfferingCheck.offering_id == offering_id,
+            )
+            .order_by(
+                OpeningSnapshot.local_date,
+                OpeningSnapshot.starts_at,
+                OpeningSnapshot.native_key,
+            )
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    return (
+        (rows[0][0], [opening for _, opening in rows if opening is not None])
+        if rows
+        else (None, [])
     )
