@@ -92,16 +92,13 @@ def build_search_cache_key(endpoint: str, params: dict[str, Any]) -> str:
 async def get_cached_search(
     key: str,
     adapter: TypeAdapter[T],
-    ttl_seconds: int = SEARCH_CACHE_TTL_SECONDS,
 ) -> T | None:
-    """Fetch and deserialize a cached search response, refreshing its sliding TTL."""
-    if ttl_seconds <= 0:
-        return None
+    """Fetch and deserialize a cached search response, or return None on miss/error."""
     client = _get_client()
     if client is None:
         return None
     try:
-        raw = await client.getex(key, ex=ttl_seconds)
+        raw = await client.get(key)
     except (RedisError, OSError, TimeoutError) as exc:
         _mark_unavailable(exc)
         return None
