@@ -10,7 +10,7 @@
 </a>
 </div>
 
-<p align="center">
+<p align="center" style="max-width: 600px; margin: 0 auto;">
   <a href="https://github.com/juftin/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=camply-web&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAACAAAAATCAMAAADGSv%2FFAAAAYFBMVEUCAwIyUSzwjwrRbRAiWx%2BmYRgyTysuLy5dWSouTivvdA1RWh9JSCZdXV1TPCawZxLYcRPQcAz%2F%2FwBqAAD%2FAAAA%2FwBMRiZMbEW%2FPwC6ViC9XBuUf3%2BqqgCyghv%2Ff%2F%2F%2FqgDl4HMPAAAAIHRSTlMA9P36Ffxd%2FvmfDR%2BTAv8QXZgBAgEBV3UER7sMA%2F8CA4deiJMAAAEaSURBVHjaZZLZdsMwCEQRCC3ISdw03Zf8%2F1%2BWQUqXU14sz1wPYJvod53J7EL%2FKxc6hG%2FGO9lNzZTXsfQJnIhYzBbRl%2BqVEgG2szHzHbibihpUWuoZgAd4Gb1HbEslemTqyQH4O3wWsnuXl7qAlD34BFfQhMaBigPT9yw%2FP9OLe9wUYxhZqAXEA8L8uMPnCkBeDQET8GWbw2VXAFqPuIhaTlAxZZxSUzzKrVaAogIRoyEBvoQvxwmwqrbvFh2%2BzORaa5MZERlzz1w0AlxzwCNAAOgRcXl72jRyBR0WwCrbRp94Y4%2BbRwlr7ICKPbyJj7ANH7F0H0LV9%2FhoNdW50RpyvWyKRf5U772UnPEJ5zcffjuGj4sa4%2FrzM30Br48JhOyGEu4AAAAASUVORK5CYII%3D" alt="Release"></a>
   <a href="https://github.com/fastapi/fastapi"><img src="https://img.shields.io/badge/fastapi-%23009688.svg?label=backend&logo=python" alt="FastAPI"></a>
   <a href="https://github.com/facebook/react"><img src="https://img.shields.io/badge/react-%2320232A.svg?label=frontend&logo=javascript" alt="React"></a>
