@@ -22,6 +22,7 @@ from pydantic import TypeAdapter
 
 from camply.core.search import SEARCH_CACHE_EPOCH_KEY, SEARCH_CACHE_PREFIX
 from camply.server.config import RuntimeMode, backend_config
+from camply.server.metrics import SEARCH_CACHE_REQUESTS_TOTAL
 
 try:
     import redis.asyncio as aioredis
@@ -158,24 +159,33 @@ async def cached_search(
     """
     client = _get_client()
     cache_key: str | None = None
-    if client is not None:
+    if client is None:
+        SEARCH_CACHE_REQUESTS_TOTAL.labels(result="bypass").inc()
+    else:
         try:
             epoch = await _get_epoch(client)
             cache_key = build_search_cache_key(endpoint, params, epoch=epoch)
             raw = await client.getex(cache_key, ex=SEARCH_CACHE_TTL_SECONDS)
         except (RedisError, OSError, TimeoutError) as exc:
             _mark_unavailable(exc)
+            SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
             client = None
             raw = None
         if raw is not None:
             try:
-                return adapter.validate_json(raw)
+                parsed = adapter.validate_json(raw)
             except Exception as exc:
                 logger.debug(
                     "Failed to deserialize cached search payload",
                     key=cache_key,
                     error=str(exc),
                 )
+                SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
+            else:
+                SEARCH_CACHE_REQUESTS_TOTAL.labels(result="hit").inc()
+                return parsed
+        elif client is not None:
+            SEARCH_CACHE_REQUESTS_TOTAL.labels(result="miss").inc()
 
     result = await loader()
 
@@ -185,6 +195,7 @@ async def cached_search(
             await client.set(cache_key, payload, ex=SEARCH_CACHE_TTL_SECONDS)
         except (RedisError, OSError, TimeoutError) as exc:
             _mark_unavailable(exc)
+            SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
 
     return result
 

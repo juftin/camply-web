@@ -332,3 +332,28 @@ async def test_close_search_cache_closes_clients_and_ignores_errors() -> None:
     await search_cache.close_search_cache()
     err_client.aclose.assert_awaited_once()
     assert len(search_cache._clients) == 0
+
+
+def test_search_cache_records_prometheus_outcomes(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cache lookups increment camply_search_cache_requests_total by outcome."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+    monkeypatch.setattr(Search, "algorithm", AsyncMock(return_value=[]))
+
+    metric = search_cache.SEARCH_CACHE_REQUESTS_TOTAL
+    miss_before = metric.labels(result="miss")._value.get()
+    hit_before = metric.labels(result="hit")._value.get()
+
+    assert (
+        test_client.get("/api/search", params={"q": "metrics-test"}).status_code == 200
+    )
+    assert (
+        test_client.get("/api/search", params={"q": "metrics-test"}).status_code == 200
+    )
+
+    assert metric.labels(result="miss")._value.get() == miss_before + 1
+    assert metric.labels(result="hit")._value.get() == hit_before + 1
