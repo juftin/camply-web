@@ -5160,9 +5160,9 @@ export interface operations {
     search_api_search_get: {
         parameters: {
             query?: {
+                limit?: number;
                 query?: string;
                 q?: string | null;
-                limit?: number;
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
@@ -5203,11 +5203,11 @@ export interface operations {
     search_explore_api_search_explore_get: {
         parameters: {
             query?: {
-                query?: string;
-                q?: string | null;
                 page?: number;
                 page_size?: number;
                 sort_by?: string;
+                query?: string;
+                q?: string | null;
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;

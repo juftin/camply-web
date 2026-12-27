@@ -412,7 +412,7 @@ for (const [version, major] of [
   });
 }
 
-test("main builds publish SHA and latest without changing numbered release tags", (t) => {
+test("main builds publish SHA and main without changing latest or numbered release tags", (t) => {
   const result = task(fixture(t), ["publish:latest", "--", "--print"], {
     CI: "true",
     GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
@@ -423,7 +423,7 @@ test("main builds publish SHA and latest without changing numbered release tags"
   const target = plan.target.backend;
   assert.deepEqual(target.tags, [
     "ghcr.io/juftin/camply-web:0123456",
-    "ghcr.io/juftin/camply-web:latest",
+    "ghcr.io/juftin/camply-web:main",
   ]);
   assert.equal(
     target.labels["org.opencontainers.image.version"],
@@ -484,7 +484,7 @@ test("publication requires CI and a stable release version", (t) => {
   }
 });
 
-test("publisher selects the full release tag or exact main SHA and rejects other refs", () => {
+test("publisher selects the full release tag or exact main SHA and rejects other refs", async () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/publish.yaml"),
     "utf8",
@@ -492,16 +492,35 @@ test("publisher selects the full release tag or exact main SHA and rejects other
   const script = workflow
     .match(/script: \|\n((?: {12}.*\n)+)/)[1]
     .replace(/^ {12}/gm, "");
-  const resolve = (context) => {
+  const context = { repo: { owner: "example", repo: "camply-web" } };
+  const github = {
+    rest: {
+      repos: {
+        async getLatestRelease() {
+          return { data: { tag_name: "v2.58.2" } };
+        },
+      },
+    },
+  };
+  const resolve = async (ctx) => {
     const outputs = {};
-    new Function("context", "core", script)(context, {
-      setOutput: (name, value) => (outputs[name] = value),
-    });
+    await new Function(
+      "github",
+      "context",
+      "core",
+      "return (async () => {" + script + "})()",
+    )(
+      github,
+      { ...context, ...ctx },
+      {
+        setOutput: (name, value) => (outputs[name] = value),
+      },
+    );
     return outputs;
   };
   for (const version of ["1.2.3", "2.0.0", "0.1.0"]) {
     assert.deepEqual(
-      resolve({
+      await resolve({
         eventName: "release",
         sha: "unrelated-main-head",
         payload: { release: { tag_name: `v${version}` } },
@@ -510,12 +529,16 @@ test("publisher selects the full release tag or exact main SHA and rejects other
     );
   }
   assert.deepEqual(
-    resolve({
+    await resolve({
       eventName: "push",
       ref: "refs/heads/main",
       sha: "0123456789abcdef",
     }),
-    { ref: "0123456789abcdef", version: "" },
+    {
+      ref: "0123456789abcdef",
+      version: "",
+      dev_version: "2.58.2.dev0+0123456",
+    },
   );
   for (const tag of [
     "v1",
@@ -526,18 +549,18 @@ test("publisher selects the full release tag or exact main SHA and rejects other
     "v1.2.3\n",
     "v1.2.3; touch unexpected-file",
   ]) {
-    assert.throws(() =>
+    await assert.rejects(() =>
       resolve({
         eventName: "release",
         payload: { release: { tag_name: tag } },
       }),
     );
   }
-  for (const context of [
+  for (const ctx of [
     { eventName: "push", ref: "refs/heads/feature" },
     { eventName: "pull_request", ref: "refs/heads/main" },
   ]) {
-    assert.throws(() => resolve(context));
+    await assert.rejects(() => resolve(ctx));
   }
 });
 

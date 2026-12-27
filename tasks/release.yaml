@@ -61,7 +61,7 @@ tasks:
       RELEASE_VERSION: "{{.RELEASE_VERSION}}"
 
   publish:latest:
-    summary: Publish the Latest camply-web Image from a Successful Main Build
+    summary: Publish the main camply-web Image from a Successful Main Build
     cmds:
       - task: images
         vars:

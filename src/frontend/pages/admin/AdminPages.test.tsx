@@ -448,6 +448,46 @@ describe("AdminScans", () => {
     },
   );
 
+  it("shows Expired badge instead of Eligible for expired admin scans", async () => {
+    vi.mocked(api.listAdminScans).mockResolvedValue({
+      scans: [
+        {
+          id: "s-expired",
+          user_id: "u-1",
+          user_email: "alice@example.com",
+          target_id: "t-1",
+          provider_id: 1,
+          provider_name: "Recreation.gov",
+          campground_id: "cg-1",
+          campground_name: "Canyonlands Needles",
+          start_date: "2026-12-18",
+          end_date: "2026-12-20",
+          status: "expired",
+          is_active: true,
+          is_eligible: true,
+          user_scanning_enabled: true,
+          last_checked_at: null,
+          found_count: 0,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      total: 1,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AdminScans />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const badge = await screen.findByText("Expired");
+    expect(badge).toBeInTheDocument();
+    expect(screen.getAllByText("Eligible")).toHaveLength(1);
+    expect(screen.getByText("Eligible").tagName).toBe("OPTION");
+  });
+
   it("renders area scan detail with campground member outcomes and attributed results", async () => {
     vi.mocked(api.getAdminScan).mockResolvedValue({
       id: "area-scan-1",

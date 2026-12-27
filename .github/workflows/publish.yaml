@@ -79,8 +79,18 @@ jobs:
               core.setOutput('ref', `refs/tags/${tag}`);
               core.setOutput('version', tag.slice(1));
             } else if (context.eventName === 'push' && context.ref === 'refs/heads/main') {
+              let base = '0.0.0';
+              try {
+                const { data: latest } = await github.rest.repos.getLatestRelease(context.repo);
+                if (/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(latest.tag_name)) {
+                  base = latest.tag_name.slice(1);
+                }
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
               core.setOutput('ref', context.sha);
               core.setOutput('version', '');
+              core.setOutput('dev_version', `${base}.dev0+${context.sha.slice(0, 7)}`);
             } else {
               throw new Error('Latest publication requires a successful main push');
             }
@@ -100,6 +110,11 @@ jobs:
         run: task release:prepare
         env:
           RELEASE_VERSION: ${{ steps.source.outputs.version }}
+      - name: release - stamp main development version
+        if: steps.source.outputs.version == ''
+        run: task release:prepare
+        env:
+          RELEASE_VERSION: ${{ steps.source.outputs.dev_version }}
       - name: git - record source revision
         id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

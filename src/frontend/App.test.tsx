@@ -643,7 +643,7 @@ describe("Application authentication", () => {
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "native-client",
-          cacheLocation: "memory",
+          cacheLocation: "localstorage",
           useRefreshTokensFallback: false,
           authorizationParams: expect.objectContaining({
             redirect_uri: redirectUri,

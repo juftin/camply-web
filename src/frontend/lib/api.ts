@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { SecureStoragePlugin } from "@atroo/capacitor-secure-storage-plugin";
 import { validCoordinates, type GeoBounds } from "./maps";
 import type { MobileServer } from "./mobile-server";
 import type {
@@ -68,6 +69,37 @@ import type {
 const apiUrl = import.meta.env.VITE_API_URL;
 let isMobileApi = false;
 let mobileSessionToken: string | null = null;
+let mobileSessionServerUrl: string | null = null;
+
+async function mobileSessionStorageKey(serverUrl: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(serverUrl),
+  );
+  const hex = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return `camply.mobile.session.${hex}`;
+}
+
+function setMobileSessionToken(token: string | null): void {
+  mobileSessionToken = token;
+  const serverUrl = mobileSessionServerUrl;
+  if (!serverUrl) return;
+  void mobileSessionStorageKey(serverUrl)
+    .then((key) =>
+      token === null
+        ? SecureStoragePlugin.remove({ key })
+        : SecureStoragePlugin.set({
+            key,
+            value: token,
+            accessibility: "afterFirstUnlockThisDeviceOnly",
+          }),
+    )
+    .catch(() => {
+      // Keychain/Keystore failures must not break login, logout, or account deletion.
+    });
+}
 
 const api = axios.create({
   baseURL:
@@ -90,9 +122,29 @@ export function configureMobileApi(server: MobileServer | null): void {
   if (!server) return;
   isMobileApi = true;
   mobileSessionToken = null;
+  mobileSessionServerUrl = server.url;
   api.defaults.baseURL = `${server.url}api`;
   api.defaults.withCredentials = false;
   api.defaults.withXSRFToken = false;
+}
+
+/** Restore a persisted native password-session bearer for the active server URL. */
+export async function restoreMobileSession(): Promise<void> {
+  const serverUrl = mobileSessionServerUrl;
+  if (!isMobileApi || !serverUrl) return;
+  try {
+    const key = await mobileSessionStorageKey(serverUrl);
+    const { value } = await SecureStoragePlugin.get({ key });
+    if (
+      value &&
+      mobileSessionServerUrl === serverUrl &&
+      mobileSessionToken === null
+    ) {
+      mobileSessionToken = value;
+    }
+  } catch {
+    // Degrade to signed-out when secure storage is unavailable.
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -676,12 +728,12 @@ export async function submitAccessRequest(
 function rememberMobileSession(headers: { [key: string]: unknown }): void {
   const token = headers["x-camply-session-token"];
   if (typeof token !== "string" || !token) {
-    mobileSessionToken = null;
+    setMobileSessionToken(null);
     throw new Error(
       "The server did not return an app session. Try signing in again.",
     );
   }
-  mobileSessionToken = token;
+  setMobileSessionToken(token);
 }
 
 /** Sign in with a native bearer or verify that the browser retained its cookie. */
@@ -772,11 +824,11 @@ export async function logoutSession(): Promise<void> {
     await api.post("/logout");
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      mobileSessionToken = null;
+      setMobileSessionToken(null);
     }
     throw error;
   }
-  mobileSessionToken = null;
+  setMobileSessionToken(null);
 }
 
 export async function changePassword(
@@ -896,7 +948,7 @@ export async function deleteMyAccount(
   payload: AccountDeleteRequest,
 ): Promise<AccountDeleteResponse> {
   const response = await api.post<AccountDeleteResponse>("/me/delete", payload);
-  mobileSessionToken = null;
+  setMobileSessionToken(null);
   return response.data;
 }
 

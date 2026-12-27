@@ -98,6 +98,12 @@ SEARCH_DURATION_SECONDS = Histogram(
     buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
 )
 
+SEARCH_CACHE_REQUESTS_TOTAL = Counter(
+    f"{METRICS_PREFIX}_search_cache_requests_total",
+    "Total number of search cache lookups by outcome",
+    labelnames=("result",),
+)
+
 ACCESS_REQUESTS_TOTAL = Counter(
     f"{METRICS_PREFIX}_access_requests_total",
     "Total number of early access requests",

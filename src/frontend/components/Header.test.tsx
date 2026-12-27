@@ -146,6 +146,63 @@ describe("Header", () => {
 
     await user.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/profile");
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(mockAuthState.signOut).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("location")).toHaveTextContent("/");
+  });
+
+  it("hides Sign out in autoLogin mode and keeps the menu open on sign-out failure", async () => {
+    const user = userEvent.setup();
+    const signedInUser = {
+      id: "user-1",
+      email: "user@example.test",
+      is_invited: true,
+      is_admin: false,
+      scanning_enabled: true,
+      pushover_token: null,
+    };
+    mockAuthState = { ...mockAuthState, autoLogin: true, user: signedInUser };
+    const { rerender } = render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Header />
+        <Routes>
+          <Route path="*" element={<LocationDisplay />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Sign out" }),
+    ).not.toBeInTheDocument();
+
+    mockAuthState = {
+      ...mockAuthState,
+      autoLogin: false,
+      user: signedInUser,
+      signOut: vi.fn().mockRejectedValueOnce(new Error("boom")),
+    };
+    rerender(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Header />
+        <Routes>
+          <Route path="*" element={<LocationDisplay />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Toggle mobile menu" }),
+    );
+    const mobileNav = screen.getByRole("navigation", {
+      name: "Mobile navigation",
+    });
+    await user.click(
+      within(mobileNav).getByRole("button", { name: "Sign out" }),
+    );
+    expect(mockAuthState.signOut).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
+    expect(within(mobileNav).getByRole("alert")).toHaveTextContent(
+      "Couldn’t sign out. Try again.",
+    );
   });
 
   it("shows an indicator dot on Notifications when an eligible user is unconfigured", () => {

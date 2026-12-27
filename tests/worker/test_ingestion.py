@@ -182,3 +182,70 @@ def test_populate_provider_database_unknown_and_retry() -> None:
     assert mock_retry.call_count == 1
     assert isinstance(mock_retry.call_args.kwargs["exc"], RuntimeError)
     send.assert_not_called()
+
+
+def test_populate_provider_bumps_search_cache_epoch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Successful catalog syncs increment the Valkey search cache epoch."""
+    fake_client = MagicMock()
+    monkeypatch.setattr(ingestion.redis.Redis, "from_url", lambda *a, **kw: fake_client)
+    monkeypatch.setattr(ingestion.celery_app, "send_task", MagicMock())
+    monkeypatch.setattr(
+        ingestion,
+        "_populate_provider_async",
+        AsyncMock(return_value={"status": "success", "provider_id": 1}),
+    )
+
+    result = ingestion.populate_provider_database.run(1)
+    assert result["status"] == "success"
+    fake_client.incr.assert_called_once_with(ingestion.SEARCH_CACHE_EPOCH_KEY)
+    fake_client.close.assert_called_once()
+
+
+def test_bump_search_cache_epoch_ignores_valkey_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Valkey errors while bumping the search cache epoch never fail ingestion."""
+    monkeypatch.setattr(
+        ingestion.redis.Redis,
+        "from_url",
+        MagicMock(side_effect=OSError("valkey down")),
+    )
+    ingestion._bump_search_cache_epoch()
+
+
+def test_bump_search_cache_epoch_skips_empty_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Empty valkey_url skips Redis client creation."""
+    factory = MagicMock()
+    monkeypatch.setattr(ingestion.worker_config, "valkey_url", "")
+    monkeypatch.setattr(ingestion.redis.Redis, "from_url", factory)
+    ingestion._bump_search_cache_epoch()
+    factory.assert_not_called()
+
+
+def test_enrichment_bumps_epoch_only_when_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Enrichment bumps search cache epoch only on the final successful batch."""
+    bump = MagicMock()
+    monkeypatch.setattr(ingestion, "_bump_search_cache_epoch", bump)
+    monkeypatch.setattr(ingestion.celery_app, "send_task", MagicMock())
+
+    monkeypatch.setattr(
+        ingestion,
+        "_enrich_provider_details_async",
+        AsyncMock(return_value={"status": "success", "has_more": True}),
+    )
+    ingestion.enrich_provider_details.run(1)
+    bump.assert_not_called()
+
+    monkeypatch.setattr(
+        ingestion,
+        "_enrich_provider_details_async",
+        AsyncMock(return_value={"status": "success", "has_more": False}),
+    )
+    ingestion.enrich_provider_details.run(1)
+    bump.assert_called_once()
