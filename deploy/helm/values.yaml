@@ -179,7 +179,7 @@ valkey:
     - --maxmemory
     - 192mb
     - --maxmemory-policy
-    - volatile-lru
+    - volatile-lfu
   annotations: {}
   podAnnotations: {}
   podSecurityContext:
