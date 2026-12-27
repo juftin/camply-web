@@ -11,22 +11,17 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/juftin/camply-web"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=camply-web" alt="Release"></a>
-  <a href="https://github.com/fastapi/fastapi"><img src="https://img.shields.io/badge/fastapi-%23009688.svg?label=backend&logo=python" alt="FastAPI"></a>
-  <a href="https://github.com/facebook/react"><img src="https://img.shields.io/badge/react-%2320232A.svg?label=frontend&logo=javascript" alt="React"></a>
-  <a href="https://github.com/ionic-team/capacitor"><img src="https://img.shields.io/badge/capacitor-119EFF?label=mobile&logo=capacitor" alt="Capacitor"></a>
+  <a href="https://github.com/juftin/camply-web"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label= 1.15x"><img src="https://img.shields.io/github/v/release/juftin/camply-web?color=blue&label=camply-web" alt="Release"></picture></a>
+  <a href="https://github.com/fastapi/fastapi"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/fastapi-%23009688.svg?label=&logo=python 1.15x"><img src="https://img.shields.io/badge/fastapi-%23009688.svg?label=backend&logo=python" alt="FastAPI"></picture></a>
+  <a href="https://github.com/facebook/react"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/react-%2320232A.svg?label=&logo=javascript 1.15x"><img src="https://img.shields.io/badge/react-%2320232A.svg?label=frontend&logo=javascript" alt="React"></picture></a>
+  <a href="https://github.com/ionic-team/capacitor"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/capacitor-119EFF?label=&logo=capacitor 1.15x"><img src="https://img.shields.io/badge/capacitor-119EFF?label=mobile&logo=capacitor" alt="Capacitor"></picture></a>
   <br>
-  <a href="https://github.com/juftin/camply-web/pkgs/container/camply-web"><img src="https://img.shields.io/badge/ghcr-blue?label=docker&logo=docker" alt="Container Registry"></a>
-  <a href="https://github.com/juftin/camply-web/blob/main/LICENSE"><img src="https://img.shields.io/github/license/juftin/camply-web?color=blue&label=license" alt="GitHub License"></a>
-  <a href="https://github.com/juftin/camply-web/actions/workflows/release.yaml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/juftin/camply-web/release.yaml?branch=main&label=ci" alt="Testing Status"></a>
-  <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
-  <a href="https://github.com/pnpm/pnpm"><img src="https://img.shields.io/badge/pnpm---?message=pnpm&logo=pnpm&color=%23F69220&labelColor=grey" alt="pnpm"></a>
-  <a href="https://github.com/vitejs/vite"><img src="https://img.shields.io/badge/vite---?message=vite&logo=vite&color=%23646CFF&labelColor=grey" alt="Vite"></a>
-  <br>
-  <a href="https://github.com/go-task/task"><img src="https://img.shields.io/badge/task---?message=task&logo=task&color=teal&labelColor=grey" alt="task"></a>
-  <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-lightgreen?logo=pre-commit" alt="pre-commit"></a>
-  <a href="https://github.com/release-drafter/release-drafter"><img src="https://img.shields.io/badge/release-drafter-orange" alt="Release Drafter"></a>
-  <a href="https://gitmoji.dev"><img src="https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg" alt="Gitmoji"></a>
+  <a href="https://github.com/juftin/camply-web/pkgs/container/camply-web"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/ghcr-blue 1.15x"><img src="https://img.shields.io/badge/ghcr-blue?label=docker&logo=docker" alt="Container Registry"></picture></a>
+  <a href="https://github.com/juftin/camply-web/blob/main/LICENSE"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/github/license/juftin/camply-web?color=blue&label= 1.15x"><img src="https://img.shields.io/github/license/juftin/camply-web?color=blue&label=license" alt="GitHub License"></picture></a>
+  <a href="https://github.com/juftin/camply-web/actions/workflows/release.yaml?query=branch%3Amain"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/github/actions/workflow/status/juftin/camply-web/release.yaml?branch=main&label= 1.15x"><img src="https://img.shields.io/github/actions/workflow/status/juftin/camply-web/release.yaml?branch=main&label=ci" alt="Testing Status"></picture></a>
+  <a href="https://github.com/astral-sh/uv"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/uv-6C47FF 1.15x"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></picture></a>
+  <a href="https://github.com/pnpm/pnpm"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/pnpm-%23F69220 1.15x"><img src="https://img.shields.io/badge/pnpm---?message=pnpm&logo=pnpm&color=%23F69220&labelColor=grey" alt="pnpm"></picture></a>
+  <a href="https://github.com/vitejs/vite"><picture><source media="(max-width: 600px)" srcset="https://img.shields.io/badge/Vite-%23646CFF 1.15x"><img src="https://img.shields.io/badge/vite---?message=vite&logo=vite&color=%23646CFF&labelColor=grey" alt="Vite"></picture></a>
 </p>
 
 `camply` monitors campsite cancellations across [26 booking providers](docs/providers.md)—including Recreation.gov, ReserveCalifornia, ReserveAmerica, and US, Canadian, and Australian park systems—and sends alerts when matching dates open up. Use it at [camply.rocks](https://camply.rocks), from the command line, or on your own server.
