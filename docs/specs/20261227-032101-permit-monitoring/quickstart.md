@@ -38,3 +38,5 @@ See the [HTTP and UI contract](contracts/permit-monitoring.md) for fields and th
 - Phase 9 regression tests verify independent outcomes for permit zones sharing an exact date window, consistent opening reads in PostgreSQL across a concurrent publish, and invalidation of lost openings in queued direct and summary alerts. The migration preserves known permit coverage from the preceding revision.
 
 - The PostgreSQL claim regression commits a failed provider check after the worker reads the snapshot. The affected alert stays queued with zero send attempts, and the healthy offering sharing its target is delivered.
+
+- Release closeout on `2a44c559` verified the full local suite, lint, type checks, API contract, and the [required CI verification](https://github.com/juftin/camply-web/actions/runs/52163275624/job/161315956625), including the [Docker-backed PostgreSQL migration smoke](https://github.com/juftin/camply-web/actions/runs/52163275624/job/161307671969).

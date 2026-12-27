@@ -61,7 +61,7 @@ description: "Implementation tasks for the Recreation.gov permits and tours pilo
 
 - [x] T027 [P] Update user-facing coverage and booking handoff in `docs/providers.md`, plus data and notification behavior in `docs/architecture/DESIGN_DATA.md` and `docs/architecture/DESIGN_NOTIFICATIONS.md`. Document the Recreation.gov pilot facilities and coverage limits.
 - [x] T028 [P] Execute both runtime matrices in `docs/specs/20261227-032101-permit-monitoring/quickstart.md`. Verify overlapping-window request sharing, catalog retirement, mixed-inventory admin and campsite regressions, and post-commit delivery recovery in both runtimes. Check healthy alert delivery within 60 seconds with a test destination. Record results in the quickstart.
-- [ ] T029 Run `task backend:migration:test`, `task test`, `task check`, `task lint`, and `task api:check` using `Taskfile.yaml` and `tasks/python.yaml`. After T027–T028 and all release gates pass, mark the pilot complete in `docs/CHECKLIST.md` and update its status in `docs/PLAN.md`, retaining the GoingToCamp follow-up.
+- [x] T029 Run `task backend:migration:test`, `task test`, `task check`, `task lint`, and `task api:check` using `Taskfile.yaml` and `tasks/python.yaml`. After T027–T028 and all release gates pass, mark the pilot complete in `docs/CHECKLIST.md` and update its status in `docs/PLAN.md`, retaining the GoingToCamp follow-up.
 
 ## Dependencies and execution order
 
@@ -87,7 +87,7 @@ Validate US1 as the first end-to-end milestone for permit discovery and saved-sc
 - [x] T034 Expand SQLite and PostgreSQL migration regressions in `tests/db/test_permit_monitoring_migration.py` and `tests/db/test_postgres_migrations.py` with pre-upgrade campsite and area scans, area coverage links, and legacy outbox rows. Assert preserved reads, typed relationships and constraints, persisted per-scan baselines, and separation when a campground and pilot facility reuse a native ID per T003, T007, and SC-004 (partial).
 - [x] T035 Extend runtime regressions in `tests/worker/test_runtime.py` and the distributed worker test suite to run the standalone and scheduled distributed polling and delivery paths against pilot fixtures. Interrupt after commit and verify each runtime recovers the same eligible delivery identity once. Extend the shared-window regression so one provider day fails while an overlapping window that does not require it still publishes per FR-005, US3/AC6, T004, T009, T023, and T031 (partial).
 - [x] T036 Extend the pilot API and UI regression suites to verify account eligibility and owner isolation, shared scan limits, inclusive seven-day validation, retired-offering replacement, and stale results with the last successful check timestamp per T011, T022, and T024 (partial).
-- [ ] T037 After the convergence remediation passes, finish the release checks listed in T029 and record pilot completion in `docs/CHECKLIST.md` and the Recreation.gov pilot status in `docs/PLAN.md`. Keep the GoingToCamp follow-up visible per T029 (partial).
+- [x] T037 After the convergence remediation passes, finish the release checks listed in T029 and record pilot completion in `docs/CHECKLIST.md` and the Recreation.gov pilot status in `docs/PLAN.md`. Keep the GoingToCamp follow-up visible per T029 (partial).
 
 ## Phase 9: Convergence
 

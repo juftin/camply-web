@@ -303,7 +303,7 @@ Implementation specification and tasks: [Admin UI plan](specs/20261013-032156-ad
 
 - [x] Implement Desolation Wilderness overnight-zone and Mammoth Cave Broadway Tour discovery, monitoring, and alerts.
 - [x] Verify shared permit snapshot coverage, typed scan responses, runtime recovery, and populated database upgrades.
-- [ ] Complete the [pilot release gates](specs/20261227-032101-permit-monitoring/tasks.md#phase-8-convergence).
+- [x] Complete the [pilot release gates](specs/20261227-032101-permit-monitoring/tasks.md#phase-8-convergence).
 
 ### 3.1 Migration
 
