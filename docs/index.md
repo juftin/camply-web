@@ -1,13 +1,13 @@
-# Find your next campsite
-
-`camply` monitors cancellations across [26 campground booking providers](providers.md)—including Recreation.gov, ReserveCalifornia, ReserveAmerica, and US, Canadian, and Australian park systems. It alerts you when matching dates open up; you complete the reservation on the booking provider's website.
-
 <iframe
   src="./branding/camply-logo-animation.html"
   title="Camply logo animation from day to night"
   loading="lazy"
   style="display: block; width: 100%; aspect-ratio: 800 / 460; border: 0; border-radius: 16px"
 ></iframe>
+
+# Find your next campsite
+
+`camply` monitors cancellations across [26 campground booking providers](providers.md)—including Recreation.gov, ReserveCalifornia, ReserveAmerica, and US, Canadian, and Australian park systems. It alerts you when matching dates open up; you complete the reservation on the booking provider's website.
 
 ## Choose how to use camply
 
