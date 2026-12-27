@@ -100,9 +100,14 @@ async function readSubscription(): Promise<NativeSubscription | null> {
   return readPreference<NativeSubscription | null>(subscriptionKey, null);
 }
 
-export async function currentNativeSubscription(): Promise<string | null> {
+export async function currentNativeSubscription(
+  account?: string,
+): Promise<string | null> {
   if (!nativePushAvailable()) return null;
-  return (await readSubscription())?.id ?? null;
+  const subscription = await readSubscription();
+  return subscription && (!account || belongsTo(subscription, account))
+    ? subscription.id
+    : null;
 }
 
 async function relayStatus(
@@ -209,13 +214,17 @@ async function registerNativePush(
   }
   let saved: WebPushSubscriptionItem | undefined;
   try {
-    saved = await registerWebPushSubscription({
-      ...keys,
-      endpoint,
-      device_label: platform === "ios" ? "Camply on iOS" : "Camply on Android",
-      client_type: "mobile_app",
-      ...(previous ? { replace_subscription_id: previous.id } : {}),
-    });
+    saved = await registerWebPushSubscription(
+      {
+        ...keys,
+        endpoint,
+        device_label:
+          platform === "ios" ? "Camply on iOS" : "Camply on Android",
+        client_type: "mobile_app",
+        ...(previous ? { replace_subscription_id: previous.id } : {}),
+      },
+      account,
+    );
     if (previous) await revokeOrQueue(previous);
     const record: NativeSubscription = {
       id: saved.id,
@@ -233,7 +242,8 @@ async function registerNativePush(
     });
   } catch (error) {
     await revokeOrQueue({ endpoint, revokeToken }).catch(() => {});
-    if (saved) await deleteWebPushSubscription(saved.id).catch(() => {});
+    if (saved)
+      await deleteWebPushSubscription(saved.id, account).catch(() => {});
     throw error;
   }
   return saved;

@@ -198,7 +198,7 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Revoke the current session and clear session and CSRF cookies.
+         * @description Revoke the current session and sessions linked by browser approval.
          */
         post: operations["logout_api_logout_post"];
         delete?: never;

@@ -165,6 +165,10 @@ export async function startMobileSessionLogin(
   }
 }
 
+export function cancelMobileSessionLogin(): void {
+  sessionStorage.removeItem(pendingSessionKey);
+}
+
 export function consumeMobileSessionCallback({
   searchParams,
 }: URL): { code: string; verifier: string; returnTo: string } | undefined {

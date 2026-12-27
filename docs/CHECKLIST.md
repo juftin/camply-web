@@ -7,6 +7,12 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Open documentation in an in-app browser for the bundled mobile frontend.
 - [x] Offer browser sign-in or fresh Auth0 authentication on mobile, and confirm browser account handoffs for session authentication.
 - [x] Request fresh Auth0 authentication after explicit sign-out on web and mobile.
+- [x] Open mobile sign-in automatically and keep recovery actions available.
+- [x] Sign out linked browser and app sessions together while preserving independent sessions.
+- [x] Keep the current screen open and offer a retry when sign-out fails.
+- [x] Offer a phone notification setup modal after mobile sign-in and preserve phone registrations on browser logout.
+- [x] Capture the phone notification modal after sign-in in a mobile visual regression test.
+- [x] Enable notifications directly from the phone setup modal.
 - [x] Add native sign-in callback coverage and document hosted cookie redemption.
 - [x] Document paired release staging, the one-time app migration, and separate verification criteria for core web access and native push. See the [release guide](operations/RELEASES.md#hosted-mobile-compatibility-and-migration).
 - [ ] Record the verified iOS and Android support combinations and complete the hosted rollout and store release gates. See the [implementation tasks](specs/20261224-175134-mobile-backend-compatibility/tasks.md).

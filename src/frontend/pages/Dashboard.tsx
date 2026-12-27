@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScanCard } from "@/components/ScanCard";
 import { ScanForm } from "@/components/ScanForm";
 import { useAuth } from "@/hooks/useAuth";
+import { useSignOut } from "@/hooks/useSignOut";
 import { getNotificationStatusSummary } from "@/lib/notifications";
 import { getScanWriteErrorMessage } from "@/lib/api";
 import {
@@ -29,13 +30,9 @@ import { formatDate, toTitleCase } from "@/lib/utils";
 const SCANS_PER_PAGE = 50;
 
 export function Dashboard() {
-  const {
-    user,
-    isReady,
-    isLoading: authLoading,
-    signOut,
-    autoLogin,
-  } = useAuth();
+  const { user, isReady, isLoading: authLoading, autoLogin } = useAuth();
+
+  const { handleSignOut, signingOut, signOutError } = useSignOut();
 
   const [page, setPage] = useState(0);
   const offset = page * SCANS_PER_PAGE;
@@ -145,13 +142,24 @@ export function Dashboard() {
             </Link>
           </Button>
           {!autoLogin && (
-            <Button variant="ghost" size="sm" onClick={signOut}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              disabled={signingOut}
+            >
               <LogOut className="h-4 w-4 mr-1" />
               Sign Out
             </Button>
           )}
         </div>
       </div>
+
+      {signOutError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {signOutError}
+        </p>
+      )}
 
       {/* ---- Suspension Alert ---- */}
       {user?.scanning_enabled === false && (

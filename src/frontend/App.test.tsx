@@ -582,7 +582,9 @@ describe("Application authentication", () => {
           },
           "/auth",
         );
-        await screen.findByText("Sign in to your camply account");
+        await waitFor(() =>
+          expect(auth0.loginWithRedirect).toHaveBeenCalledOnce(),
+        );
         expect(Auth0Provider).toHaveBeenLastCalledWith(
           expect.objectContaining({
             clientId: "hosted-mobile-client",
@@ -593,7 +595,6 @@ describe("Application authentication", () => {
           }),
           undefined,
         );
-        expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
         await auth0BrowserOptions().openUrl?.(
           "https://test.example.com/authorize?state=active-sign-in-state",
         );
@@ -636,8 +637,9 @@ describe("Application authentication", () => {
 
     try {
       const { unmount } = renderApp(auth0Config, "/auth");
-      await screen.findByText("Sign in to your camply account");
-      expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledOnce(),
+      );
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "native-client",
@@ -648,14 +650,10 @@ describe("Application authentication", () => {
           }),
         }),
       );
-      fireEvent.click(
-        screen
-          .getAllByRole("button", { name: "Sign In" })
-          .find((button) => button.classList.contains("w-full"))!,
-      );
       const options = auth0.loginWithRedirect.mock.lastCall?.[0];
       expect(options.authorizationParams).toEqual({
         screen_hint: "login",
+        prompt: "login",
       });
       const authorizeUrl =
         "https://test.example.com/authorize?state=synthetic-state";
@@ -768,7 +766,30 @@ describe("Application authentication", () => {
     );
   });
 
-  it("auto-launches the system browser on /auth when native_browser_login is enabled", async () => {
+  it("waits for explicit sign-in after mobile session logout", async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    await saveMobileServer("https://camply.example", "");
+    await loadMobileServer();
+    vi.mocked(getMe).mockResolvedValue(user);
+    renderApp(
+      {
+        ...sessionConfig,
+        native_browser_login: true,
+        native_password_sessions: true,
+      },
+      "/profile",
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
+
+    await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+    expect(Browser.open).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign In" }));
+    await waitFor(() => expect(Browser.open).toHaveBeenCalledOnce());
+  });
+
+  it("opens session sign-in automatically and ignores callbacks after choosing a password", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await saveMobileServer("https://camply.example", "");
     await loadMobileServer();
@@ -789,21 +810,19 @@ describe("Application authentication", () => {
     expect(openedUrl.origin).toBe("https://camply.example");
     expect(openedUrl.pathname).toBe("/auth");
     expect(openedUrl.searchParams.get("native_login")).toBe("1");
-  });
 
-  it("requests fresh Auth0 authentication when a mobile user chooses a different account", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "native-client");
-    await loadMobileServer();
-    renderApp(auth0Config, "/auth");
     fireEvent.click(
-      await screen.findByRole("button", { name: "Use a different account" }),
+      await screen.findByRole("button", { name: "Enter password here" }),
     );
-    expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        authorizationParams: { screen_hint: "login", prompt: "login" },
+    expect(screen.getByLabelText("Password")).toBeVisible();
+    const listener = vi.mocked(NativeApp.addListener).mock
+      .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
+    await act(async () =>
+      listener({
+        url: `${mobileAuthCallback}?code=old-browser-code&state=${openedUrl.searchParams.get("state")}`,
       }),
     );
+    expect(exchangeNativeLoginCode).not.toHaveBeenCalled();
   });
 
   it("exchanges only the matching hosted session callback", async () => {
@@ -845,6 +864,33 @@ describe("Application authentication", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("offers a direct return to the app after browser approval", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
+    vi.mocked(approveNativeLogin).mockResolvedValueOnce("fixture-code");
+    const state = "S".repeat(32);
+    renderApp(
+      sessionConfig,
+      `/auth?native_login=1&state=${state}&code_challenge=${"C".repeat(43)}`,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(
+      await screen.findByRole("link", { name: "Return to the Camply app" }),
+    ).toHaveAttribute(
+      "href",
+      `${mobileAuthCallback}?code=fixture-code&state=${state}`,
+    );
+  });
+
+  it("keeps an incomplete handoff out of the signed-in browser navigation", async () => {
+    vi.mocked(getMe).mockResolvedValue(user);
+    renderApp(sessionConfig, "/auth?native_login=1");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Return to the Camply app",
+    );
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
   it("offers the browser account before requesting an app sign-in code", async () => {
@@ -891,19 +937,10 @@ describe("Application authentication", () => {
         new Error("Unable to display URL"),
       );
       renderApp(auth0Config, signup ? "/auth?mode=signup" : "/auth");
-      const name = signup ? "Create Account" : "Sign In";
-      await screen.findByText(
-        signup
-          ? "Create a camply account to save scans."
-          : "Sign in to your camply account",
-      );
-      const button = screen
-        .getAllByRole("button", { name })
-        .find((candidate) => candidate.classList.contains("w-full"))!;
-      fireEvent.click(button);
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Could not open the sign-in page",
+        "Couldn’t open sign-in. Try again.",
       );
+      const button = screen.getByRole("button", { name: "Try again" });
       expect(button).toBeEnabled();
       auth0.loginWithRedirect.mockImplementationOnce(
         async ({ openUrl }) => await openUrl(authorizeUrl),
@@ -940,17 +977,13 @@ describe("Application authentication", () => {
     expect(window.location.pathname).toBe(appPath("/profile"));
     await act(async () => rejectBrowser(new Error("Unable to display URL")));
     expect(
-      await screen.findByText(
-        /Could not open the browser to finish signing out/,
-      ),
+      await screen.findByText(/Couldn’t finish signing out/),
     ).toBeVisible();
     expect(client.getQueryData(["me"])).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(Browser.open).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(
-        screen.queryByText(/Could not open the browser to finish signing out/),
-      ).toBeNull(),
+      expect(screen.queryByText(/Couldn’t finish signing out/)).toBeNull(),
     );
     const onAppUrlOpen = vi.mocked(NativeApp.addListener).mock
       .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
@@ -1022,7 +1055,7 @@ describe("Application authentication", () => {
     },
   );
 
-  it("requests fresh Auth0 authentication from the mobile Sign In button after logout", async () => {
+  it("opens fresh Auth0 authentication automatically on mobile after logout", async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     await saveMobileServer("https://camply.example", "native-client");
     await loadMobileServer();
@@ -1038,14 +1071,11 @@ describe("Application authentication", () => {
     await waitFor(() =>
       expect(previous.client.getQueryData(["me"])).toBeNull(),
     );
-    previous.unmount();
+    await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+    expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
 
-    renderApp(auth0Config, "/auth");
-    await screen.findByText("Sign in to your camply account");
-    const signIn = screen
-      .getAllByRole("button", { name: "Sign In" })
-      .find((button) => button.classList.contains("w-full"))!;
-    fireEvent.click(signIn);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign In" }));
+    await waitFor(() => expect(auth0.loginWithRedirect).toHaveBeenCalledOnce());
     expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         authorizationParams: { screen_hint: "login", prompt: "login" },
@@ -1144,7 +1174,9 @@ describe("Application authentication", () => {
         },
         "/auth",
       );
-      await screen.findByText("Sign in to your camply account");
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledOnce(),
+      );
       expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
         expect.objectContaining({
           clientId: "server-native-client",
@@ -1419,6 +1451,26 @@ it("logs in through the password form without showing signup", async () => {
     "synthetic-test-password",
   );
   expect(Auth0Provider).not.toHaveBeenCalled();
+});
+
+it("keeps the profile open when session logout fails and lets the user retry", async () => {
+  vi.mocked(getMe).mockResolvedValue({ ...user, is_invited: true });
+  vi.mocked(logoutSession)
+    .mockRejectedValueOnce(new Error("Logout server unavailable"))
+    .mockResolvedValueOnce(undefined);
+  const { client } = renderApp(sessionConfig, "/profile");
+  fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Couldn’t sign out. Try again.",
+  );
+  expect(window.location.pathname).toBe(appPath("/profile"));
+  expect(client.getQueryData(["me"])).toMatchObject({ id: user.id });
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign Out" }));
+  await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
+  expect(logoutSession).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(["me"])).toBeNull();
 });
 
 it("preserves a cookie session on refresh without retained credentials", async () => {

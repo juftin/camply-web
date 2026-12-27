@@ -94,3 +94,8 @@ document. The hosted WebView redeems the code for its own cookie session. Older
 shells retain an in-app password form if they cannot open the handoff. For Auth0,
 put the choice on Camply's sign-in screen and request fresh authentication through
 Universal Login when the camper chooses another account.
+
+Record the approving browser session on the password handoff and issued app
+session. Serialize approval and redemption with logout on the browser session
+row. Leave existing session rows unlinked. Refresh session authentication when
+the web app regains focus so users see revocation from the app.
