@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460" role="img" aria-labelledby="label description">
   <style>
-    /* Both lights follow the same arc, half a cycle apart. */
+    /* Start moonrise just before sunset. */
     .dusk,
     .night,
     .stars {
@@ -23,7 +23,7 @@
       animation: orbit 18s linear -2.4s infinite;
     }
     .moon {
-      animation-delay: -11.4s;
+      animation-delay: -13.2s;
     }
     @keyframes orbit {
       0% {
