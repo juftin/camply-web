@@ -3,7 +3,10 @@
 # camply
 
 <a href="https://camply.rocks">
-  <img src="src/frontend/public/branding/camply-icon.svg" width="400" alt="camply">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="src/frontend/public/branding/camply-icon.svg">
+    <img src="docs/public/branding/camply-logo-animation.gif" width="400" alt="camply tent in the mountains from day to night">
+  </picture>
 </a>
 </div>
 
