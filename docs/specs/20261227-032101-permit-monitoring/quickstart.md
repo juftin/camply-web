@@ -36,3 +36,5 @@ See the [HTTP and UI contract](contracts/permit-monitoring.md) for fields and th
 - Phase 8 regression tests verified permit subscriptions added during a shared request, isolated failure across overlapping windows, and recovery through both runtime entry points. Populated SQLite and local PostgreSQL 17 upgrades preserved campsite and area watches, existing queued alerts, and overlapping native IDs. The PostgreSQL run exercised the same assertions as the Docker smoke against a disposable local database.
 
 - Phase 9 regression tests verify independent outcomes for permit zones sharing an exact date window, consistent opening reads in PostgreSQL across a concurrent publish, and invalidation of lost openings in queued direct and summary alerts. The migration preserves known permit coverage from the preceding revision.
+
+- The PostgreSQL claim regression commits a failed provider check after the worker reads the snapshot. The affected alert stays queued with zero send attempts, and the healthy offering sharing its target is delivered.

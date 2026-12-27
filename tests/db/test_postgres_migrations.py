@@ -6,6 +6,7 @@ import os
 import subprocess
 import time
 import uuid
+from unittest.mock import AsyncMock
 
 import psycopg
 import pytest
@@ -13,6 +14,18 @@ import sqlalchemy as sa
 
 from camply.db.config import DatabaseConfig, DatabaseDrivers
 from camply.db.migration import upgrade_database
+from camply.db.models import (
+    NotificationOutbox,
+    Offering,
+    OfferingCheck,
+    OpeningSnapshot,
+    UniqueTarget,
+    User,
+    UserScan,
+)
+from camply.server.routers.offering_scans import offering_response
+from camply.worker import outbox
+from camply.worker.engine.offering_scanner import opening_notification
 from tests.db.test_permit_monitoring_migration import (
     PILOT_PARENT,
     assert_check_backfill,
@@ -162,25 +175,11 @@ def verify_postgres_populated_upgrade(port: int) -> None:
             )
 
     asyncio.run(verify_postgres_offering_snapshot(database))
+    asyncio.run(verify_postgres_offering_claim(database))
 
 
 async def verify_postgres_offering_snapshot(database: DatabaseConfig) -> None:
     """Observe a committed poll through a reader with the previous check in memory."""
-    from camply.db.models import (
-        NotificationOutbox,
-        Offering,
-        OfferingCheck,
-        OpeningSnapshot,
-        UniqueTarget,
-        UserScan,
-    )
-    from camply.server.routers.offering_scans import offering_response
-    from camply.worker.engine.offering_scanner import opening_notification
-    from camply.worker.outbox import (
-        _current_offering_payload,
-        _OfferingAvailabilityPending,
-    )
-
     target_id, offering_id, scan_id = (uuid.UUID(int=i) for i in (6, 7, 8))
     now = dt.datetime.now(dt.UTC)
     day = now.date() + dt.timedelta(days=2)
@@ -228,8 +227,8 @@ async def verify_postgres_offering_snapshot(database: DatabaseConfig) -> None:
                 offering, scan, [opening], "https://example.test", summary=False
             ).model_dump(mode="json"),
         )
-        with pytest.raises(_OfferingAvailabilityPending):
-            await _current_offering_payload(reader, intent, scan, target, now)
+        with pytest.raises(outbox._OfferingAvailabilityPending):
+            await outbox._current_offering_payload(reader, intent, scan, target, now)
 
         detail, openings = await offering_response(reader, scan)
         assert detail.check_status == "failed"
@@ -237,3 +236,133 @@ async def verify_postgres_offering_snapshot(database: DatabaseConfig) -> None:
         assert [(opening.remaining, opening.is_stale) for opening in openings] == [
             (4, True)
         ]
+
+
+async def verify_postgres_offering_claim(database: DatabaseConfig) -> None:
+    """A failure committed after validation must defer only the affected alert."""
+    target_id, offering_id, scan_id = (uuid.UUID(int=i) for i in (6, 7, 8))
+    now = dt.datetime.now(dt.UTC)
+    async with database.get_session() as session:
+        scan = await session.get(UserScan, scan_id)
+        offering = await session.get(Offering, offering_id)
+        check = await session.get(OfferingCheck, (target_id, offering_id))
+        opening = await session.scalar(
+            sa.select(OpeningSnapshot).where(
+                OpeningSnapshot.target_id == target_id,
+                OpeningSnapshot.offering_id == offering_id,
+            )
+        )
+        assert (
+            scan is not None
+            and offering is not None
+            and check is not None
+            and opening is not None
+        )
+        user = await session.get(User, scan.user_id)
+        assert user is not None
+        user.notification_providers = ["pushover"]
+        user.pushover_token = "synthetic"
+        day = opening.local_date
+        scan.start_date = scan.end_date = day
+        check.failed = False
+        healthy = Offering(
+            provider_id=offering.provider_id,
+            kind=offering.kind,
+            facility_id=offering.facility_id,
+            native_id="healthy-zone",
+            name="Healthy Zone",
+            facility_name=offering.facility_name,
+            timezone=offering.timezone,
+            booking_url=offering.booking_url,
+            active=True,
+        )
+        session.add(healthy)
+        await session.flush()
+        healthy_scan = UserScan(
+            user_id=user.id,
+            target_id=target_id,
+            offering_id=healthy.id,
+            party_size=2,
+            provider_id=offering.provider_id,
+            destination_type="wilderness_permit",
+            destination_name=healthy.name,
+            start_date=day,
+            end_date=day,
+            definition_hash="healthy-zone",
+        )
+        healthy_opening = OpeningSnapshot(
+            target_id=target_id,
+            offering_id=healthy.id,
+            native_key=day.isoformat(),
+            local_date=day,
+            remaining=4,
+            unit="people",
+            observed_at=now,
+        )
+        session.add_all(
+            [
+                healthy_scan,
+                healthy_opening,
+                OfferingCheck(
+                    target_id=target_id,
+                    offering_id=healthy.id,
+                    last_checked_at=now,
+                    failed=False,
+                ),
+            ]
+        )
+        await session.flush()
+
+        for watched, item, match, due in (
+            (scan, offering, opening, now - dt.timedelta(seconds=1)),
+            (healthy_scan, healthy, healthy_opening, now),
+        ):
+            session.add(
+                NotificationOutbox(
+                    detection_id=uuid.uuid4(),
+                    user_id=user.id,
+                    scan_id=watched.id,
+                    target_id=target_id,
+                    channel="pushover",
+                    delivery_key=match.native_key,
+                    payload=opening_notification(
+                        item, watched, [match], "https://example.test", summary=False
+                    ).model_dump(mode="json"),
+                    payload_kind="offering",
+                    scan_revision=watched.definition_revision,
+                    created_at=now,
+                    next_attempt_at=due,
+                )
+            )
+        await session.commit()
+
+    read_snapshot = outbox.read_offering_snapshot
+    published_failure = False
+
+    async def publish_after_read(session, target, offering):
+        snapshot = await read_snapshot(session, target, offering)
+        nonlocal published_failure
+        if offering == offering_id and not published_failure:
+            async with database.get_session() as publisher:
+                check = await publisher.get(OfferingCheck, (target, offering))
+                assert check is not None
+                check.failed = True
+                await publisher.commit()
+            published_failure = True
+        return snapshot
+
+    send = AsyncMock(return_value=True)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(outbox, "read_offering_snapshot", publish_after_read)
+        await outbox.deliver_next(database, offering_only=True, send=send)
+    assert published_failure
+    send.assert_awaited_once()
+    assert send.await_args.args[1].campsite_name == "Healthy Zone"
+    async with database.get_session() as session:
+        deferred = await session.scalar(
+            sa.select(NotificationOutbox).where(
+                NotificationOutbox.scan_id == scan_id,
+            )
+        )
+        assert deferred is not None
+        assert (deferred.status, deferred.attempt_count) == ("pending", 0)

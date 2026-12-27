@@ -21,6 +21,7 @@ from camply.db.models import (
     DeletedIdentity,
     NotificationOutbox,
     Offering,
+    OfferingCheck,
     Provider,
     UniqueTarget,
     User,
@@ -60,6 +61,10 @@ MAX_ATTEMPTS = 4
 
 class _OfferingAvailabilityPending(Exception):
     """The last known opening matches, but a failed check makes it stale."""
+
+
+class _OfferingAvailabilityChanged(Exception):
+    """A check committed while the queued opening was being validated."""
 
 
 class MissingCredentials(Exception):
@@ -274,6 +279,22 @@ async def _current_offering_payload(
         return None
     if check.failed:
         raise _OfferingAvailabilityPending
+
+    # A conditional write holds the check through the claim on PostgreSQL and SQLite.
+    current = await session.scalar(
+        update(OfferingCheck)
+        .where(
+            OfferingCheck.target_id == target.id,
+            OfferingCheck.offering_id == offering.id,
+            OfferingCheck.last_checked_at == check.last_checked_at,
+            OfferingCheck.failed.is_(False),
+        )
+        .values(failed=False)
+        .returning(OfferingCheck.offering_id)
+        .execution_options(synchronize_session=False)
+    )
+    if current is None:
+        raise _OfferingAvailabilityChanged
     return opening_notification(
         offering,
         scan,
@@ -478,6 +499,9 @@ async def deliver_next(
                 ) = await _resolve_delivery_candidate(
                     session, row, now=now, invite_only=invite_only
                 )
+            except _OfferingAvailabilityChanged:
+                await session.rollback()
+                continue
             except _OfferingAvailabilityPending:
                 # Wait for a fresh check without consuming a delivery attempt.
                 await session.execute(

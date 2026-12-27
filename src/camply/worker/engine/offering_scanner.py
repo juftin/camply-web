@@ -210,7 +210,10 @@ async def _publish(
         )
         successful: dict[uuid.UUID, list[OpeningSnapshot]] = {}
         for offering in catalog:
-            check = await session.get(OfferingCheck, (target.id, offering.id))
+            # Acquire the check before touching queued alerts, as delivery does.
+            check = await session.get(
+                OfferingCheck, (target.id, offering.id), with_for_update=True
+            )
             if check is None:
                 check = OfferingCheck(target_id=target.id, offering_id=offering.id)
                 session.add(check)
