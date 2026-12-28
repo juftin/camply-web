@@ -60,3 +60,21 @@ def test_direct_detail_retirement_requires_verifiable_identity(payloads):
     payloads["tour"]["facility_id"] = "different-facility"
     with pytest.raises(ValueError):
         parse_tour_catalog(payloads["facility"], payloads["tour"])
+
+
+@pytest.mark.parametrize("case", ["open", "sold_out", "empty", "missing_capacity"])
+def test_verify_public_capacity_for_enrollment(payloads, case):
+    """Distinguish demonstrated sold-out capacity from unverified availability."""
+    departures = payloads["availability"]
+    if case == "sold_out":
+        departures[1]["reservation_count"] = departures[1]["inventory_count"]
+    if case == "empty":
+        departures = []
+    if case == "missing_capacity":
+        departures[1]["reservation_count"] = {}
+    if case in ("empty", "missing_capacity"):
+        with pytest.raises(ValueError):
+            parse_tour_day(departures, DAY, NOW, require_public=True)
+    else:
+        openings = parse_tour_day(departures, DAY, NOW, require_public=True)
+        assert bool(openings) == (case == "open")

@@ -4,7 +4,7 @@ The web app and the `camply` CLI monitor campsites across 26 booking systems in 
 
 ## Recreation.gov permits and tours
 
-In Explore, choose **Wilderness Permits** or **Tickets and Tours** to browse Recreation.gov’s public catalog and follow its booking links. **Monitor availability** appears for supported scheduled tours and permits with public per-person quota. If a permit’s monitoring eligibility depends on the dates, choose **Check monitoring for dates**. Camply verifies the requested dates when you save. Every listing has a Recreation.gov link. For a watch, select one offering, a party size, and up to seven inclusive dates. Saved watches and openings appear in My Scans.
+In Explore, choose **Wilderness Permits** or **Tickets and Tours** to browse Recreation.gov’s public catalog and follow its booking links. **Monitor availability** appears for supported scheduled tours and permits with public per-person quota. If an offering’s monitoring eligibility depends on the dates, choose **Check monitoring for dates**. Camply verifies the requested dates when you save. Every listing has a Recreation.gov link. For a watch, select one offering, a party size, and up to seven inclusive dates. Saved watches and openings appear in My Scans.
 
 Camply monitors public quota and ticket inventory exposed by Recreation.gov. Lottery, walk-up, and off-season permit inventory are outside monitoring coverage. Self-hosted instances load offerings during the Recreation.gov catalog sync. Permit and tour scans are available in the web app.
 

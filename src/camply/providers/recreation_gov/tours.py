@@ -73,6 +73,7 @@ def parse_tour_catalog(
     ):
         raise ValueError("Unexpected Mammoth Cave tour identity or party limit")
     active = tour.is_active
+    candidate = active and tour.is_reservable and tour.booking_method == "STANDARD"
     ZoneInfo(facility.facility_timezone)
     return RecreationOffering(
         kind="scheduled_tour",
@@ -84,7 +85,8 @@ def parse_tour_catalog(
         booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{tour_id}",
         party_limit=tour.max_guests_per_reservation or None,
         active=active,
-        monitorable=active and tour.is_reservable and tour.booking_method == "STANDARD",
+        monitorable=None if candidate else False,
+        check_dates=candidate,
     )
 
 
@@ -96,12 +98,14 @@ def parse_tour_day(
     facility_id: str = MAMMOTH_ID,
     tour_id: str = BROADWAY_ID,
     timezone: str = "America/Chicago",
+    require_public: bool = False,
 ) -> list[RecreationOpening]:
     """Read public departures for the requested tour within a facility day."""
     if not isinstance(body, list):
         raise ValueError("Incomplete tour facility day")
     openings = []
     seen = set()
+    verified = False
     for item in body:
         if not isinstance(item, dict) or not item.get("tour_id"):
             raise ValueError("Missing tour departure identity")
@@ -119,13 +123,32 @@ def parse_tour_day(
         ):
             raise ValueError("Inconsistent tour departure")
         seen.add(departure.schedule_id)
-        opening = _public_opening(departure, now)
-        if opening is not None:
-            openings.append(opening)
+        capacity = _public_capacity(departure, now)
+        if capacity is None:
+            continue
+        remaining, closes_at = capacity
+        verified = True
+        if remaining:
+            openings.append(
+                RecreationOpening(
+                    offering_id=departure.tour_id,
+                    native_key=departure.schedule_id,
+                    local_date=departure.tour_date,
+                    remaining=remaining,
+                    unit="tickets",
+                    starts_at=start,
+                    closes_at=closes_at,
+                )
+            )
+    if require_public and not verified:
+        raise ValueError("No verified public tour departures")
     return openings
 
 
-def _public_opening(departure: _Departure, now: datetime) -> RecreationOpening | None:
+def _public_capacity(
+    departure: _Departure, now: datetime
+) -> tuple[int, datetime] | None:
+    """Return verified capacity in a current public booking window."""
     start = departure.tour_start_timestamp
     if start <= now or departure.status == "CLOSED":
         return None
@@ -145,14 +168,4 @@ def _public_opening(departure: _Departure, now: datetime) -> RecreationOpening |
     reserved = (departure.reservation_count or {}).get("ANY")
     if inventory is None or reserved is None or not 0 <= reserved <= inventory:
         raise ValueError("Unverified tour public inventory")
-    if inventory == reserved:
-        return None
-    return RecreationOpening(
-        offering_id=departure.tour_id,
-        native_key=departure.schedule_id,
-        local_date=departure.tour_date,
-        remaining=inventory - reserved,
-        unit="tickets",
-        starts_at=start,
-        closes_at=window.close_timestamp,
-    )
+    return inventory - reserved, window.close_timestamp

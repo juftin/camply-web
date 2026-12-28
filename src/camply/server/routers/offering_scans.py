@@ -69,7 +69,7 @@ async def assign_offering(
             422, f"This offering supports up to {offering.party_limit} people"
         )
     if not offering.monitorable:
-        await _qualify_permit_dates(
+        await _qualify_offering_dates(
             session, offering, max(today, body.start_date), body.end_date, now
         )
     target = await get_or_create_offering_target(
@@ -95,19 +95,16 @@ async def assign_offering(
     scan.end_date = body.end_date
 
 
-async def _qualify_permit_dates(
+async def _qualify_offering_dates(
     session: AsyncSession,
     offering: Offering,
     start: dt.date,
     end: dt.date,
     now: dt.datetime,
 ) -> None:
-    """Promote a public permit division when any requested day confirms member quota."""
+    """Enable a watch when a requested day confirms public quota or capacity."""
     message = "Monitoring could not be verified for these dates. Try other dates or check Recreation.gov."
-    if (
-        offering.kind != "wilderness_permit"
-        or offering.provider_id != RecreationDotGov.id
-    ):
+    if offering.provider_id != RecreationDotGov.id:
         raise HTTPException(422, message)
     provider = RecreationGovProvider()
     days = {
@@ -115,12 +112,21 @@ async def _qualify_permit_dates(
         for i in range((end - start).days + 1)
     }
     async with provider.async_client:
-        evidence = await provider.fetch_permit_dates(
-            days,
-            now,
-            facility_id=offering.facility_id,
-            require_public=True,
-        )
+        if offering.kind == "scheduled_tour":
+            evidence = await provider.fetch_tour_dates(
+                days,
+                now,
+                facility_id=offering.facility_id,
+                timezone=offering.timezone,
+                require_public=True,
+            )
+        else:
+            evidence = await provider.fetch_permit_dates(
+                days,
+                now,
+                facility_id=offering.facility_id,
+                require_public=True,
+            )
     if not any(rows is not None for rows in evidence.values()):
         raise HTTPException(422, message)
     promoted = await session.scalar(

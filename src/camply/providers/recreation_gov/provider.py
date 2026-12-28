@@ -528,6 +528,7 @@ class RecreationGovProvider(BaseProvider):
         *,
         facility_id: str = MAMMOTH_ID,
         timezone: str = "America/Chicago",
+        require_public: bool = False,
     ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
         """Share facility requests while isolating malformed departures by tour."""
         results: dict[tuple[date, str], list[RecreationOpening] | None] = {}
@@ -549,6 +550,7 @@ class RecreationGovProvider(BaseProvider):
                         facility_id=facility_id,
                         tour_id=tour,
                         timezone=timezone,
+                        require_public=require_public,
                     )
                 except ValueError:
                     results[day, tour] = None

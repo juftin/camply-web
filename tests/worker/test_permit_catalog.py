@@ -133,6 +133,8 @@ async def test_refresh_preserves_watches_on_partial_permits_and_tour_parent_corr
     corrected = replace(
         item,
         facility_id="499",
+        monitorable=None,
+        check_dates=True,
         booking_url="https://www.recreation.gov/ticket/499/ticket/410",
     )
     listings = [partial] if kind == "wilderness_permit" else [corrected]
@@ -147,6 +149,7 @@ async def test_refresh_preserves_watches_on_partial_permits_and_tour_parent_corr
         assert scan is not None and scan.offering_id == offering_id
         assert offering is not None and offering.active and offering.monitorable
         if kind == "scheduled_tour":
+            assert not offering.check_dates
             assert offering.facility_id == corrected.facility_id
             assert offering.booking_url == corrected.booking_url
             assert scan.target_id != target_id

@@ -171,13 +171,14 @@ async def replace_offering_catalog(
                 .with_for_update()
             )
             if row is not None:
-                if offering.monitorable is None:
+                if offering.monitorable is None and not offering.check_dates:
                     continue
                 await _relocate_tour(session, row, facility_id)
         if (
             row is not None
             and offering.monitorable is None
             and (row.monitorable or not row.active)
+            and not (kind == "scheduled_tour" and offering.check_dates)
         ):
             continue
         if row is None:
@@ -188,8 +189,9 @@ async def replace_offering_catalog(
                 native_id=offering.native_id,
             )
             session.add(row)
-        row.monitorable = bool(offering.monitorable)
-        row.check_dates = offering.check_dates
+        if offering.monitorable is not None or not row.monitorable:
+            row.monitorable = bool(offering.monitorable)
+        row.check_dates = offering.check_dates and not row.monitorable
         row.name = offering.name
         row.facility_name = offering.facility_name
         row.timezone = offering.timezone

@@ -292,3 +292,72 @@ def test_permit_monitoring_can_be_verified_on_requested_dates(test_client, monke
         params={"kind": "wilderness_permit", "q": "Example Seasonal Permit"},
     ).json()
     assert listing["monitorable"] and not listing["check_dates"]
+
+
+def test_tour_enrollment_requires_public_capacity_on_requested_dates(
+    test_client, monkeypatch
+):
+    """Verify real tour payloads before enrolling a previously unverified listing."""
+    offering_id = uuid.uuid4()
+    conftest.seed_data(
+        [
+            Offering(
+                id=offering_id,
+                provider_id=1,
+                kind="scheduled_tour",
+                facility_id="401",
+                native_id="402",
+                name="Example Seasonal Tour",
+                facility_name="Synthetic Cave",
+                timezone="America/Denver",
+                booking_url="https://www.recreation.gov/ticket/401/ticket/402",
+                monitorable=False,
+                check_dates=True,
+            ),
+        ]
+    )
+    today = dt.datetime.now(dt.UTC).date()
+    day = (today + dt.timedelta(days=120)).isoformat()
+    departure = {
+        "facility_id": "401",
+        "tour_id": "402",
+        "schedule_id": "synthetic-departure",
+        "status": "OPEN",
+        "tour_date": day,
+        "tour_start_timestamp": f"{day}T20:30:00Z",
+        "booking_windows": {
+            "PRIMARY": {
+                "open_timestamp": f"{today - dt.timedelta(days=1)}T00:00:00Z",
+                "close_timestamp": f"{day}T20:00:00Z",
+            }
+        },
+        "inventory_count": {"ANY": 8},
+        "reservation_count": {"ANY": 8},
+    }
+    fetch = AsyncMock(
+        side_effect=[[], [{**departure, "reservation_count": {}}], [departure]]
+    )
+    monkeypatch.setattr(RecreationGovProvider, "_offering_json", fetch)
+    body = {
+        "destination_type": "scheduled_tour",
+        "offering_id": str(offering_id),
+        "start_date": day,
+        "end_date": day,
+        "party_size": 2,
+    }
+    for _ in range(2):
+        response = test_client.post("/api/scans", json=body)
+        assert response.status_code == 422
+        assert "could not be verified for these dates" in response.json()["detail"]
+
+    created = test_client.post("/api/scans", json=body)
+    assert created.status_code == 201, created.text
+    assert created.json()["check_status"] == "pending"
+    assert fetch.await_count == 3
+    for call in fetch.await_args_list:
+        assert call.args == ("api/ticket/availability/facility/401", {"date": day})
+    (listing,) = test_client.get(
+        "/api/offerings",
+        params={"kind": "scheduled_tour", "q": "Example Seasonal Tour"},
+    ).json()
+    assert listing["monitorable"] and not listing["check_dates"]

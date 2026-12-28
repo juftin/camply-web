@@ -67,7 +67,7 @@ async def test_full_catalog_follows_pages_and_keeps_unmonitorable_results(
     assert [call.kwargs["params"]["start"] for call in client.await_args_list] == [0, 2]
     assert not permit.monitorable and permit.booking_url.endswith("/permits/400")
     assert not facility.monitorable and facility.booking_url.endswith("/facility/401")
-    assert tour.monitorable and tour.party_limit == 8
+    assert tour.monitorable is None and tour.check_dates and tour.party_limit == 8
     assert tour.facility_id == "401"
     assert detail.await_args.args[0] == "api/ticket/facility/401"
     assert tour.booking_url.endswith("/ticket/401/ticket/402")
