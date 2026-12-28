@@ -9,12 +9,7 @@ import { useScans } from "./useScans";
 import { useAdminOverview } from "./useAdmin";
 import { createScan, type AuthConfig } from "@/lib/api";
 import { ACCOUNT_DELETED_STORAGE_KEY } from "@/lib/account-deletion-notice";
-import { clearNativePush } from "@/lib/native-web-push";
 import { unsubscribeCurrentBrowser } from "@/lib/web-push";
-
-vi.mock("@/lib/native-web-push", () => ({
-  clearNativePush: vi.fn().mockResolvedValue(undefined),
-}));
 
 vi.mock("@/lib/web-push", () => ({
   unsubscribeCurrentBrowser: vi.fn().mockResolvedValue(undefined),
@@ -520,8 +515,7 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
         [],
       );
 
-      // Sign out clears caches even when native notification cleanup fails.
-      vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
+      // Sign out clears account caches.
       await act(async () => {
         await result.current.auth.signOut();
       });
@@ -742,14 +736,12 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
     ).rejects.toThrow();
     expect(result.current.user?.id).toBe("user-auth0-del");
     expect(client.getQueryData(["scans", "list"])).toBeDefined();
-    expect(clearNativePush).not.toHaveBeenCalled();
     expect(unsubscribeCurrentBrowser).not.toHaveBeenCalled();
     expect(auth0.logout).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
 
     // Even if local push teardown rejects, deletion still completes logout with exact returnTo
     failDelete = false;
-    vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
     vi.mocked(unsubscribeCurrentBrowser).mockRejectedValueOnce(
       new Error("Unavailable"),
     );
@@ -765,7 +757,6 @@ describe("useAuth Auth0 token lifecycle & session recovery", () => {
       vi.unstubAllEnvs();
     }
 
-    expect(clearNativePush).toHaveBeenCalledTimes(1);
     expect(unsubscribeCurrentBrowser).toHaveBeenCalledTimes(1);
     expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBe(
@@ -906,8 +897,7 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
     expect(result.current.error).toBeNull();
     expect(result.current.user?.id).toBe("sess-1");
 
-    // An expired session still clears caches if native notification cleanup fails.
-    vi.mocked(clearNativePush).mockRejectedValueOnce(new Error("Offline"));
+    // An expired session still clears caches.
     client.setQueryData(["scans", "list"], { scans: [], total: 0 });
     logoutBehavior = "401";
     await act(async () => {
@@ -1022,7 +1012,6 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
     ).rejects.toThrow();
     expect(result.current.user?.id).toBe("sess-del-1");
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBeNull();
-    expect(clearNativePush).not.toHaveBeenCalled();
 
     // Valid deletion clears caches, records sessionStorage notice, and cleans push best-effort
     failDelete = false;
@@ -1036,7 +1025,6 @@ describe("useAuth CookieAuthProvider (session & auto_login modes)", () => {
 
     expect(result.current.user).toBeNull();
     expect(client.getQueryCache().findAll({ queryKey: ["scans"] })).toEqual([]);
-    expect(clearNativePush).toHaveBeenCalledTimes(1);
     expect(unsubscribeCurrentBrowser).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY)).toBe(
       JSON.stringify({ authMode: "session", auth0IdentityDeleted: false }),

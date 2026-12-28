@@ -52,107 +52,33 @@ def test_session_login_logout(session_mode: None, test_client: TestClient) -> No
     assert test_client.get("/api/me").status_code == 401
 
 
-@pytest.mark.parametrize("origin", ["https://localhost", "capacitor://localhost"])
-def test_native_password_session_can_rotate_and_revoke(
-    session_mode: None,
-    test_client: TestClient,
-    origin: str,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("legacy_native_token", [False, True])
+def test_password_session_rejects_bearer_credentials(
+    session_mode: None, test_client: TestClient, legacy_native_token: bool
 ) -> None:
-    """Native password sessions use bearer credentials through rotation and revocation."""
-    monkeypatch.setattr(
-        backend_config, "admin_email", f"native-{uuid.uuid4().hex}@example.com"
-    )
-    credentials = {"username": "test-admin", "password": "synthetic-test-password"}
-    preflight = test_client.options(
-        "/api/login",
-        headers={
-            "Origin": origin,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type,x-camply-session-transport",
-        },
-    )
-    assert preflight.status_code == 200
-    assert preflight.headers["Access-Control-Allow-Origin"] == origin
-    response = test_client.post(
-        "/api/login",
-        headers={"Origin": origin, "X-Camply-Session-Transport": "bearer"},
-        json=credentials,
-    )
-    assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "no-store"
-    assert (
-        "x-camply-session-token"
-        in response.headers["Access-Control-Expose-Headers"].lower()
-    )
-    assert "set-cookie" not in response.headers
-    token = response.headers["X-Camply-Session-Token"]
-    bearer = {"Authorization": f"Bearer {token}"}
-
-    assert test_client.get("/api/me", headers=bearer).status_code == 200
-    assert len(test_client.get("/api/me/sessions", headers=bearer).json()["items"]) == 1
-    test_client.cookies.set("camply_session", token)
-    assert test_client.get("/api/me").status_code == 401
-    test_client.cookies.clear()
-
-    rotation = test_client.post(
-        "/api/change-password",
-        headers=bearer,
-        json={
-            "current_password": credentials["password"],
-            "new_password": "Synthetic-Rotated-Password123",
-        },
-    )
-    assert rotation.status_code == 200
-    assert "set-cookie" not in rotation.headers
-    new_token = rotation.headers["X-Camply-Session-Token"]
-    assert test_client.get("/api/me", headers=bearer).status_code == 401
-
-    new_bearer = {"Authorization": f"Bearer {new_token}"}
-    assert test_client.get("/api/me", headers=new_bearer).status_code == 200
-    assert test_client.post("/api/logout", headers=new_bearer).status_code == 204
-    assert test_client.get("/api/me", headers=new_bearer).status_code == 401
-
-
-def test_browser_cookie_is_rejected_as_bearer(
-    session_mode: None, test_client: TestClient
-) -> None:
-    """A web session cookie cannot be presented as a bearer to skip its CSRF proof."""
+    """Password sessions accept credentials only through the session cookie."""
     _login(test_client)
     token = test_client.cookies["camply_session"]
+    if legacy_native_token:
+        claims = jwt.decode(token, session_signing_key(), algorithms=["HS256"])
+        claims.pop("csrf")
+        claims["aud"] = "camply-native-session"
+        token = jwt.encode(claims, session_signing_key(), algorithm="HS256")
     test_client.cookies.clear()
     assert (
-        test_client.post(
-            "/api/logout", headers={"Authorization": f"Bearer {token}"}
+        test_client.get(
+            "/api/me", headers={"Authorization": f"Bearer {token}"}
         ).status_code
         == 401
     )
 
 
-def test_web_origin_cannot_request_native_token(
-    session_mode: None, test_client: TestClient
-) -> None:
-    """Ordinary web origins never receive the native response token."""
-    response = test_client.post(
-        "/api/login",
-        headers={
-            "Origin": "https://camply.rocks",
-            "X-Camply-Session-Transport": "bearer",
-        },
-        json={"username": "test-admin", "password": "synthetic-test-password"},
-    )
-    assert response.status_code == 403
-    assert "x-camply-session-token" not in response.headers
-
-
-@pytest.mark.parametrize("origin", ["https://localhost", "capacitor://localhost"])
 def test_native_browser_login_pkce_handoff_is_single_use(
     session_mode: None,
     test_client: TestClient,
-    origin: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Browser login issues a single-use PKCE code that exchanges into a native bearer."""
+    """Browser login issues a single-use PKCE code that exchanges into a hosted session cookie."""
     import base64
     import hashlib
 
@@ -185,41 +111,45 @@ def test_native_browser_login_pkce_handoff_is_single_use(
     # Wrong PKCE verifier is rejected.
     bad_verifier = test_client.post(
         "/api/login/exchange",
-        headers={"Origin": origin},
+        headers={"Origin": "http://testserver"},
         json={
             "code": code,
             "code_verifier": "wrong-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz",
         },
     )
     assert bad_verifier.status_code == 401
-    assert "x-camply-session-token" not in bad_verifier.headers
+    assert "set-cookie" not in bad_verifier.headers
 
-    # Non-native origins cannot exchange the handoff code.
+    # The exchange requires a trusted browser origin.
     bad_origin = test_client.post(
         "/api/login/exchange",
-        headers={"Origin": "https://camply.rocks"},
+        headers={"Origin": "https://untrusted.example"},
         json={"code": code, "code_verifier": verifier},
     )
     assert bad_origin.status_code == 403
+    assert (
+        test_client.post(
+            "/api/login/exchange", json={"code": code, "code_verifier": verifier}
+        ).status_code
+        == 403
+    )
 
-    # Valid exchange succeeds once and yields a working native bearer.
+    # Valid exchange succeeds once and yields a working cookie session.
     exchanged = test_client.post(
         "/api/login/exchange",
-        headers={"Origin": origin},
+        headers={"Origin": "http://testserver"},
         json={"code": code, "code_verifier": verifier},
     )
     assert exchanged.status_code == 200
     assert exchanged.headers["Cache-Control"] == "no-store"
-    assert "set-cookie" not in exchanged.headers
-    token = exchanged.headers["X-Camply-Session-Token"]
-    bearer = {"Authorization": f"Bearer {token}"}
-    assert test_client.get("/api/me", headers=bearer).status_code == 200
-    assert len(test_client.get("/api/me/sessions", headers=bearer).json()["items"]) == 1
+    assert test_client.cookies["camply_session"]
+    assert test_client.get("/api/me").status_code == 200
+    assert len(test_client.get("/api/me/sessions").json()["items"]) == 1
 
     # Replaying the same code fails.
     replay = test_client.post(
         "/api/login/exchange",
-        headers={"Origin": origin},
+        headers={"Origin": "http://testserver"},
         json={"code": code, "code_verifier": verifier},
     )
     assert replay.status_code == 401
@@ -278,10 +208,7 @@ def test_native_approval_requires_browser_session_and_csrf(
 
     with TestClient(app) as app_view:
         exchange = {"code": response.json()["code"], "code_verifier": verifier}
-        headers = {
-            "Origin": "http://testserver",
-            "X-Camply-Session-Transport": "cookie",
-        }
+        headers = {"Origin": "http://testserver"}
         assert (
             app_view.post(
                 "/api/login/exchange",
@@ -306,11 +233,9 @@ def test_native_approval_requires_browser_session_and_csrf(
         )
 
 
-@pytest.mark.parametrize(
-    ("sign_out_from_browser", "hosted"), [(True, True), (False, True), (False, False)]
-)
+@pytest.mark.parametrize("sign_out_from_browser", [True, False])
 def test_sign_out_revokes_browser_and_linked_app_only(
-    session_mode: None, sign_out_from_browser: bool, hosted: bool
+    session_mode: None, sign_out_from_browser: bool
 ) -> None:
     """Sign-out preserves independent sessions and invalidates pending approval codes."""
     from camply.server.routers.sessions import _pkce_s256_challenge
@@ -331,24 +256,14 @@ def test_sign_out_revokes_browser_and_linked_app_only(
         pending = browser.post("/api/login/native-approval", json=approval)
         assert issued.status_code == pending.status_code == 200
 
-        headers = (
-            {"Origin": "http://testserver", "X-Camply-Session-Transport": "cookie"}
-            if hosted
-            else {"Origin": "https://localhost"}
-        )
+        headers = {"Origin": "http://testserver"}
         redeemed = app_view.post(
             "/api/login/exchange",
             headers=headers,
             json={"code": issued.json()["code"], "code_verifier": verifier},
         )
         assert redeemed.status_code == 200
-        if hosted:
-            app_view.headers["X-CSRF-Token"] = app_view.cookies["camply_csrf"]
-        else:
-            app_view.headers["Authorization"] = (
-                f"Bearer {redeemed.headers['X-Camply-Session-Token']}"
-            )
-
+        app_view.headers["X-CSRF-Token"] = app_view.cookies["camply_csrf"]
         assert app_view.get("/api/me").status_code == 200
         assert browser.get("/api/me").status_code == 200
         signed_out = browser if sign_out_from_browser else app_view

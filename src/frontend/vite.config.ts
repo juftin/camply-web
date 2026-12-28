@@ -60,7 +60,6 @@ function syncRootBuild(): Plugin {
 
 // https://vitejs.dev/config/
 const mobile = process.env.CAMPLY_MOBILE_BUILD === "1";
-const hostedShell = mobile && process.env.CAMPLY_HOSTED_MOBILE_SHELL === "1";
 const rootBuild = mobile || process.env.CAMPLY_STANDALONE_BUILD === "1";
 const configuredBase = mobile ? "" : process.env.VITE_CAMPLY_BASE_PATH;
 if (
@@ -78,7 +77,7 @@ const deploymentBase = configuredBase
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), !mobile && syncRootBuild()],
-  root: hostedShell
+  root: mobile
     ? path.join(import.meta.dirname, "mobile-shell")
     : import.meta.dirname,
   base:
@@ -88,7 +87,7 @@ export default defineConfig({
       : process.env.GITHUB_REPOSITORY
         ? `/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`
         : "/"),
-  publicDir: hostedShell ? false : "public",
+  publicDir: mobile ? false : "public",
   envDir: rootBuild ? false : undefined,
   build: {
     outDir: path.resolve(
@@ -162,11 +161,6 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: [path.resolve(import.meta.dirname, "test/setup.ts")],
     testTimeout: 10000,
-    server: {
-      deps: {
-        inline: ["@atroo/capacitor-secure-storage-plugin"],
-      },
-    },
     coverage: {
       include: ["**/*.{ts,tsx}"],
       exclude: [

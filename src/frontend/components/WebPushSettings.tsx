@@ -28,18 +28,15 @@ import {
   summarizeWebPushEnrollments,
 } from "@/lib/notifications";
 import type { WebPushClientType, WebPushSubscriptionItem } from "@/lib/structs";
-import { discoverNativeCapabilities } from "@/lib/hosted-native";
+import {
+  discoverNativeCapabilities,
+  hasHostedNativeShell,
+} from "@/lib/hosted-native";
 import {
   enableHostedPush,
   reconcileHostedPush,
   removeHostedPush,
 } from "@/lib/hosted-web-push";
-import {
-  currentNativeSubscription,
-  enableNativePush,
-  nativePushAvailable,
-  removeCurrentNativeSubscription,
-} from "@/lib/native-web-push";
 import { parseDateTime } from "@/lib/utils";
 import {
   detectWebPushEnvironment,
@@ -390,8 +387,7 @@ export function WebPushSettings({
     nativeSubscription && nativeSubscription.account === nativeAccount
       ? nativeSubscription.id
       : null;
-  const bundledPush = supportState === "native_app" && nativePushAvailable();
-  const nativeEnabled = Boolean(nativeAccount) && (bundledPush || hostedPush);
+  const nativeEnabled = Boolean(nativeAccount) && hostedPush;
   const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -441,10 +437,7 @@ export function WebPushSettings({
   useEffect(() => {
     if (!nativeEnabled || !nativeAccount) return;
     let active = true;
-    const registration = hostedPush
-      ? reconcileHostedPush(nativeAccount)
-      : currentNativeSubscription();
-    void registration
+    void reconcileHostedPush(nativeAccount)
       .then((id) => {
         if (active) setNativeSubscription({ account: nativeAccount, id });
       })
@@ -514,9 +507,7 @@ export function WebPushSettings({
       if (channel === "native") {
         if (!nativeEnabled || !nativeAccount)
           throw new Error("Native notifications are unavailable.");
-        const saved = await (hostedPush
-          ? enableHostedPush(nativeAccount)
-          : enableNativePush(nativeAccount));
+        const saved = await enableHostedPush(nativeAccount);
         return { saved, account: nativeAccount };
       }
       const config = await getWebPushConfig();
@@ -574,7 +565,6 @@ export function WebPushSettings({
         await removeHostedPush(nativeAccount, item.id);
         return;
       }
-      if (await removeCurrentNativeSubscription(item.id)) return;
       await deleteWebPushSubscription(item.id);
       if (currentEndpoint && item.endpoint === currentEndpoint) {
         await unsubscribeCurrentBrowser();
@@ -805,7 +795,7 @@ export function WebPushSettings({
               </div>
             )}
 
-            {supportState === "native_app" && !nativeEnabled && (
+            {hasHostedNativeShell() && !nativeEnabled && (
               <p className="text-xs text-muted-foreground">
                 Native notifications are unavailable in this build.
               </p>

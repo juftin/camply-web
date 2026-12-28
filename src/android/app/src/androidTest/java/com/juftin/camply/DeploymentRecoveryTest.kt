@@ -281,9 +281,8 @@ class DeploymentRecoveryTest {
         test: (ActivityScenario<MainActivity>, String, ServerSocket) -> Unit,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.assets.open("public/index.html").bufferedReader().use {
-            it.readText().contains("Camply server settings")
-        })
+        val entryPoint = context.assets.open("public/index.html").bufferedReader().use { it.readText() }
+        assertTrue("Expected the hosted shell entry point", entryPoint.contains("Camply server settings"))
         assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
         val preferences = context.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE)
         val preferenceKey = "camply-mobile-server"
@@ -291,7 +290,8 @@ class DeploymentRecoveryTest {
 
         createServer(InetAddress.getByName("127.0.0.1")).use { server ->
             val url = "https://127.0.0.1:${server.localPort}/camp/trips/"
-            val selection = JSONObject().put("url", url).put("auth0ClientId", "")
+            // Use the bundled app’s preference shape to exercise in-place upgrades.
+            val selection = JSONObject().put("url", url).put("auth0ClientId", "synthetic-client")
             preferences.edit().putString(preferenceKey, selection.toString()).commit()
             try {
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->

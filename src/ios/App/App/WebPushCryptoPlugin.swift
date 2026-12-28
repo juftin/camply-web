@@ -1,5 +1,4 @@
 import Capacitor
-import CryptoKit
 import FirebaseAppCheck
 import FirebaseCore
 import FirebaseMessaging
@@ -20,8 +19,7 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "getKeys", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "registration", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "consumeRoute", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "consumeRoute", returnType: CAPPluginReturnPromise)
     ]
 
     static weak var current: WebPushCryptoPlugin?
@@ -70,17 +68,12 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
                             call.reject("Could not register with Firebase")
                             return
                         }
-                        let tokenHash = WebPushKeys.encode(Data(SHA256.hash(data: Data(fcmToken.utf8))))
-                        if tokenHash == call.getString("knownTokenHash") {
-                            call.resolve(["unchanged": true])
-                            return
-                        }
                         AppCheck.appCheck().limitedUseToken { result, _ in
                             guard let result else {
                                 call.reject("Could not verify this installation")
                                 return
                             }
-                            call.resolve(["fcm_token": fcmToken, "attest_token": result.token, "token_hash": tokenHash])
+                            call.resolve(["fcm_token": fcmToken, "attest_token": result.token])
                         }
                     }
                 }
@@ -92,15 +85,8 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         let center = UNUserNotificationCenter.current()
-        if call.getBool("silent") == true {
-            center.getNotificationSettings { settings in
-                onPermission(settings.authorizationStatus == .authorized ||
-                    settings.authorizationStatus == .provisional)
-            }
-        } else {
-            center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-                onPermission(granted)
-            }
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            onPermission(granted)
         }
     }
 
@@ -130,19 +116,6 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
                 result["registrationId"] = alert.registrationId
             }
             call.resolve(result)
-        }
-    }
-
-    @objc func reset(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            do {
-                try WebPushKeys.clear()
-                Self.pendingAlert = nil
-                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
-                call.resolve()
-            } catch {
-                call.reject("Could not reset notification keys")
-            }
         }
     }
 }

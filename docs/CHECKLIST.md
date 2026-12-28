@@ -4,7 +4,6 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 ## Server-hosted mobile frontend
 
-- [x] Open documentation in an in-app browser for the bundled mobile frontend.
 - [x] Offer browser sign-in or fresh Auth0 authentication on mobile, and confirm browser account handoffs for session authentication.
 - [x] Request fresh Auth0 authentication after explicit sign-out on web and mobile.
 - [x] Open mobile sign-in automatically and keep recovery actions available.
@@ -478,6 +477,11 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 
 - [x] Add recorded discovery, enrichment, catalog sync, and campsite listing coverage for the supported provider families. Document [metadata fixture refresh](development/PROVIDER_CASSETTES.md#metadata-recordings).
 - [x] Verify recreation-area expansion excludes recorded facilities without online booking, and replay staged RIDB archives through both enrichment and catalog sync before replacement.
+
+### Hosted mobile shell
+
+- [x] Use the hosted shell for every Android and iOS build and retire the bundled mobile client. [Spec](specs/20261228-000000-hosted-mobile-only/spec.md)
+- [x] Enable hosted native push from relay and Firebase configuration.
 
 ### Capacitor mobile client (20261127-061825)
 

@@ -13,7 +13,7 @@ pnpm --version
 task frontend:install
 ```
 
-The Android and iOS projects are checked in. `task mobile:bundle` compiles the React app to `build/mobile/`. `task mobile:sync -- android` or `task mobile:sync -- ios` builds that bundle, copies it into the selected project, and updates native plugin references. Run sync again after changing React code or Capacitor plugins. Mobile builds use the frontend dependencies and the selected platform SDK. [Capacitor environment setup](https://capacitorjs.com/docs/getting-started/environment-setup)
+The Android and iOS projects are checked in. `task mobile:bundle` compiles the hosted shell to `build/mobile/`. `task mobile:sync -- android` or `task mobile:sync -- ios` builds that bundle, copies it into the selected project, and updates native plugin references. Run sync again after changing shell code or Capacitor plugins. Web app updates ship through the deployment. Mobile builds use the frontend dependencies and the selected platform SDK. [Capacitor environment setup](https://capacitorjs.com/docs/getting-started/environment-setup)
 
 ## Build Android
 
@@ -94,7 +94,7 @@ Play's auto-generated **app signing key** is the one to use by accepting Play Ap
 
 ### Publish to Google Play
 
-Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. A stable release automatically builds and publishes an Android update when files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, `capacitor.config.ts`, `tasks/mobile.yaml`, or `.github/workflows/publish.yaml` changed since the previous stable release tag. The release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. GitHub Release assets are available without that secret.
+Google Play automation starts only after the app exists in Play Console and its first release has been uploaded manually. A stable release automatically builds and publishes an Android update when files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, the shared shell helpers and Vite configuration under `src/frontend/`, `capacitor.config.json`, `tasks/mobile.yaml`, or `.github/workflows/publish.yaml` changed since the previous stable release tag. The release workflow uploads the signed AAB to the **internal** track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is configured. GitHub Release assets are available without that secret.
 
 One-time setup:
 
@@ -173,15 +173,14 @@ Publication retries preserve completed assets and upload missing files to the or
 
 ## Choose a server
 
-Open **Server settings** in the app and enter the Camply web URL, including any path prefix. The app resolves `/api` beneath that URL. Select **Connect** to save the choice in native device preferences and start a fresh app session. Settings are available from the navigation menu and on connection or sign-in errors. After a connection failure, select **Try again** to reconnect to the current server. To restore the default, select **Use camply.rocks**, then **Connect**.
+Open **Server settings** in the app and enter the Camply web URL, including any path prefix. The app loads that deployment’s web frontend. Select **Connect** to save the choice in native device preferences and start a fresh app session. Settings are available from the navigation menu and on connection or sign-in errors. After a connection failure, select **Try again** to reconnect to the current server. To restore the default, select **Use camply.rocks**.
 
 ## Deployment settings
 
-Deploy the updated Camply backend to enable native password sign-in. The API permits the exact WebView origins `https://localhost` (Android) and `capacitor://localhost` (iOS) alongside configured web origins. If a reverse proxy handles CORS, allow both origins and forward the login request and response headers. Older password-session deployments offer browser sign-in. Do not expose an automatic-login backend publicly to enable mobile access.
-
-Password sessions open the configured server's `/auth` page in the system browser (Chrome Custom Tabs on Android / Safari sheet on iOS) so password managers like 1Password match the real server domain, then hand off a single-use PKCE code back to `com.juftin.camply://auth/callback` and exchange it for an in-memory bearer in the app (falling back to the in-app form on older deployments). Sign in again after restarting the app or switching servers. Password changes rotate the app credential, and logout or session revocation invalidates it on the server. See the [API contract](../architecture/DESIGN_API.md#authentication-modes).
-
-For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.juftin.camply://auth/callback` (and optionally `https://camply.rocks/auth/callback` when using Android App Links). Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. Set `CAMPLY_AUTH0_MOBILE_CLIENT_ID` on the backend so `/api/auth-config` advertises the public mobile client ID automatically to fresh app installs (users can still override it under **Server settings → Auth0 options**, and builds can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment). To eliminate Auth0's non-verifiable custom-scheme "Authorize App" prompt on Android, also set `CAMPLY_ANDROID_APP_LINK_SHA256` (comma-separated signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`) and `CAMPLY_AUTH0_MOBILE_CALLBACK_URL=https://camply.rocks/auth/callback`. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
+The mobile shell loads the selected deployment’s web app over HTTPS. Its API
+requests use the deployment’s normal web origin and path prefix. Camply
+password sign-in exchanges a single-use handoff code for a cookie session in
+the app. See the [API contract](../architecture/DESIGN_API.md#authentication-modes).
 
 <a id="auth0-in-the-hosted-shell-candidate"></a>
 
@@ -210,13 +209,9 @@ or reloading the initiating document ends the attempt.
 
 Camply-operated signed builds use the [central push bridge](https://github.com/juftin/camply-web/tree/main/deploy/push-bridge). Before running the mobile bundle task, set `VITE_CAMPLY_PUSH_BRIDGE_URL` to its HTTPS origin. The Firebase client configuration belongs in `src/android/app/google-services.json` and `src/ios/App/App/GoogleService-Info.plist`. The iOS build copies its file into the app when present.
 
-To test enrollment in a signed hosted-shell candidate, build with
-`CAMPLY_HOSTED_MOBILE_SHELL=1` and `VITE_CAMPLY_HOSTED_PUSH_CANDIDATE=1`,
-alongside the relay origin and Firebase configuration. Standard hosted-shell
-builds advertise push as unavailable. The candidate checks the selected
-deployment and signed-in account before saving an enrollment. Keep the
-candidate flag scoped to test builds until the signed-device enrollment,
-delivery, and tap checks are complete.
+Native push is available when the shell has a valid relay origin and initialized
+Firebase configuration. Enrollment checks the selected deployment and
+signed-in account before saving a registration.
 
 ### Connect the Android Firebase app
 
@@ -230,6 +225,6 @@ For GitHub releases, paste the contents of the downloaded Android `google-servic
 - Android requires a Play Integrity eligible build and an installation recognized by the configured Firebase app. Configure Play signing and App Check before testing. Debug CI artifacts build without Firebase configuration.
 - iOS requires a physical device and signed profiles for both `com.juftin.camply` and `com.juftin.camply.NotificationService`. Set the same team on both targets and enable the shared `com.camply.mobile.web-push` Keychain group. The Info.plists use the team ID as the Keychain prefix. For a legacy provisioning profile with another App ID prefix, set the matching group in both targets before distribution. Enable Push Notifications and App Attest for the app ID. The extension reads the shared Keychain directly.
 
-On the desired server, open **Notification settings**, select **Phone notifications**, and enable the device. Camply saves the preference after enrollment. The app reconciles token rotation after sign-in. **Refresh device registration** is also available in settings. Sign-out and server changes clear the current device keys, revoke the relay registration, and attempt to remove the server subscription. Failed relay revocations are retried on the next sign-in. This version keeps one active native account/server registration per installation.
+On the desired server, open **Notification settings**, select **Phone notifications**, and enable the device. Camply saves the preference after enrollment. Use **Refresh device registration** to renew enrollment. Signing out in the app or switching deployments retires the associated registrations. The shell retries failed relay revocations on later connections. After upgrading from the bundled app, enable phone alerts again and remove the old device entry from Notification settings if it is still listed.
 
 Use a test alert to verify delivery in the foreground, background, and after the OS terminates the app. Tap the alert and sign in if prompted to open the matching scan. Also verify denied permissions and endpoint removal from another device. The operating system controls delivery after force-stop or before the first device unlock.

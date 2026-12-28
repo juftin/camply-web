@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Browser } from "@capacitor/browser";
+import { openHostedSessionSignIn } from "./hosted-native";
 import {
   buildNativeLoginCallbackUrl,
   consumeMobileSessionCallback,
@@ -8,11 +8,7 @@ import {
   startMobileSessionLogin,
 } from "./mobile-auth";
 
-vi.mock("@capacitor/browser", () => ({
-  Browser: {
-    open: vi.fn(),
-  },
-}));
+vi.mock("./hosted-native", () => ({ openHostedSessionSignIn: vi.fn() }));
 
 describe("mobile session browser login", () => {
   beforeEach(() => {
@@ -25,18 +21,13 @@ describe("mobile session browser login", () => {
   });
 
   it("opens the configured server auth page with PKCE challenge and consumes matching callback", async () => {
-    vi.mocked(Browser.open).mockResolvedValueOnce();
+    vi.mocked(openHostedSessionSignIn).mockResolvedValueOnce();
 
-    await startMobileSessionLogin("https://camply.example.com/sub/", "/scans");
+    await startMobileSessionLogin("/scans");
 
-    expect(Browser.open).toHaveBeenCalledTimes(1);
-    const openedUrl = new URL(vi.mocked(Browser.open).mock.calls[0][0].url);
-    expect(openedUrl.origin).toBe("https://camply.example.com");
-    expect(openedUrl.pathname).toBe("/sub/auth");
-    expect(openedUrl.searchParams.get("native_login")).toBe("1");
-
-    const parsed = parseNativeBrowserLoginParams(openedUrl.searchParams);
-    expect(parsed).not.toBeNull();
+    expect(openHostedSessionSignIn).toHaveBeenCalledTimes(1);
+    const [state, challenge] = vi.mocked(openHostedSessionSignIn).mock.calls[0];
+    expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     // Wrong state is ignored without clearing pending state
     expect(
@@ -46,10 +37,7 @@ describe("mobile session browser login", () => {
     ).toBeUndefined();
 
     // Matching callback returns code, verifier, and returnTo once
-    const callbackUrl = buildNativeLoginCallbackUrl(
-      "synthetic-code",
-      parsed!.state,
-    );
+    const callbackUrl = buildNativeLoginCallbackUrl("synthetic-code", state);
     const consumed = consumeMobileSessionCallback(new URL(callbackUrl));
     expect(consumed).toMatchObject({
       code: "synthetic-code",
@@ -62,11 +50,13 @@ describe("mobile session browser login", () => {
   });
 
   it("clears pending session state if opening the browser fails", async () => {
-    vi.mocked(Browser.open).mockRejectedValueOnce(new Error("browser failed"));
+    vi.mocked(openHostedSessionSignIn).mockRejectedValueOnce(
+      new Error("browser failed"),
+    );
 
-    await expect(
-      startMobileSessionLogin("https://camply.rocks/", "/dashboard"),
-    ).rejects.toThrow("browser failed");
+    await expect(startMobileSessionLogin("/dashboard")).rejects.toThrow(
+      "browser failed",
+    );
     expect(sessionStorage.length).toBe(0);
   });
 

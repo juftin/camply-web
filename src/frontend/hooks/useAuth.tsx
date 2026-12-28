@@ -1,4 +1,3 @@
-import { clearNativePush } from "@/lib/native-web-push";
 import { unsubscribeCurrentBrowser } from "@/lib/web-push";
 import {
   createContext,
@@ -180,10 +179,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
     if (config.auto_login) return;
     cancelMobileSessionLogin();
     try {
-      await Promise.allSettled([
-        clearNativePush(),
-        updateHostedPushAccount(user?.id, "retirePushAccount"),
-      ]);
+      await updateHostedPushAccount(user?.id, "retirePushAccount");
       await logoutSession();
     } catch (error) {
       if (!(error instanceof AxiosError && error.response?.status === 401)) {
@@ -212,10 +208,7 @@ function CookieAuthProvider({ children }: { children: ReactNode }) {
       });
       queryClient.setQueryData(["me"], null);
       setHasError(null);
-      await Promise.allSettled([
-        clearNativePush(),
-        unsubscribeCurrentBrowser(),
-      ]);
+      await unsubscribeCurrentBrowser().catch(() => {});
       return result;
     },
     [config.auth_mode, queryClient],
@@ -453,10 +446,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
     const native = Boolean(auth0BrowserOptions().openUrl);
     setSigningOut(true);
     try {
-      await Promise.allSettled([
-        clearNativePush(),
-        updateHostedPushAccount(user?.id, "retirePushAccount"),
-      ]);
+      await updateHostedPushAccount(user?.id, "retirePushAccount");
       requireFreshAuth0SignIn();
       await logout({
         ...(native && { openUrl: openLogoutBrowser }),
@@ -508,10 +498,7 @@ function Auth0AuthProvider({ children }: { children: ReactNode }) {
       setSignedOut(true);
       clearProtectedCaches("null", true);
       await queryClient.cancelQueries();
-      await Promise.allSettled([
-        clearNativePush(),
-        unsubscribeCurrentBrowser(),
-      ]);
+      await unsubscribeCurrentBrowser().catch(() => {});
       const native = Boolean(auth0BrowserOptions().openUrl);
       setSigningOut(true);
       try {

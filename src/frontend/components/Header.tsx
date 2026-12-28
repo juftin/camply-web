@@ -24,12 +24,10 @@ import { useSignOut } from "@/hooks/useSignOut";
 import { communityPagesEnabled } from "@/lib/features";
 import { shouldShowUnconfiguredBanner } from "@/lib/notifications";
 import { CamplyLogo } from "@/components/CamplyLogo";
-import { MobileServerSettings } from "@/components/MobileServerSettings";
 import {
   hasHostedNativeShell,
   openHostedServerSettings,
 } from "@/lib/hosted-native";
-import { getMobileServer } from "@/lib/mobile-server";
 
 interface HeaderProps {
   showLogo?: boolean;
@@ -58,8 +56,7 @@ export function Header({
     setIsMobileMenuOpen(false);
     navigate("/", { replace: true });
   });
-  const mobileServer = getMobileServer();
-  const hostedServerSettings = !mobileServer && hasHostedNativeShell();
+  const hostedServerSettings = hasHostedNativeShell();
 
   const isAuthenticated = user !== null;
   const needsNotificationSetup = shouldShowUnconfiguredBanner(user, {
@@ -70,10 +67,7 @@ export function Header({
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
-    if (
-      authMode === "auth0" &&
-      (mode === "signup" || (!mobileServer && !hostedServerSettings))
-    ) {
+    if (authMode === "auth0" && (mode === "signup" || !hostedServerSettings)) {
       login(mode === "signup" ? "signup" : "login");
       return;
     }
@@ -194,10 +188,7 @@ export function Header({
             </SheetTrigger>
             <div className="hidden md:flex items-center space-x-1 lg:space-x-2 md:max-lg:[&_button:not([aria-label])]:px-2 md:max-lg:[&_button[aria-label]]:w-9">
               <ThemeToggle />
-              {mobileServer && (
-                <MobileServerSettings server={mobileServer} compact />
-              )}
-              {!mobileServer && hostedServerSettings && (
+              {hostedServerSettings && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -350,8 +341,7 @@ export function Header({
           <div className="pt-4 border-t space-y-3">
             <div className="flex items-center justify-between">
               <ThemeToggle />
-              {mobileServer && <MobileServerSettings server={mobileServer} />}
-              {!mobileServer && hostedServerSettings && (
+              {hostedServerSettings && (
                 <Button
                   type="button"
                   variant="ghost"

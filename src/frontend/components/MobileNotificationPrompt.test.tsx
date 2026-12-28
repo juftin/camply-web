@@ -12,12 +12,6 @@ import {
   hasHostedNativeShell,
 } from "@/lib/hosted-native";
 import { enableHostedPush, reconcileHostedPush } from "@/lib/hosted-web-push";
-import {
-  currentNativeSubscription,
-  enableNativePush,
-  nativePushAvailable,
-} from "@/lib/native-web-push";
-
 vi.mock("@/lib/hosted-native", () => ({
   discoverNativeCapabilities: vi.fn(),
   hasHostedNativeShell: vi.fn(),
@@ -26,12 +20,6 @@ vi.mock("@/lib/hosted-web-push", () => ({
   enableHostedPush: vi.fn(),
   reconcileHostedPush: vi.fn(),
 }));
-vi.mock("@/lib/native-web-push", () => ({
-  currentNativeSubscription: vi.fn(),
-  enableNativePush: vi.fn(),
-  nativePushAvailable: vi.fn(),
-}));
-
 let auth: Partial<AuthState>;
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
 
@@ -72,24 +60,27 @@ beforeEach(() => {
   vi.resetAllMocks();
   auth = { user: account, isReady: true, isLoading: false, isInvited: true };
   vi.mocked(hasHostedNativeShell).mockReturnValue(false);
-  vi.mocked(nativePushAvailable).mockReturnValue(false);
 });
 
 describe("MobileNotificationPrompt", () => {
   it("opens after sign-in on an unenrolled app and can be deferred until the next sign-in", async () => {
     auth.user = null;
-    vi.mocked(nativePushAvailable).mockReturnValue(true);
-    vi.mocked(currentNativeSubscription).mockResolvedValue(null);
+    vi.mocked(hasHostedNativeShell).mockReturnValue(true);
+    vi.mocked(discoverNativeCapabilities).mockResolvedValue({
+      version: 1,
+      nativePush: true,
+    });
+    vi.mocked(reconcileHostedPush).mockResolvedValue(null);
     const view = render(<Fixture />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(currentNativeSubscription).not.toHaveBeenCalled();
+    expect(reconcileHostedPush).not.toHaveBeenCalled();
 
     auth.user = account;
     view.rerender(<Fixture />);
     const dialog = await screen.findByRole("dialog", {
       name: "Get campsite alerts on this device?",
     });
-    expect(currentNativeSubscription).toHaveBeenCalledWith(account.id);
+    expect(reconcileHostedPush).toHaveBeenCalledWith(account.id);
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Not now" }),
     );
@@ -136,9 +127,13 @@ describe("MobileNotificationPrompt", () => {
   );
 
   it("keeps the dialog open when native setup fails and retries on demand", async () => {
-    vi.mocked(nativePushAvailable).mockReturnValue(true);
-    vi.mocked(currentNativeSubscription).mockResolvedValue(null);
-    vi.mocked(enableNativePush)
+    vi.mocked(hasHostedNativeShell).mockReturnValue(true);
+    vi.mocked(discoverNativeCapabilities).mockResolvedValue({
+      version: 1,
+      nativePush: true,
+    });
+    vi.mocked(reconcileHostedPush).mockResolvedValue(null);
+    vi.mocked(enableHostedPush)
       .mockRejectedValueOnce(new Error("Permission denied"))
       .mockResolvedValueOnce(registrationFixture);
 
@@ -146,14 +141,14 @@ describe("MobileNotificationPrompt", () => {
     const enable = await screen.findByRole("button", {
       name: "Enable notifications",
     });
-    expect(enableNativePush).not.toHaveBeenCalled();
+    expect(enableHostedPush).not.toHaveBeenCalled();
     await userEvent.click(enable);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Check that Camply can send notifications",
     );
     expect(screen.getByRole("dialog")).toBeVisible();
     await userEvent.click(enable);
-    expect(enableNativePush).toHaveBeenNthCalledWith(2, account.id);
+    expect(enableHostedPush).toHaveBeenNthCalledWith(2, account.id);
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
@@ -165,6 +160,6 @@ describe("MobileNotificationPrompt", () => {
       render(<Fixture />);
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(currentNativeSubscription).not.toHaveBeenCalled();
+    expect(reconcileHostedPush).not.toHaveBeenCalled();
   });
 });

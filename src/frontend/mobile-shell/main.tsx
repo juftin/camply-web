@@ -32,9 +32,7 @@ const deployment = registerPlugin<
   }
 >("CamplyDeployment");
 
-const hostedPush =
-  import.meta.env.VITE_CAMPLY_HOSTED_PUSH_CANDIDATE === "1" &&
-  nativePushAvailable();
+const hostedPush = nativePushAvailable();
 if (hostedPush) {
   void deployment
     .addListener("hostedPushRequest", (request) => {

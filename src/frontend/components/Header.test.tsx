@@ -59,6 +59,7 @@ describe("Header", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -356,15 +357,6 @@ describe("Header", () => {
 
   it("opens the in-app session sign-in options from the mobile menu", async () => {
     const user = userEvent.setup();
-    const mobileServerModule = await import("@/lib/mobile-server");
-    const mobileAuthModule = await import("@/lib/mobile-auth");
-    vi.spyOn(mobileServerModule, "getMobileServer").mockReturnValue({
-      url: "https://camply.rocks/",
-      auth0ClientId: "",
-    });
-    const startLoginSpy = vi
-      .spyOn(mobileAuthModule, "startMobileSessionLogin")
-      .mockResolvedValue(undefined);
     mockAuthState.authMode = "session";
     mockAuthState.signupEnabled = false;
 
@@ -379,17 +371,12 @@ describe("Header", () => {
       ).getByRole("button", { name: "Sign In" }),
     );
 
-    expect(startLoginSpy).not.toHaveBeenCalled();
     expect(screen.getByTestId("location")).toHaveTextContent("/auth");
   });
 
   it("opens the Auth0 sign-in choices and launches sign-up directly in the native app", async () => {
     const user = userEvent.setup();
-    const mobileServerModule = await import("@/lib/mobile-server");
-    vi.spyOn(mobileServerModule, "getMobileServer").mockReturnValue({
-      url: "https://camply.rocks/",
-      auth0ClientId: "native-client",
-    });
+    vi.stubGlobal("camplyNative", new EventTarget());
     mockAuthState.authMode = "auth0";
     mockAuthState.signupEnabled = true;
 

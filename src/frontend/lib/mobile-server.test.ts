@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
-import {
-  getMobileServer,
-  loadMobileServer,
-  saveMobileServer,
-} from "./mobile-server";
+import { loadMobileServer, saveMobileServer } from "./mobile-server";
 
 vi.mock("@capacitor/core", () => ({
   Capacitor: { isNativePlatform: vi.fn() },
@@ -26,22 +22,13 @@ beforeEach(() => {
 
 describe("mobile server settings", () => {
   it("defaults to camply.rocks", async () => {
-    expect(await loadMobileServer()).toEqual({
-      url: "https://camply.rocks/",
-      auth0ClientId: "",
-    });
+    expect(await loadMobileServer()).toBe("https://camply.rocks/");
   });
 
   it("keeps the native server selection after WebView storage is cleared", async () => {
-    await saveMobileServer(
-      " https://camply.example:8443/trips/ ",
-      " native-client ",
-    );
+    await saveMobileServer(" https://camply.example:8443/trips/ ");
     localStorage.clear();
-    expect(await loadMobileServer()).toEqual({
-      url: "https://camply.example:8443/trips/",
-      auth0ClientId: "native-client",
-    });
+    expect(await loadMobileServer()).toBe("https://camply.example:8443/trips/");
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
     expect(await loadMobileServer()).toBeNull();
   });
@@ -52,13 +39,12 @@ describe("mobile server settings", () => {
       auth0ClientId: "private-client",
     };
     localStorage.setItem("camply-mobile-server", JSON.stringify(settings));
-    expect(await loadMobileServer()).toEqual(settings);
+    expect(await loadMobileServer()).toBe(settings.url);
     expect(Preferences.set).toHaveBeenCalledWith({
       key: "camply-mobile-server",
-      value: JSON.stringify(settings),
+      value: JSON.stringify({ url: settings.url }),
     });
     expect(localStorage.getItem("camply-mobile-server")).toBeNull();
-    expect(getMobileServer()).toEqual(settings);
   });
 
   it("reports native storage failures instead of selecting the hosted default", async () => {
@@ -76,7 +62,7 @@ describe("mobile server settings", () => {
     "https://camply.example/trips?debug=1",
     "https://camply.example/trips#login",
   ])("rejects an invalid deployment %s", async (url) => {
-    await expect(saveMobileServer(url, "")).rejects.toThrow(/HTTPS/);
-    expect((await loadMobileServer())?.url).toBe("https://camply.rocks/");
+    await expect(saveMobileServer(url)).rejects.toThrow(/HTTPS/);
+    expect(await loadMobileServer()).toBe("https://camply.rocks/");
   });
 });

@@ -101,7 +101,7 @@ The web and mobile client is built with React, TypeScript, and Vite, managed wit
 | [`react-hook-form`](https://github.com/react-hook-form/react-hook-form), [`@hookform/resolvers`](https://github.com/react-hook-form/resolvers), [`zod`](https://github.com/colinhacks/zod) | Form state management and schema validation    |
 | [`@auth0/auth0-react`](https://github.com/auth0/auth0-react)                                                                                                                               | Optional Auth0 SPA authentication              |
 | [`dompurify`](https://github.com/cure53/DOMPurify)                                                                                                                                         | HTML sanitization                              |
-| [`@capacitor/core`](https://github.com/ionic-team/capacitor), `@capacitor/app`, `@capacitor/browser`, `@capacitor/preferences`                                                             | Native iOS and Android wrapper and device APIs |
+| [`@capacitor/core`](https://github.com/ionic-team/capacitor), `@capacitor/preferences`                                                                                                     | Native iOS and Android wrapper and device APIs |
 
 ### Build, documentation, and quality tooling
 
