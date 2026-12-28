@@ -1,4 +1,4 @@
-"""Public discovery of verified permit zones and scheduled tours."""
+"""Public discovery of permit and tour listings."""
 
 from fastapi import APIRouter, Query
 from sqlalchemy import or_, select
@@ -17,8 +17,9 @@ async def list_offerings(
     q: str = Query(default="", max_length=200),
     limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    monitorable: bool = False,
 ) -> list[OfferingItem]:
-    """Return verified offerings from enabled providers by name or facility."""
+    """Search public listings, optionally limiting results to watchable inventory."""
     stmt = (
         select(Offering)
         .join(Provider, Provider.id == Offering.provider_id)
@@ -29,6 +30,8 @@ async def list_offerings(
         .offset(offset)
         .limit(limit)
     )
+    if monitorable:
+        stmt = stmt.where(Offering.monitorable.is_(True))
     if search := q.strip():
         stmt = stmt.where(
             or_(
@@ -46,6 +49,8 @@ async def list_offerings(
             booking_url=row.booking_url,
             provider_id=row.provider_id,
             party_limit=row.party_limit,
+            monitorable=row.monitorable,
+            check_dates=row.check_dates,
         )
         for row in await session.scalars(stmt)
     ]

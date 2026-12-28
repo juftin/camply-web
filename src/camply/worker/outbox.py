@@ -257,7 +257,7 @@ async def _current_offering_payload(
     if scan.definition_revision != row.scan_revision or scan.offering_id is None:
         return None
     offering = await session.get(Offering, scan.offering_id)
-    if offering is None or not offering.active:
+    if offering is None or not offering.active or not offering.monitorable:
         return None
     provider = await session.get(Provider, offering.provider_id)
     if provider is None or not provider.enabled:

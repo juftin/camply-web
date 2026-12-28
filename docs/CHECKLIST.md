@@ -26,6 +26,8 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Verify the populated PostgreSQL upgrade with the [Docker smoke in PR CI](https://github.com/juftin/camply-web/actions/runs/52119818646/job/161161834042).
 - [x] Review and refresh the 14 [Explore snapshots](https://github.com/juftin/camply-web/actions/runs/52119818646/artifacts/17980491256) affected by the inventory selector.
 
+- [x] Expand Explore to the full public Recreation.gov permit and tour catalog and enable watches for supported booking models. Verify partial refreshes, date-specific permit eligibility, tour parent correction, and mixed-validity search pages. See the [implementation tasks](specs/20261227-203947-recreation-catalog-expansion/tasks.md).
+
 ## Provider-specific booking rules & classification
 
 - [x] Specify, plan, task out, and implement provider booking rules and classification: add nullable `scan_results.booking_rules` JSON/JSONB column (migration `a8b9c0d1e2f3`), enforce per-night `minimum_stays` and `max_stay` in `camply.db.availability` and real-time scanner fan-out, tag Florida State Parks' 10–11 month residency advance window (`"fl_resident_only"`) without dropping resident openings, improve Florida explicit electrical hookup classification with strict negation precedence, harden UseDirect facility URL builders (keeping verified booking-root fallback for Fairfax County, Oregon Metro, and Northern Territory), and add deterministic unit tests. [Spec](specs/20261225-032100-provider-booking-rules/spec.md) | [Plan](specs/20261225-032100-provider-booking-rules/plan.md) | [Tasks](specs/20261225-032100-provider-booking-rules/tasks.md).

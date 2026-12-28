@@ -595,6 +595,8 @@ it("searches permits separately and opens the watch setup", async () => {
   vi.mocked(listOfferings).mockResolvedValue([
     {
       offering_id: "zone-1",
+      monitorable: true,
+      check_dates: false,
       kind: "wilderness_permit",
       name: "Genevieve",
       facility_name: "Desolation Wilderness",
@@ -617,5 +619,58 @@ it("searches permits separately and opens the watch setup", async () => {
   );
   expect(screen.queryByTestId("explore-map")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Monitor availability" }));
+  expect(screen.getByText("Choose dates and party size")).toBeInTheDocument();
+});
+
+it("keeps a browse-only permit in Explore with its provider link", async () => {
+  vi.mocked(listOfferings).mockResolvedValue([
+    {
+      offering_id: "browse-only",
+      kind: "wilderness_permit",
+      name: "Example Lottery Permit",
+      facility_name: "Synthetic Forest",
+      provider_id: 1,
+      party_limit: null,
+      timezone: "America/Denver",
+      booking_url: "https://www.recreation.gov/permits/400",
+      monitorable: false,
+      check_dates: false,
+    },
+  ]);
+  renderSearchPage([
+    "/search?inventory=wilderness_permit&offering=browse-only",
+  ]);
+  expect(
+    await screen.findByRole("heading", { name: "Example Lottery Permit" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Monitoring unavailable")).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "View on Recreation.gov" }),
+  ).toHaveAttribute("href", "https://www.recreation.gov/permits/400");
+  expect(
+    screen.queryByRole("link", { name: "Monitor availability" }),
+  ).toBeNull();
+  expect(screen.queryByText("Choose dates and party size")).toBeNull();
+});
+
+it("offers date verification for a permit with inconclusive catalog availability", async () => {
+  vi.mocked(listOfferings).mockResolvedValue([
+    {
+      offering_id: "seasonal",
+      kind: "wilderness_permit",
+      name: "Seasonal Permit",
+      facility_name: "Synthetic Forest",
+      provider_id: 1,
+      party_limit: null,
+      timezone: "America/Denver",
+      booking_url: "https://www.recreation.gov/permits/401",
+      monitorable: false,
+      check_dates: true,
+    },
+  ]);
+  renderSearchPage(["/search?inventory=wilderness_permit"]);
+  fireEvent.click(
+    await screen.findByRole("link", { name: "Check monitoring for dates" }),
+  );
   expect(screen.getByText("Choose dates and party size")).toBeInTheDocument();
 });

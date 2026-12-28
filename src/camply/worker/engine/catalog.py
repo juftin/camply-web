@@ -9,14 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import db
-from camply.db.models import Offering, Provider
+from camply.db.coverage import get_or_create_offering_target
+from camply.db.models import Offering, Provider, UserScan
 from camply.providers.base import BaseProvider
 from camply.providers.campsite_catalog import ingest_provider_campsites
 from camply.providers.enrichment import enrich_provider, stale_destinations
+from camply.providers.errors import ProviderError
 from camply.providers.recreation_gov.offerings import RecreationOffering
-from camply.providers.recreation_gov.permits import DESOLATION_ID
 from camply.providers.recreation_gov.provider import RecreationGovProvider
-from camply.providers.recreation_gov.tours import MAMMOTH_ID
 from camply.worker.config import worker_config
 
 logger = structlog.getLogger(__name__)
@@ -107,29 +107,79 @@ async def ingest_provider_campsites_batch(
             await close_provider(provider)
 
 
+async def _relocate_tour(
+    session: AsyncSession, tour: Offering, facility_id: str
+) -> None:
+    """Keep the offering and watch IDs while redirecting checks to the confirmed venue."""
+    tour.facility_id = facility_id
+    scans = await session.scalars(
+        select(UserScan).where(UserScan.offering_id == tour.id).with_for_update()
+    )
+    for scan in scans:
+        target = await get_or_create_offering_target(
+            session, tour, scan.start_date, scan.end_date
+        )
+        scan.target_id = target.id
+        scan.definition_revision += 1
+        scan.row_version += 1
+
+
 async def replace_offering_catalog(
     session: AsyncSession,
     provider_id: int,
     kind: str,
     facility_id: str,
     offerings: list[RecreationOffering],
+    *,
+    retire_missing: bool = True,
 ) -> None:
     """Publish a verified facility refresh while retaining stable local identities."""
+    # Serialize catalog writers while allowing scan target foreign-key checks.
     await session.scalar(
-        select(Provider).where(Provider.id == provider_id).with_for_update()
+        select(Provider)
+        .where(Provider.id == provider_id)
+        .with_for_update(key_share=True)
     )
     existing = {
         row.native_id: row
         for row in await session.scalars(
-            select(Offering).where(
+            select(Offering)
+            .where(
                 Offering.provider_id == provider_id,
                 Offering.kind == kind,
                 Offering.facility_id == facility_id,
             )
+            .with_for_update()
         )
     }
     for offering in offerings:
         row = existing.pop(offering.native_id, None)
+        if (
+            row is None
+            and kind == "scheduled_tour"
+            and not offering.native_id.startswith("facility:")
+        ):
+            row = await session.scalar(
+                select(Offering)
+                .where(
+                    Offering.provider_id == provider_id,
+                    Offering.kind == kind,
+                    Offering.native_id == offering.native_id,
+                )
+                .order_by(Offering.monitorable.desc(), Offering.id)
+                .limit(1)
+                .with_for_update()
+            )
+            if row is not None:
+                if offering.monitorable is None:
+                    continue
+                await _relocate_tour(session, row, facility_id)
+        if (
+            row is not None
+            and offering.monitorable is None
+            and (row.monitorable or not row.active)
+        ):
+            continue
         if row is None:
             row = Offering(
                 provider_id=provider_id,
@@ -138,13 +188,15 @@ async def replace_offering_catalog(
                 native_id=offering.native_id,
             )
             session.add(row)
+        row.monitorable = bool(offering.monitorable)
+        row.check_dates = offering.check_dates
         row.name = offering.name
         row.facility_name = offering.facility_name
         row.timezone = offering.timezone
         row.booking_url = offering.booking_url
         row.party_limit = offering.party_limit
         row.active = offering.active
-    if kind == "wilderness_permit":
+    if retire_missing and kind == "wilderness_permit":
         for missing in existing.values():
             missing.active = False
 
@@ -152,27 +204,27 @@ async def replace_offering_catalog(
 async def refresh_recreation_offerings(
     provider: RecreationGovProvider, provider_id: int
 ) -> None:
-    """Refresh each verified facility separately, preserving data on failed reads."""
-    for kind, facility_id in (
-        ("wilderness_permit", DESOLATION_ID),
-        ("scheduled_tour", MAMMOTH_ID),
-    ):
-        try:
-            offers = (
-                await provider.fetch_permit_catalog()
-                if kind == "wilderness_permit"
-                else [await provider.fetch_tour_catalog()]
-            )
-        except (httpx2.HTTPError, ValueError):
-            logger.warning(
-                "Offering catalog refresh failed", kind=kind, facility_id=facility_id
-            )
-            continue
-        async with db.get_session() as session:
+    """Publish the complete paginated catalog without retiring search omissions."""
+    try:
+        offers = await provider.fetch_offering_catalog()
+    except (httpx2.HTTPError, ProviderError, ValueError):
+        logger.warning("Recreation.gov offering catalog refresh failed")
+        return
+    groups: dict[tuple[str, str], dict[str, RecreationOffering]] = {}
+    for offer in offers:
+        groups.setdefault((offer.kind, offer.facility_id), {})[offer.native_id] = offer
+    async with db.get_session() as session:
+        for (kind, facility_id), group in groups.items():
             await replace_offering_catalog(
-                session, provider_id, kind, facility_id, offers
+                session,
+                provider_id,
+                kind,
+                facility_id,
+                list(group.values()),
+                # The public response does not attest that all divisions are present.
+                retire_missing=False,
             )
-            await session.commit()
+        await session.commit()
 
 
 async def populate_provider(

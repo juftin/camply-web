@@ -646,7 +646,7 @@ OfferingKind = Literal["wilderness_permit", "scheduled_tour"]
 
 
 class OfferingItem(BaseModel):
-    """One active, verified permit zone or tour."""
+    """One public permit or tour catalog listing."""
 
     offering_id: uuid.UUID
     kind: OfferingKind
@@ -656,6 +656,8 @@ class OfferingItem(BaseModel):
     booking_url: str
     provider_id: int
     party_limit: int | None
+    monitorable: bool = True
+    check_dates: bool = False
 
 
 class OfferingScanCreateRequest(BaseModel):

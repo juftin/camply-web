@@ -126,12 +126,21 @@ class RecDotGovSearchResult(BaseModel):
     name: str
     parent_id: str | None = None
     parent_name: str | None = None
+    time_zone: str | None = None
     reservable: bool = False
     city: str | None = None
     state_code: str | None = None
     country_code: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+
+
+class RecDotGovSearchEnvelope(BaseModel):
+    """Validate pagination independently from the listing records."""
+
+    results: list[object]
+    total: int = Field(ge=0)
+    start: int = Field(ge=0)
 
 
 class RecDotGovSearchResponse(BaseModel):

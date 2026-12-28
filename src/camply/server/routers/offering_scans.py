@@ -8,6 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.coverage import definition_hash, get_or_create_offering_target
+from camply.db.data.providers import RecreationDotGov
 from camply.db.eligibility import ScanStatus
 from camply.db.models import (
     NotificationOutbox,
@@ -16,6 +17,7 @@ from camply.db.models import (
     UserScan,
 )
 from camply.db.offering_availability import opening_matches, read_offering_snapshot
+from camply.providers.recreation_gov.provider import RecreationGovProvider
 from camply.server.schemas import (
     OfferingOpeningItem,
     OfferingScanCreateRequest,
@@ -47,20 +49,28 @@ async def assign_offering(
             Offering.id == body.offering_id,
             Offering.kind == body.destination_type,
             Offering.active.is_(True),
+            (Offering.monitorable.is_(True) | Offering.check_dates.is_(True)),
             Provider.enabled.is_(True),
         )
+        .with_for_update(of=Offering)
     )
     if offering is None:
-        raise HTTPException(422, "Choose an active permit or tour")
+        raise HTTPException(422, "Choose a permit or tour that supports monitoring")
     if not 1 <= (body.end_date - body.start_date).days + 1 <= _PILOT_WINDOW_DAYS:
         raise HTTPException(422, "Select one to seven inclusive dates")
-    if body.end_date < dt.datetime.now(ZoneInfo(offering.timezone)).date():
+    now = dt.datetime.now(dt.UTC)
+    today = now.astimezone(ZoneInfo(offering.timezone)).date()
+    if body.end_date < today:
         raise HTTPException(
             422, "Select a date window that includes today or a future date"
         )
     if offering.party_limit is not None and body.party_size > offering.party_limit:
         raise HTTPException(
             422, f"This offering supports up to {offering.party_limit} people"
+        )
+    if not offering.monitorable:
+        await _qualify_permit_dates(
+            session, offering, max(today, body.start_date), body.end_date, now
         )
     target = await get_or_create_offering_target(
         session, offering, body.start_date, body.end_date
@@ -83,6 +93,48 @@ async def assign_offering(
     scan.target_id = target.id
     scan.start_date = body.start_date
     scan.end_date = body.end_date
+
+
+async def _qualify_permit_dates(
+    session: AsyncSession,
+    offering: Offering,
+    start: dt.date,
+    end: dt.date,
+    now: dt.datetime,
+) -> None:
+    """Promote a public permit division when any requested day confirms member quota."""
+    message = "Monitoring could not be verified for these dates. Try other dates or check Recreation.gov."
+    if (
+        offering.kind != "wilderness_permit"
+        or offering.provider_id != RecreationDotGov.id
+    ):
+        raise HTTPException(422, message)
+    provider = RecreationGovProvider()
+    days = {
+        start + dt.timedelta(days=i): {offering.native_id}
+        for i in range((end - start).days + 1)
+    }
+    async with provider.async_client:
+        evidence = await provider.fetch_permit_dates(
+            days,
+            now,
+            facility_id=offering.facility_id,
+            require_public=True,
+        )
+    if not any(rows is not None for rows in evidence.values()):
+        raise HTTPException(422, message)
+    promoted = await session.scalar(
+        update(Offering)
+        .where(
+            Offering.id == offering.id,
+            Offering.active.is_(True),
+            Offering.check_dates.is_(True) | Offering.monitorable.is_(True),
+        )
+        .values(monitorable=True, check_dates=False)
+        .returning(Offering.id)
+    )
+    if promoted is None:
+        raise HTTPException(422, message)
 
 
 async def edit_offering(
@@ -152,7 +204,13 @@ async def offering_response(
         await session.get(Offering, scan.offering_id) if scan.offering_id else None
     )
     provider = await session.get(Provider, scan.provider_id)
-    active = bool(offering and offering.active and provider and provider.enabled)
+    active = bool(
+        offering
+        and offering.active
+        and offering.monitorable
+        and provider
+        and provider.enabled
+    )
     now = dt.datetime.now(dt.UTC)
     check, rows = (
         await read_offering_snapshot(session, scan.target_id, offering.id)

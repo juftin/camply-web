@@ -82,6 +82,7 @@ async def _subscribers(
             UserScan.is_active.is_(True),
             User.scanning_enabled.is_(True),
             Offering.active.is_(True),
+            Offering.monitorable.is_(True),
         )
         .with_for_update(of=UserScan)
     )
@@ -271,9 +272,9 @@ async def _claim_windows(
     cooldown: int,
     *,
     invite_only: bool,
-) -> dict[tuple[str, str], list[_ClaimedWindow]]:
+) -> dict[tuple[str, str, str], list[_ClaimedWindow]]:
     threshold = now - dt.timedelta(seconds=cooldown)
-    groups: dict[tuple[str, str], list[_ClaimedWindow]] = defaultdict(list)
+    groups: dict[tuple[str, str, str], list[_ClaimedWindow]] = defaultdict(list)
     async with database.get_session() as session:
         stmt = (
             select(UniqueTarget, Offering.timezone, Offering.native_id)
@@ -285,6 +286,7 @@ async def _claim_windows(
                 UserScan.is_active.is_(True),
                 User.scanning_enabled.is_(True),
                 Offering.active.is_(True),
+                Offering.monitorable.is_(True),
                 Provider.enabled.is_(True),
                 UniqueTarget.provider_id == RecreationDotGov.id,
                 UniqueTarget.provider_id == Offering.provider_id,
@@ -302,7 +304,7 @@ async def _claim_windows(
         if invite_only:
             stmt = stmt.where(User.is_invited.is_(True))
         due = (await session.execute(stmt)).all()
-        targets: dict[uuid.UUID, tuple[UniqueTarget, set[dt.date], set[str]]] = {}
+        targets: dict[uuid.UUID, tuple[UniqueTarget, str, set[dt.date], set[str]]] = {}
         for target, tz, native_id in due:
             today = now.astimezone(ZoneInfo(tz)).date()
             start = max(today, target.start_date)
@@ -312,8 +314,8 @@ async def _claim_windows(
                 start + dt.timedelta(days=i)
                 for i in range((target.end_date - start).days + 1)
             }
-            targets.setdefault(target.id, (target, dates, set()))[2].add(native_id)
-        for target, dates, native_ids in list(targets.values())[:_POLL_LIMIT]:
+            targets.setdefault(target.id, (target, tz, dates, set()))[3].add(native_id)
+        for target, tz, dates, native_ids in list(targets.values())[:_POLL_LIMIT]:
             if target.facility_id is None:
                 continue
             attempt = uuid.uuid4()
@@ -331,7 +333,7 @@ async def _claim_windows(
                 .execution_options(synchronize_session=False)
             )
             if claimed.scalar_one_or_none() is not None:
-                groups[target.kind, target.facility_id].append(
+                groups[target.kind, target.facility_id, tz].append(
                     (target, attempt, dates, native_ids)
                 )
         await session.commit()
@@ -353,25 +355,23 @@ async def poll_offering_windows(
         return
     provider = RecreationGovProvider()
     try:
-        for (kind, _), windows in groups.items():
+        for (kind, facility_id, tz), windows in groups.items():
             dates: dict[dt.date, set[str]] = defaultdict(set)
             for _, _, days, native_ids in windows:
                 for day in days:
                     dates[day].update(native_ids)
-            if kind == "wilderness_permit":
-                permits = await provider.fetch_permit_dates(dates, now)
-                tours = {}
-            else:
-                permits = {}
-                tours = await provider.fetch_tour_dates(set(dates), now)
+            openings_by_day = (
+                await provider.fetch_permit_dates(dates, now, facility_id=facility_id)
+                if kind == "wilderness_permit"
+                else await provider.fetch_tour_dates(
+                    dates, now, facility_id=facility_id, timezone=tz
+                )
+            )
             for target, attempt, days, native_ids in windows:
                 availability: dict[str, list[RecreationOpening] | None] = {}
                 for native_id in native_ids:
                     results = [
-                        permits.get((day, native_id))
-                        if kind == "wilderness_permit"
-                        else tours.get(day)
-                        for day in sorted(days)
+                        openings_by_day.get((day, native_id)) for day in sorted(days)
                     ]
                     availability[native_id] = (
                         None

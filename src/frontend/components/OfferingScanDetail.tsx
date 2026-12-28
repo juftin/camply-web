@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { OfferingWatchForm } from "@/components/OfferingWatchForm";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { listOfferings } from "@/lib/api";
 import type { OfferingKind, ScanDetailResponse } from "@/lib/structs";
 import { formatDate } from "@/lib/utils";
@@ -27,14 +28,15 @@ export function OfferingScanDetail({
 }) {
   const [editing, setEditing] = useState(false);
   const [replacement, setReplacement] = useState("");
+  const [offeringQuery, setOfferingQuery] = useState("");
   const retired = scan.check_status === "retired";
   const {
     data: offerings,
     isPending,
     isError,
   } = useQuery({
-    queryKey: ["offering-edit", kind],
-    queryFn: () => listOfferings(kind, "", 0, 100),
+    queryKey: ["offering-edit", kind, offeringQuery],
+    queryFn: () => listOfferings(kind, offeringQuery, 0, 30, true),
     enabled: editing,
   });
   const current = offerings?.find(
@@ -80,6 +82,20 @@ export function OfferingScanDetail({
       {editing && (
         <div className="space-y-4 rounded-lg border bg-card p-4">
           <div className="space-y-1.5">
+            <Label htmlFor="replacement-offering-query">
+              Find a replacement
+            </Label>
+            <Input
+              id="replacement-offering-query"
+              type="search"
+              value={offeringQuery}
+              onChange={(event) => {
+                setReplacement("");
+                setOfferingQuery(event.target.value);
+              }}
+            />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="replacement-offering">Offering</Label>
             <select
               id="replacement-offering"
@@ -114,6 +130,7 @@ export function OfferingScanDetail({
               scan={scan}
               onSaved={() => {
                 setReplacement("");
+                setOfferingQuery("");
                 setEditing(false);
               }}
             />

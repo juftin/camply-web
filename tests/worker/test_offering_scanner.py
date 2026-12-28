@@ -32,12 +32,12 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch, dire
         offering = Offering(
             provider_id=1,
             kind="scheduled_tour",
-            facility_id="234640",
-            native_id="92",
+            facility_id="456",
+            native_id="89",
             name="Broadway Tour",
             facility_name="Mammoth Cave",
             timezone="America/Chicago",
-            booking_url="https://www.recreation.gov/ticket/234640/ticket/92",
+            booking_url="https://www.recreation.gov/ticket/456/ticket/89",
         )
         session.add(offering)
         await session.flush()
@@ -61,14 +61,14 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch, dire
         await session.commit()
 
     opening = RecreationOpening(
-        offering_id="92",
+        offering_id="89",
         native_key="departure",
         local_date=second,
         remaining=3,
         unit="tickets",
     )
     persistent = RecreationOpening(
-        offering_id="92",
+        offering_id="89",
         native_key="still-open",
         local_date=second,
         remaining=3,
@@ -76,11 +76,11 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch, dire
     )
     mock = AsyncMock(
         side_effect=[
-            {first: [], second: [opening, persistent]},
-            {first: [], second: [opening, persistent]},
-            {first: None, second: [opening, persistent]},
-            {first: [], second: [persistent]},
-            {first: [], second: [opening, persistent]},
+            {(first, "89"): [], (second, "89"): [opening, persistent]},
+            {(first, "89"): [], (second, "89"): [opening, persistent]},
+            {(first, "89"): None, (second, "89"): [opening, persistent]},
+            {(first, "89"): [], (second, "89"): [persistent]},
+            {(first, "89"): [], (second, "89"): [opening, persistent]},
         ]
     )
     monkeypatch.setattr(RecreationGovProvider, "fetch_tour_dates", mock)
@@ -135,7 +135,10 @@ async def test_overlapping_tour_windows_and_reopen(local_data, monkeypatch, dire
                     second: None,
                 }
     assert mock.await_count == 5
-    assert all(call.args[0] == {first, second} for call in mock.await_args_list)
+    assert all(call.kwargs["facility_id"] == "456" for call in mock.await_args_list)
+    assert all(
+        call.args[0] == {first: {"89"}, second: {"89"}} for call in mock.await_args_list
+    )
     async with database.get_session() as session:
         rows = (await session.scalars(select(NotificationOutbox))).all()
         pending = [row for row in rows if row.status == "pending"]
@@ -299,9 +302,9 @@ async def test_scheduled_alert_survives_failed_check(
         "fetch_tour_dates",
         AsyncMock(
             side_effect=[
-                {day: [opening]},
-                {day: None},
-                {day: [] if recovery == "sold_out" else [opening]},
+                {(day, "92"): [opening]},
+                {(day, "92"): None},
+                {(day, "92"): [] if recovery == "sold_out" else [opening]},
             ]
         ),
     )
@@ -385,7 +388,8 @@ async def test_permit_zone_added_during_fetch_waits_for_its_own_check(
 
     poll_number = 0
 
-    async def fetch(dates, now):
+    async def fetch(dates, now, *, facility_id):
+        assert facility_id == "233261"
         nonlocal poll_number
         poll_number += 1
         if len(scans) == 1:

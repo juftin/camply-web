@@ -1025,9 +1025,10 @@ export async function listOfferings(
   q: string,
   offset = 0,
   limit = 30,
+  monitorable = false,
 ): Promise<OfferingItem[]> {
   const response = await api.get<OfferingItem[]>("/offerings", {
-    params: { kind, q, offset, limit },
+    params: { kind, q, offset, limit, monitorable },
   });
   return response.data;
 }

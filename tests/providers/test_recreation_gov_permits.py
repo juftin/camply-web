@@ -97,7 +97,15 @@ def test_incomplete_public_quota_preserves_failed_check(payloads, missing):
         parse_permit_day(payloads["availability"], {"291"}, date(2027, 6, 1), NOW)
 
 
-def test_unreleased_date_and_lottery_catalog_are_excluded(payloads):
+def test_unreleased_date_and_lottery_monitoring_are_excluded(payloads):
     assert not parse_permit_day({}, {"291"}, date(2027, 7, 15), NOW)
     payloads["metadata"]["payload"]["divisions"]["291"]["is_lottery_option"] = True
-    assert not parse_permit_catalog(payloads["metadata"])
+    (listing,) = parse_permit_catalog(payloads["metadata"])
+    assert not listing.monitorable
+
+
+def test_catalog_preserves_explicitly_withdrawn_identity(payloads):
+    payloads["metadata"]["payload"]["divisions"]["291"]["is_active"] = False
+    (listing,) = parse_permit_catalog(payloads["metadata"])
+    assert listing.native_id == "291"
+    assert not listing.active and not listing.monitorable

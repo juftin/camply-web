@@ -20,6 +20,8 @@ class RecreationOffering:
     booking_url: str
     party_limit: int | None
     active: bool = True
+    monitorable: bool | None = True
+    check_dates: bool = False
 
 
 @dataclass(frozen=True, slots=True)

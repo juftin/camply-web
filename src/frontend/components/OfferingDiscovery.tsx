@@ -129,7 +129,9 @@ export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
         {Boolean(results.data?.length) && (
           <ul className="divide-y rounded-lg border bg-card">
             {results.data?.map((offer) => {
-              const isSelected = offer.offering_id === selected;
+              const canMonitor =
+                offer.monitorable !== false || offer.check_dates;
+              const isSelected = canMonitor && offer.offering_id === selected;
               const next = new URLSearchParams(params);
               if (isSelected) next.delete("offering");
               else next.set("offering", offer.offering_id);
@@ -142,14 +144,24 @@ export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
                         {offer.facility_name} · Recreation.gov
                       </p>
                     </div>
-                    <Button asChild variant="outline" className="min-h-11">
-                      <Link
-                        to={{ search: next.toString() }}
-                        aria-expanded={isSelected}
-                      >
-                        {isSelected ? "Cancel setup" : "Monitor availability"}
-                      </Link>
-                    </Button>
+                    {canMonitor ? (
+                      <Button asChild variant="outline" className="min-h-11">
+                        <Link
+                          to={{ search: next.toString() }}
+                          aria-expanded={isSelected}
+                        >
+                          {isSelected
+                            ? "Cancel setup"
+                            : offer.check_dates
+                              ? "Check monitoring for dates"
+                              : "Monitor availability"}
+                        </Link>
+                      </Button>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Monitoring unavailable
+                      </p>
+                    )}
                   </div>
                   {isSelected && <OfferingWatchForm offering={offer} />}
                   <a

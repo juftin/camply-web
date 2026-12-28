@@ -3,10 +3,12 @@
 import asyncio
 import datetime as dt
 import uuid
+from unittest.mock import AsyncMock
 
 import pytest
 
 from camply.db.models import Offering, User
+from camply.providers.recreation_gov.provider import RecreationGovProvider
 from camply.server.auth import CurrentUser, resolve_current_user
 from camply.server.config import backend_config
 from tests.server import conftest
@@ -198,3 +200,95 @@ def test_pilot_scan_invitation_isolation_and_shared_active_cap(
     assert test_client.get(scan_path).status_code == 404
     assert test_client.delete(scan_path).status_code == 404
     assert test_client.post("/api/scans", json=body).status_code == 403
+
+
+def test_browse_only_listing_has_booking_link_but_cannot_be_saved(test_client):
+    """Discover an unsupported catalog entry without enrolling it in polling."""
+    listing_id = uuid.uuid4()
+    conftest.seed_data(
+        [
+            Offering(
+                id=listing_id,
+                provider_id=1,
+                kind="wilderness_permit",
+                facility_id="400",
+                native_id="facility:400",
+                name="Example Lottery Permit",
+                facility_name="Synthetic Forest",
+                timezone="America/Denver",
+                booking_url="https://www.recreation.gov/permits/400",
+                monitorable=False,
+            ),
+        ]
+    )
+    params = {"kind": "wilderness_permit", "q": "Example Lottery Permit"}
+    response = test_client.get("/api/offerings", params=params)
+    (listing,) = response.json()
+    assert listing["offering_id"] == str(listing_id)
+    assert listing["booking_url"].endswith("/permits/400")
+    assert listing["monitorable"] is False
+    assert (
+        test_client.get("/api/offerings", params={**params, "monitorable": True}).json()
+        == []
+    )
+    day = (dt.date.today() + dt.timedelta(days=2)).isoformat()
+    response = test_client.post(
+        "/api/scans",
+        json={
+            "destination_type": "wilderness_permit",
+            "offering_id": str(listing_id),
+            "start_date": day,
+            "end_date": day,
+            "party_size": 2,
+        },
+    )
+    assert response.status_code == 422
+    assert "supports monitoring" in response.json()["detail"]
+
+
+def test_permit_monitoring_can_be_verified_on_requested_dates(test_client, monkeypatch):
+    offering_id = uuid.uuid4()
+    conftest.seed_data(
+        [
+            Offering(
+                id=offering_id,
+                provider_id=1,
+                kind="wilderness_permit",
+                facility_id="400",
+                native_id="410",
+                name="Example Seasonal Permit",
+                facility_name="Synthetic Forest",
+                timezone="America/Denver",
+                booking_url="https://www.recreation.gov/permits/400",
+                monitorable=False,
+                check_dates=True,
+            ),
+        ]
+    )
+    day = dt.date.today() + dt.timedelta(days=120)
+    # None is unknown. An empty result confirms public quota with no openings.
+    availability = AsyncMock(side_effect=[{(day, "410"): None}, {(day, "410"): []}])
+    monkeypatch.setattr(RecreationGovProvider, "fetch_permit_dates", availability)
+    body = {
+        "destination_type": "wilderness_permit",
+        "offering_id": str(offering_id),
+        "start_date": day.isoformat(),
+        "end_date": day.isoformat(),
+        "party_size": 2,
+    }
+    unknown = test_client.post("/api/scans", json=body)
+    assert unknown.status_code == 422
+    assert "could not be verified for these dates" in unknown.json()["detail"]
+
+    created = test_client.post("/api/scans", json=body)
+    assert created.status_code == 201, created.text
+    assert created.json()["check_status"] == "pending"
+    assert availability.await_count == 2
+    for call in availability.await_args_list:
+        assert call.args[0] == {day: {"410"}}
+        assert call.kwargs == {"facility_id": "400", "require_public": True}
+    (listing,) = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "q": "Example Seasonal Permit"},
+    ).json()
+    assert listing["monitorable"] and not listing["check_dates"]

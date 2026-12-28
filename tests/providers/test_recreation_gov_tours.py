@@ -47,8 +47,8 @@ async def test_tour_adapter_reads_a_single_facility_day(payloads, monkeypatch):
     provider = RecreationGovProvider()
     request = AsyncMock(return_value=payloads["availability"])
     monkeypatch.setattr(provider, "_offering_json", request)
-    result = await provider.fetch_tour_dates({DAY}, NOW)
-    assert len(result[DAY]) == 1
+    result = await provider.fetch_tour_dates({DAY: {"92"}}, NOW)
+    assert len(result[DAY, "92"]) == 1
     request.assert_awaited_once_with(
         "api/ticket/availability/facility/234640", {"date": DAY.isoformat()}
     )
@@ -56,7 +56,7 @@ async def test_tour_adapter_reads_a_single_facility_day(payloads, monkeypatch):
 
 def test_direct_detail_retirement_requires_verifiable_identity(payloads):
     payloads["tour"]["is_reservable"] = False
-    assert not parse_tour_catalog(payloads["facility"], payloads["tour"]).active
+    assert not parse_tour_catalog(payloads["facility"], payloads["tour"]).monitorable
     payloads["tour"]["facility_id"] = "different-facility"
     with pytest.raises(ValueError):
         parse_tour_catalog(payloads["facility"], payloads["tour"])

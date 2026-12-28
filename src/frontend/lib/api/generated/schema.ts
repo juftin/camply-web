@@ -550,7 +550,7 @@ export interface paths {
         };
         /**
          * List Offerings
-         * @description Return verified offerings from enabled providers by name or facility.
+         * @description Search public listings, optionally limiting results to watchable inventory.
          */
         get: operations["list_offerings_api_offerings_get"];
         put?: never;
@@ -3279,7 +3279,7 @@ export interface components {
         };
         /**
          * OfferingItem
-         * @description One active, verified permit zone or tour.
+         * @description One public permit or tour catalog listing.
          */
         OfferingItem: {
             /**
@@ -3304,6 +3304,16 @@ export interface components {
             provider_id: number;
             /** Party Limit */
             party_limit: number | null;
+            /**
+             * Monitorable
+             * @default true
+             */
+            monitorable: boolean;
+            /**
+             * Check Dates
+             * @default false
+             */
+            check_dates: boolean;
         };
         /**
          * OfferingScanCreateRequest
@@ -5740,6 +5750,7 @@ export interface operations {
                 q?: string;
                 limit?: number;
                 offset?: number;
+                monitorable?: boolean;
             };
             header?: never;
             path?: never;

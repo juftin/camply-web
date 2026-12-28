@@ -11,7 +11,6 @@ from .offerings import RecreationOffering, RecreationOpening
 DESOLATION_ID = "233261"
 DESOLATION_TIMEZONE = "America/Los_Angeles"
 _NON_QUOTA_SENTINEL = 900_000
-DESOLATION_BOOKING_PATH = "/permits/233261/registration/detailed-availability"
 
 
 class _Division(BaseModel):
@@ -57,35 +56,41 @@ class _AvailabilityResponse(BaseModel):
     payload: _Availability
 
 
-def parse_permit_catalog(body: object) -> list[RecreationOffering]:
-    """Read the complete Desolation catalog and select public destination zones."""
+def parse_permit_catalog(
+    body: object, facility_id: str = DESOLATION_ID
+) -> list[RecreationOffering]:
+    """Normalize public divisions while preserving the Desolation profile."""
     catalog = _CatalogResponse.model_validate(body).payload
-    if catalog.id != DESOLATION_ID or catalog.time_zone != DESOLATION_TIMEZONE:
-        raise ValueError("Unexpected Desolation catalog identity")
+    if catalog.id != facility_id:
+        raise ValueError("Unexpected permit catalog identity")
+    ZoneInfo(catalog.time_zone)
     if not catalog.divisions:
-        raise ValueError("Incomplete Desolation division catalog")
+        raise ValueError("Incomplete permit division catalog")
     offerings = []
     for native_id, division in catalog.divisions.items():
-        if division.id != native_id or division.permit_id != DESOLATION_ID:
-            raise ValueError("Mismatched Desolation division identity")
-        if (
-            division.type != "Destination Zone"
-            or not division.is_active
-            or division.is_hidden
-            or division.is_lottery_option
-            or division.is_accessible_as_child_only
-        ):
-            continue
+        if division.id != native_id or division.permit_id != facility_id:
+            raise ValueError("Mismatched permit division identity")
+        public = (
+            division.is_active
+            and not division.is_hidden
+            and not division.is_accessible_as_child_only
+        )
         offerings.append(
             RecreationOffering(
                 kind="wilderness_permit",
-                facility_id=DESOLATION_ID,
+                facility_id=facility_id,
                 native_id=native_id,
                 name=division.name,
                 facility_name=catalog.name,
                 timezone=catalog.time_zone,
-                booking_url=f"https://www.recreation.gov{DESOLATION_BOOKING_PATH}",
-                party_limit=12,
+                booking_url=f"https://www.recreation.gov/permits/{facility_id}/registration/detailed-availability",
+                party_limit=12 if facility_id == DESOLATION_ID else None,
+                active=public,
+                monitorable=public
+                and not division.is_lottery_option
+                and (
+                    facility_id != DESOLATION_ID or division.type == "Destination Zone"
+                ),
             )
         )
     return offerings
@@ -109,32 +114,40 @@ def permit_day_eligible(day: date, now: datetime) -> bool:
 
 
 def parse_permit_day(
-    body: object, division_ids: set[str], day: date, now: datetime
+    body: object,
+    division_ids: set[str],
+    day: date,
+    now: datetime,
+    facility_id: str = DESOLATION_ID,
+    *,
+    require_public: bool = False,
 ) -> list[RecreationOpening]:
     """Read finite member quota without interpreting missing data as sold out."""
-    if not permit_day_eligible(day, now):
+    if facility_id == DESOLATION_ID and not permit_day_eligible(day, now):
         return []
     availability = _AvailabilityResponse.model_validate(body).payload
-    if availability.permit_id != DESOLATION_ID:
-        raise ValueError("Unexpected Desolation availability identity")
+    if availability.permit_id != facility_id:
+        raise ValueError("Unexpected permit availability identity")
     openings = []
     for division_id in sorted(division_ids):
         division = _DivisionAvailability.model_validate(
             availability.availability.get(division_id)
         )
         if division.division_id != division_id:
-            raise ValueError("Missing Desolation division availability")
+            raise ValueError("Missing permit division availability")
         member_quotas = division.quota_type_maps.get("QuotaUsageByMember", {})
         quotas = [
             quota for stamp, quota in member_quotas.items() if stamp.date() == day
         ]
         if len(quotas) != 1:
-            raise ValueError("Missing or ambiguous Desolation member quota")
+            raise ValueError("Missing or ambiguous permit member quota")
         quota = quotas[0]
         if quota.show_walkup or quota.is_secret_quota:
+            if require_public:
+                raise ValueError("Permit division has no public quota")
             continue
         if not 0 <= quota.remaining <= quota.total < _NON_QUOTA_SENTINEL:
-            raise ValueError("Unverified Desolation member quota")
+            raise ValueError("Unverified permit member quota")
         if quota.remaining:
             openings.append(
                 RecreationOpening(
