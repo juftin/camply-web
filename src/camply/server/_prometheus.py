@@ -8,10 +8,11 @@ PROMETHEUS_MULTIPROC_DIR; the /metrics endpoint aggregates them.
 
 import os
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from camply.db.notification_config import PUSH_RELAY_ENDPOINT_PREFIX
+from camply.server.client_ip import route_path_from_scope
 
 
 def _resolve_multiproc_dir() -> str | None:
@@ -39,6 +40,7 @@ else:
 import prometheus_client  # noqa: E402
 import structlog  # noqa: E402
 from fastapi import Response  # noqa: E402
+from fastapi.routing import APIRoute  # noqa: E402
 from prometheus_client import Counter, Gauge, Histogram  # noqa: E402
 from prometheus_client.multiprocess import MultiProcessCollector  # noqa: E402
 
@@ -102,6 +104,22 @@ SEARCH_CACHE_REQUESTS_TOTAL = Counter(
     f"{METRICS_PREFIX}_search_cache_requests_total",
     "Total number of search cache lookups by outcome",
     labelnames=("result",),
+)
+
+API_RATE_LIMIT_REJECTIONS_TOTAL = Counter(
+    f"{METRICS_PREFIX}_api_rate_limit_rejections_total",
+    "Total API requests rejected by rate limiting",
+    labelnames=("scope",),
+)
+
+API_BODY_LIMIT_REJECTIONS_TOTAL = Counter(
+    f"{METRICS_PREFIX}_api_body_limit_rejections_total",
+    "Total API requests rejected for exceeding the body size limit",
+)
+
+API_RATE_LIMIT_FALLBACKS_TOTAL = Counter(
+    f"{METRICS_PREFIX}_api_rate_limit_fallbacks_total",
+    "Total rate-limit checks degraded to in-process memory limits",
 )
 
 ACCESS_REQUESTS_TOTAL = Counter(
@@ -245,6 +263,21 @@ async def refresh_db_gauges(*, force: bool = True) -> None:
 # ---------------------------------------------------------------------------
 
 
+_HTTP_METHODS = frozenset(
+    {
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "TRACE",
+        "CONNECT",
+    }
+)
+
+
 class PrometheusMiddleware:
     """
     FastAPI middleware that instruments every HTTP request.
@@ -267,8 +300,10 @@ class PrometheusMiddleware:
             await self.app(scope, receive, send)
             return
 
-        path = scope.get("path", "")
-        method = scope.get("method", "")
+        path = route_path_from_scope(scope)
+        method = str(scope.get("method", ""))
+        if method not in _HTTP_METHODS:
+            method = "OTHER"
 
         if path == "/metrics":
             await self.app(scope, receive, send)
@@ -288,7 +323,7 @@ class PrometheusMiddleware:
             await self.app(scope, receive, _send)
         finally:
             duration = time.monotonic() - start
-            endpoint = _normalize_path(path)
+            endpoint = _resolve_endpoint_label(scope, path)
 
             HTTP_REQUESTS_TOTAL.labels(
                 method=method,
@@ -301,23 +336,19 @@ class PrometheusMiddleware:
             ).observe(duration)
 
 
-def _normalize_path(path: str) -> str:
-    """
-    Normalize path for metric labels by replacing UUIDs and numeric IDs
-    with placeholders to avoid cardinality explosion.
-    """
+def _resolve_endpoint_label(scope: Mapping[str, Any], path: str) -> str:
+    """Return a bounded Prometheus endpoint label for an ASGI request."""
     if path.startswith(PUSH_RELAY_ENDPOINT_PREFIX):
         return f"{PUSH_RELAY_ENDPOINT_PREFIX}:endpoint"
-
-    import re
-
-    path = re.sub(
-        r"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-        "/:uuid",
-        path,
-    )
-    path = re.sub(r"/\d+", "/:id", path)
-    return path
+    route = scope.get("route")
+    endpoint = getattr(route, "path_format", None) or "/unmatched"
+    if (
+        isinstance(route, APIRoute)
+        and path.startswith("/api/")
+        and not endpoint.startswith("/api/")
+    ):
+        endpoint = f"/api{endpoint}"
+    return endpoint
 
 
 # ---------------------------------------------------------------------------

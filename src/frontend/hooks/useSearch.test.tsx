@@ -11,16 +11,19 @@ import {
 import * as api from "@/lib/api";
 import type { SearchExploreResponse, SearchResult } from "@/lib/structs";
 
-vi.mock("@/lib/api", async (importOriginal) => ({
-  mapQueryParams: (await importOriginal<typeof import("@/lib/api")>())
-    .mapQueryParams,
-  searchMapSummary: vi.fn(),
-  searchMap: vi.fn(),
-  searchMapMembers: vi.fn(),
-  searchCampgrounds: vi.fn(),
-  searchExplore: vi.fn(),
-  locateByIp: vi.fn(),
-}));
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    mapQueryParams: actual.mapQueryParams,
+    shouldRetryPublicQuery: actual.shouldRetryPublicQuery,
+    searchMapSummary: vi.fn(),
+    searchMap: vi.fn(),
+    searchMapMembers: vi.fn(),
+    searchCampgrounds: vi.fn(),
+    searchExplore: vi.fn(),
+    locateByIp: vi.fn(),
+  };
+});
 
 function createWrapper() {
   const queryClient = new QueryClient({

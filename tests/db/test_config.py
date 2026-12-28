@@ -83,6 +83,105 @@ class TestDatabaseConfig:
         engine = maker.kw["bind"]
         assert isinstance(engine.sync_engine.pool, NullPool)
 
+    def test_postgres_statement_timeout_and_pool_settings(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """PostgreSQL engines apply statement_timeout and QueuePool bounds safely."""
+        from unittest.mock import MagicMock
+
+        from sqlalchemy.pool import NullPool
+
+        import camply.db.config as db_config_mod
+
+        fake_engine = MagicMock()
+        create_mock = MagicMock(return_value=fake_engine)
+        monkeypatch.setattr(db_config_mod, "create_async_engine", create_mock)
+
+        config = DatabaseConfig(
+            DRIVERNAME=DatabaseDrivers.POSTGRES,
+            HOST="pg.example.com",
+            PORT=5432,
+            DATABASE="camply",
+            STATEMENT_TIMEOUT_MS=12000,
+            POOL_SIZE=7,
+            MAX_OVERFLOW=14,
+            POOL_TIMEOUT=45,
+        )
+
+        config.create_async_engine()
+        kwargs = create_mock.call_args.kwargs
+        assert kwargs["connect_args"]["options"] == "-c statement_timeout=12000"
+        assert kwargs["pool_pre_ping"] is True
+        assert kwargs["pool_size"] == 7
+        assert kwargs["max_overflow"] == 14
+        assert kwargs["pool_timeout"] == 45
+
+        config.create_async_engine(
+            connect_args={"options": "-c search_path=public"},
+            poolclass=NullPool,
+        )
+        null_pool_kwargs = create_mock.call_args.kwargs
+        assert (
+            null_pool_kwargs["connect_args"]["options"]
+            == "-c search_path=public -c statement_timeout=12000"
+        )
+        assert "pool_size" not in null_pool_kwargs
+        assert "max_overflow" not in null_pool_kwargs
+        assert "pool_timeout" not in null_pool_kwargs
+
+        config.create_async_engine(
+            connect_args={"options": "-c statement_timeout=5000"},
+        )
+        existing_kwargs = create_mock.call_args.kwargs
+        assert existing_kwargs["connect_args"]["options"] == "-c statement_timeout=5000"
+
+        config.create_async_engine(statement_timeout_ms=0)
+        disabled_kwargs = create_mock.call_args.kwargs
+        assert "connect_args" not in disabled_kwargs
+
+    def test_migrations_disable_statement_timeout(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Online Alembic migrations run with statement_timeout_ms=0."""
+        import asyncio
+        import importlib.util
+        from contextlib import nullcontext
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock
+
+        import alembic
+
+        fake_context = SimpleNamespace(
+            config=SimpleNamespace(attributes={}),
+            is_offline_mode=lambda: True,
+            configure=MagicMock(),
+            begin_transaction=nullcontext,
+            run_migrations=MagicMock(),
+        )
+        monkeypatch.setattr(alembic, "context", fake_context)
+
+        env_path = (
+            Path(__file__).resolve().parents[2] / "src/camply/db/migrations/env.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "camply_test_migrations_env", env_path
+        )
+        assert spec is not None and spec.loader is not None
+        migrations_env = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migrations_env)
+
+        fake_conn = AsyncMock()
+        fake_conn.__aenter__.return_value = fake_conn
+        fake_engine = MagicMock()
+        fake_engine.connect.return_value = fake_conn
+        fake_engine.dispose = AsyncMock()
+        create_mock = MagicMock(return_value=fake_engine)
+
+        monkeypatch.setattr(DatabaseConfig, "create_async_engine", create_mock)
+        asyncio.run(migrations_env.run_migrations_online_async())
+        create_mock.assert_called_once_with(statement_timeout_ms=0)
+
 
 class TestDbModelUtils:
     """Tests for the db utils module."""

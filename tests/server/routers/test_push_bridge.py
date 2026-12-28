@@ -260,3 +260,45 @@ def test_rate_limit_and_validation(
         ).status_code
         == 429
     )
+
+
+def test_register_uses_trusted_client_ip_for_rate_limit_bucket(
+    relay_app: tuple[TestClient, FastAPI, Mock, Mock],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Distinct visitors behind a trusted Cloudflare/Envoy proxy get separate buckets."""
+    from ipaddress import ip_network
+
+    from camply.server.config import TrustedProxyMode, backend_config
+
+    client, app, _, _ = relay_app
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_mode", TrustedProxyMode.CLOUDFLARE
+    )
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_cidrs", [ip_network("10.0.0.0/8")]
+    )
+    vapid = generate_vapid_keypair()
+    body = {
+        "fcm_token": TOKEN,
+        "attest_token": "synthetic-assertion",
+        "platform": "ios",
+        "vapid_key": vapid.public_key,
+    }
+    proxied_a = TestClient(client.app, client=("10.0.0.5", 50000))
+    proxied_b = TestClient(client.app, client=("10.0.0.5", 50000))
+    proxied_a.post(
+        "/api/push/v1/register", json=body, headers={"CF-Connecting-IP": "203.0.113.10"}
+    )
+    proxied_b.post(
+        "/api/push/v1/register",
+        json=body,
+        headers={"CF-Connecting-IP": "198.51.100.20"},
+    )
+
+    keys = [
+        call.args[0]
+        for call in app.state.redis.pipeline.return_value.incr.call_args_list
+    ]
+    assert len(keys) == 2
+    assert keys[0] != keys[1]

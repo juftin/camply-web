@@ -2,13 +2,33 @@
 Backend Application Configuration via pydantic-settings.
 """
 
+import json
 from enum import Enum
+from ipaddress import ip_network
 from pathlib import Path
-from typing import ClassVar, Optional
+from typing import Annotated, ClassVar, Literal, Optional
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, IPvAnyNetwork, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEFAULT_TRUSTED_PROXY_CIDRS: tuple[str, ...] = (
+    "127.0.0.0/8",
+    "::1/128",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "100.64.0.0/10",
+    "fc00::/7",
+)
+
+
+class TrustedProxyMode(str, Enum):
+    """Select how the API derives visitor IP addresses behind proxies."""
+
+    DIRECT = "direct"
+    CLOUDFLARE = "cloudflare"
+    FORWARDED = "forwarded"
 
 
 class AuthMode(str, Enum):
@@ -40,6 +60,8 @@ class BackendConfig(BaseSettings):
     # Deployment environment
     environment: str = "local"
     debug: bool = True
+    expose_api_docs: bool | None = None
+    """Expose /api/docs and /api/openapi.json (defaults to CAMPLY_DEBUG when unset)."""
     runtime_mode: RuntimeMode = RuntimeMode.DISTRIBUTED
     """Execution mode, independent of authentication and environment."""
     frontend_dir: Optional[Path] = None
@@ -47,12 +69,42 @@ class BackendConfig(BaseSettings):
     geoip_db_path: Optional[Path] = None
     """Optional path to a MaxMind/DB-IP City MMDB file for /api/location lookups."""
 
+    # Proxy trust & abuse prevention
+    trusted_proxy_mode: TrustedProxyMode = TrustedProxyMode.DIRECT
+    """Client IP derivation mode: direct, cloudflare, or forwarded."""
+    trusted_proxy_cidrs: Annotated[list[IPvAnyNetwork], NoDecode] = Field(
+        default_factory=lambda: [
+            ip_network(cidr) for cidr in DEFAULT_TRUSTED_PROXY_CIDRS
+        ]
+    )
+    """Peer IP ranges permitted to supply forwarding headers."""
+    api_rate_limit_enabled: bool = True
+    """Enable API IP and account rate limiting."""
+    api_rate_limit_storage: Literal["auto", "valkey", "memory"] = "auto"
+    """Rate-limit backend: auto (Valkey when distributed), valkey, or memory."""
+    rate_limit_valkey_url: str | None = Field(default=None, repr=False)
+    """Optional Valkey URL override for rate limits and alert cooldowns."""
+    cache_valkey_url: str | None = Field(default=None, repr=False)
+    """Optional Valkey URL override for ephemeral search and catalog caches."""
+    api_max_body_bytes: int = Field(default=131072, ge=1024)
+    """Maximum allowed request body size in bytes for regular API routes (128 KiB)."""
+
     # Authentication
     auth_mode: AuthMode = AuthMode.NONE
     invite_only: bool = False
     """Require an invitation before users can manage scans."""
     max_active_scans_per_user: int = Field(default=5, ge=1)
     """Maximum active scans per non-admin user; admins are unlimited."""
+    max_total_scans_per_user: int = Field(default=25, ge=1)
+    """Maximum total saved scans (active + paused) per non-admin user."""
+    max_scan_window_days: int = Field(default=365, ge=1)
+    """Maximum allowed date span in days between check-in and check-out for non-admin users."""
+    max_active_targets_per_user: int = Field(default=100, ge=1)
+    """Maximum active expanded campground targets per non-admin user."""
+    max_web_push_subscriptions_per_user: int = Field(default=15, ge=1)
+    """Maximum registered Web Push subscriptions per non-admin user."""
+    access_request_alert_cooldown_seconds: int = Field(default=300, ge=0)
+    """Minimum interval between admin push alerts for new access requests (0 disables)."""
     auth0_domain: Optional[str] = None
     auth0_audience: Optional[str] = None
     auth0_client_id: Optional[str] = None
@@ -153,6 +205,37 @@ class BackendConfig(BaseSettings):
         r"|https://(?:[a-z0-9-]+\.)?camply-81r\.pages\.dev)$"
     )
     """Trust local/Tailscale origins and HTTPS deployments of the camply Pages project."""
+
+    @field_validator("trusted_proxy_cidrs", mode="before")
+    @classmethod
+    def _default_empty_trusted_proxy_cidrs(cls, value: object) -> object:
+        """Treat blank env overrides as defaults and decode JSON CIDR lists."""
+        if value is None:
+            return [ip_network(cidr) for cidr in DEFAULT_TRUSTED_PROXY_CIDRS]
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return [ip_network(cidr) for cidr in DEFAULT_TRUSTED_PROXY_CIDRS]
+            return json.loads(stripped)
+        return value
+
+    @field_validator(
+        "rate_limit_valkey_url",
+        "cache_valkey_url",
+        "expose_api_docs",
+        mode="before",
+    )
+    @classmethod
+    def _empty_optional_to_none(cls, value: object) -> object:
+        """Normalize empty Compose/env strings to None for optional overrides."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @property
+    def docs_exposed(self) -> bool:
+        """Return True when OpenAPI JSON and Swagger UI should be mounted."""
+        return self.expose_api_docs if self.expose_api_docs is not None else self.debug
 
     @property
     def auto_login(self) -> bool:

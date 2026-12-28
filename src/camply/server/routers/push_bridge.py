@@ -30,6 +30,7 @@ from camply.notifications.web_push import (
     PUSH_MESSAGE_TTL_SECONDS,
     validate_p256_public_key,
 )
+from camply.server.client_ip import rate_limit_subject, resolve_client_ip
 from camply.server.config import BackendConfig
 
 Platform = Literal["ios", "android"]
@@ -182,7 +183,12 @@ async def register(request: Request) -> dict[str, str]:
     except (ValidationError, ValueError) as exc:
         raise HTTPException(422, "Invalid registration") from exc
     state = request.app.state
-    source = request.client.host if request.client else "unknown"
+    resolved = resolve_client_ip(request)
+    source = (
+        rate_limit_subject(resolved)
+        if resolved is not None
+        else (request.client.host if request.client else "unknown")
+    )
     bucket = f"camply-push:register:{digest(source)}:{int(time.time()) // 60}"
     try:
         async with state.redis.pipeline() as pipe:

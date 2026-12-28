@@ -43,6 +43,9 @@ PG_WORD_SIMILARITY_THRESHOLD: str = "0.5"
 MIN_FUZZY_TOKEN_LENGTH: int = 4
 """Require four characters before allowing typo matches."""
 
+MAX_SEARCH_TOKENS: int = 8
+"""Cap parsed search tokens to bound trigram and full-text predicate expansion."""
+
 
 def _search_vector(cls: type[Search]) -> Any:
     """Build the weighted native search vector, matching the PostgreSQL GIN index.
@@ -176,7 +179,7 @@ def _build_sqlite_text_search(
     tuple[Any, Any]
         A tuple of (text_filter_expression, total_score_expression).
     """
-    tokens = re.findall(r"[^\W_]+", term_cleaned)
+    tokens = re.findall(r"[^\W_]+", term_cleaned)[:MAX_SEARCH_TOKENS]
     if not tokens:
         return false(), None
     text_filter = and_(
@@ -222,7 +225,7 @@ def _build_postgres_text_search(
     tuple[Any, Any]
         A tuple of (text_filter_expression, total_score_expression).
     """
-    tokens = re.findall(r"[^\W_]+", term_cleaned)
+    tokens = re.findall(r"[^\W_]+", term_cleaned)[:MAX_SEARCH_TOKENS]
     if not tokens:
         return false(), None
 

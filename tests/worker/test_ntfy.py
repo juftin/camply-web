@@ -263,3 +263,210 @@ async def test_multi_provider_outbox_enqueues_and_skips_paused_channel_independe
     assert sorted(outcomes) == ["skipped", "success"]
     ntfy_send.assert_not_awaited()
     pushover_send.assert_awaited_once()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "blocked_ip",
+    [
+        "127.0.0.1",
+        "10.0.0.5",
+        "169.254.169.254",
+        "::1",
+        "::ffff:127.0.0.1",
+        "64:ff9b::127.0.0.1",
+        "64:ff9b::169.254.169.254",
+    ],
+)
+async def test_ntfy_blocks_private_and_metadata_destinations(
+    monkeypatch: pytest.MonkeyPatch, blocked_ip: str
+) -> None:
+    """Custom ntfy URLs resolving to non-global or NAT64-reserved IPs are rejected."""
+    import socket
+    from ipaddress import ip_network
+
+    from camply.notifications.ntfy import NtfyDestinationError, resolve_ntfy_addresses
+
+    class _FakeLoop:
+        async def getaddrinfo(
+            self, host: str, port: int, type: int = 0
+        ) -> list[tuple[int, int, int, str, tuple[str, int]]]:
+            return [
+                (
+                    socket.AF_INET6 if ":" in blocked_ip else socket.AF_INET,
+                    type,
+                    0,
+                    "",
+                    (blocked_ip, port),
+                )
+            ]
+
+    monkeypatch.setattr(ntfy_defaults, "allowed_private_networks", [])
+    monkeypatch.setattr(
+        "camply.notifications._ssrf.asyncio.get_running_loop", _FakeLoop
+    )
+
+    with pytest.raises(NtfyDestinationError):
+        await resolve_ntfy_addresses(httpx2.URL("https://ntfy.evil.test/"))
+
+    if blocked_ip == "10.0.0.5":
+        monkeypatch.setattr(
+            ntfy_defaults, "allowed_private_networks", [ip_network("10.0.0.0/8")]
+        )
+        assert await resolve_ntfy_addresses(httpx2.URL("http://ntfy.internal/")) == (
+            "10.0.0.5",
+        )
+
+
+@pytest.mark.anyio
+async def test_ntfy_allows_operator_publish_url_without_dns_pinning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Operator-configured CAMPLY_NTFY_PUBLISH_URL bypasses custom-server blocking."""
+    from camply.notifications.ntfy import _is_operator_publish_url
+
+    monkeypatch.setattr(ntfy_defaults, "publish_url", "http://ntfy.internal:80/")
+    assert _is_operator_publish_url("http://ntfy.internal:80") is True
+    assert _is_operator_publish_url("http://127.0.0.1:80") is False
+
+
+@pytest.mark.anyio
+async def test_ntfy_allow_private_destinations_only_when_opted_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Local CLI opt-in skips DNS pinning while default providers still reject loopback."""
+    import socket
+
+    from camply.notifications.ntfy import NtfyDestinationError
+
+    payload = NotificationDTO(
+        title="Test",
+        message="Test",
+        booking_url="",
+        park_name="Test",
+        campsite_name="Test",
+        start_date=dt.date(2026, 1, 1),
+        end_date=dt.date(2026, 1, 2),
+    )
+
+    class _LoopbackResolver:
+        async def getaddrinfo(
+            self, host: str, port: int, type: int = 0
+        ) -> list[tuple[int, int, int, str, tuple[str, int]]]:
+            return [(socket.AF_INET, type, 0, "", ("127.0.0.1", port))]
+
+    monkeypatch.setattr(ntfy_defaults, "allowed_private_networks", [])
+    monkeypatch.setattr(ntfy_defaults, "publish_url", None)
+    monkeypatch.setattr(
+        "camply.notifications._ssrf.asyncio.get_running_loop", _LoopbackResolver
+    )
+
+    with pytest.raises(NtfyDestinationError):
+        await NtfyProvider().send_accepted(
+            {"topic": "test", "server_url": "http://127.0.0.1:8080"},
+            payload,
+        )
+
+    post_mock = AsyncMock(
+        return_value=httpx2.Response(
+            200,
+            json={"id": "synthetic", "topic": "test", "event": "message"},
+            request=httpx2.Request("POST", "http://127.0.0.1:8080/"),
+        )
+    )
+    resolve_mock = AsyncMock(
+        side_effect=AssertionError("resolve_ntfy_addresses should not be called")
+    )
+    monkeypatch.setattr(
+        "camply.notifications.ntfy.resolve_ntfy_addresses", resolve_mock
+    )
+    monkeypatch.setattr(httpx2.AsyncClient, "post", post_mock)
+
+    assert (
+        await NtfyProvider(allow_private_destinations=True).send_accepted(
+            {"topic": "test", "server_url": "http://127.0.0.1:8080"},
+            payload,
+        )
+        is True
+    )
+    resolve_mock.assert_not_awaited()
+    post_mock.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_ntfy_post_pinned_handles_chunked_200_and_http_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_post_pinned reads chunked bodies before closing transport and sets request."""
+    import asyncio
+    import json
+    from ipaddress import ip_network
+
+    seen_hosts: list[str] = []
+    status_code = 200
+
+    async def handle_client(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        raw_head = await reader.readuntil(b"\r\n\r\n")
+        for line in raw_head.decode("latin-1").split("\r\n"):
+            if line.lower().startswith("host:"):
+                seen_hosts.append(line.split(":", 1)[1].strip())
+            if line.lower().startswith("content-length:"):
+                length = int(line.split(":", 1)[1].strip())
+                await reader.readexactly(length)
+        payload = json.dumps(
+            {"id": "pinned-1", "topic": "test", "event": "message"}
+        ).encode("utf-8")
+        first, second = payload[:16], payload[16:]
+        reason = "OK" if status_code == 200 else "Internal Server Error"
+        writer.write(
+            f"HTTP/1.1 {status_code} {reason}\r\n"
+            "Content-Type: application/json\r\n"
+            "Transfer-Encoding: chunked\r\n"
+            "Connection: close\r\n\r\n".encode("latin-1")
+        )
+        writer.write(f"{len(first):x}\r\n".encode("latin-1") + first + b"\r\n")
+        await writer.drain()
+        await asyncio.sleep(0.01)
+        writer.write(
+            f"{len(second):x}\r\n".encode("latin-1") + second + b"\r\n0\r\n\r\n"
+        )
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+    server = await asyncio.start_server(handle_client, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    monkeypatch.setattr(
+        ntfy_defaults, "allowed_private_networks", [ip_network("127.0.0.0/8")]
+    )
+    monkeypatch.setattr(ntfy_defaults, "publish_url", None)
+    monkeypatch.setattr(
+        "camply.notifications.ntfy.resolve_ntfy_addresses",
+        AsyncMock(return_value=("127.0.0.1",)),
+    )
+    payload = NotificationDTO(
+        title="Pinned",
+        message="Hello",
+        booking_url="",
+        park_name="Park",
+        campsite_name="Site",
+        start_date=dt.date(2026, 1, 1),
+        end_date=dt.date(2026, 1, 2),
+    )
+
+    async with server:
+        accepted = await NtfyProvider().send_accepted(
+            {"topic": "test", "server_url": f"http://localhost:{port}"},
+            payload,
+        )
+        assert accepted is True
+        assert seen_hosts[-1] == f"localhost:{port}"
+
+        status_code = 500
+        with pytest.raises(httpx2.HTTPStatusError):
+            await NtfyProvider().send_accepted(
+                {"topic": "test", "server_url": f"http://localhost:{port}"},
+                payload,
+            )

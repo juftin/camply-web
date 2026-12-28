@@ -90,7 +90,16 @@ class TestPrometheusMetrics:
     def test_relay_endpoint_ids_are_omitted_from_telemetry(self) -> None:
         """Keep a fixed relay route label and omit endpoint access log records."""
         path = "/api/push/v1/push/abcdefghijklmnopqrstuvwxyz123456"
-        assert _prometheus._normalize_path(path) == "/api/push/v1/push/:endpoint"
+        assert (
+            _prometheus._resolve_endpoint_label({"path": path}, path)
+            == "/api/push/v1/push/:endpoint"
+        )
+        assert (
+            _prometheus._resolve_endpoint_label(
+                {"path": "/api/unknown/123"}, "/api/unknown/123"
+            )
+            == "/unmatched"
+        )
 
         def access_record(url: str) -> logging.LogRecord:
             return logging.LogRecord(

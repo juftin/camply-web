@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "@/components/theme-provider";
+import { shouldRetryPublicQuery } from "@/lib/api";
 import {
   initPwaInstallCapture,
   registerWebPushServiceWorker,
@@ -12,7 +13,7 @@ import {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: shouldRetryPublicQuery,
       refetchOnWindowFocus: false,
     },
   },

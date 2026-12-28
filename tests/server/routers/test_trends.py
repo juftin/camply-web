@@ -5,7 +5,7 @@ Unit tests for the Admin Trends & Prometheus Proxy API.
 from __future__ import annotations
 
 import uuid
-from typing import Generator
+from typing import Any, Generator
 from unittest.mock import AsyncMock, patch
 
 import httpx2
@@ -289,7 +289,6 @@ async def test_trends_promql_aggregates_across_workers() -> None:
     Guarantees that multi-process workers (Gunicorn/Celery) do not produce
     duplicate series in charts and legends.
     """
-    from typing import Any
 
     executed_queries: list[str] = []
 
@@ -494,7 +493,6 @@ def test_series_summary_handles_null_gaps_and_rates() -> None:
 @pytest.mark.asyncio
 async def test_trends_tier_classification_summaries_and_anomalies() -> None:
     """All four domains return tiered metrics, KPIs, summaries, and anomaly flags."""
-    from typing import Any
 
     async def fake_query(
         client: httpx2.AsyncClient,
@@ -602,7 +600,6 @@ async def test_trends_zero_denominator_kpis_mark_unavailable() -> None:
 @pytest.mark.asyncio
 async def test_trends_provider_health_db_names_and_degraded_rules() -> None:
     """Provider group resolves DB provider names, computes per-provider error rates, and marks degraded providers."""
-    from typing import Any
 
     from camply.server.schemas import AdminProviderOption
 
@@ -721,3 +718,42 @@ async def test_trends_standalone_provider_health_returns_db_counts() -> None:
     assert item.checks_total is None
     assert item.error_rate_pct is None
     assert item.status == "unavailable"
+
+
+def test_trends_api_group_includes_rate_limit_rejections_by_scope(
+    test_client: TestClient, admin_user: CurrentUser
+) -> None:
+    """API trends query camply_api_rate_limit_rejections_total grouped by scope."""
+    queries: list[str] = []
+
+    async def fake_query(
+        client: httpx2.AsyncClient,
+        base_url: str,
+        query: str,
+        start_ts: float,
+        end_ts: float,
+        step_sec: int,
+    ) -> list[dict[str, Any]]:
+        queries.append(query)
+        if "camply_api_rate_limit_rejections_total" in query:
+            return [
+                {
+                    "metric": {"scope": "discovery"},
+                    "values": [[1760000000.0, "4.0"]],
+                }
+            ]
+        return []
+
+    with patch(
+        "camply.server.services.trends._query_prometheus_range",
+        side_effect=fake_query,
+    ):
+        resp = test_client.get("/api/admin/trends?group=api&range=24h")
+
+    assert resp.status_code == 200
+    assert any("camply_api_rate_limit_rejections_total" in q for q in queries)
+    by_id = {m["metric_id"]: m for m in resp.json()["metrics"]}
+    rate_limit_metric = by_id["rate_limit_rejections_by_scope"]
+    assert rate_limit_metric["tier"] == "secondary"
+    assert rate_limit_metric["series"][0]["name"] == "discovery"
+    assert rate_limit_metric["series"][0]["points"][0]["value"] == 4.0

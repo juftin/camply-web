@@ -44,6 +44,12 @@ Scan responses report `status` (`active`, `paused`, or `expired`). Checkout date
 
 Both inbox list endpoints accept `search`, `initiator` (`user` or `admin`), `sort` (`activity`, `newest`, or `oldest`), `limit`, and `offset`. Search checks subjects, opening messages, and replies. The administrator inbox also searches participant email. The existing `sender_id` and `sender_email` fields identify the user who participates in the thread. `initiated_by_admin` identifies the opening post's role.
 
+## Abuse prevention and caching
+
+FastAPI enforces IP- and account-scoped fixed-window rate limits, a 128 KiB streaming request body limit, bounded route-template Prometheus labels, and non-admin scan/target/subscription caps behind CORS. See [Abuse Prevention and Resilience](../operations/ABUSE_PREVENTION.md) for proxy modes, Valkey fallback, query bounds, and `ntfy` SSRF controls.
+
+Public read-only catalog and search endpoints emit `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600`, while authentication and private routes remain uncached.
+
 ## Standalone static serving
 
 When `CAMPLY_RUNTIME_MODE=standalone`, FastAPI serves bundled frontend assets at `/` and static docs at `/docs/`. API misses under `/api/*` never fall back to SPA HTML, missing `/docs/*` paths return `404`, and `/metrics` is disabled.

@@ -294,6 +294,7 @@ ignore_imports = [
   "camply.server.services.operations -> celery",
   "camply.server.services.operations -> redis",
   "camply.server.services.search_cache -> redis",
+  "camply.server.rate_limits -> redis",
   "camply.server.routers.push_bridge -> redis"
 ]
 unmatched_ignore_imports_alerting = "error"

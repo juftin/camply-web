@@ -70,6 +70,11 @@ def _verify_default_runtime() -> None:
                 assert response.status_code == 404
                 assert response.json() == {"detail": "Not Found"}
 
+            # Unknown API paths and unusual methods collapse onto bounded labels.
+            assert client.get("/api/does-not-exist/abc-123").status_code == 404
+            assert client.get("/api/does-not-exist/xyz-789").status_code == 404
+            client.request("FOOBAR", "/api/ping")
+
             metrics = client.get("/metrics")
             assert metrics.status_code == 200
             assert metrics.headers["content-type"].startswith("text/plain")
@@ -84,6 +89,22 @@ def _verify_default_runtime() -> None:
                 == {"endpoint": "/api/ping", "method": "GET", "status": "200"}
                 and sample.value == 1
                 for sample in samples
+            )
+            assert any(
+                sample.name == "camply_http_requests_total"
+                and sample.labels["endpoint"] == "/unmatched"
+                and sample.value >= 2
+                for sample in samples
+            )
+            assert any(
+                sample.name == "camply_http_requests_total"
+                and sample.labels["method"] == "OTHER"
+                for sample in samples
+            )
+            assert not any(
+                "does-not-exist" in sample.labels.get("endpoint", "")
+                for sample in samples
+                if sample.name == "camply_http_requests_total"
             )
             assert any(
                 sample.name == "camply_total_scans" and sample.value == 0

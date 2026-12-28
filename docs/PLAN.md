@@ -137,7 +137,7 @@ PyPI publication remains separate work.
 - [x] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
 - [ ] **Internationalization & Translations**: Plan and implement translations for the app into other popular languages.
 - [ ] **Security Sweep**: Perform an extensive security review of the application, dependencies, and deployment configuration, and address findings. Account for the increased risk of exposing the source code publicly.
-- [ ] **Abuse Prevention and Resilience**: Review and plan anti-spam, anti-DDoS, and sensible rate-limiting protections across the application and deployment stack to help keep the service online.
+- [x] **Abuse Prevention and Resilience**: Review and plan anti-spam, anti-DDoS, and sensible rate-limiting protections across the application and deployment stack to help keep the service online.
 - [ ] **Hosted Mobile API & Physical Device Verification**: Deploy the mobile-compatible API for `camply.rocks`, validate native sign-in on both platforms, and verify signed iOS/Android builds and push notification taps on physical devices.
 - [ ] **Mobile Releases with Fastlane**: Integrate Fastlane into the mobile app release workflow.
 - [ ] **Official iOS App**: Set up the official Camply iOS app and publish it through the App Store.

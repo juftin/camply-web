@@ -15,6 +15,7 @@ import structlog
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
+from camply.server.client_ip import resolve_client_ip
 from camply.server.config import backend_config
 
 logger = structlog.getLogger(__name__)
@@ -85,15 +86,12 @@ def _get_reader(db_path: Path) -> Any | None:
 
 
 def _client_ip(request: Request) -> str | None:
-    """Extract the client IP from X-Forwarded-For or the peer address."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        first = forwarded.split(",", 1)[0].strip()
-        if first:
-            return first
-    if request.client and request.client.host:
-        return request.client.host
-    return None
+    """Read the middleware-resolved client IP or derive it via the trusted proxy policy."""
+    cached = getattr(request.state, "camply_client_ip", None)
+    if isinstance(cached, str) and cached:
+        return cached
+    resolved = resolve_client_ip(request)
+    return str(resolved) if resolved is not None else None
 
 
 def _valid_coord(value: Any, limit: float) -> float | None:

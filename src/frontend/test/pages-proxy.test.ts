@@ -139,4 +139,71 @@ describe("Cloudflare Pages API proxy", () => {
     expect(response.status).toBe(502);
     expect(await response.text()).not.toContain("private upstream details");
   });
+
+  it("strips caller-supplied forwarding headers and forwards CF-Connecting-IP", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await onRequest({
+      env,
+      request: new Request(`${origin}/api/providers`, {
+        headers: {
+          "CF-Connecting-IP": "203.0.113.42",
+          Forwarded: "for=192.0.2.1",
+          "X-Forwarded-For": "192.0.2.1",
+          "X-Forwarded-Host": "evil.example.test",
+          "X-Forwarded-Port": "8443",
+          "X-Forwarded-Proto": "http",
+          "X-Real-IP": "192.0.2.1",
+        },
+      }),
+    });
+
+    const forwarded = fetchMock.mock.calls[0][0] as Request;
+    expect(forwarded.headers.get("CF-Connecting-IP")).toBe("203.0.113.42");
+    for (const h of [
+      "Forwarded",
+      "X-Forwarded-For",
+      "X-Forwarded-Host",
+      "X-Forwarded-Port",
+      "X-Forwarded-Proto",
+      "X-Real-IP",
+    ]) {
+      expect(forwarded.headers.has(h)).toBe(false);
+    }
+  });
+
+  it("preserves public Cache-Control only for anonymous GET/HEAD responses", async () => {
+    const publicHeader =
+      "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response("[]", {
+          headers: { "Cache-Control": publicHeader },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response("[]", {
+          headers: { "Cache-Control": publicHeader },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const anon = await onRequest({
+      env,
+      request: new Request(`${origin}/api/providers`),
+    });
+    expect(anon.headers.get("Cache-Control")).toBe(publicHeader);
+
+    const authed = await onRequest({
+      env,
+      request: new Request(`${origin}/api/providers`, {
+        headers: { Authorization: "Bearer synthetic" },
+      }),
+    });
+    expect(authed.headers.get("Cache-Control")).toBe("no-store");
+  });
 });

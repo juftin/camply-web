@@ -19,12 +19,13 @@ from camply.server.auth import (
     CurrentUserDep,
     _get_or_create_admin_user,
     clear_session_cookies,
-    hash_password,
+    hash_password_async,
     require_password_not_expired,
     session_credential_version,
     session_signing_key,
-    verify_password,
+    verify_password_async,
 )
+from camply.server.client_ip import resolve_client_ip
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.routers.me import serialize_me_response
@@ -50,14 +51,13 @@ _NATIVE_LOGIN_CODE_TTL_SECONDS: int = 120
 
 
 def _extract_client_ip(request: Request) -> str | None:
-    """Derive client IP from the first X-Forwarded-For hop or request peer."""
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        first_hop = forwarded_for.split(",", 1)[0].strip()
-        if first_hop:
-            return first_hop[:_MAX_IP_ADDRESS_LENGTH]
-    if request.client and request.client.host:
-        return request.client.host[:_MAX_IP_ADDRESS_LENGTH]
+    """Read the middleware-resolved client IP or derive it via the trusted proxy policy."""
+    cached = getattr(request.state, "camply_client_ip", None)
+    if isinstance(cached, str) and cached:
+        return cached[:_MAX_IP_ADDRESS_LENGTH]
+    resolved = resolve_client_ip(request)
+    if resolved is not None:
+        return str(resolved)[:_MAX_IP_ADDRESS_LENGTH]
     return None
 
 
@@ -157,7 +157,7 @@ async def _authenticate_password_credentials(
     stmt = select(UserDB).where(func.lower(UserDB.email) == email.lower())
     db_user = (await session.execute(stmt)).scalar_one_or_none()
     if db_user is not None and db_user.password_hash is not None:
-        password_matches = verify_password(password, db_user.password_hash)
+        password_matches = await verify_password_async(password, db_user.password_hash)
     else:
         password_matches = is_bootstrap_login and secrets.compare_digest(
             password.encode(), (backend_config.login_password or "").encode()
@@ -415,7 +415,9 @@ async def change_password(
 
     password_verified = False
     if user.password_hash is not None:
-        password_verified = verify_password(body.current_password, user.password_hash)
+        password_verified = await verify_password_async(
+            body.current_password, user.password_hash
+        )
     elif (
         user.email == backend_config.admin_email
         and backend_config.login_password is not None
@@ -428,7 +430,7 @@ async def change_password(
         raise HTTPException(status_code=400, detail="Current password is incorrect")
 
     now = datetime.datetime.now(tz=datetime.timezone.utc)
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     user.must_change_password = False
     await session.execute(
         update(UserSession)

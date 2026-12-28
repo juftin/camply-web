@@ -2,7 +2,8 @@
 Campgrounds
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,41 +12,56 @@ from camply.db.models import RecreationArea
 from camply.providers.details import DestinationDetails
 from camply.server.dependencies import SessionDep
 from camply.server.models.campgrounds import CampgroundDetail
+from camply.server.services.search_cache import (
+    PUBLIC_CATALOG_CACHE_CONTROL,
+    cached_search,
+)
 
 campground_router = APIRouter(prefix="/campground", tags=["campgrounds"])
+_CAMPGROUND_DETAIL_ADAPTER = TypeAdapter(CampgroundDetail)
 
 
 @campground_router.get("/{provider}/{id}")
 async def get_campground(
-    provider: int, id: str, session: SessionDep
+    provider: int, id: str, response: Response, session: SessionDep
 ) -> CampgroundDetail:
     """
     Get Campground by ID
     """
-    result = await session.execute(
-        select(CampgroundDB).where(
-            CampgroundDB.provider_id == provider,
-            CampgroundDB.id == id,
-            CampgroundDB.reservable.is_(True),
+    response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
+
+    async def _load() -> CampgroundDetail:
+        result = await session.execute(
+            select(CampgroundDB).where(
+                CampgroundDB.provider_id == provider,
+                CampgroundDB.id == id,
+                CampgroundDB.reservable.is_(True),
+            )
         )
-    )
-    fetched = result.scalar_one_or_none()
-    if fetched is None:
-        raise HTTPException(status_code=404, detail="Campground not found")
-    details = await _display_details(session, fetched)
-    return CampgroundDetail(
-        id=fetched.id,
-        provider_id=fetched.provider_id,
-        recreation_area_id=fetched.recreation_area_id,
-        name=fetched.name,
-        description=fetched.description,
-        details=details,
-        country=fetched.country,
-        state=fetched.state,
-        longitude=fetched.longitude,
-        latitude=fetched.latitude,
-        reservable=fetched.reservable,
-        enabled=fetched.enabled,
+        fetched = result.scalar_one_or_none()
+        if fetched is None:
+            raise HTTPException(status_code=404, detail="Campground not found")
+        details = await _display_details(session, fetched)
+        return CampgroundDetail(
+            id=fetched.id,
+            provider_id=fetched.provider_id,
+            recreation_area_id=fetched.recreation_area_id,
+            name=fetched.name,
+            description=fetched.description,
+            details=details,
+            country=fetched.country,
+            state=fetched.state,
+            longitude=fetched.longitude,
+            latitude=fetched.latitude,
+            reservable=fetched.reservable,
+            enabled=fetched.enabled,
+        )
+
+    return await cached_search(
+        endpoint="campground",
+        params={"provider": provider, "id": id},
+        adapter=_CAMPGROUND_DETAIL_ADAPTER,
+        loader=_load,
     )
 
 

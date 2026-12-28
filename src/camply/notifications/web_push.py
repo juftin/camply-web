@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import datetime as dt
 import hashlib
 import hmac
-import ipaddress
 import json
-import socket
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
@@ -18,7 +15,6 @@ from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any, Literal
 from urllib.parse import quote, urlencode, urlsplit
-from urllib.request import getproxies, proxy_bypass
 
 import httpx2
 import structlog
@@ -35,6 +31,7 @@ from camply.db.notification_config import (
     validate_web_push_endpoint,
     web_push_config,
 )
+from camply.notifications._ssrf import resolve_pinned_addresses, resolve_proxy_url
 from camply.notifications.base import BaseNotificationProvider, NotificationDTO
 
 try:
@@ -79,30 +76,14 @@ class WebPushDestinationError(WebPushError):
 
 async def resolve_web_push_addresses(url: httpx2.URL) -> tuple[str, ...]:
     """Resolve vetted addresses for pinned HTTPS connection attempts."""
-    async with asyncio.timeout(_REQUEST_TIMEOUT):
-        records = await asyncio.get_running_loop().getaddrinfo(
-            url.host, url.port or _HTTPS_DEFAULT_PORT, type=socket.SOCK_STREAM
-        )
-    addresses = []
-    for record in records:
-        address = ipaddress.ip_address(record[4][0])
-        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
-            address = address.ipv4_mapped
-        if (
-            address.is_global
-            and not address.is_multicast
-            and not (
-                isinstance(address, ipaddress.IPv6Address) and address.is_site_local
-            )
-        ) or any(
-            address in network for network in web_push_config.allowed_private_networks
-        ):
-            addresses.append(str(address))
-    if not addresses:
-        raise WebPushDestinationError(
-            "Push service address is outside the allowed networks"
-        )
-    return tuple(dict.fromkeys(addresses))
+    return await resolve_pinned_addresses(
+        url,
+        default_port=_HTTPS_DEFAULT_PORT,
+        timeout_seconds=_REQUEST_TIMEOUT,
+        allowed_private_networks=web_push_config.allowed_private_networks,
+        error_cls=WebPushDestinationError,
+        error_message="Push service address is outside the allowed networks",
+    )
 
 
 class WebPushTransientError(WebPushError):
@@ -671,11 +652,6 @@ class WebPushProvider(BaseNotificationProvider):
 
         plaintext = build_web_push_payload(payload, scan_id=scan_id)
 
-        proxies = getproxies()
-        https_proxy = proxies.get("https") or proxies.get("all")
-        if https_proxy and "://" not in https_proxy:
-            https_proxy = f"http://{https_proxy}"
-
         # Use the transport directly because client logs and traces include the
         # full request URL. Reuse the transport for each proxy route in the fan-out.
         async with AsyncExitStack() as stack:
@@ -686,9 +662,7 @@ class WebPushProvider(BaseNotificationProvider):
                     return await self._transport.handle_async_request(request)
                 url = request.url
                 addresses = await resolve_web_push_addresses(url)
-                proxy = https_proxy
-                if proxy and proxy_bypass(url.netloc.decode("ascii")):
-                    proxy = None
+                proxy = resolve_proxy_url(url)
                 # A connection to a shared IP must stay tied to the original TLS name.
                 route = (proxy, url.host)
                 if route not in transports:

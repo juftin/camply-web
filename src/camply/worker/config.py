@@ -20,6 +20,8 @@ class WorkerConfig(BaseSettings):
 
     # Valkey / Redis broker URL
     valkey_url: str = "redis://localhost:6379/0"
+    cache_valkey_url: str | None = Field(default=None, repr=False)
+    """Optional Valkey URL for search cache epoch invalidation; falls back to CAMPLY_VALKEY_URL."""
 
     # Sentry
     sentry_dsn: Optional[str] = None
@@ -36,6 +38,14 @@ class WorkerConfig(BaseSettings):
 
     app_url: HttpUrl = HttpUrl("https://camply.rocks")
     """Public frontend URL, including any deployment path prefix, for alerts."""
+
+    @field_validator("cache_valkey_url", mode="before")
+    @classmethod
+    def empty_cache_valkey_url(cls, value: object) -> object:
+        """Normalize blank Compose overrides so cache invalidation falls back to valkey_url."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("app_url")
     @classmethod

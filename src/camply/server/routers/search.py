@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Annotated, Any, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import TypeAdapter
 
 from camply.db.models import Search
@@ -34,9 +34,13 @@ from camply.server.schemas import (
     SearchMapSummaryResponse,
     SearchResultResponse,
 )
-from camply.server.services.search_cache import cached_search
+from camply.server.services.search_cache import (
+    PUBLIC_CATALOG_CACHE_CONTROL,
+    cached_search,
+)
 
 search_router = APIRouter(tags=["search"])
+MAX_EXPLORE_OFFSET = 50_000
 
 _T = TypeVar("_T")
 
@@ -125,6 +129,7 @@ async def _run_cached_search(
 
 @search_router.get("/search")
 async def search(
+    response: Response,
     session: SessionDep,
     filters: SearchFiltersDep,
     limit: int = Query(default=20, ge=1, le=100),
@@ -132,6 +137,7 @@ async def search(
     """
     Database Search for Recreation Areas and Campgrounds (flat list format).
     """
+    response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
     # If no query and no filters, return empty list for fast return
     if (
         not filters["term"].strip()
@@ -180,6 +186,7 @@ def _explore_bounds(
 
 @search_router.get("/search/explore")
 async def search_explore(
+    response: Response,
     session: SessionDep,
     filters: SearchFiltersDep,
     bounds: Annotated[Bounds | None, Depends(_explore_bounds)],
@@ -191,6 +198,12 @@ async def search_explore(
     Faceted, paginated exploration endpoint for the dedicated discovery UI.
     """
     offset = (page - 1) * page_size
+    if offset > MAX_EXPLORE_OFFSET:
+        raise HTTPException(
+            status_code=422,
+            detail="Explore pagination exceeds the maximum offset. Refine your filters.",
+        )
+    response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
 
     async def _load() -> SearchExploreResponse:
         search_rows, total, facets = await Search.search(
@@ -201,7 +214,12 @@ async def search_explore(
             sort_by=sort_by,
             bounds=bounds,
         )
-        total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
+        max_browsable_pages = MAX_EXPLORE_OFFSET // page_size + 1
+        total_pages = (
+            max(1, min(math.ceil(total / page_size), max_browsable_pages))
+            if total > 0
+            else 1
+        )
         return SearchExploreResponse(
             items=[_row_to_result(row) for row in search_rows],
             total=total,
@@ -249,9 +267,10 @@ MapBoundsDep = Annotated[Bounds, Depends(_map_bounds)]
 
 @search_router.get("/search/map/summary")
 async def search_map_summary(
-    session: SessionDep, filters: SearchFiltersDep
+    response: Response, session: SessionDep, filters: SearchFiltersDep
 ) -> SearchMapSummaryResponse:
     """Get global filtered counts and initial circular map bounds."""
+    response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
 
     async def _load() -> SearchMapSummaryResponse:
         result = await map_summary(session, filters=filters)
@@ -267,12 +286,14 @@ async def search_map_summary(
 
 @search_router.get("/search/map")
 async def search_map(
+    response: Response,
     session: SessionDep,
     filters: SearchFiltersDep,
     bounds: MapBoundsDep,
     zoom: int = Query(ge=0, le=19),
 ) -> SearchMapResponse:
     """Represent all matching visible places in bounded geographic groups."""
+    response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
 
     async def _load() -> SearchMapResponse:
         result = await map_features(session, bounds=bounds, zoom=zoom, filters=filters)
@@ -311,6 +332,7 @@ async def search_map(
 
 @search_router.get("/search/map/members")
 async def search_map_members(
+    response: Response,
     session: SessionDep,
     filters: SearchFiltersDep,
     bounds: MapBoundsDep,
@@ -323,6 +345,7 @@ async def search_map_members(
         parse_cell(cell_id)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
 
     async def _load() -> SearchMapMembersResponse:
         result = await map_members(

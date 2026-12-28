@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from camply.db.models import Campground, Provider, RecreationArea, UserScan
 from camply.providers import PROVIDERS
 from camply.providers.base import ProviderFilterCapabilities
+from camply.server.auth import CurrentUser
 from camply.server.config import backend_config
 from camply.server.routers.scans import _enforce_active_scan_limit
 from tests.server import conftest
@@ -702,3 +703,226 @@ class TestProviderFilterGating:
         )
         assert bad_patch.status_code == 422
         assert "ADA accessibility" in bad_patch.json()["detail"]
+
+
+class TestScanResourceCaps:
+    """Enforce max window span, total saved scans, and expanded active targets."""
+
+    @staticmethod
+    def _seed_non_admin_user(email: str) -> CurrentUser:
+        """Create and return a synthetic non-admin user with scanning enabled."""
+        from camply.db.models import User
+
+        async def _seed() -> CurrentUser:
+            async with conftest.maker() as session:
+                user = User(
+                    email=email,
+                    is_invited=True,
+                    is_admin=False,
+                    scanning_enabled=True,
+                )
+                session.add(user)
+                await session.commit()
+                return CurrentUser(
+                    id=user.id,
+                    email=user.email,
+                    is_invited=True,
+                    is_admin=False,
+                    scanning_enabled=True,
+                )
+
+        return asyncio.run(_seed())
+
+    def test_scan_window_days_limit(self, test_client: TestClient) -> None:
+        """Non-admin date spans longer than max_scan_window_days fail with 422."""
+        from camply.server.app import app
+        from camply.server.auth import resolve_current_user
+
+        current = self._seed_non_admin_user(f"win-{uuid.uuid4().hex[:8]}@example.test")
+        app.dependency_overrides[resolve_current_user] = lambda: current
+        try:
+            resp = test_client.post(
+                API_SCANS,
+                json={
+                    "provider_id": 1,
+                    "campground_id": "cg_1",
+                    "start_date": "2027-01-01",
+                    "end_date": "2028-06-01",
+                },
+            )
+            assert resp.status_code == 422
+            assert "days" in resp.json()["detail"].lower()
+        finally:
+            app.dependency_overrides.pop(resolve_current_user, None)
+
+    def test_total_scan_and_active_target_caps_for_non_admin(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Non-admins hit 409 at max_total_scans_per_user and max_active_targets_per_user."""
+        from camply.db.models import Campground, RecreationArea, User
+        from camply.server.app import app
+        from camply.server.auth import CurrentUser, resolve_current_user
+
+        tag = uuid.uuid4().hex[:8]
+        area_id = f"cap-area-{tag}"
+        cg_ids = [f"cap-cg-a-{tag}", f"cap-cg-b-{tag}"]
+        user = User(
+            email=f"cap-user-{tag}@example.test",
+            is_invited=True,
+            is_admin=False,
+            scanning_enabled=True,
+        )
+
+        async def _setup() -> CurrentUser:
+            async with conftest.maker() as session:
+                session.add(user)
+                session.add(
+                    RecreationArea(
+                        id=area_id,
+                        provider_id=1,
+                        name=f"Cap Area {tag}",
+                        country="US",
+                        state="CA",
+                        reservable=True,
+                        enabled=True,
+                    )
+                )
+                for cg_id in cg_ids:
+                    session.add(
+                        Campground(
+                            id=cg_id,
+                            provider_id=1,
+                            recreation_area_id=area_id,
+                            name=f"Campground {cg_id}",
+                            country="US",
+                            state="CA",
+                            reservable=True,
+                            enabled=True,
+                        )
+                    )
+                await session.commit()
+                return CurrentUser(
+                    id=user.id,
+                    email=user.email,
+                    is_invited=True,
+                    is_admin=False,
+                    scanning_enabled=True,
+                )
+
+        current = asyncio.run(_setup())
+        app.dependency_overrides[resolve_current_user] = lambda: current
+        try:
+            monkeypatch.setattr(backend_config, "max_active_targets_per_user", 1)
+            blocked_target = test_client.post(
+                API_SCANS,
+                json={
+                    "provider_id": 1,
+                    "destination_type": "recreation_area",
+                    "recreation_area_id": area_id,
+                    "coverage_mode": "all",
+                    "start_date": "2027-07-01",
+                    "end_date": "2027-07-05",
+                },
+            )
+            assert blocked_target.status_code == 409
+            assert blocked_target.json()["detail"]["error"] == "ERR_ACTIVE_TARGET_LIMIT"
+
+            monkeypatch.setattr(backend_config, "max_active_targets_per_user", 10)
+            monkeypatch.setattr(backend_config, "max_total_scans_per_user", 1)
+            first = test_client.post(
+                API_SCANS,
+                json={
+                    "provider_id": 1,
+                    "campground_id": cg_ids[0],
+                    "start_date": "2027-07-01",
+                    "end_date": "2027-07-05",
+                },
+            )
+            assert first.status_code == 201
+            second = test_client.post(
+                API_SCANS,
+                json={
+                    "provider_id": 1,
+                    "campground_id": cg_ids[1],
+                    "start_date": "2027-07-01",
+                    "end_date": "2027-07-05",
+                },
+            )
+            assert second.status_code == 409
+            assert second.json()["detail"]["error"] == "ERR_TOTAL_SCAN_LIMIT"
+        finally:
+            app.dependency_overrides.pop(resolve_current_user, None)
+
+    def test_reactivating_scan_enforces_active_target_cap(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """PATCH is_active=True flushes before counting active targets under autoflush=False."""
+        from camply.server.app import app
+        from camply.server.auth import resolve_current_user
+
+        tag = uuid.uuid4().hex[:8]
+        cg_a, cg_b = f"react-a-{tag}", f"react-b-{tag}"
+        _seed_campground(cg_a, name=f"React A {tag}")
+        _seed_campground(cg_b, name=f"React B {tag}")
+
+        current = self._seed_non_admin_user(f"react-{tag}@example.test")
+        app.dependency_overrides[resolve_current_user] = lambda: current
+        try:
+            monkeypatch.setattr(backend_config, "max_active_targets_per_user", 1)
+            first = test_client.post(
+                API_SCANS,
+                json={
+                    "provider_id": 1,
+                    "campground_id": cg_a,
+                    "start_date": "2027-07-01",
+                    "end_date": "2027-07-05",
+                },
+            )
+            assert first.status_code == 201
+            first_id = first.json()["id"]
+
+            paused = test_client.patch(
+                f"{API_SCANS}/{first_id}", json={"is_active": False}
+            )
+            assert paused.status_code == 200
+
+            second = test_client.post(
+                API_SCANS,
+                json={
+                    "provider_id": 1,
+                    "campground_id": cg_b,
+                    "start_date": "2027-07-01",
+                    "end_date": "2027-07-05",
+                },
+            )
+            assert second.status_code == 201
+
+            reactivated = test_client.patch(
+                f"{API_SCANS}/{first_id}", json={"is_active": True}
+            )
+            assert reactivated.status_code == 409
+            assert reactivated.json()["detail"]["error"] == "ERR_ACTIVE_TARGET_LIMIT"
+            assert (
+                test_client.get(f"{API_SCANS}/{first_id}").json()["is_active"] is False
+            )
+        finally:
+            app.dependency_overrides.pop(resolve_current_user, None)
+
+    def test_admin_exempt_from_max_scan_window_days(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Admins can create scans spanning more than max_scan_window_days."""
+
+        cg_id = f"admin-win-{uuid.uuid4().hex[:8]}"
+        _seed_campground(cg_id, name="Admin Window CG")
+        monkeypatch.setattr(backend_config, "max_scan_window_days", 7)
+        resp = test_client.post(
+            API_SCANS,
+            json={
+                "provider_id": 1,
+                "campground_id": cg_id,
+                "start_date": "2027-07-01",
+                "end_date": "2027-08-01",
+            },
+        )
+        assert resp.status_code == 201

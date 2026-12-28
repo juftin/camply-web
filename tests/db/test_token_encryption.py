@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -32,6 +33,18 @@ from camply.notifications.token_crypto import (
     is_encrypted_token,
 )
 from camply.server.app import app
+from camply.server.rate_limits import MemoryRateLimits
+
+
+@pytest.fixture(autouse=True)
+def _isolate_rate_limits() -> Iterator[None]:
+    """Keep tests in this module isolated from Valkey and shared rate windows."""
+    previous = app.state.api_rate_limits
+    app.state.api_rate_limits = MemoryRateLimits()
+    try:
+        yield
+    finally:
+        app.state.api_rate_limits = previous
 
 
 def test_encrypt_decrypt_round_trip() -> None:

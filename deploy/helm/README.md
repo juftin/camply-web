@@ -140,6 +140,8 @@ cache for the lifetime of the pod.
 
 ## Ingress and gateways
 
+`route.enabled` with `route.parentRefs` supports Gateway API controllers such as Envoy, Cilium, and Traefik. See [examples/envoy-protection.yaml](examples/envoy-protection.yaml) for Cloudflare Tunnel -> Envoy Gateway rate-limiting, timeout, circuit-breaker, HPA/PDB, and trusted-proxy configuration.
+
 | Configuration                           | Controller support                                                       | Example                                   |
 | --------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
 | `ingress.enabled`                       | Any `networking.k8s.io/v1` controller, selected with `ingress.className` | [Ingress with TLS](examples/ingress.yaml) |

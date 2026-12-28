@@ -23,46 +23,63 @@ needs `postgres`. See [Runtime & Packaging](RUNNING.md#build-and-install-the-com
 All backend environment variables are prefixed with `CAMPLY_` to avoid conflicts.
 They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 
-| Variable                                | Description                                                                                                       | Default                                                            |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `CAMPLY_ENVIRONMENT`                    | Deployment stage (`local`, `development`, `production`)                                                           | `local`                                                            |
-| `CAMPLY_DEBUG`                          | Enable debug logs and FastAPI docs                                                                                | `true`                                                             |
-| `CAMPLY_SENTRY_DSN`                     | Backend Sentry DSN for error tracking                                                                             | `None` (disabled)                                                  |
-| `CAMPLY_FRONTEND_SENTRY_DSN`            | Frontend Sentry DSN advertised by `/api/auth-config`                                                              | `None` (disabled)                                                  |
-| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE`      | Sentry traces sample rate                                                                                         | `0.0`                                                              |
-| `CAMPLY_AUTH_MODE`                      | Owner-selected authentication (`none`, `session`, or `auth0`)                                                     | `none`                                                             |
-| `CAMPLY_INVITE_ONLY`                    | Require invited status for scan operations                                                                        | `false`                                                            |
-| `CAMPLY_MAX_ACTIVE_SCANS_PER_USER`      | Maximum active scans per non-admin user; admins are unlimited (create/reactivate returns 409 beyond it)           | `5`                                                                |
-| `CAMPLY_LOGIN_USERNAME`                 | Shared username for in-app password login                                                                         | `None`                                                             |
-| `CAMPLY_LOGIN_PASSWORD`                 | Shared password for in-app password login                                                                         | `None`                                                             |
-| `CAMPLY_SESSION_SECRET`                 | Cookie signing secret (at least 32 characters)                                                                    | `None`                                                             |
-| `CAMPLY_SESSION_MAX_AGE`                | Absolute session lifetime in seconds                                                                              | `2592000`                                                          |
-| `CAMPLY_SESSION_COOKIE_SECURE`          | Require HTTPS for session cookies                                                                                 | `true`                                                             |
-| `CAMPLY_CORS_ORIGINS`                   | JSON list of trusted frontend origins for CORS and login                                                          | localhost:5173 and camply.rocks                                    |
-| `CAMPLY_CORS_ORIGIN_REGEX`              | Regex of additional trusted origins for CORS and login                                                            | Local/Tailscale origins and HTTPS camply-81r.pages.dev deployments |
-| `CAMPLY_ADMIN_EMAIL`                    | Shared identity for automatic login and password sessions                                                         | `admin@camply.local`                                               |
-| `CAMPLY_AUTH0_DOMAIN`                   | Auth0 tenant domain (e.g., `dev-xyz.us.auth0.com`)                                                                | `None`                                                             |
-| `CAMPLY_AUTH0_AUDIENCE`                 | Auth0 API Audience/Identifier                                                                                     | `None`                                                             |
-| `CAMPLY_AUTH0_CLIENT_ID`                | Auth0 frontend Client ID                                                                                          | `None`                                                             |
-| `CAMPLY_AUTH0_MOBILE_CLIENT_ID`         | Optional Auth0 Native mobile Client ID advertised by `/api/auth-config`                                           | `None`                                                             |
-| `CAMPLY_AUTH0_MOBILE_CALLBACK_URL`      | Optional HTTPS App Link callback URL (e.g. `https://camply.rocks/auth/callback`) advertised by `/api/auth-config` | `None`                                                             |
-| `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID`     | Optional Auth0 Machine-to-Machine Client ID used to delete Auth0 user logins on account deletion                  | `None`                                                             |
-| `CAMPLY_AUTH0_MANAGEMENT_CLIENT_SECRET` | Optional Auth0 Machine-to-Machine Client Secret paired with `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID`                   | `None`                                                             |
-| `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE`      | Optional Auth0 Management API audience override (defaults to `https://<CAMPLY_AUTH0_DOMAIN>/api/v2/`)             | `None`                                                             |
-| `CAMPLY_ANDROID_APP_LINK_SHA256`        | Comma-separated Android signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`                     | `""` (returns 404)                                                 |
-| `CAMPLY_ANDROID_APP_LINK_PACKAGE`       | Android application package name served at `/.well-known/assetlinks.json`                                         | `com.juftin.camply`                                                |
-| `CAMPLY_GEOIP_DB_PATH`                  | Optional path to a local MaxMind/DB-IP City `.mmdb` file for `/api/location` lookups (requires `maxminddb`)       | `None` (disabled)                                                  |
+| Variable                                       | Description                                                                                                                      | Default                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `CAMPLY_ENVIRONMENT`                           | Deployment stage (`local`, `development`, `production`)                                                                          | `local`                                                            |
+| `CAMPLY_DEBUG`                                 | Enable debug logs and default FastAPI docs exposure                                                                              | `true`                                                             |
+| `CAMPLY_EXPOSE_API_DOCS`                       | Explicitly enable or disable `/api/docs` and `/api/openapi.json` (defaults to `CAMPLY_DEBUG` when unset)                         | `None`                                                             |
+| `CAMPLY_SENTRY_DSN`                            | Backend Sentry DSN for error tracking                                                                                            | `None` (disabled)                                                  |
+| `CAMPLY_FRONTEND_SENTRY_DSN`                   | Frontend Sentry DSN advertised by `/api/auth-config`                                                                             | `None` (disabled)                                                  |
+| `CAMPLY_SENTRY_TRACES_SAMPLE_RATE`             | Sentry traces sample rate                                                                                                        | `0.0`                                                              |
+| `CAMPLY_AUTH_MODE`                             | Owner-selected authentication (`none`, `session`, or `auth0`)                                                                    | `none`                                                             |
+| `CAMPLY_INVITE_ONLY`                           | Require invited status for scan operations                                                                                       | `false`                                                            |
+| `CAMPLY_MAX_ACTIVE_SCANS_PER_USER`             | Maximum active scans per non-admin user; admins are unlimited (create/reactivate returns 409 beyond it)                          | `5`                                                                |
+| `CAMPLY_MAX_TOTAL_SCANS_PER_USER`              | Maximum total saved scans (active and paused) per non-admin user (returns 409 beyond it)                                         | `25`                                                               |
+| `CAMPLY_MAX_SCAN_WINDOW_DAYS`                  | Maximum date span in days between check-in and check-out for non-admin users (returns 422 beyond it)                             | `365`                                                              |
+| `CAMPLY_MAX_ACTIVE_TARGETS_PER_USER`           | Maximum unique active campground targets across a non-admin user's active scans (returns 409 beyond it)                          | `100`                                                              |
+| `CAMPLY_MAX_WEB_PUSH_SUBSCRIPTIONS_PER_USER`   | Maximum registered Web Push subscriptions per non-admin user (returns 409 beyond it)                                             | `15`                                                               |
+| `CAMPLY_ACCESS_REQUEST_ALERT_COOLDOWN_SECONDS` | Minimum interval in seconds between admin push alerts for new access requests (`0` disables)                                     | `300`                                                              |
+| `CAMPLY_TRUSTED_PROXY_MODE`                    | Client IP derivation mode: `direct`, `cloudflare`, or `forwarded`                                                                | `direct`                                                           |
+| `CAMPLY_TRUSTED_PROXY_CIDRS`                   | JSON list of trusted peer proxy CIDRs allowed to supply forwarding headers                                                       | Private/loopback/CGNAT/ULA ranges                                  |
+| `CAMPLY_API_RATE_LIMIT_ENABLED`                | Enable API IP and verified-account rate limiting                                                                                 | `true`                                                             |
+| `CAMPLY_API_RATE_LIMIT_STORAGE`                | Rate-limit store: `auto` (Valkey in distributed mode with memory fallback), `valkey`, or `memory`                                | `auto`                                                             |
+| `CAMPLY_RATE_LIMIT_VALKEY_URL`                 | Optional Valkey URL override for rate limits and alert cooldowns (defaults to `CAMPLY_VALKEY_URL`)                               | `None`                                                             |
+| `CAMPLY_CACHE_VALKEY_URL`                      | Optional Valkey URL override for ephemeral search/catalog caches and worker epoch invalidation (defaults to `CAMPLY_VALKEY_URL`) | `None`                                                             |
+| `CAMPLY_API_MAX_BODY_BYTES`                    | Maximum API request body size in bytes before returning HTTP `413`                                                               | `131072` (128 KiB)                                                 |
+| `CAMPLY_LOGIN_USERNAME`                        | Shared username for in-app password login                                                                                        | `None`                                                             |
+| `CAMPLY_LOGIN_PASSWORD`                        | Shared password for in-app password login                                                                                        | `None`                                                             |
+| `CAMPLY_SESSION_SECRET`                        | Cookie signing secret (at least 32 characters)                                                                                   | `None`                                                             |
+| `CAMPLY_SESSION_MAX_AGE`                       | Absolute session lifetime in seconds                                                                                             | `2592000`                                                          |
+| `CAMPLY_SESSION_COOKIE_SECURE`                 | Require HTTPS for session cookies                                                                                                | `true`                                                             |
+| `CAMPLY_CORS_ORIGINS`                          | JSON list of trusted frontend origins for CORS and login                                                                         | localhost:5173 and camply.rocks                                    |
+| `CAMPLY_CORS_ORIGIN_REGEX`                     | Regex of additional trusted origins for CORS and login                                                                           | Local/Tailscale origins and HTTPS camply-81r.pages.dev deployments |
+| `CAMPLY_ADMIN_EMAIL`                           | Shared identity for automatic login and password sessions                                                                        | `admin@camply.local`                                               |
+| `CAMPLY_AUTH0_DOMAIN`                          | Auth0 tenant domain (e.g., `dev-xyz.us.auth0.com`)                                                                               | `None`                                                             |
+| `CAMPLY_AUTH0_AUDIENCE`                        | Auth0 API Audience/Identifier                                                                                                    | `None`                                                             |
+| `CAMPLY_AUTH0_CLIENT_ID`                       | Auth0 frontend Client ID                                                                                                         | `None`                                                             |
+| `CAMPLY_AUTH0_MOBILE_CLIENT_ID`                | Optional Auth0 Native mobile Client ID advertised by `/api/auth-config`                                                          | `None`                                                             |
+| `CAMPLY_AUTH0_MOBILE_CALLBACK_URL`             | Optional HTTPS App Link callback URL (e.g. `https://camply.rocks/auth/callback`) advertised by `/api/auth-config`                | `None`                                                             |
+| `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID`            | Optional Auth0 Machine-to-Machine Client ID used to delete Auth0 user logins on account deletion                                 | `None`                                                             |
+| `CAMPLY_AUTH0_MANAGEMENT_CLIENT_SECRET`        | Optional Auth0 Machine-to-Machine Client Secret paired with `CAMPLY_AUTH0_MANAGEMENT_CLIENT_ID`                                  | `None`                                                             |
+| `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE`             | Optional Auth0 Management API audience override (defaults to `https://<CAMPLY_AUTH0_DOMAIN>/api/v2/`)                            | `None`                                                             |
+| `CAMPLY_ANDROID_APP_LINK_SHA256`               | Comma-separated Android signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`                                    | `""` (returns 404)                                                 |
+| `CAMPLY_ANDROID_APP_LINK_PACKAGE`              | Android application package name served at `/.well-known/assetlinks.json`                                                        | `com.juftin.camply`                                                |
+| `CAMPLY_GEOIP_DB_PATH`                         | Optional path to a local MaxMind/DB-IP City `.mmdb` file for `/api/location` lookups (requires `maxminddb`)                      | `None` (disabled)                                                  |
 
 Database config uses `CAMPLY_DB_` prefix (defined in `src/camply/db/config.py`):
 
-| Variable               | Description        | Default                           |
-| ---------------------- | ------------------ | --------------------------------- |
-| `CAMPLY_DB_DRIVERNAME` | Database driver    | `sqlite+aiosqlite`                |
-| `CAMPLY_DB_USERNAME`   | Database username  | `camply`                          |
-| `CAMPLY_DB_PASSWORD`   | Database password  | `None`                            |
-| `CAMPLY_DB_HOST`       | Database host/path | `~/.local/share/camply/camply.db` |
-| `CAMPLY_DB_PORT`       | Database port      | `None`                            |
-| `CAMPLY_DB_DATABASE`   | Database name      | `camply`                          |
+| Variable                         | Description                                                     | Default                           |
+| -------------------------------- | --------------------------------------------------------------- | --------------------------------- |
+| `CAMPLY_DB_DRIVERNAME`           | Database driver                                                 | `sqlite+aiosqlite`                |
+| `CAMPLY_DB_USERNAME`             | Database username                                               | `camply`                          |
+| `CAMPLY_DB_PASSWORD`             | Database password                                               | `None`                            |
+| `CAMPLY_DB_HOST`                 | Database host/path                                              | `~/.local/share/camply/camply.db` |
+| `CAMPLY_DB_PORT`                 | Database port                                                   | `None`                            |
+| `CAMPLY_DB_DATABASE`             | Database name                                                   | `camply`                          |
+| `CAMPLY_DB_STATEMENT_TIMEOUT_MS` | PostgreSQL per-statement timeout in milliseconds (`0` disables) | `10000`                           |
+| `CAMPLY_DB_POOL_SIZE`            | PostgreSQL persistent pool size per worker process              | `5`                               |
+| `CAMPLY_DB_MAX_OVERFLOW`         | PostgreSQL max overflow connections above `pool_size`           | `10`                              |
+| `CAMPLY_DB_POOL_TIMEOUT`         | Seconds to wait for a pooled PostgreSQL connection              | `30`                              |
 
 Valkey/Celery & Operations config:
 
@@ -276,6 +293,8 @@ CAMPLY_NTFY_PUBLISH_URL=http://ntfy:80
 ```
 
 - `CAMPLY_NTFY_SUBSCRIPTION_URL` defaults to `https://ntfy.sh`. `CAMPLY_NTFY_PUBLISH_URL` is optional and stays server-side (never returned in profile responses), allowing internal publishing while users subscribe at the public URL. Both must reach the same ntfy service and topic.
+- `CAMPLY_NTFY_ALLOWED_PRIVATE_NETWORKS` accepts a JSON list of private CIDRs allowed for user-supplied custom ntfy servers (default `[]`). By default, custom ntfy servers only connect to public IP addresses via DNS pinning; operator-configured `CAMPLY_NTFY_PUBLISH_URL` remains exempt.
+- See [Abuse Prevention and Resilience](ABUSE_PREVENTION.md) for Cloudflare Tunnel, Envoy Gateway, rate-limit policies, Valkey isolation, and SSRF guardrails.
 - In **Profile**, each user gets an editable topic (`camply-` plus the first seven characters of their user ID, with a random suffix if taken) and chooses the configured server (when customized), `ntfy.sh`, or **Enter your own server**. Topics accept 1–64 letters, digits, underscores, or hyphens and must be unique across accounts.
 - Optional per-user access tokens supply publish permission on protected servers. Changing servers clears any saved token; keep public topics private because anyone who knows the topic can subscribe or publish.
 - ntfy requires no `PUSHOVER_APP_TOKEN`, honors `CAMPLY_NOTIFICATION_MODE`, and publishes via the [ntfy JSON API](https://docs.ntfy.sh/publish/#publish-as-json). Switching providers skips pending deliveries for the previous channel.

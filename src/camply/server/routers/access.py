@@ -8,7 +8,7 @@ import datetime as dt
 from typing import Any
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, status
+from fastapi import APIRouter, BackgroundTasks, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,8 +30,10 @@ from camply.notifications.web_push import (
     load_user_web_push_targets,
     prune_and_touch_subscriptions,
 )
+from camply.server.config import backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import ACCESS_REQUESTS_TOTAL
+from camply.server.rate_limits import RateLimits
 from camply.server.schemas import AccessRequestCreate, AccessRequestResponse
 
 logger = structlog.getLogger(__name__)
@@ -205,6 +207,7 @@ async def _notify_admins_of_access_request(
 @access_router.post("/request-access", status_code=status.HTTP_201_CREATED)
 async def request_access(
     body: AccessRequestCreate,
+    request: Request,
     session: SessionDep,
     background_tasks: BackgroundTasks,
 ) -> AccessRequestResponse:
@@ -225,24 +228,37 @@ async def request_access(
         logger.info("Duplicate access request ignored", email=body.email)
 
     if created:
-        try:
-            targets = await _load_admin_notification_targets(session=session)
-        except Exception as exc:
-            logger.warning(
-                "Failed to load admin notification targets",
-                error_type=type(exc).__name__,
+        should_notify = True
+        cooldown = backend_config.access_request_alert_cooldown_seconds
+        store: RateLimits | None = getattr(request.app.state, "api_rate_limits", None)
+        if cooldown > 0 and store is not None:
+            should_notify = await store.try_acquire_cooldown(
+                "access-request-admin-alert", cooldown
             )
-        else:
-            if targets:
-                payload = _build_access_request_notification(
-                    email=normalized_email,
-                    name=body.name,
+            if not should_notify:
+                logger.info(
+                    "Admin access-request alert suppressed during cooldown",
+                    cooldown_seconds=cooldown,
                 )
-                background_tasks.add_task(
-                    _notify_admins_of_access_request,
-                    targets=targets,
-                    payload=payload,
+        if should_notify:
+            try:
+                targets = await _load_admin_notification_targets(session=session)
+            except Exception as exc:
+                logger.warning(
+                    "Failed to load admin notification targets",
+                    error_type=type(exc).__name__,
                 )
+            else:
+                if targets:
+                    payload = _build_access_request_notification(
+                        email=normalized_email,
+                        name=body.name,
+                    )
+                    background_tasks.add_task(
+                        _notify_admins_of_access_request,
+                        targets=targets,
+                        payload=payload,
+                    )
 
     logger.info("Invitation requested", email=body.email, name=body.name)
     return AccessRequestResponse(

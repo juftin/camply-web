@@ -28,7 +28,7 @@ from camply.db.models import (
 from camply.server.auth import (
     evict_userinfo_cache,
     hash_auth0_subject,
-    verify_password,
+    verify_password_async,
 )
 from camply.server.config import AuthMode, backend_config
 from camply.server.services.auth0_management import (
@@ -49,12 +49,16 @@ class AccountDeletionResult:
     auth0_identity_deleted: bool
 
 
-def _verify_self_session_password(user: User, candidate_password: str | None) -> None:
+async def _verify_self_session_password(
+    user: User, candidate_password: str | None
+) -> None:
     """Verify the user's current password during self-service session deletion."""
     password_verified = False
     if candidate_password:
         if user.password_hash is not None:
-            password_verified = verify_password(candidate_password, user.password_hash)
+            password_verified = await verify_password_async(
+                candidate_password, user.password_hash
+            )
         elif (
             user.email.strip().lower() == backend_config.admin_email.strip().lower()
             and backend_config.login_password is not None
@@ -140,7 +144,7 @@ async def _validate_deletion_preconditions(
         )
 
     if actor_admin_id is None and backend_config.auth_mode == AuthMode.SESSION:
-        _verify_self_session_password(user, verify_password_value)
+        await _verify_self_session_password(user, verify_password_value)
 
     if (
         backend_config.auth_mode in {AuthMode.NONE, AuthMode.SESSION}

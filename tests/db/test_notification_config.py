@@ -29,6 +29,22 @@ def test_ntfy_environment_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert NtfyConfig().publish_server(None) == "https://public.example.test/push"
 
 
+def test_ntfy_allowed_private_networks_env_parsing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Blank and JSON-encoded CAMPLY_NTFY_ALLOWED_PRIVATE_NETWORKS parse cleanly."""
+    from ipaddress import ip_network
+
+    monkeypatch.setenv("CAMPLY_NTFY_ALLOWED_PRIVATE_NETWORKS", "")
+    assert NtfyConfig().allowed_private_networks == []
+
+    monkeypatch.setenv("CAMPLY_NTFY_ALLOWED_PRIVATE_NETWORKS", "   ")
+    assert NtfyConfig().allowed_private_networks == []
+
+    monkeypatch.setenv("CAMPLY_NTFY_ALLOWED_PRIVATE_NETWORKS", '["10.0.0.0/8"]')
+    assert NtfyConfig().allowed_private_networks == [ip_network("10.0.0.0/8")]
+
+
 @pytest.mark.parametrize("field", ["publish_url", "subscription_url"])
 def test_ntfy_deployment_url_validation(field: str) -> None:
     with pytest.raises(ValidationError):

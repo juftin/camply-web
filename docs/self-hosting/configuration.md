@@ -62,5 +62,8 @@ Always set `CAMPLY_APP_URL` to an address your phone or browser can open (such a
 | `CAMPLY_HEARTBEAT_INTERVAL`        | Seconds between scheduler discovery heartbeats                           | `300`                                          |
 | `CAMPLY_TARGET_COOLDOWN`           | Minimum seconds before re-checking the same campground target            | `55`                                           |
 | `CAMPLY_MAX_ACTIVE_SCANS_PER_USER` | Maximum active scans per non-admin user (admins are unlimited)           | `5`                                            |
+| `CAMPLY_MAX_TOTAL_SCANS_PER_USER`  | Maximum total saved scans per non-admin user                             | `25`                                           |
+| `CAMPLY_TRUSTED_PROXY_MODE`        | Visitor IP header mode (`direct`, `cloudflare`, or `forwarded`)          | `direct`                                       |
+| `CAMPLY_API_RATE_LIMIT_ENABLED`    | Enable API IP and account rate limiting                                  | `true`                                         |
 
-For Sentry (`CAMPLY_SENTRY_DSN` and `CAMPLY_FRONTEND_SENTRY_DSN`), provider rate limiting, custom map tiles, and health-probe overrides, see [Environment Variables](../operations/CONFIGURATION.md).
+For Sentry (`CAMPLY_SENTRY_DSN` and `CAMPLY_FRONTEND_SENTRY_DSN`), provider rate limiting, abuse prevention controls, custom map tiles, and health-probe overrides, see [Environment Variables](../operations/CONFIGURATION.md) and [Abuse Prevention](../operations/ABUSE_PREVENTION.md).

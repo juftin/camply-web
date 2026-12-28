@@ -357,3 +357,192 @@ def test_search_cache_records_prometheus_outcomes(
 
     assert metric.labels(result="miss")._value.get() == miss_before + 1
     assert metric.labels(result="hit")._value.get() == hit_before + 1
+
+
+def test_cache_key_normalizes_text_and_quantizes_coordinates() -> None:
+    """Case/whitespace differences and tiny float shifts share one cache key."""
+    k1 = search_cache.build_search_cache_key(
+        "map",
+        {
+            "filters": {
+                "term": "  Yosemite   Valley ",
+                "lat": 37.73711,
+                "lng": -119.56519,
+            },
+            "bounds": {
+                "west": -120.1231,
+                "south": 37.1112,
+                "east": -119.2221,
+                "north": 38.3334,
+            },
+        },
+    )
+    k2 = search_cache.build_search_cache_key(
+        "map",
+        {
+            "filters": {
+                "term": "yosemite valley",
+                "lat": 37.73749,
+                "lng": -119.56549,
+            },
+            "bounds": {
+                "west": -120.1234,
+                "south": 37.1114,
+                "east": -119.2224,
+                "north": 38.3331,
+            },
+        },
+    )
+    assert k1 == k2
+
+
+def test_explore_deep_page_and_oversized_payload_skip_cache_writes(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Deep Explore pages and oversized responses do not populate Valkey."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+    monkeypatch.setattr(Search, "search", AsyncMock(return_value=([], 200, {})))
+
+    fake_redis.getex = AsyncMock(return_value=None)
+    assert (
+        test_client.get(
+            "/api/search/explore", params={"page": 6, "page_size": 20}
+        ).status_code
+        == 200
+    )
+    fake_redis.getex.assert_not_awaited()
+    assert fake_redis.set_calls == []
+
+    monkeypatch.setattr(search_cache, "MAX_CACHED_PAYLOAD_BYTES", 5)
+    assert (
+        test_client.get(
+            "/api/search/explore", params={"page": 1, "page_size": 20}
+        ).status_code
+        == 200
+    )
+    assert fake_redis.set_calls == []
+
+
+def test_cache_valkey_url_override_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CAMPLY_CACHE_VALKEY_URL overrides CAMPLY_VALKEY_URL for search caching."""
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(backend_config, "cache_valkey_url", "redis://cache-only:6379/0")
+    factory = MagicMock(return_value=MagicMock())
+    assert search_cache.aioredis is not None
+    monkeypatch.setattr(search_cache.aioredis.Redis, "from_url", factory)
+
+    import asyncio
+
+    async def _run() -> None:
+        search_cache._get_client()
+
+    asyncio.run(_run())
+    assert factory.call_args.args[0] == "redis://cache-only:6379/0"
+
+
+def test_worker_bump_search_cache_epoch_uses_cache_valkey_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Catalog sync epoch bumps target CAMPLY_CACHE_VALKEY_URL when configured."""
+    from camply.core.search import SEARCH_CACHE_EPOCH_KEY
+    from camply.worker.config import worker_config
+    from camply.worker.tasks import ingestion
+
+    client = MagicMock()
+    factory = MagicMock(return_value=client)
+    monkeypatch.setattr(ingestion.redis.Redis, "from_url", factory)
+    monkeypatch.setattr(worker_config, "valkey_url", "redis://broker:6379/0")
+    monkeypatch.setattr(worker_config, "cache_valkey_url", "redis://cache:6379/0")
+    ingestion._bump_search_cache_epoch()
+    assert factory.call_args.args[0] == "redis://cache:6379/0"
+    client.incr.assert_called_once_with(SEARCH_CACHE_EPOCH_KEY)
+
+    factory.reset_mock()
+    monkeypatch.setattr(worker_config, "cache_valkey_url", None)
+    ingestion._bump_search_cache_epoch()
+    assert factory.call_args.args[0] == "redis://broker:6379/0"
+
+
+def test_public_catalog_endpoints_round_trip_and_normalize_whitespace(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """All 5 newly cached catalog routes round-trip via Valkey without whitespace poisoning."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+
+    endpoints = (
+        "/api/providers",
+        "/api/offerings?kind=wilderness_permit",
+        "/api/campground/1/cg_1",
+        "/api/rec-area/1/rec_area_1",
+        "/api/rec-area/1/rec_area_1/campgrounds",
+        "/api/rec-area/1/rec_area_1/monitoring-campgrounds",
+    )
+    for path in endpoints:
+        before_sets = len(fake_redis.set_calls)
+        first = test_client.get(path)
+        assert first.status_code == 200
+        assert first.headers["cache-control"].startswith("public,")
+        assert len(fake_redis.set_calls) == before_sets + 1
+
+        second = test_client.get(path)
+        assert second.status_code == 200
+        assert second.json() == first.json()
+        assert len(fake_redis.set_calls) == before_sets + 1
+
+    # Double-space queries must produce the same match as single-space queries
+    # so they cannot poison the shared normalized "term" cache entry with [].
+    double_space = test_client.get(
+        "/api/rec-area/1/rec_area_1/monitoring-campgrounds",
+        params={"query": "Test  Campground"},
+    )
+    single_space = test_client.get(
+        "/api/rec-area/1/rec_area_1/monitoring-campgrounds",
+        params={"query": "Test Campground"},
+    )
+    assert double_space.status_code == 200
+    assert single_space.status_code == 200
+    assert len(double_space.json()["items"]) == 1
+    assert double_space.json() == single_space.json()
+
+
+def test_offerings_skips_deep_offsets_and_normalizes_whitespace(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """/api/offerings caches through offset 150, bypasses deeper offsets, and collapses whitespace."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+
+    at_boundary = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "offset": 150},
+    )
+    assert at_boundary.status_code == 200
+    assert len(fake_redis.set_calls) == 1
+
+    past_boundary = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "offset": 151},
+    )
+    assert past_boundary.status_code == 200
+    assert len(fake_redis.set_calls) == 1
+
+    double_space = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "q": "Test  Permit"},
+    )
+    single_space = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "q": "Test Permit"},
+    )
+    assert double_space.status_code == 200
+    assert single_space.status_code == 200
+    assert double_space.json() == single_space.json()
+    assert len(fake_redis.set_calls) == 2

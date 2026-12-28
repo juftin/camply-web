@@ -59,7 +59,7 @@ from camply.db.models import (
 )
 from camply.db.models.access_request import AccessRequestStatus
 from camply.server.__about__ import __version__
-from camply.server.auth import AdminUserDep, CurrentUser, hash_password
+from camply.server.auth import AdminUserDep, CurrentUser, hash_password_async
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import USERS_CREATED_TOTAL
@@ -646,7 +646,7 @@ async def create_user(
 
     new_user = User(
         email=email,
-        password_hash=hash_password(body.password),
+        password_hash=await hash_password_async(body.password),
         is_admin=body.is_admin,
         must_change_password=body.must_change_password,
         is_invited=body.is_invited,
@@ -834,7 +834,7 @@ async def _apply_user_credential_updates(
         )
 
     if body.password is not None:
-        user.password_hash = hash_password(body.password)
+        user.password_hash = await hash_password_async(body.password)
         user.must_change_password = (
             body.must_change_password if body.must_change_password is not None else True
         )

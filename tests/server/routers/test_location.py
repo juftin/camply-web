@@ -35,9 +35,14 @@ def test_resolve_ip_location_skips_non_global_ips(
 
 
 def test_location_uses_forwarded_global_ip_with_mmdb_reader(
-    test_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Resolve approximate coordinates from the configured MMDB reader."""
+    """Resolve approximate coordinates from trusted proxy forwarding headers."""
+    from ipaddress import ip_network
+
+    from camply.server.app import app
+    from camply.server.config import TrustedProxyMode
+
     db_path = tmp_path / "GeoLite2-City.mmdb"
     reader = MagicMock()
     reader.get.return_value = {
@@ -45,14 +50,34 @@ def test_location_uses_forwarded_global_ip_with_mmdb_reader(
     }
     monkeypatch.setattr(backend_config, "geoip_db_path", db_path)
     monkeypatch.setattr(location_module, "_get_reader", lambda _path: reader)
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_mode", TrustedProxyMode.FORWARDED
+    )
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_cidrs", [ip_network("10.0.0.0/8")]
+    )
 
-    response = test_client.get(
+    fwd_client = TestClient(app, client=("10.0.0.2", 50000))
+    response = fwd_client.get(
         "/api/location", headers={"X-Forwarded-For": "93.184.216.34, 10.0.0.1"}
     )
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {"latitude": 39.7392, "longitude": -104.9903}
     reader.get.assert_called_once_with("93.184.216.34")
+
+    reader.get.reset_mock()
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_mode", TrustedProxyMode.CLOUDFLARE
+    )
+    cf_client = TestClient(app, client=("10.0.0.2", 50000))
+    cf_response = cf_client.get(
+        "/api/location",
+        headers={"CF-Connecting-IP": "93.184.216.35", "X-Forwarded-For": "192.0.2.9"},
+    )
+    assert cf_response.status_code == 200
+    assert cf_response.json() == {"latitude": 39.7392, "longitude": -104.9903}
+    reader.get.assert_called_once_with("93.184.216.35")
 
 
 @pytest.mark.parametrize(

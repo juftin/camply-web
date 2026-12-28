@@ -587,6 +587,35 @@ it("offers Monitor recreation area action for recreation area explore results", 
   ).toBeInTheDocument();
 });
 
+it("shows rate-limit feedback when search returns 429", async () => {
+  const axios = (await import("axios")).default;
+  const error429 = new axios.AxiosError(
+    "Too many requests",
+    "ERR_BAD_REQUEST",
+    undefined,
+    undefined,
+    {
+      status: 429,
+      statusText: "Too Many Requests",
+      headers: {},
+      config: {} as never,
+      data: { detail: "Too many requests" },
+    },
+  );
+  vi.spyOn(searchHook, "useSearchExplore").mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isFetching: false,
+    error: error429,
+    refetch: vi.fn(),
+  } as unknown as ReturnType<typeof searchHook.useSearchExplore>);
+
+  renderSearchPage(["/search?q=Yosemite"]);
+  expect(
+    screen.getByText(/Too many search requests right now/i),
+  ).toBeInTheDocument();
+});
+
 it.each([
   ["wilderness_permit", "Wilderness Permits", "Permits"],
   ["scheduled_tour", "Tickets and Tours", "Tours"],
