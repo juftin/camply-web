@@ -13,6 +13,7 @@ from camply.db.models import UserScan
 from camply.providers import PROVIDERS
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
+from camply.worker.engine.offering_scanner import poll_offering_windows
 from camply.worker.engine.scanner import _matches_scan_filters as _matches_scan_filters
 from camply.worker.engine.scanner import check_target
 from camply.worker.locks import ValkeyLock
@@ -180,3 +181,29 @@ async def _check_target_availability_async(self: Any, target_id: str) -> Optiona
             await lock.close()
         except Exception:
             pass
+
+
+@celery_app.task(name="search.check_offering_windows", ignore_result=True)
+def check_offering_windows() -> None:
+    """Poll due permit and tour windows under one distributed pass lock."""
+    asyncio.run(_check_offering_windows())
+
+
+async def _check_offering_windows() -> None:
+    lock = ValkeyLock(valkey_url=worker_config.valkey_url)
+    key = "lock:offering-windows"
+    try:
+        if not await lock.acquire(key=key, timeout=worker_config.lock_timeout):
+            return
+        try:
+            await poll_offering_windows(
+                db,
+                cooldown=worker_config.target_cooldown,
+                invite_only=worker_config.invite_only,
+                direct=worker_config.notification_mode == "direct",
+                app_url=str(worker_config.app_url),
+            )
+        finally:
+            await lock.release(key)
+    finally:
+        await lock.close()

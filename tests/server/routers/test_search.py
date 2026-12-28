@@ -279,6 +279,7 @@ class TestSearchHardening:
         """Public catalog reads advertise edge caching."""
         for path in (
             "/api/providers",
+            "/api/offerings?kind=wilderness_permit",
             "/api/search?q=pines",
             "/api/campground/1/cg_1",
             "/api/rec-area/1/rec_area_1/monitoring-campgrounds",

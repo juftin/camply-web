@@ -541,6 +541,26 @@ export interface paths {
         patch: operations["update_scan_api_scans__scan_id__patch"];
         trace?: never;
     };
+    "/api/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offerings
+         * @description Search public listings, optionally limiting results to watchable inventory.
+         */
+        get: operations["list_offerings_api_offerings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/messages": {
         parameters: {
             query?: never;
@@ -1496,6 +1516,340 @@ export interface components {
             total: number;
         };
         /**
+         * AdminOfferingScanDetailResponse
+         * @description Admin detailed permit or tour scan view.
+         */
+        AdminOfferingScanDetailResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Email */
+            user_email: string;
+            /** Target Id */
+            target_id: string | null;
+            /**
+             * Provider Name
+             * @default
+             */
+            provider_name: string;
+            /** Is Eligible */
+            is_eligible: boolean;
+            /** User Scanning Enabled */
+            user_scanning_enabled: boolean;
+            /** Campgrounds */
+            campgrounds?: components["schemas"]["ScanCampgroundItem"][];
+            /** Results */
+            results?: components["schemas"]["ScanResultItem"][];
+            /** Openings */
+            openings?: (components["schemas"]["PermitOpeningItem"] | components["schemas"]["TourOpeningItem"])[];
+            /**
+             * Destination Name
+             * @default
+             */
+            destination_name: string;
+            /** Recreation Area Id */
+            recreation_area_id?: string | null;
+            /** Coverage Mode */
+            coverage_mode?: ("all" | "selected") | null;
+            /** Campground Ids */
+            campground_ids?: string[];
+            /** Selected Campgrounds */
+            selected_campgrounds?: components["schemas"]["ScanChoiceItem"][];
+            /**
+             * Eligible Campground Count
+             * @default 1
+             */
+            eligible_campground_count: number;
+            /**
+             * Unavailable Selection Count
+             * @default 0
+             */
+            unavailable_selection_count: number;
+            /**
+             * Matching Campground Count
+             * @default 0
+             */
+            matching_campground_count: number;
+            /**
+             * Destination Available
+             * @default true
+             */
+            destination_available: boolean;
+            /**
+             * Coverage Status
+             * @default waiting
+             */
+            coverage_status: string;
+            /**
+             * Checked Campground Count
+             * @default 0
+             */
+            checked_campground_count: number;
+            /**
+             * Failed Campground Count
+             * @default 0
+             */
+            failed_campground_count: number;
+            /**
+             * Pending Campground Count
+             * @default 0
+             */
+            pending_campground_count: number;
+            /** Last Full Checked At */
+            last_full_checked_at?: string | null;
+            /**
+             * Row Version
+             * @default 1
+             */
+            row_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Provider Id */
+            provider_id: number;
+            /** Campground Id */
+            campground_id: string | null;
+            /**
+             * Campground Name
+             * @default
+             */
+            campground_name: string | null;
+            /**
+             * Recreation Area Name
+             * @default
+             */
+            recreation_area_name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
+            /** Is Active */
+            is_active: boolean;
+            /** Min Stay Length */
+            min_stay_length: number;
+            /** Preferred Types */
+            preferred_types?: string[];
+            /** Require Electric */
+            require_electric: boolean;
+            /**
+             * Require Accessible
+             * @default false
+             */
+            require_accessible: boolean;
+            /** Min Rv Length */
+            min_rv_length?: number | null;
+            /** Allowed Weekdays */
+            allowed_weekdays?: number[];
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Found Count
+             * @default 0
+             */
+            found_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "wilderness_permit" | "scheduled_tour";
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /** Party Size */
+            party_size: number;
+            /**
+             * Check Status
+             * @enum {string}
+             */
+            check_status: "pending" | "success" | "failed" | "paused" | "retired";
+        };
+        /**
+         * AdminOfferingScanItem
+         * @description Permit or tour summary in the admin scan list.
+         */
+        AdminOfferingScanItem: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Email */
+            user_email: string;
+            /** Target Id */
+            target_id: string | null;
+            /**
+             * Provider Name
+             * @default
+             */
+            provider_name: string;
+            /** Is Eligible */
+            is_eligible: boolean;
+            /** User Scanning Enabled */
+            user_scanning_enabled: boolean;
+            /**
+             * Destination Name
+             * @default
+             */
+            destination_name: string;
+            /** Recreation Area Id */
+            recreation_area_id?: string | null;
+            /** Coverage Mode */
+            coverage_mode?: ("all" | "selected") | null;
+            /** Campground Ids */
+            campground_ids?: string[];
+            /** Selected Campgrounds */
+            selected_campgrounds?: components["schemas"]["ScanChoiceItem"][];
+            /**
+             * Eligible Campground Count
+             * @default 1
+             */
+            eligible_campground_count: number;
+            /**
+             * Unavailable Selection Count
+             * @default 0
+             */
+            unavailable_selection_count: number;
+            /**
+             * Matching Campground Count
+             * @default 0
+             */
+            matching_campground_count: number;
+            /**
+             * Destination Available
+             * @default true
+             */
+            destination_available: boolean;
+            /**
+             * Coverage Status
+             * @default waiting
+             */
+            coverage_status: string;
+            /**
+             * Checked Campground Count
+             * @default 0
+             */
+            checked_campground_count: number;
+            /**
+             * Failed Campground Count
+             * @default 0
+             */
+            failed_campground_count: number;
+            /**
+             * Pending Campground Count
+             * @default 0
+             */
+            pending_campground_count: number;
+            /** Last Full Checked At */
+            last_full_checked_at?: string | null;
+            /**
+             * Row Version
+             * @default 1
+             */
+            row_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Provider Id */
+            provider_id: number;
+            /** Campground Id */
+            campground_id: string | null;
+            /**
+             * Campground Name
+             * @default
+             */
+            campground_name: string | null;
+            /**
+             * Recreation Area Name
+             * @default
+             */
+            recreation_area_name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
+            /** Is Active */
+            is_active: boolean;
+            /** Min Stay Length */
+            min_stay_length: number;
+            /** Preferred Types */
+            preferred_types?: string[];
+            /** Require Electric */
+            require_electric: boolean;
+            /**
+             * Require Accessible
+             * @default false
+             */
+            require_accessible: boolean;
+            /** Min Rv Length */
+            min_rv_length?: number | null;
+            /** Allowed Weekdays */
+            allowed_weekdays?: number[];
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Found Count
+             * @default 0
+             */
+            found_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "scheduled_tour" | "wilderness_permit";
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /** Party Size */
+            party_size: number;
+            /**
+             * Check Status
+             * @enum {string}
+             */
+            check_status: "pending" | "success" | "failed" | "paused" | "retired";
+        };
+        /**
          * AdminOperationsResponse
          * @description Overview of worker execution nodes, queue depth, and discovery status.
          */
@@ -1714,15 +2068,33 @@ export interface components {
         };
         /**
          * AdminScanDetailResponse
-         * @description Admin detailed scan view.
+         * @description Admin detailed campsite scan view.
          */
         AdminScanDetailResponse: {
             /**
-             * Destination Type
-             * @default campground
-             * @enum {string}
+             * User Id
+             * Format: uuid
              */
-            destination_type: "campground" | "recreation_area";
+            user_id: string;
+            /** User Email */
+            user_email: string;
+            /** Target Id */
+            target_id: string | null;
+            /**
+             * Provider Name
+             * @default
+             */
+            provider_name: string;
+            /** Is Eligible */
+            is_eligible: boolean;
+            /** User Scanning Enabled */
+            user_scanning_enabled: boolean;
+            /** Campgrounds */
+            campgrounds?: components["schemas"]["ScanCampgroundItem"][];
+            /** Results */
+            results?: components["schemas"]["ScanResultItem"][];
+            /** Openings */
+            openings?: (components["schemas"]["PermitOpeningItem"] | components["schemas"]["TourOpeningItem"])[];
             /**
              * Destination Name
              * @default
@@ -1792,9 +2164,15 @@ export interface components {
             provider_id: number;
             /** Campground Id */
             campground_id: string | null;
-            /** Campground Name */
+            /**
+             * Campground Name
+             * @default
+             */
             campground_name: string | null;
-            /** Recreation Area Name */
+            /**
+             * Recreation Area Name
+             * @default
+             */
             recreation_area_name: string;
             /**
              * Start Date
@@ -1840,10 +2218,23 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Campgrounds */
-            campgrounds?: components["schemas"]["ScanCampgroundItem"][];
-            /** Results */
-            results?: components["schemas"]["ScanResultItem"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "campground" | "recreation_area";
+            /** Offering Id */
+            offering_id?: null;
+            /** Party Size */
+            party_size?: null;
+            /** Check Status */
+            check_status?: null;
+        };
+        /**
+         * AdminScanItem
+         * @description Campsite scan summary in the admin scan list.
+         */
+        AdminScanItem: {
             /**
              * User Id
              * Format: uuid
@@ -1862,18 +2253,6 @@ export interface components {
             is_eligible: boolean;
             /** User Scanning Enabled */
             user_scanning_enabled: boolean;
-        };
-        /**
-         * AdminScanItem
-         * @description Scan summary item in admin scan list.
-         */
-        AdminScanItem: {
-            /**
-             * Destination Type
-             * @default campground
-             * @enum {string}
-             */
-            destination_type: "campground" | "recreation_area";
             /**
              * Destination Name
              * @default
@@ -1943,7 +2322,10 @@ export interface components {
             provider_id: number;
             /** Campground Id */
             campground_id: string | null;
-            /** Campground Name */
+            /**
+             * Campground Name
+             * @default
+             */
             campground_name: string | null;
             /**
              * Recreation Area Name
@@ -1984,7 +2366,10 @@ export interface components {
             allowed_weekdays?: number[];
             /** Last Checked At */
             last_checked_at?: string | null;
-            /** Found Count */
+            /**
+             * Found Count
+             * @default 0
+             */
             found_count: number;
             /**
              * Created At
@@ -1992,23 +2377,16 @@ export interface components {
              */
             created_at: string;
             /**
-             * User Id
-             * Format: uuid
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
-            user_id: string;
-            /** User Email */
-            user_email: string;
-            /** Target Id */
-            target_id: string | null;
-            /**
-             * Provider Name
-             * @default
-             */
-            provider_name: string;
-            /** Is Eligible */
-            is_eligible: boolean;
-            /** User Scanning Enabled */
-            user_scanning_enabled: boolean;
+            destination_type: "campground" | "recreation_area";
+            /** Offering Id */
+            offering_id?: null;
+            /** Party Size */
+            party_size?: null;
+            /** Check Status */
+            check_status?: null;
         };
         /**
          * AdminScanListResponse
@@ -2016,7 +2394,7 @@ export interface components {
          */
         AdminScanListResponse: {
             /** Scans */
-            scans: components["schemas"]["AdminScanItem"][];
+            scans: (components["schemas"]["AdminScanItem"] | components["schemas"]["AdminOfferingScanItem"])[];
             /** Total */
             total: number;
         };
@@ -2900,6 +3278,403 @@ export interface components {
             provider: "mobile_app" | "web_push" | "ntfy" | "pushover";
         };
         /**
+         * OfferingItem
+         * @description One public permit or tour catalog listing.
+         */
+        OfferingItem: {
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "wilderness_permit" | "scheduled_tour";
+            /** Name */
+            name: string;
+            /** Facility Name */
+            facility_name: string;
+            /** Timezone */
+            timezone: string;
+            /** Booking Url */
+            booking_url: string;
+            /** Provider Id */
+            provider_id: number;
+            /** Party Limit */
+            party_limit: number | null;
+            /**
+             * Monitorable
+             * @default true
+             */
+            monitorable: boolean;
+            /**
+             * Check Dates
+             * @default false
+             */
+            check_dates: boolean;
+        };
+        /**
+         * OfferingScanCreateRequest
+         * @description Watch one offering over inclusive local dates.
+         */
+        OfferingScanCreateRequest: {
+            /**
+             * Destination Type
+             * @enum {string}
+             */
+            destination_type: "wilderness_permit" | "scheduled_tour";
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /** Party Size */
+            party_size: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+        };
+        /**
+         * OfferingScanDetailResponse
+         * @description Permit or tour scan detail.
+         */
+        OfferingScanDetailResponse: {
+            /** Campgrounds */
+            campgrounds?: components["schemas"]["ScanCampgroundItem"][];
+            /** Results */
+            results?: components["schemas"]["ScanResultItem"][];
+            /** Openings */
+            openings?: (components["schemas"]["PermitOpeningItem"] | components["schemas"]["TourOpeningItem"])[];
+            /**
+             * Destination Name
+             * @default
+             */
+            destination_name: string;
+            /** Recreation Area Id */
+            recreation_area_id?: string | null;
+            /** Coverage Mode */
+            coverage_mode?: ("all" | "selected") | null;
+            /** Campground Ids */
+            campground_ids?: string[];
+            /** Selected Campgrounds */
+            selected_campgrounds?: components["schemas"]["ScanChoiceItem"][];
+            /**
+             * Eligible Campground Count
+             * @default 1
+             */
+            eligible_campground_count: number;
+            /**
+             * Unavailable Selection Count
+             * @default 0
+             */
+            unavailable_selection_count: number;
+            /**
+             * Matching Campground Count
+             * @default 0
+             */
+            matching_campground_count: number;
+            /**
+             * Destination Available
+             * @default true
+             */
+            destination_available: boolean;
+            /**
+             * Coverage Status
+             * @default waiting
+             */
+            coverage_status: string;
+            /**
+             * Checked Campground Count
+             * @default 0
+             */
+            checked_campground_count: number;
+            /**
+             * Failed Campground Count
+             * @default 0
+             */
+            failed_campground_count: number;
+            /**
+             * Pending Campground Count
+             * @default 0
+             */
+            pending_campground_count: number;
+            /** Last Full Checked At */
+            last_full_checked_at?: string | null;
+            /**
+             * Row Version
+             * @default 1
+             */
+            row_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Provider Id */
+            provider_id: number;
+            /** Campground Id */
+            campground_id: string | null;
+            /**
+             * Campground Name
+             * @default
+             */
+            campground_name: string | null;
+            /**
+             * Recreation Area Name
+             * @default
+             */
+            recreation_area_name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
+            /** Is Active */
+            is_active: boolean;
+            /** Min Stay Length */
+            min_stay_length: number;
+            /** Preferred Types */
+            preferred_types?: string[];
+            /** Require Electric */
+            require_electric: boolean;
+            /**
+             * Require Accessible
+             * @default false
+             */
+            require_accessible: boolean;
+            /** Min Rv Length */
+            min_rv_length?: number | null;
+            /** Allowed Weekdays */
+            allowed_weekdays?: number[];
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Found Count
+             * @default 0
+             */
+            found_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "wilderness_permit" | "scheduled_tour";
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /** Party Size */
+            party_size: number;
+            /**
+             * Check Status
+             * @enum {string}
+             */
+            check_status: "pending" | "success" | "failed" | "paused" | "retired";
+        };
+        /**
+         * OfferingScanResponse
+         * @description Permit or tour scan with required offering criteria and status.
+         */
+        OfferingScanResponse: {
+            /**
+             * Destination Name
+             * @default
+             */
+            destination_name: string;
+            /** Recreation Area Id */
+            recreation_area_id?: string | null;
+            /** Coverage Mode */
+            coverage_mode?: ("all" | "selected") | null;
+            /** Campground Ids */
+            campground_ids?: string[];
+            /** Selected Campgrounds */
+            selected_campgrounds?: components["schemas"]["ScanChoiceItem"][];
+            /**
+             * Eligible Campground Count
+             * @default 1
+             */
+            eligible_campground_count: number;
+            /**
+             * Unavailable Selection Count
+             * @default 0
+             */
+            unavailable_selection_count: number;
+            /**
+             * Matching Campground Count
+             * @default 0
+             */
+            matching_campground_count: number;
+            /**
+             * Destination Available
+             * @default true
+             */
+            destination_available: boolean;
+            /**
+             * Coverage Status
+             * @default waiting
+             */
+            coverage_status: string;
+            /**
+             * Checked Campground Count
+             * @default 0
+             */
+            checked_campground_count: number;
+            /**
+             * Failed Campground Count
+             * @default 0
+             */
+            failed_campground_count: number;
+            /**
+             * Pending Campground Count
+             * @default 0
+             */
+            pending_campground_count: number;
+            /** Last Full Checked At */
+            last_full_checked_at?: string | null;
+            /**
+             * Row Version
+             * @default 1
+             */
+            row_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Provider Id */
+            provider_id: number;
+            /** Campground Id */
+            campground_id: string | null;
+            /**
+             * Campground Name
+             * @default
+             */
+            campground_name: string | null;
+            /**
+             * Recreation Area Name
+             * @default
+             */
+            recreation_area_name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "expired";
+            /** Is Active */
+            is_active: boolean;
+            /** Min Stay Length */
+            min_stay_length: number;
+            /** Preferred Types */
+            preferred_types?: string[];
+            /** Require Electric */
+            require_electric: boolean;
+            /**
+             * Require Accessible
+             * @default false
+             */
+            require_accessible: boolean;
+            /** Min Rv Length */
+            min_rv_length?: number | null;
+            /** Allowed Weekdays */
+            allowed_weekdays?: number[];
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /**
+             * Found Count
+             * @default 0
+             */
+            found_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "wilderness_permit" | "scheduled_tour";
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /** Party Size */
+            party_size: number;
+            /**
+             * Check Status
+             * @enum {string}
+             */
+            check_status: "pending" | "success" | "failed" | "paused" | "retired";
+        };
+        /**
+         * PermitOpeningItem
+         * @description A local entry date measured in people.
+         */
+        PermitOpeningItem: {
+            /** Opening Id */
+            opening_id: string;
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /** Remaining */
+            remaining: number;
+            /** Booking Url */
+            booking_url: string;
+            /** Timezone */
+            timezone: string;
+            /** Is Stale */
+            is_stale: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            unit: "people";
+            /** Starts At */
+            starts_at?: null;
+        };
+        /**
          * ProviderFilterCapabilitiesResponse
          * @description Site-attribute monitor filters supported by a provider.
          */
@@ -3148,15 +3923,15 @@ export interface components {
         };
         /**
          * ScanDetailResponse
-         * @description Detailed scan view that includes recent results.
+         * @description Campsite scan detail.
          */
         ScanDetailResponse: {
-            /**
-             * Destination Type
-             * @default campground
-             * @enum {string}
-             */
-            destination_type: "campground" | "recreation_area";
+            /** Campgrounds */
+            campgrounds?: components["schemas"]["ScanCampgroundItem"][];
+            /** Results */
+            results?: components["schemas"]["ScanResultItem"][];
+            /** Openings */
+            openings?: (components["schemas"]["PermitOpeningItem"] | components["schemas"]["TourOpeningItem"])[];
             /**
              * Destination Name
              * @default
@@ -3280,10 +4055,17 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Campgrounds */
-            campgrounds?: components["schemas"]["ScanCampgroundItem"][];
-            /** Results */
-            results?: components["schemas"]["ScanResultItem"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "campground" | "recreation_area";
+            /** Offering Id */
+            offering_id?: null;
+            /** Party Size */
+            party_size?: null;
+            /** Check Status */
+            check_status?: null;
         };
         /**
          * ScanListResponse
@@ -3291,21 +4073,15 @@ export interface components {
          */
         ScanListResponse: {
             /** Scans */
-            scans: components["schemas"]["ScanResponse"][];
+            scans: (components["schemas"]["ScanResponse"] | components["schemas"]["OfferingScanResponse"])[];
             /** Total */
             total: number;
         };
         /**
          * ScanResponse
-         * @description User scan representation returned by the API.
+         * @description Campground or recreation-area scan with its existing response fields.
          */
         ScanResponse: {
-            /**
-             * Destination Type
-             * @default campground
-             * @enum {string}
-             */
-            destination_type: "campground" | "recreation_area";
             /**
              * Destination Name
              * @default
@@ -3429,6 +4205,17 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            destination_type: "campground" | "recreation_area";
+            /** Offering Id */
+            offering_id?: null;
+            /** Party Size */
+            party_size?: null;
+            /** Check Status */
+            check_status?: null;
         };
         /**
          * ScanResultItem
@@ -3488,7 +4275,11 @@ export interface components {
          */
         ScanUpdateRequest: {
             /** Destination Type */
-            destination_type?: ("campground" | "recreation_area") | null;
+            destination_type?: ("campground" | "recreation_area" | "wilderness_permit" | "scheduled_tour") | null;
+            /** Offering Id */
+            offering_id?: string | null;
+            /** Party Size */
+            party_size?: number | null;
             /** Recreation Area Id */
             recreation_area_id?: string | null;
             /** Coverage Mode */
@@ -3707,6 +4498,42 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * TourOpeningItem
+         * @description A scheduled departure with an offset-aware start and ticket count.
+         */
+        TourOpeningItem: {
+            /** Opening Id */
+            opening_id: string;
+            /**
+             * Offering Id
+             * Format: uuid
+             */
+            offering_id: string;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /** Remaining */
+            remaining: number;
+            /** Booking Url */
+            booking_url: string;
+            /** Timezone */
+            timezone: string;
+            /** Is Stale */
+            is_stale: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            unit: "tickets";
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * TrendDomainKpi
@@ -4795,7 +5622,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ScanCreateRequest"];
+                "application/json": components["schemas"]["ScanCreateRequest"] | components["schemas"]["OfferingScanCreateRequest"];
             };
         };
         responses: {
@@ -4805,7 +5632,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanResponse"];
+                    "application/json": components["schemas"]["ScanResponse"] | components["schemas"]["OfferingScanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4836,7 +5663,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanDetailResponse"];
+                    "application/json": components["schemas"]["ScanDetailResponse"] | components["schemas"]["OfferingScanDetailResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4902,7 +5729,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanResponse"];
+                    "application/json": components["schemas"]["ScanResponse"] | components["schemas"]["OfferingScanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_offerings_api_offerings_get: {
+        parameters: {
+            query: {
+                kind: "wilderness_permit" | "scheduled_tour";
+                q?: string;
+                limit?: number;
+                offset?: number;
+                monitorable?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingItem"][];
                 };
             };
             /** @description Validation Error */
@@ -5825,7 +6687,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminScanDetailResponse"];
+                    "application/json": components["schemas"]["AdminScanDetailResponse"] | components["schemas"]["AdminOfferingScanDetailResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5860,7 +6722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminScanDetailResponse"];
+                    "application/json": components["schemas"]["AdminScanDetailResponse"] | components["schemas"]["AdminOfferingScanDetailResponse"];
                 };
             };
             /** @description Validation Error */

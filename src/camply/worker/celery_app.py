@@ -70,6 +70,14 @@ def create_celery_app() -> Celery:
     # - catalog.sync_all daily at midnight UTC
     # - notifications.prune_native_push daily at midnight UTC
     app.conf.beat_schedule = {
+        "schedule-offering-availability": {
+            "task": "search.check_offering_windows",
+            "schedule": worker_config.heartbeat_interval,
+        },
+        "deliver-offering-alerts": {
+            "task": "notifications.send_offering_alerts",
+            "schedule": 15.0,
+        },
         "schedule-availability-checks": {
             "task": "search.schedule_checks",
             "schedule": worker_config.heartbeat_interval,

@@ -28,6 +28,9 @@ import type {
   UserSessionListResponse,
   AccountDeleteRequest,
   AccountDeleteResponse,
+  OfferingItem,
+  OfferingKind,
+  OfferingScanCreateRequest,
   ScanCreateRequest,
   ScanListResponse,
   ScanDetailResponse,
@@ -1027,6 +1030,19 @@ export async function confirmWebPushReplacement(
 // Scans
 // ---------------------------------------------------------------------------
 
+export async function listOfferings(
+  kind: OfferingKind,
+  q: string,
+  offset = 0,
+  limit = 30,
+  monitorable = false,
+): Promise<OfferingItem[]> {
+  const response = await api.get<OfferingItem[]>("/offerings", {
+    params: { kind, q, offset, limit, monitorable },
+  });
+  return response.data;
+}
+
 export async function listScans(params?: {
   is_active?: boolean;
   limit?: number;
@@ -1037,7 +1053,7 @@ export async function listScans(params?: {
 }
 
 export async function createScan(
-  payload: ScanCreateRequest,
+  payload: ScanCreateRequest | OfferingScanCreateRequest,
 ): Promise<ScanResponse> {
   const response = await api.post<ScanResponse>("/scans", payload);
   return response.data;

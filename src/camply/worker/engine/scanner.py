@@ -66,7 +66,7 @@ async def _find_current_availabilities(
     tz: datetime.tzinfo,
 ) -> list[CampsiteDTO] | None:
     """Check checkout when the timed provider coroutine begins executing."""
-    if scan_has_expired(target.end_date, tz=tz):
+    if target.campground_id is None or scan_has_expired(target.end_date, tz=tz):
         return None
     return await provider.find_availabilities(
         park_id=target.campground_id,
@@ -114,7 +114,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
         cg_result = await session.execute(cg_stmt)
         campground = cg_result.scalar_one_or_none()
 
-        if campground is None:
+        if campground is None or target.campground_id is None:
             logger.warning(
                 "Campground not found",
                 campground_id=target.campground_id,

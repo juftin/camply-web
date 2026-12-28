@@ -477,6 +477,7 @@ def test_public_catalog_endpoints_round_trip_and_normalize_whitespace(
 
     endpoints = (
         "/api/providers",
+        "/api/offerings?kind=wilderness_permit",
         "/api/campground/1/cg_1",
         "/api/rec-area/1/rec_area_1",
         "/api/rec-area/1/rec_area_1/campgrounds",

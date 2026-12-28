@@ -39,6 +39,7 @@ def test_ip_policy_classification() -> None:
         == api_protection.DISCOVERY
     )
     assert api_protection.ip_policy("GET", "/api/providers") == api_protection.DISCOVERY
+    assert api_protection.ip_policy("GET", "/api/offerings") == api_protection.DISCOVERY
     assert api_protection.ip_policy("GET", "/api/scans") == api_protection.PRE_AUTH
     assert (
         api_protection.ip_policy("POST", "/api/me/messages") == api_protection.PRE_AUTH

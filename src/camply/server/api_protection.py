@@ -27,7 +27,7 @@ _READ_METHODS = frozenset({"GET", "HEAD"})
 _WRITE_METHODS = frozenset({"POST", "PATCH", "PUT", "DELETE"})
 _PRIVATE_RESOURCES = frozenset({"admin", "change-password", "logout", "me", "scans"})
 _DISCOVERY_RESOURCES = frozenset(
-    {"campground", "provider", "providers", "rec-area", "search"}
+    {"campground", "offerings", "provider", "providers", "rec-area", "search"}
 )
 _LOGIN_PATHS = frozenset(
     {"/api/login", "/api/login/native-code", "/api/login/exchange"}

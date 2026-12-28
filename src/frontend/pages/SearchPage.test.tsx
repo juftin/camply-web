@@ -1,12 +1,25 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { SearchPage } from "./SearchPage";
-import { mapQueryParams, type SearchExploreParams } from "@/lib/api";
+import {
+  listOfferings,
+  mapQueryParams,
+  type SearchExploreParams,
+} from "@/lib/api";
 import type { SavedMapView } from "@/components/ExploreMap";
 import * as searchHook from "@/hooks/useSearch";
 import type { SearchExploreResponse } from "@/lib/structs";
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  listOfferings: vi.fn(),
+}));
+
+vi.mock("@/components/OfferingWatchForm", () => ({
+  OfferingWatchForm: () => <p>Choose dates and party size</p>,
+}));
 
 vi.mock("@/components/ScanForm", () => ({
   ScanForm: ({ trigger }: { trigger: React.ReactNode }) => (
@@ -588,4 +601,105 @@ it("shows rate-limit feedback when search returns 429", async () => {
   expect(
     screen.getByText(/Too many search requests right now/i),
   ).toBeInTheDocument();
+});
+
+it.each([
+  ["wilderness_permit", "Wilderness Permits", "Permits"],
+  ["scheduled_tour", "Tickets and Tours", "Tours"],
+])(
+  "labels the %s section and highlights its inventory word",
+  (kind, title, word) => {
+    vi.mocked(listOfferings).mockResolvedValue([]);
+    renderSearchPage([`/search?inventory=${kind}`]);
+    const heading = screen.getByRole("heading", { level: 1, name: title });
+    expect(within(heading).getByText(word)).toHaveClass("text-brand-heading");
+    expect(screen.getByRole("link", { name: title })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
+
+it("searches permits separately and opens the watch setup", async () => {
+  vi.mocked(listOfferings).mockResolvedValue([
+    {
+      offering_id: "zone-1",
+      monitorable: true,
+      check_dates: false,
+      kind: "wilderness_permit",
+      name: "Genevieve",
+      facility_name: "Desolation Wilderness",
+      provider_id: 1,
+      party_limit: 12,
+      timezone: "America/Los_Angeles",
+      booking_url: "https://www.recreation.gov/permits/233261",
+    },
+  ]);
+  renderSearchPage([
+    "/search?inventory=wilderness_permit&offering_q=Desolation",
+  ]);
+  expect(
+    await screen.findByRole("heading", { name: "Genevieve" }),
+  ).toBeInTheDocument();
+  expect(listOfferings).toHaveBeenCalledWith(
+    "wilderness_permit",
+    "Desolation",
+    0,
+  );
+  expect(screen.queryByTestId("explore-map")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "Monitor availability" }));
+  expect(screen.getByText("Choose dates and party size")).toBeInTheDocument();
+});
+
+it("keeps a browse-only permit in Explore with its provider link", async () => {
+  vi.mocked(listOfferings).mockResolvedValue([
+    {
+      offering_id: "browse-only",
+      kind: "wilderness_permit",
+      name: "Example Lottery Permit",
+      facility_name: "Synthetic Forest",
+      provider_id: 1,
+      party_limit: null,
+      timezone: "America/Denver",
+      booking_url: "https://www.recreation.gov/permits/400",
+      monitorable: false,
+      check_dates: false,
+    },
+  ]);
+  renderSearchPage([
+    "/search?inventory=wilderness_permit&offering=browse-only",
+  ]);
+  expect(
+    await screen.findByRole("heading", { name: "Example Lottery Permit" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Monitoring unavailable")).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "View on Recreation.gov" }),
+  ).toHaveAttribute("href", "https://www.recreation.gov/permits/400");
+  expect(
+    screen.queryByRole("link", { name: "Monitor availability" }),
+  ).toBeNull();
+  expect(screen.queryByText("Choose dates and party size")).toBeNull();
+});
+
+it("offers date verification for a permit with inconclusive catalog availability", async () => {
+  vi.mocked(listOfferings).mockResolvedValue([
+    {
+      offering_id: "seasonal",
+      kind: "wilderness_permit",
+      name: "Seasonal Permit",
+      facility_name: "Synthetic Forest",
+      provider_id: 1,
+      party_limit: null,
+      timezone: "America/Denver",
+      booking_url: "https://www.recreation.gov/permits/401",
+      monitorable: false,
+      check_dates: true,
+    },
+  ]);
+  renderSearchPage(["/search?inventory=wilderness_permit"]);
+  fireEvent.click(
+    await screen.findByRole("link", { name: "Check monitoring for dates" }),
+  );
+  expect(screen.getByText("Choose dates and party size")).toBeInTheDocument();
 });

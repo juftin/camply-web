@@ -166,6 +166,7 @@ def test_maps_browser(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     app.dependency_overrides[db.yield_session] = session_override
     monkeypatch.setattr(backend_config, "auth_mode", AuthMode.NONE)
     monkeypatch.setattr(backend_config, "invite_only", False)
+    monkeypatch.setattr(backend_config, "api_rate_limit_enabled", False)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]

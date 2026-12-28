@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import type {
+  OfferingScanCreateRequest,
   ScanCreateRequest,
   ScanUpdateRequest,
   ScanResponse,
@@ -61,7 +62,11 @@ export function useScanDetail(scanId: string | null, refreshOnMount = false) {
 export function useCreateScan() {
   const queryClient = useQueryClient();
 
-  return useMutation<ScanResponse, Error, ScanCreateRequest>({
+  return useMutation<
+    ScanResponse,
+    Error,
+    ScanCreateRequest | OfferingScanCreateRequest
+  >({
     mutationFn: (payload) => createScan(payload),
     retry: false,
     onSuccess: () => {

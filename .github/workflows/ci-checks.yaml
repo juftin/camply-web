@@ -170,6 +170,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: database - postgres migration smoke
+            description: Verify populated PostgreSQL upgrades in Docker
+            task: backend:migration:test
+            install: backend
+
           - name: search - postgres smoke
             description: Run live PostgreSQL search smoke test
             task: search:smoke

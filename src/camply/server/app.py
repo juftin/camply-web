@@ -36,6 +36,7 @@ from camply.server.routers.auth_config import auth_config_router, well_known_rou
 from camply.server.routers.campgrounds import campground_router
 from camply.server.routers.health import health_router
 from camply.server.routers.me import me_router
+from camply.server.routers.offerings import offering_router
 from camply.server.routers.providers import provider_router
 from camply.server.routers.recreation_areas import recreation_area_router
 from camply.server.routers.scans import scan_router
@@ -183,6 +184,7 @@ API_ROUTERS: list[APIRouter] = [
     recreation_area_router,
     provider_router,
     scan_router,
+    offering_router,
     me_router,
     admin_router,
 ]
