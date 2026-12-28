@@ -44,6 +44,10 @@ def test_ip_policy_classification() -> None:
     assert (
         api_protection.ip_policy("POST", "/api/me/messages") == api_protection.PRE_AUTH
     )
+    assert api_protection.DISCOVERY == Policy(scope="discovery", limit=240, window=60)
+    assert api_protection.TEST_NOTIFICATION == Policy(
+        scope="test-notification", limit=20, window=600
+    )
     assert api_protection.ip_policy("GET", "/api/auth-config") == api_protection.GENERAL
 
 

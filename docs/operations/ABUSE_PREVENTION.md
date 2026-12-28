@@ -28,20 +28,20 @@ IPv4-mapped IPv6 addresses normalize to IPv4, and IPv6 addresses group by `/64` 
 
 In distributed deployments, `ValkeyRateLimits` enforces atomic fixed-window Lua counters in Valkey (`camply:api-quota:<scope>:<sha256>`). If Valkey is unreachable or times out, Camply backs off for 30 seconds, increments `camply_api_rate_limit_fallbacks_total`, and falls back to bounded LRU in-memory limits at half the configured per-worker threshold so the API remains online.
 
-| Scope               | Identity         | Default limit | Routes                                                                                 |
-| ------------------- | ---------------- | ------------- | -------------------------------------------------------------------------------------- |
-| `discovery`         | Client IP        | 120 / min     | `GET`/`HEAD` on `/api/search*`, `/api/campground*`, `/api/rec-area*`, `/api/provider*` |
-| `general`           | Client IP        | 240 / min     | Other public `/api/*` requests                                                         |
-| `pre-auth`          | Client IP        | 240 / min     | Private routes before auth verification                                                |
-| `login`             | Client IP        | 10 / 5 min    | `POST /api/login`, `/api/login/native-code`, `/api/login/exchange`                     |
-| `request-access`    | Client IP        | 5 / hour      | `POST /api/request-access`                                                             |
-| `write`             | Verified account | 30 / min      | Authenticated mutations                                                                |
-| `message-create`    | Verified account | 5 / hour      | `POST /api/me/messages`                                                                |
-| `message-reply`     | Verified account | 20 / hour     | `POST /api/me/messages/{id}/replies`                                                   |
-| `test-notification` | Verified account | 3 / 10 min    | `POST /api/me/notifications/test`                                                      |
-| `account-delete`    | Verified account | 3 / hour      | `POST /api/me/delete`                                                                  |
-| `password-change`   | Verified account | 5 / 15 min    | `POST /api/change-password`                                                            |
-| `provider-sync`     | Verified admin   | 3 / 10 min    | `POST /api/admin/operations/sync-providers`                                            |
+| Scope               | Identity         | Default limit | Routes                                                                                                    |
+| ------------------- | ---------------- | ------------- | --------------------------------------------------------------------------------------------------------- |
+| `discovery`         | Client IP        | 240 / min     | `GET`/`HEAD` on `/api/search*`, `/api/campground*`, `/api/rec-area*`, `/api/provider*`, `/api/offerings*` |
+| `general`           | Client IP        | 240 / min     | Other public `/api/*` requests                                                                            |
+| `pre-auth`          | Client IP        | 240 / min     | Private routes before auth verification                                                                   |
+| `login`             | Client IP        | 10 / 5 min    | `POST /api/login`, `/api/login/native-code`, `/api/login/exchange`                                        |
+| `request-access`    | Client IP        | 5 / hour      | `POST /api/request-access`                                                                                |
+| `write`             | Verified account | 30 / min      | Authenticated mutations                                                                                   |
+| `message-create`    | Verified account | 5 / hour      | `POST /api/me/messages`                                                                                   |
+| `message-reply`     | Verified account | 20 / hour     | `POST /api/me/messages/{id}/replies`                                                                      |
+| `test-notification` | Verified account | 20 / 10 min   | `POST /api/me/notifications/test`                                                                         |
+| `account-delete`    | Verified account | 3 / hour      | `POST /api/me/delete`                                                                                     |
+| `password-change`   | Verified account | 5 / 15 min    | `POST /api/change-password`                                                                               |
+| `provider-sync`     | Verified admin   | 3 / 10 min    | `POST /api/admin/operations/sync-providers`                                                               |
 
 Exact `GET`/`HEAD` `/api/ping` and `/api/health`, `OPTIONS` preflight, and `/api/push/v1/*` (which has its own attestation, VAPID, body caps, and Valkey quotas) bypass this middleware.
 

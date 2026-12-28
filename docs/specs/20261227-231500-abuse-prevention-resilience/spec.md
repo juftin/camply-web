@@ -29,20 +29,20 @@ Unlike draft PR #383, this design does not mandate a Cloudflare Pages gateway se
 - **FR-008** · Return HTTP `429` with positive integer `Retry-After` and `Cache-Control: no-store`, while preserving CORS headers for browser and native WebView origins.
 - **FR-009** · Exempt exact `GET`/`HEAD` `/api/ping` and `/api/health`, `OPTIONS` preflight, and `/api/push/v1/*` (which keeps its dedicated App Check/VAPID quotas and tighter body caps).
 
-| Policy              | Identity         | Default Budget | Covered Scope                                                                          |
-| ------------------- | ---------------- | -------------- | -------------------------------------------------------------------------------------- |
-| `discovery`         | Client IP        | 120 / min      | `GET`/`HEAD` on `/api/search*`, `/api/campground*`, `/api/rec-area*`, `/api/provider*` |
-| `general`           | Client IP        | 240 / min      | Other public `/api/*` requests                                                         |
-| `pre-auth`          | Client IP        | 240 / min      | Private routes before user verification                                                |
-| `login`             | Client IP        | 10 / 5 min     | `POST /api/login`, `/api/login/native-code`, `/api/login/exchange`                     |
-| `request-access`    | Client IP        | 5 / hour       | `POST /api/request-access`                                                             |
-| `write`             | Verified account | 30 / min       | Authenticated mutations                                                                |
-| `message-create`    | Verified account | 5 / hour       | `POST /api/me/messages`                                                                |
-| `message-reply`     | Verified account | 20 / hour      | `POST /api/me/messages/{id}/replies`                                                   |
-| `test-notification` | Verified account | 3 / 10 min     | `POST /api/me/notifications/test`                                                      |
-| `account-delete`    | Verified account | 3 / hour       | `POST /api/me/delete`                                                                  |
-| `password-change`   | Verified account | 5 / 15 min     | `POST /api/change-password`                                                            |
-| `provider-sync`     | Verified admin   | 3 / 10 min     | `POST /api/admin/operations/sync-providers`                                            |
+| Policy              | Identity         | Default Budget | Covered Scope                                                                                             |
+| ------------------- | ---------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| `discovery`         | Client IP        | 240 / min      | `GET`/`HEAD` on `/api/search*`, `/api/campground*`, `/api/rec-area*`, `/api/provider*`, `/api/offerings*` |
+| `general`           | Client IP        | 240 / min      | Other public `/api/*` requests                                                                            |
+| `pre-auth`          | Client IP        | 240 / min      | Private routes before user verification                                                                   |
+| `login`             | Client IP        | 10 / 5 min     | `POST /api/login`, `/api/login/native-code`, `/api/login/exchange`                                        |
+| `request-access`    | Client IP        | 5 / hour       | `POST /api/request-access`                                                                                |
+| `write`             | Verified account | 30 / min       | Authenticated mutations                                                                                   |
+| `message-create`    | Verified account | 5 / hour       | `POST /api/me/messages`                                                                                   |
+| `message-reply`     | Verified account | 20 / hour      | `POST /api/me/messages/{id}/replies`                                                                      |
+| `test-notification` | Verified account | 20 / 10 min    | `POST /api/me/notifications/test`                                                                         |
+| `account-delete`    | Verified account | 3 / hour       | `POST /api/me/delete`                                                                                     |
+| `password-change`   | Verified account | 5 / 15 min     | `POST /api/change-password`                                                                               |
+| `provider-sync`     | Verified admin   | 3 / 10 min     | `POST /api/admin/operations/sync-providers`                                                               |
 
 ### 3. Request bounds, event-loop safety, and observability
 
