@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { useSignOut } from "@/hooks/useSignOut";
 import { getNotificationStatusSummary } from "@/lib/notifications";
-import { isCapacitorNative } from "@/lib/web-push";
+import { hasHostedNativeShell } from "@/lib/hosted-native";
 
 export function Profile() {
   const { user, isLoading, authMode, autoLogin, inviteOnly, isInvited } =
@@ -57,7 +57,7 @@ export function Profile() {
 
   const notificationSummary = getNotificationStatusSummary(
     user,
-    isCapacitorNative(),
+    hasHostedNativeShell(),
   );
 
   return (

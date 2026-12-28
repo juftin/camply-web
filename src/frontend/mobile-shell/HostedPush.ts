@@ -2,8 +2,9 @@ import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import {
   nativePushAvailable,
   nativeWebPush,
-  notificationRoute,
+  relayOrigin,
 } from "@/lib/native-web-push";
+import { notificationRoute } from "@/lib/notification-route";
 
 export interface HostedPushRequest {
   id: string;
@@ -70,14 +71,6 @@ function interruptible<T>(
       },
     );
   });
-}
-
-function relayOrigin(): URL {
-  const relay = new URL(import.meta.env.VITE_CAMPLY_PUSH_BRIDGE_URL);
-  if (relay.protocol !== "https:" || relay.href !== relay.origin + "/") {
-    throw new Error("Invalid push relay");
-  }
-  return relay;
 }
 
 function relayEndpoint(endpoint: string): boolean {
@@ -346,11 +339,10 @@ async function operate(
         throw new Error("Could not verify the prior registration");
       if (previous && current?.status === 404) await revoke(previous);
       const credentials = await interruptible(
-        nativeWebPush().registration({ silent: false }),
+        nativeWebPush().registration(),
         signal,
       );
       assertCurrent();
-      if ("unchanged" in credentials) throw new Error("No device credentials");
       const keys = await interruptible(nativeWebPush().getKeys(), signal);
       const platform = Capacitor.getPlatform();
       const registration = CapacitorHttp.post({

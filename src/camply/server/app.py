@@ -21,8 +21,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from camply.server.__about__ import __application__, __version__
-from camply.server.auth import NATIVE_SESSION_TOKEN_HEADER
-from camply.server.config import NATIVE_WEBVIEW_ORIGINS, RuntimeMode, backend_config
+from camply.server.config import RuntimeMode, backend_config
 from camply.server.push_telemetry import (
     filter_push_error,
     protect_push_access_logs,
@@ -144,12 +143,11 @@ app = FastAPI(
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[*backend_config.cors_origins, *NATIVE_WEBVIEW_ORIGINS],
+    allow_origins=backend_config.cors_origins,
     allow_origin_regex=backend_config.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[NATIVE_SESSION_TOKEN_HEADER],
 )
 
 if backend_config.runtime_mode == RuntimeMode.DISTRIBUTED:

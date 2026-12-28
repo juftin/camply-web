@@ -86,12 +86,6 @@ internal object WebPushKeys {
         return keys
     }
 
-    @Synchronized
-    fun clear(context: Context) {
-        keyStore().deleteEntry(alias)
-        check(preferences(context).edit().clear().commit())
-    }
-
     fun decrypt(record: ByteArray, keys: Keys): ByteArray {
         require(record.size in 103..2900 && record[20] == 65.toByte() && record[21] == 4.toByte())
         val recordSize = java.nio.ByteBuffer.wrap(record, 16, 4).int.toLong() and 0xffffffffL

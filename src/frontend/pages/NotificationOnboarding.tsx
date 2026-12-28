@@ -12,7 +12,7 @@ import {
   getNotificationStatusSummary,
   safeOnboardingReturnTo,
 } from "@/lib/notifications";
-import { isCapacitorNative } from "@/lib/web-push";
+import { hasHostedNativeShell } from "@/lib/hosted-native";
 
 export function NotificationOnboarding() {
   const { user, isLoading, refresh, inviteOnly, isInvited } = useAuth();
@@ -21,7 +21,7 @@ export function NotificationOnboarding() {
   const [searchParams] = useSearchParams();
   const returnTo = safeOnboardingReturnTo(searchParams.get("returnTo"));
   const fromSignup = searchParams.get("from") === "signup";
-  const nativeApp = isCapacitorNative();
+  const nativeApp = hasHostedNativeShell();
 
   const [configuredNow, setConfiguredNow] = useState(false);
   const [editing, setEditing] = useState(false);

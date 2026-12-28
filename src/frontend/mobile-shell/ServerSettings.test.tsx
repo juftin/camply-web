@@ -31,7 +31,7 @@ it("migrates the old server preference and opens its complete path", async () =>
   await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith(savedUrl));
   expect(Preferences.set).toHaveBeenCalledWith({
     key: "camply-mobile-server",
-    value: JSON.stringify(selection),
+    value: JSON.stringify({ url: savedUrl }),
   });
   expect(localStorage.getItem("camply-mobile-server")).toBeNull();
 });
@@ -58,7 +58,7 @@ it("offers retry and restore-default after a certificate error", async () => {
   expect(open).toHaveBeenNthCalledWith(3, defaultMobileServerUrl);
   expect(Preferences.set).toHaveBeenLastCalledWith({
     key: "camply-mobile-server",
-    value: JSON.stringify({ url: defaultMobileServerUrl, auth0ClientId: "" }),
+    value: JSON.stringify({ url: defaultMobileServerUrl }),
   });
 });
 

@@ -36,7 +36,8 @@ import type {
   NotificationProvider,
   NotificationTestRequest,
 } from "@/lib/structs";
-import { getWebPushSupportState, isCapacitorNative } from "@/lib/web-push";
+import { getWebPushSupportState } from "@/lib/web-push";
+import { hasHostedNativeShell } from "@/lib/hosted-native";
 
 export interface NotificationSettingsProps {
   user: MeResponse;
@@ -55,7 +56,7 @@ export const NotificationSettings = ({
   testDisabledReason,
   onConfigured,
 }: NotificationSettingsProps) => {
-  const nativeApp = isCapacitorNative();
+  const nativeApp = hasHostedNativeShell();
   const [supportState] = useState(() => getWebPushSupportState());
   const enabledProviders = getEnabledProviders(user);
   const mobileAppEnabled = enabledProviders.includes("mobile_app");

@@ -26,7 +26,6 @@ import {
   parseNativeBrowserLoginParams,
   startMobileSessionLogin,
 } from "@/lib/mobile-auth";
-import { getMobileServer } from "@/lib/mobile-server";
 function Auth0Content() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -45,7 +44,7 @@ function Auth0Content() {
     }
   }, [isReady, user, navigate, returnTo]);
 
-  const appSignIn = getMobileServer() !== null || hasHostedSignInBridge();
+  const appSignIn = hasHostedSignInBridge();
 
   const handleLogin = React.useCallback(async () => {
     setBrowserError(null);
@@ -154,12 +153,8 @@ function SessionContent() {
   const queryClient = useQueryClient();
   const { isReady, user, isLoading } = useAuth();
   const authConfig = React.useContext(AuthConfigContext);
-  const mobileServer = getMobileServer();
   const nativeBrowserLogin =
-    (mobileServer !== null || hasHostedSignInBridge()) &&
-    Boolean(authConfig.native_browser_login);
-  const canSignInHere =
-    !mobileServer || Boolean(authConfig.native_password_sessions);
+    hasHostedSignInBridge() && Boolean(authConfig.native_browser_login);
   const returningToApp =
     !nativeBrowserLogin && searchParams.has("native_login");
   const browserHandoff = returningToApp
@@ -185,20 +180,14 @@ function SessionContent() {
     setSubmitting(true);
     try {
       await startMobileSessionLogin(
-        mobileServer?.url ??
-          new URL(import.meta.env.BASE_URL, window.location.origin).href,
         `${import.meta.env.BASE_URL.replace(/\/$/, "")}${returnTo}`,
       );
     } catch {
-      if (canSignInHere) {
-        setInAppLogin(true);
-      } else {
-        setLoginError("Couldn’t open sign-in. Try again.");
-      }
+      setInAppLogin(true);
     } finally {
       setSubmitting(false);
     }
-  }, [canSignInHere, mobileServer, nativeBrowserLogin, returnTo]);
+  }, [nativeBrowserLogin, returnTo]);
 
   React.useEffect(() => {
     if (
@@ -332,20 +321,18 @@ function SessionContent() {
                 >
                   {submitting ? "Opening sign-in…" : "Try again"}
                 </Button>
-                {canSignInHere && (
-                  <Button
-                    variant="outline"
-                    className="min-h-11 w-full sm:min-h-0"
-                    disabled={submitting}
-                    onClick={() => {
-                      cancelMobileSessionLogin();
-                      setLoginError(null);
-                      setInAppLogin(true);
-                    }}
-                  >
-                    Enter password here
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full sm:min-h-0"
+                  disabled={submitting}
+                  onClick={() => {
+                    cancelMobileSessionLogin();
+                    setLoginError(null);
+                    setInAppLogin(true);
+                  }}
+                >
+                  Enter password here
+                </Button>
               </CardContent>
             </Card>
           </div>

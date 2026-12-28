@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { AxiosError, AxiosHeaders, type AxiosInstance } from "axios";
+import { AxiosError, type AxiosInstance } from "axios";
 
 // We'll mock axios.create to return a controlled instance
 const mockGet = vi.fn();
@@ -26,30 +26,6 @@ const mockAxiosInstance = Object.assign(mockRequest, {
     headers: { "Content-Type": "application/json" },
   },
 }) as unknown as AxiosInstance;
-
-const mockSecureStore = vi.hoisted(() => new Map<string, string>());
-vi.mock("@atroo/capacitor-secure-storage-plugin", () => ({
-  SecureStoragePlugin: {
-    get: vi.fn(async ({ key }: { key: string }) => {
-      const value = mockSecureStore.get(key);
-      if (value === undefined)
-        throw new Error("Item with given key does not exist");
-      return { value };
-    }),
-    set: vi.fn(async ({ key, value }: { key: string; value: string }) => {
-      mockSecureStore.set(key, value);
-      return { value: true };
-    }),
-    remove: vi.fn(async ({ key }: { key: string }) => {
-      mockSecureStore.delete(key);
-      return { value: true };
-    }),
-    clear: vi.fn(async () => {
-      mockSecureStore.clear();
-      return { value: true };
-    }),
-  },
-}));
 
 vi.mock("axios", async (importOriginal) => {
   const actual = await importOriginal<typeof import("axios")>();
@@ -133,108 +109,6 @@ describe("API Client", () => {
     }
   });
 
-  it("uses the hydrated native server with a secure-storage bearer that persists, isolates per server, rotates, and clears", async () => {
-    mockSecureStore.clear();
-    vi.resetModules();
-    let api = await import("./api");
-    let request = mockUseFn.mock.lastCall![0];
-    const profile = { id: "synthetic-user" };
-    const defaults = { ...mockAxiosInstance.defaults };
-    try {
-      api.configureMobileApi({
-        url: "https://camply.example/trips/",
-        auth0ClientId: "",
-      });
-      expect(mockAxiosInstance.defaults).toMatchObject({
-        baseURL: "https://camply.example/trips/api",
-        withCredentials: false,
-        withXSRFToken: false,
-      });
-      mockPost.mockResolvedValueOnce({
-        data: profile,
-        headers: { "x-camply-session-token": "first-native-token" },
-      });
-      await expect(
-        api.loginSession("test-user", "synthetic-password"),
-      ).resolves.toEqual(profile);
-      expect(mockPost).toHaveBeenLastCalledWith(
-        "/login",
-        { username: "test-user", password: "synthetic-password" },
-        { headers: { "X-Camply-Session-Transport": "bearer" } },
-      );
-      expect(mockGet).not.toHaveBeenCalled();
-      const original = await request({
-        url: "/me",
-        headers: new AxiosHeaders(),
-      });
-      expect(original.headers.get("Authorization")).toBe(
-        "Bearer first-native-token",
-      );
-
-      mockPost.mockResolvedValueOnce({
-        data: profile,
-        headers: { "x-camply-session-token": "rotated-native-token" },
-      });
-      await api.changePassword({
-        current_password: "synthetic-password",
-        new_password: "synthetic-rotated-password",
-      });
-      const rotated = await request({
-        url: "/me",
-        headers: new AxiosHeaders(),
-      });
-      expect(rotated.headers.get("Authorization")).toBe(
-        "Bearer rotated-native-token",
-      );
-
-      // Flush async SecureStorage write, then simulate app restart.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      vi.resetModules();
-      api = await import("./api");
-      request = mockUseFn.mock.lastCall![0];
-
-      // Different server must not receive the saved token.
-      api.configureMobileApi({
-        url: "https://other.example/trips/",
-        auth0ClientId: "",
-      });
-      await api.restoreMobileSession();
-      const otherServer = await request({
-        url: "/me",
-        headers: new AxiosHeaders(),
-      });
-      expect(otherServer.headers.has("Authorization")).toBe(false);
-
-      // Original server restores its persisted token.
-      api.configureMobileApi({
-        url: "https://camply.example/trips/",
-        auth0ClientId: "",
-      });
-      await api.restoreMobileSession();
-      const restored = await request({
-        url: "/me",
-        headers: new AxiosHeaders(),
-      });
-      expect(restored.headers.get("Authorization")).toBe(
-        "Bearer rotated-native-token",
-      );
-
-      mockPost.mockResolvedValueOnce({});
-      await api.logoutSession();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      const loggedOut = await request({
-        url: "/me",
-        headers: new AxiosHeaders(),
-      });
-      expect(loggedOut.headers.has("Authorization")).toBe(false);
-      expect(mockSecureStore.size).toBe(0);
-    } finally {
-      mockAxiosInstance.defaults = defaults;
-      mockSecureStore.clear();
-      vi.resetModules();
-    }
-  });
-
   it("confirms the session cookie before returning a login profile", async () => {
     const profile = { id: "synthetic-user", email: "admin@example.com" };
     mockPost.mockResolvedValue({ data: profile });
@@ -249,6 +123,20 @@ describe("API Client", () => {
       password: "synthetic-password",
     });
     expect(mockGet).toHaveBeenCalledWith("/me");
+  });
+
+  it("exchanges a hosted sign-in code using the default cookie transport", async () => {
+    const profile = { id: "synthetic-user" };
+    mockPost.mockResolvedValueOnce({ data: profile });
+
+    const { exchangeNativeLoginCode } = await import("./api");
+    expect(
+      await exchangeNativeLoginCode("synthetic-code", "synthetic-verifier"),
+    ).toEqual(profile);
+    expect(mockPost).toHaveBeenCalledWith("/login/exchange", {
+      code: "synthetic-code",
+      code_verifier: "synthetic-verifier",
+    });
   });
 
   it("reports a rejected cookie instead of completing login", async () => {

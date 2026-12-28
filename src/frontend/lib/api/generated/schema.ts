@@ -2825,11 +2825,6 @@ export interface components {
             /** Signup Enabled */
             signup_enabled: boolean;
             /**
-             * Native Password Sessions
-             * @default false
-             */
-            native_password_sessions: boolean;
-            /**
              * Native Browser Login
              * @default false
              */
@@ -3260,7 +3255,7 @@ export interface components {
         };
         /**
          * NativeLoginExchangeRequest
-         * @description Single-use handoff code and PKCE verifier exchanged for a native bearer.
+         * @description Single-use handoff code and PKCE verifier exchanged for a hosted session cookie.
          */
         NativeLoginExchangeRequest: {
             /** Code */
@@ -4945,9 +4940,7 @@ export interface operations {
     login_api_login_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Camply-Session-Transport"?: "bearer" | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4960,8 +4953,6 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description Bearer credential issued for a native password session. */
-                    "X-Camply-Session-Token"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5048,9 +5039,7 @@ export interface operations {
     exchange_native_login_code_api_login_exchange_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Camply-Session-Transport"?: "cookie" | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5063,8 +5052,6 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description Bearer credential issued for a native password session. */
-                    "X-Camply-Session-Token"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5098,8 +5085,6 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description Bearer credential issued for a native password session. */
-                    "X-Camply-Session-Token"?: string;
                     [name: string]: unknown;
                 };
                 content: {

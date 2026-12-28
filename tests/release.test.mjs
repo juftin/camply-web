@@ -623,14 +623,10 @@ test("mobile release builds use the event revision and publish both assets only 
     release,
     /VITE_CAMPLY_PUSH_BRIDGE_URL: \$\{\{ secrets\.CAMPLY_PUSH_BRIDGE_URL \}\}/,
   );
-  assert.match(release, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
   assert.match(release, /tasks\/mobile\.yaml/);
   assert.match(release, /\.github\/workflows\/publish\.yaml/);
   const mobileTaskfile = readFileSync(join(root, "tasks/mobile.yaml"), "utf8");
-  assert.match(
-    mobileTaskfile,
-    /android:release:[\s\S]*?CAMPLY_HOSTED_MOBILE_SHELL: "1"[\s\S]*?bundleRelease/,
-  );
+  assert.match(mobileTaskfile, /android:release:[\s\S]*?bundleRelease/);
   assert.ok(
     release.indexOf("node scripts/mobile-android-config.mjs") <
       release.indexOf("task: mobile:android:release"),
@@ -849,13 +845,12 @@ test("the final PR CI status comment includes both mobile builds", () => {
   assert.ok(render.includes("mobile-build.yaml"));
 });
 
-test("a manual mobile build verifies the hosted candidate on both platforms without uploading a release", () => {
+test("a manual mobile build verifies the hosted shell on both platforms without uploading a release", () => {
   const workflow = readFileSync(
     join(root, ".github/workflows/mobile-build.yaml"),
     "utf8",
   );
   assert.match(workflow, /^  workflow_dispatch:$/m);
-  assert.match(workflow, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
   assert.match(
     workflow,
     /^  ios-candidate:[\s\S]*?if: false && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'\)[\s\S]*?task: mobile:ios:simulator/m,
@@ -2131,4 +2126,17 @@ test("deploy/compose GHCR flavors render cleanly with docker compose config", ()
     missingSecrets.stderr,
     /required variable (?:POSTGRES_PASSWORD|CAMPLY_APP_URL) is missing a value/,
   );
+});
+
+test("the mobile bundle task builds the hosted shell", (t) => {
+  const directory = fixture(t, { sources: true });
+  const result = task(directory, ["mobile:bundle"], {
+    CAMPLY_SKIP_DOCS_BUILD: "1",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const entry = readFileSync(
+    join(directory, "build/mobile/index.html"),
+    "utf8",
+  );
+  assert.match(entry, /<title>Camply server settings<\/title>/);
 });

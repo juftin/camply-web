@@ -17,7 +17,6 @@ from fastapi.testclient import TestClient
         "http://camply-server.tailnet-xyz.ts.net:5173",
         "https://camply.rocks",
         "https://localhost",
-        "capacitor://localhost",
         "https://camply-81r.pages.dev",
         "https://da37cb45.camply-81r.pages.dev",
         "https://feature-branch.camply-81r.pages.dev",
@@ -49,6 +48,7 @@ def test_cors_allowed_origins(test_client: TestClient, origin: str) -> None:
     "origin",
     [
         "https://unauthorized-domain.com",
+        "capacitor://localhost",
         "capacitor://untrusted.example",
         "https://other-project.pages.dev",
         "https://da37cb45.other-project.pages.dev",

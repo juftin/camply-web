@@ -1,5 +1,3 @@
-import { Browser } from "@capacitor/browser";
-import { Capacitor } from "@capacitor/core";
 import {
   hasHostedSignInBridge,
   openHostedSessionSignIn,
@@ -9,28 +7,8 @@ import {
 
 export const mobileAuthCallback = "com.juftin.camply://auth/callback";
 
-export function resolveMobileAuthCallback(configured?: string | null): string {
-  if (!configured) return mobileAuthCallback;
-  try {
-    const parsed = new URL(configured);
-    if (
-      parsed.protocol === "https:" &&
-      parsed.pathname === "/auth/callback" &&
-      !parsed.search &&
-      !parsed.hash
-    ) {
-      return parsed.href;
-    }
-  } catch {
-    // Fall back to custom URL scheme when callback URL is invalid.
-  }
-  return mobileAuthCallback;
-}
-
 export function resolveAppAuthCallback(configured?: string | null): string {
-  return hasHostedSignInBridge()
-    ? (resolveHostedAuthCallback(configured) ?? mobileAuthCallback)
-    : resolveMobileAuthCallback(configured);
+  return resolveHostedAuthCallback(configured) ?? mobileAuthCallback;
 }
 
 export function resolveHostedAuthCallback(
@@ -78,8 +56,7 @@ async function computePkceChallenge(verifier: string): Promise<string> {
 }
 
 export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
-  const hosted = hasHostedSignInBridge();
-  if (!Capacitor.isNativePlatform() && !hosted) return {};
+  if (!hasHostedSignInBridge()) return {};
   return {
     openUrl: async (url: string) => {
       const state =
@@ -90,15 +67,13 @@ export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
       const pending = state ? `login:${state}` : "logout";
       sessionStorage.setItem(pendingBrowserKey, pending);
       try {
-        if (hosted) {
-          await openHostedAuth0(url);
-          if (
-            flow === "logout" &&
-            sessionStorage.getItem(pendingBrowserKey) === pending
-          ) {
-            sessionStorage.removeItem(pendingBrowserKey);
-          }
-        } else await Browser.open({ url });
+        await openHostedAuth0(url);
+        if (
+          flow === "logout" &&
+          sessionStorage.getItem(pendingBrowserKey) === pending
+        ) {
+          sessionStorage.removeItem(pendingBrowserKey);
+        }
       } catch (error) {
         if (sessionStorage.getItem(pendingBrowserKey) === pending) {
           sessionStorage.removeItem(pendingBrowserKey);
@@ -111,7 +86,7 @@ export function auth0BrowserOptions(flow: "login" | "logout" = "login") {
 
 export function hasPendingMobileAuth(): boolean {
   return (
-    (Capacitor.isNativePlatform() || hasHostedSignInBridge()) &&
+    hasHostedSignInBridge() &&
     sessionStorage.getItem(pendingBrowserKey) !== null
   );
 }
@@ -139,24 +114,15 @@ export function consumeMobileAuthCallback({ search, searchParams }: URL) {
   return flow;
 }
 
-export async function startMobileSessionLogin(
-  serverUrl: string,
-  returnTo: string,
-): Promise<void> {
+export async function startMobileSessionLogin(returnTo: string): Promise<void> {
   const state = randomBase64Url(32);
   const verifier = randomBase64Url(32);
   const challenge = await computePkceChallenge(verifier);
   const pending: PendingMobileSessionLogin = { state, verifier, returnTo };
   const serialized = JSON.stringify(pending);
   sessionStorage.setItem(pendingSessionKey, serialized);
-  const loginUrl = new URL("auth", serverUrl);
-  loginUrl.searchParams.set("native_login", "1");
-  loginUrl.searchParams.set("state", state);
-  loginUrl.searchParams.set("code_challenge", challenge);
   try {
-    if (hasHostedSignInBridge())
-      await openHostedSessionSignIn(state, challenge);
-    else await Browser.open({ url: loginUrl.href });
+    await openHostedSessionSignIn(state, challenge);
   } catch (error) {
     if (sessionStorage.getItem(pendingSessionKey) === serialized) {
       sessionStorage.removeItem(pendingSessionKey);

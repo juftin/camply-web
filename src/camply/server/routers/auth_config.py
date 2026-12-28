@@ -28,7 +28,6 @@ class AuthConfigResponse(BaseModel):
     invite_only: bool
     auto_login: bool
     signup_enabled: bool
-    native_password_sessions: bool = False
     native_browser_login: bool = False
     account_deletion_enabled: bool = False
     auth0_identity_deletion_enabled: bool = False
@@ -50,7 +49,6 @@ async def auth_config() -> AuthConfigResponse:
         invite_only=backend_config.invite_only,
         auto_login=backend_config.auto_login,
         signup_enabled=backend_config.signup_enabled,
-        native_password_sessions=backend_config.auth_mode == AuthMode.SESSION,
         native_browser_login=backend_config.auth_mode == AuthMode.SESSION,
         account_deletion_enabled=backend_config.auth_mode != AuthMode.NONE,
         auth0_identity_deletion_enabled=backend_config.auth0_management_enabled,
