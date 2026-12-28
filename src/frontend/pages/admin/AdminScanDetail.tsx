@@ -118,6 +118,12 @@ export function AdminScanDetail() {
                 {scan.unavailable_selection_count ?? 0} unavailable
               </span>
             )}
+            {scan.destination_type === "scheduled_tour" && (
+              <span>Scheduled tour</span>
+            )}
+            {scan.destination_type === "wilderness_permit" && (
+              <span>Wilderness permit</span>
+            )}
             <span className="font-mono text-xs">Scan UUID: {scan.id}</span>
           </span>
         }
@@ -174,7 +180,11 @@ export function AdminScanDetail() {
                 <span className="text-xs text-muted-foreground block">
                   Shared Target
                 </span>
-                {scan.target_id ? (
+                {scan.offering_id ? (
+                  <span className="font-mono text-xs">
+                    {scan.target_id?.slice(0, 8)}
+                  </span>
+                ) : scan.target_id ? (
                   <Link
                     to={`/admin/targets/${scan.target_id}`}
                     className="min-w-0 break-all font-mono text-xs text-primary-ink hover:underline flex items-center gap-1"
@@ -214,31 +224,43 @@ export function AdminScanDetail() {
                   {scan.start_date} → {scan.end_date}
                 </span>
               </div>
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  Stay Requirement
-                </span>
-                <span>Minimum {scan.min_stay_length} night(s)</span>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  Electric Hookup
-                </span>
-                <span className="flex items-center gap-1">
-                  <Zap className="h-3.5 w-3.5 text-muted-foreground" />
-                  {scan.require_electric ? "Required" : "Any"}
-                </span>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  Preferred Campsite Types
-                </span>
-                <span>
-                  {(scan.preferred_types ?? []).length > 0
-                    ? (scan.preferred_types ?? []).join(", ")
-                    : "All"}
-                </span>
-              </div>
+              {scan.offering_id ? (
+                <div>
+                  <span className="text-xs text-muted-foreground block">
+                    Party size
+                  </span>
+                  <span>{scan.party_size}</span>
+                </div>
+              ) : (
+                <>
+                  {" "}
+                  <div>
+                    <span className="text-xs text-muted-foreground block">
+                      Stay Requirement
+                    </span>
+                    <span>Minimum {scan.min_stay_length} night(s)</span>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted-foreground block">
+                      Electric Hookup
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Zap className="h-3.5 w-3.5 text-muted-foreground" />
+                      {scan.require_electric ? "Required" : "Any"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted-foreground block">
+                      Preferred Campsite Types
+                    </span>
+                    <span>
+                      {(scan.preferred_types ?? []).length > 0
+                        ? (scan.preferred_types ?? []).join(", ")
+                        : "All"}
+                    </span>
+                  </div>
+                </>
+              )}
               <div>
                 <span className="text-xs text-muted-foreground block">
                   Last Checked
@@ -322,82 +344,116 @@ export function AdminScanDetail() {
         </Card>
       </div>
 
-      {/* Available Campsites Found */}
-      <div>
-        <h2 className="text-xl font-semibold mb-4">
-          Latest Shared Target Results ({(scan.results ?? []).length})
-        </h2>
-        <p className="text-sm text-muted-foreground mb-3">
-          Availability recorded for the shared target. These results may not
-          match this scan’s minimum stay, electric hookup, or campsite type
-          preferences.
-        </p>
-        {(scan.results ?? []).length === 0 ? (
-          <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
-              No available campsites currently recorded for this target.
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="rounded-md border bg-card overflow-hidden">
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 border-b">
-                  <tr>
-                    {scan.destination_type === "recreation_area" && (
-                      <th className="py-3 px-4 text-left font-medium">
-                        Campground
-                      </th>
-                    )}
-                    <th className="py-3 px-4 text-left font-medium">
-                      Campsite ID
-                    </th>
-                    <th className="py-3 px-4 text-left font-medium">
-                      Campsite Name
-                    </th>
-                    <th className="py-3 px-4 text-left font-medium">
-                      Available Dates
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {(scan.results ?? []).map((r, i) => (
-                    <tr
-                      key={`${r.campground_id ?? ""}-${r.campsite_id}-${i}`}
-                      className="hover:bg-muted/30"
-                    >
+      {scan.offering_id ? (
+        <section>
+          <h2 className="mb-3 text-xl font-semibold">Matching openings</h2>
+          {scan.openings?.length ? (
+            <ul className="divide-y rounded-lg border bg-card">
+              {scan.openings.map((opening) => (
+                <li
+                  key={opening.opening_id}
+                  className="flex flex-wrap justify-between gap-2 p-4"
+                >
+                  <span className="tabular-nums">
+                    {opening.starts_at
+                      ? new Date(opening.starts_at).toLocaleString(undefined, {
+                          timeZone: opening.timezone,
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })
+                      : opening.local_date}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {opening.remaining} {opening.unit}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">
+              No matching openings recorded.
+            </p>
+          )}
+        </section>
+      ) : (
+        <div>
+          <h2 className="text-xl font-semibold mb-4">
+            Latest Shared Target Results ({(scan.results ?? []).length})
+          </h2>
+          <p className="text-sm text-muted-foreground mb-3">
+            Availability recorded for the shared target. These results may not
+            match this scan’s minimum stay, electric hookup, or campsite type
+            preferences.
+          </p>
+          {(scan.results ?? []).length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">
+                No available campsites currently recorded for this target.
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="rounded-md border bg-card overflow-hidden">
+              <div className="min-w-0 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b">
+                    <tr>
                       {scan.destination_type === "recreation_area" && (
-                        <td className="py-3 px-4 text-xs text-muted-foreground">
-                          {r.campground_name || r.campground_id || "Campground"}
-                        </td>
+                        <th className="py-3 px-4 text-left font-medium">
+                          Campground
+                        </th>
                       )}
-                      <td className="py-3 px-4 font-mono text-xs">
-                        {r.campsite_id}
-                      </td>
-                      <td className="py-3 px-4 font-medium">
-                        {r.campsite_name || "Campsite"}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-wrap gap-1">
-                          {(r.available_dates ?? []).map((date) => (
-                            <Badge
-                              key={date}
-                              variant="outline"
-                              className="text-xs"
-                            >
-                              {date}
-                            </Badge>
-                          ))}
-                        </div>
-                      </td>
+                      <th className="py-3 px-4 text-left font-medium">
+                        Campsite ID
+                      </th>
+                      <th className="py-3 px-4 text-left font-medium">
+                        Campsite Name
+                      </th>
+                      <th className="py-3 px-4 text-left font-medium">
+                        Available Dates
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y">
+                    {(scan.results ?? []).map((r, i) => (
+                      <tr
+                        key={`${r.campground_id ?? ""}-${r.campsite_id}-${i}`}
+                        className="hover:bg-muted/30"
+                      >
+                        {scan.destination_type === "recreation_area" && (
+                          <td className="py-3 px-4 text-xs text-muted-foreground">
+                            {r.campground_name ||
+                              r.campground_id ||
+                              "Campground"}
+                          </td>
+                        )}
+                        <td className="py-3 px-4 font-mono text-xs">
+                          {r.campsite_id}
+                        </td>
+                        <td className="py-3 px-4 font-medium">
+                          {r.campsite_name || "Campsite"}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-wrap gap-1">
+                            {(r.available_dates ?? []).map((date) => (
+                              <Badge
+                                key={date}
+                                variant="outline"
+                                className="text-xs"
+                              >
+                                {date}
+                              </Badge>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

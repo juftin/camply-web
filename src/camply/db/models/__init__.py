@@ -10,6 +10,8 @@ from .campgrounds import Campground
 from .campsites import Campsite
 from .deleted_identity import DeletedIdentity
 from .notification_outbox import NotificationOutbox
+from .offerings import Offering
+from .opening_snapshots import OfferingCheck, OpeningSnapshot
 from .providers import Provider
 from .recreation_area import RecreationArea
 from .scan_results import ScanResult
@@ -31,6 +33,9 @@ __all__ = [
     "Campsite",
     "DeletedIdentity",
     "NotificationOutbox",
+    "Offering",
+    "OfferingCheck",
+    "OpeningSnapshot",
     "Provider",
     "RecreationArea",
     "ScanResult",

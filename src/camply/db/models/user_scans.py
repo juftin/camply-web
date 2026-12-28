@@ -51,11 +51,15 @@ class UserScan(Base):
     target_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("unique_targets.id")
     )
-    destination_type: Mapped[Literal["campground", "recreation_area"]] = mapped_column(
-        String(24), default="campground", server_default="campground"
-    )
+    destination_type: Mapped[
+        Literal["campground", "recreation_area", "wilderness_permit", "scheduled_tour"]
+    ] = mapped_column(String(24), default="campground", server_default="campground")
     """Saved destination kind; an area never has a synthetic campground target."""
     provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id"))
+    offering_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("offerings.id"))
+    party_size: Mapped[int | None] = mapped_column(Integer)
+    observed_definition_revision: Mapped[int | None] = mapped_column()
+    last_matching_openings: Mapped[list[str] | None] = mapped_column(JSON)
     campground_id: Mapped[str | None] = mapped_column(String(128))
     recreation_area_id: Mapped[str | None] = mapped_column(String(128))
     destination_name: Mapped[str] = mapped_column(String(255), default="")
@@ -77,7 +81,10 @@ class UserScan(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "definition_hash", name="uq_user_scan_definition"),
-        CheckConstraint("end_date > start_date", name="ck_scan_dates"),
+        CheckConstraint(
+            "end_date > start_date OR (offering_id IS NOT NULL AND end_date = start_date)",
+            name="ck_scan_dates",
+        ),
         CheckConstraint(
             "definition_revision > 0 AND coverage_revision > 0 AND row_version > 0",
             name="ck_scan_versions",
@@ -87,8 +94,17 @@ class UserScan(Base):
             name="ck_scan_min_rv_length",
         ),
         CheckConstraint(
-            "(destination_type = 'campground' AND campground_id IS NOT NULL AND target_id IS NOT NULL AND recreation_area_id IS NULL AND coverage_mode IS NULL) OR (destination_type = 'recreation_area' AND recreation_area_id IS NOT NULL AND campground_id IS NULL AND target_id IS NULL AND coverage_mode IN ('all', 'selected'))",
+            "(destination_type = 'campground' AND campground_id IS NOT NULL AND target_id IS NOT NULL AND recreation_area_id IS NULL AND coverage_mode IS NULL) OR (destination_type = 'recreation_area' AND recreation_area_id IS NOT NULL AND campground_id IS NULL AND target_id IS NULL AND coverage_mode IN ('all', 'selected')) OR "
+            "(destination_type IN ('wilderness_permit', 'scheduled_tour') AND "
+            "offering_id IS NOT NULL AND target_id IS NOT NULL AND campground_id IS NULL "
+            "AND recreation_area_id IS NULL AND coverage_mode IS NULL)",
             name="ck_scan_destination",
+        ),
+        CheckConstraint(
+            "(offering_id IS NULL AND party_size IS NULL) OR "
+            "(offering_id IS NOT NULL AND party_size IS NOT NULL AND party_size > 0 "
+            "AND destination_type IN ('wilderness_permit', 'scheduled_tour'))",
+            name="ck_scan_offering_party",
         ),
     )
     __mapper_args__ = {"version_id_col": row_version, "version_id_generator": False}
@@ -181,7 +197,7 @@ def link_legacy_target(
     """Keep compatibility writers on the same association used by area scans."""
     from camply.db.models.scan_targets import ScanTarget
 
-    if scan.target_id:
+    if scan.target_id and scan.offering_id is None:
         connection.execute(
             insert(ScanTarget).values(
                 scan_id=scan.id,

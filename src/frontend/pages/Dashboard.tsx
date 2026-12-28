@@ -93,6 +93,7 @@ export function Dashboard() {
   const activeScans = scans.filter((s) => s.status === "active");
   const expiredCount = scans.filter((s) => s.status === "expired").length;
   const foundCount = scans.reduce((acc, s) => acc + s.found_count, 0);
+  const hasOfferingScans = scans.some((scan) => Boolean(scan.offering_id));
   const scansWithOpenings = scans.filter((scan) => scan.found_count > 0);
   const campgroundGroups = new Map<string, ScanResponse[]>();
   for (const scan of onlyOpenings ? scansWithOpenings : scans) {
@@ -100,7 +101,7 @@ export function Dashboard() {
       scan.destination_type === "recreation_area"
         ? scan.recreation_area_id
         : scan.campground_id;
-    const key = `${scan.provider_id}:${scan.destination_type ?? "campground"}:${destinationId}`;
+    const key = `${scan.provider_id}:${scan.destination_type ?? "campground"}:${scan.offering_id ?? destinationId}`;
     const group = campgroundGroups.get(key) ?? [];
     group.push(scan);
     campgroundGroups.set(key, group);
@@ -118,7 +119,14 @@ export function Dashboard() {
               {isPaginated && "On this page · "}
               {activeScans.length} active
               {expiredCount > 0 && ` · ${expiredCount} expired`} · {foundCount}{" "}
-              {foundCount === 1 ? "site" : "sites"} found
+              {hasOfferingScans
+                ? foundCount === 1
+                  ? "opening"
+                  : "openings"
+                : foundCount === 1
+                  ? "site"
+                  : "sites"}{" "}
+              found
             </p>
           )}
         </div>

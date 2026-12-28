@@ -7,11 +7,8 @@ import datetime
 from typing import Any, Optional
 
 import structlog
-from sqlalchemy import delete
 
 from camply.db.config import db
-from camply.db.models import DeletedIdentity
-from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
 from camply.worker.engine.notifications import send_notification
@@ -30,19 +27,10 @@ AREA_OUTBOX_BATCH_SIZE = 100
 
 @celery_app.task(name="notifications.prune_native_push", ignore_result=True)
 def prune_native_push() -> None:
-    """Apply native device and deleted-identity retention on distributed Camply servers."""
+    """Apply shared delivery, device, and identity retention."""
+    from camply.worker.outbox import prune_finished
 
-    async def prune() -> None:
-        """Commit subscription and tombstone cleanup in a single database session."""
-        now = datetime.datetime.now(datetime.timezone.utc)
-        async with db.get_session() as session:
-            await prune_stale_native_subscriptions(session)
-            await session.execute(
-                delete(DeletedIdentity).where(DeletedIdentity.expires_at < now)
-            )
-            await session.commit()
-
-    asyncio.run(prune())
+    asyncio.run(prune_finished(db))
 
 
 @celery_app.task(
@@ -213,3 +201,22 @@ def deliver_area_outbox() -> dict:
                 queue="celery",
             )
     return {"delivered": delivered}
+
+
+@celery_app.task(name="notifications.send_offering_alerts", ignore_result=True)
+def deliver_offering_outbox() -> None:
+    """Drain durable offering alerts even after missed dispatch or restart."""
+    from camply.worker.outbox import deliver_next, recover_deliveries
+
+    async def consume() -> None:
+        await recover_deliveries(db, offering_only=True)
+        for _ in range(100):
+            if (
+                await deliver_next(
+                    db, offering_only=True, invite_only=worker_config.invite_only
+                )
+                is None
+            ):
+                return
+
+    asyncio.run(consume())

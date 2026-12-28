@@ -84,10 +84,11 @@ export function ScanCard({
     ? formatRelativeTime(scan.last_checked_at)
     : "Never";
 
+  const isOffering = Boolean(scan.offering_id);
   const daysDiff = daysBetween(scan.start_date, scan.end_date);
   const isExample = examplePath !== undefined;
   const isExpired = !isExample && scan.status === "expired";
-  const isActive = scan.status === "active";
+  const isActive = scan.status === "active" && scan.check_status !== "retired";
 
   return (
     <Card
@@ -108,6 +109,14 @@ export function ScanCard({
                     "Unknown Campground",
                 )}
               </CardTitle>
+              {isOffering && (
+                <p className="text-sm text-muted-foreground">
+                  {scan.destination_type === "scheduled_tour"
+                    ? "Scheduled tour"
+                    : "Wilderness permit"}{" "}
+                  · Party of {scan.party_size}
+                </p>
+              )}
               {scan.destination_type === "recreation_area" && (
                 <p className="text-sm text-muted-foreground">
                   {scan.coverage_mode === "all"
@@ -134,7 +143,11 @@ export function ScanCard({
                 }
                 className="text-[10px] px-1.5 py-0"
               >
-                {isExample ? "Example" : toTitleCase(scan.status)}
+                {isExample
+                  ? "Example"
+                  : scan.check_status === "retired"
+                    ? "Unavailable"
+                    : toTitleCase(scan.status)}
               </Badge>
             </div>
           </div>
@@ -146,9 +159,11 @@ export function ScanCard({
             <Calendar className="h-3.5 w-3.5 shrink-0" />
             <span>
               {formatDate(scan.start_date)} – {formatDate(scan.end_date)}
-              <span className="ml-1">
-                ({daysDiff} night{daysDiff !== 1 ? "s" : ""})
-              </span>
+              {!isOffering && (
+                <span className="ml-1">
+                  ({daysDiff} night{daysDiff !== 1 ? "s" : ""})
+                </span>
+              )}
             </span>
           </div>
 
@@ -158,48 +173,51 @@ export function ScanCard({
             <span>
               <strong className="text-foreground">{scan.found_count}</strong>{" "}
               <span className="text-muted-foreground">
-                campsite{scan.found_count !== 1 ? "s" : ""} found
+                {isOffering ? "opening" : "campsite"}
+                {scan.found_count !== 1 ? "s" : ""} found
               </span>
             </span>
           </div>
 
           {/* Filters */}
-          <div className="flex flex-wrap gap-1.5">
-            <Badge
-              variant="secondary"
-              className="max-w-full whitespace-normal text-[10px]"
-            >
-              {formatAllowedWeekdays(scan.allowed_weekdays)}
-            </Badge>
-            {scan.require_electric && (
-              <Badge variant="secondary" className="text-[10px] gap-0.5">
-                <Zap className="h-3 w-3" /> Electric
-              </Badge>
-            )}
-            {scan.require_accessible && (
-              <Badge variant="secondary" className="text-[10px] gap-0.5">
-                <Accessibility className="h-3 w-3" /> ADA
-              </Badge>
-            )}
-            {scan.min_rv_length != null && (
-              <Badge variant="secondary" className="text-[10px]">
-                Min {scan.min_rv_length} ft
-              </Badge>
-            )}
-            {scan.min_stay_length > 1 && (
-              <Badge variant="secondary" className="text-[10px]">
-                Min {scan.min_stay_length} nights
-              </Badge>
-            )}
-            {(scan.preferred_types ?? []).length > 0 && (
+          {!isOffering && (
+            <div className="flex flex-wrap gap-1.5">
               <Badge
                 variant="secondary"
-                className="max-w-full whitespace-normal break-words text-[10px]"
+                className="max-w-full whitespace-normal text-[10px]"
               >
-                {(scan.preferred_types ?? []).join(", ")}
+                {formatAllowedWeekdays(scan.allowed_weekdays)}
               </Badge>
-            )}
-          </div>
+              {scan.require_electric && (
+                <Badge variant="secondary" className="text-[10px] gap-0.5">
+                  <Zap className="h-3 w-3" /> Electric
+                </Badge>
+              )}
+              {scan.require_accessible && (
+                <Badge variant="secondary" className="text-[10px] gap-0.5">
+                  <Accessibility className="h-3 w-3" /> ADA
+                </Badge>
+              )}
+              {scan.min_rv_length != null && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Min {scan.min_rv_length} ft
+                </Badge>
+              )}
+              {scan.min_stay_length > 1 && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Min {scan.min_stay_length} nights
+                </Badge>
+              )}
+              {(scan.preferred_types ?? []).length > 0 && (
+                <Badge
+                  variant="secondary"
+                  className="max-w-full whitespace-normal break-words text-[10px]"
+                >
+                  {(scan.preferred_types ?? []).join(", ")}
+                </Badge>
+              )}
+            </div>
+          )}
 
           {isExample ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-primary-ink">
@@ -218,7 +236,7 @@ export function ScanCard({
       {onToggleActive && (
         <>
           <CardFooter className="border-t pt-3 flex flex-wrap justify-between gap-2 [&_button[aria-label]]:min-h-11 [&_button[aria-label]]:min-w-11 sm:[&_button[aria-label]]:min-h-0 sm:[&_button[aria-label]]:min-w-0">
-            {!isExpired && (
+            {!isExpired && scan.check_status !== "retired" && (
               <div className="flex items-center gap-2">
                 <Switch
                   id={`active-${scan.id}`}
@@ -237,14 +255,25 @@ export function ScanCard({
               </div>
             )}
             <div className="flex items-center gap-1">
-              <ScanForm
-                scan={scan}
-                trigger={
-                  <Button variant="ghost" size="sm" aria-label="Edit scan">
+              {isOffering ? (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link
+                    to={`/dashboard/scans/${scan.id}`}
+                    aria-label="Open scan to edit"
+                  >
                     <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                }
-              />
+                  </Link>
+                </Button>
+              ) : (
+                <ScanForm
+                  scan={scan}
+                  trigger={
+                    <Button variant="ghost" size="sm" aria-label="Edit scan">
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  }
+                />
+              )}
               <Button
                 variant="ghost"
                 size="sm"

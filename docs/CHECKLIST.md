@@ -17,6 +17,21 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Document paired release staging, the one-time app migration, and separate verification criteria for core web access and native push. See the [release guide](operations/RELEASES.md#hosted-mobile-compatibility-and-migration).
 - [ ] Record the verified iOS and Android support combinations and complete the hosted rollout and store release gates. See the [implementation tasks](specs/20261224-175134-mobile-backend-compatibility/tasks.md).
 
+## Wilderness permit and tour monitoring
+
+- [x] Draft the [feature specification](specs/20261227-032101-permit-monitoring/spec.md) and review its [requirements checklist](specs/20261227-032101-permit-monitoring/checklists/requirements.md).
+- [x] Verify initial Recreation.gov coverage and document the GoingToCamp verification gap in [provider research](specs/20261227-032101-permit-monitoring/research.md). Complete the [implementation plan](specs/20261227-032101-permit-monitoring/plan.md).
+- [x] Break down the pilot in the [implementation tasks](specs/20261227-032101-permit-monitoring/tasks.md).
+- [x] Implement the Recreation.gov permit and tour pilot and verify both runtime paths with a test sender, including a populated PostgreSQL upgrade. [Validation](specs/20261227-032101-permit-monitoring/quickstart.md#local-verification)
+- [x] Verify the populated PostgreSQL upgrade with the [Docker smoke in PR CI](https://github.com/juftin/camply-web/actions/runs/52119818646/job/161161834042).
+- [x] Review and refresh the 14 [Explore snapshots](https://github.com/juftin/camply-web/actions/runs/52119818646/artifacts/17980491256) affected by the inventory selector.
+
+- [x] Expand Explore to the full public Recreation.gov permit and tour catalog and enable watches for supported booking models. Verify partial refreshes, date-specific permit eligibility, tour parent correction, and mixed-validity search pages. See the [implementation tasks](specs/20261227-203947-recreation-catalog-expansion/tasks.md).
+
+- [x] Verify public departure capacity before enrolling new tour listings and exercise installed standalone sync with a synthetic offering catalog.
+
+- [x] Address permit and tour review findings for alert draining, bounded polling, watch enrollment, scan list queries, and malformed provider data.
+
 ## Provider-specific booking rules & classification
 
 - [x] Specify, plan, task out, and implement provider booking rules and classification: add nullable `scan_results.booking_rules` JSON/JSONB column (migration `a8b9c0d1e2f3`), enforce per-night `minimum_stays` and `max_stay` in `camply.db.availability` and real-time scanner fan-out, tag Florida State Parks' 10–11 month residency advance window (`"fl_resident_only"`) without dropping resident openings, improve Florida explicit electrical hookup classification with strict negation precedence, harden UseDirect facility URL builders (keeping verified booking-root fallback for Fairfax County, Oregon Metro, and Northern Territory), and add deterministic unit tests. [Spec](specs/20261225-032100-provider-booking-rules/spec.md) | [Plan](specs/20261225-032100-provider-booking-rules/plan.md) | [Tasks](specs/20261225-032100-provider-booking-rules/tasks.md).
@@ -289,6 +304,12 @@ Implementation specification and tasks: [Admin UI plan](specs/20261013-032156-ad
 - [x] Clarify admin scan settings and eligibility, shared-target scan counts, chart units/time zones/legends, and percentile explanations; verify readable charts and tables.
 - [x] Update architecture documentation and pass implementation quality gates.
 - [x] Add provider metadata synchronization trigger to the Admin Operations UI and CLI (`--provider-id all`).
+
+### Recreation.gov permit and tour monitoring
+
+- [x] Implement Desolation Wilderness overnight-zone and Mammoth Cave Broadway Tour discovery, monitoring, and alerts.
+- [x] Verify shared permit snapshot coverage, typed scan responses, runtime recovery, and populated database upgrades.
+- [x] Complete the [pilot release gates](specs/20261227-032101-permit-monitoring/tasks.md#phase-8-convergence).
 
 ### 3.1 Migration
 

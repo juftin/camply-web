@@ -34,3 +34,9 @@ Before sending any queued alert, both runtimes recheck scan ownership, active st
 - **Standalone outbox:** Writes `notification_outbox` rows atomically with `scan_results`, retries transient failures after 120s (up to 4 attempts), and prunes terminal rows after 24h.
 - **Distributed tasks:** Enqueues `notifications.send_pushover`, `notifications.send_ntfy`, or `notifications.send_web_push`.
 - **Area scan coalescing:** `area_alerts.py` batches new recreation-area openings under `delivery_key="area-summary"` across a 5s window. Standalone drains due rows locally; distributed mode schedules `notifications.send_area_alerts` via Celery `eta` with heartbeat recovery for orphans.
+
+## Permit and tour alerts
+
+Permit and tour checks commit credential-free offering alerts to the outbox in both deployment modes. The standalone consumer drains due rows locally. The distributed consumer checks for due rows periodically, so a committed alert survives worker interruption before dispatch.
+
+Delivery rechecks the scan definition revision, watch eligibility, and currently matching opening. A new or materially edited watch starts with an empty match baseline. Pausing invalidates pending alerts and preserves the baseline for resume.

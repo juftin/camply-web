@@ -1,17 +1,20 @@
 import asyncio
 import time
 import zipfile
-from collections.abc import Sequence
-from dataclasses import dataclass, field
-from datetime import date, timedelta
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
+from zoneinfo import ZoneInfoNotFoundError
 
+import httpx2
 import ijson
 import platformdirs
 import rich.progress
 import structlog
+from pydantic import ValidationError
 from sqlalchemy import select, update
 
 from camply.db.config import db
@@ -27,6 +30,7 @@ from camply.providers.dto import (
     RecreationAreaSearchResult,
     SearchEntityType,
 )
+from camply.providers.errors import ProviderError
 from camply.providers.recreation_gov.config import RecreationGovConfig
 from camply.providers.recreation_gov.models.address import AddressData, AddressPopulator
 from camply.providers.recreation_gov.models.api import (
@@ -37,6 +41,7 @@ from camply.providers.recreation_gov.models.api import (
     RecDotGovCampsiteResponse,
     RecDotGovCampsiteSearchParams,
     RecDotGovEquipment,
+    RecDotGovSearchEnvelope,
     RecDotGovSearchResponse,
     RecDotGovSearchResult,
     RecreationGovCampsiteMetadata,
@@ -52,6 +57,22 @@ from camply.providers.recreation_gov.models.enums import (
 from camply.providers.recreation_gov.models.recreation_area import (
     RecDotGovRecreationAreaData,
 )
+from camply.providers.recreation_gov.offerings import (
+    RecreationOffering,
+    RecreationOpening,
+)
+from camply.providers.recreation_gov.permits import (
+    DESOLATION_ID,
+    parse_permit_catalog,
+    parse_permit_day,
+    permit_day_eligible,
+)
+from camply.providers.recreation_gov.tours import (
+    MAMMOTH_ID,
+    parse_tour_catalog,
+    read_tour_day,
+    tour_facility_id,
+)
 from camply.providers.utils import (
     is_rv_equipment_name,
     normalize_country_code,
@@ -60,6 +81,7 @@ from camply.providers.utils import (
     parse_vehicle_length_feet,
 )
 
+_PERMIT_REQUEST_DAYS = 3
 _MAX_SEARCH_RECORDS = 500000
 _NEGATIVE_ATTR_VALUES = frozenset(
     {"", "no", "none", "0", "false", "n/a", "not allowed"}
@@ -302,6 +324,234 @@ class RecreationGovProvider(BaseProvider):
         """
         return RecreationDotGov
 
+    async def _offering_json(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> object:
+        response = await self.async_client.get(
+            urljoin(self.config.base_url, path),
+            params=params,
+            headers=self.headers | {"Accept": "application/json"},
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    async def fetch_permit_catalog(
+        self, facility_id: str = DESOLATION_ID
+    ) -> list[RecreationOffering]:
+        """Fetch a public permit divisions for one facility."""
+        return parse_permit_catalog(
+            await self._offering_json(f"api/permitcontent/{facility_id}"), facility_id
+        )
+
+    async def fetch_offering_catalog(self) -> list[RecreationOffering]:
+        """Read the public catalog and enrich the booking models we can monitor."""
+        listings = [
+            item
+            async for page in self._search_pages_for_filter(
+                "",
+                ["entity_type:(permit OR tour OR ticketfacility)"],
+                skip_invalid=True,
+            )
+            for item in page.results
+            if item.entity_type in {"permit", "tour", "ticketfacility"}
+            and item.entity_id.isascii()
+            and item.entity_id.isdecimal()
+            and item.name.strip()
+        ]
+        facilities: dict[str, object] = {}
+        catalog: list[RecreationOffering] = []
+        now = datetime.now(UTC)
+        for item in listings:
+            native_id = item.entity_id
+            facility_id = native_id
+            url = f"https://www.recreation.gov/permits/{native_id}"
+            if item.entity_type == "ticketfacility":
+                url = f"https://www.recreation.gov/ticket/facility/{native_id}"
+            elif item.entity_type == "tour":
+                parent = item.parent_id or ""
+                if parent.isascii() and parent.isdecimal():
+                    facility_id = parent
+                url = "https://www.recreation.gov/search?" + urlencode({"q": item.name})
+            listing = RecreationOffering(
+                kind="wilderness_permit"
+                if item.entity_type == "permit"
+                else "scheduled_tour",
+                facility_id=facility_id,
+                native_id=native_id
+                if item.entity_type == "tour"
+                else f"facility:{native_id}",
+                name=item.name,
+                facility_name=item.parent_name or item.name,
+                timezone=item.time_zone or "UTC",
+                booking_url=url,
+                party_limit=None,
+                monitorable=None,
+            )
+            try:
+                if item.entity_type == "permit":
+                    divisions = await self.fetch_permit_catalog(native_id)
+                    if native_id != DESOLATION_ID:
+                        days = [
+                            now.date() + timedelta(days=offset)
+                            for offset in range(7, 10)
+                        ]
+                        ids = {
+                            division.native_id
+                            for division in divisions
+                            if division.monitorable
+                        }
+                        evidence = (
+                            await self.fetch_permit_dates(
+                                dict.fromkeys(days, ids),
+                                now,
+                                facility_id=native_id,
+                                require_public=True,
+                            )
+                            if ids
+                            else {}
+                        )
+                        supported = {
+                            division_id
+                            for (_, division_id), rows in evidence.items()
+                            if rows is not None
+                        }
+                        divisions = [
+                            replace(
+                                division,
+                                monitorable=True
+                                if division.native_id in supported
+                                else None,
+                                check_dates=division.native_id not in supported,
+                            )
+                            if division.monitorable
+                            else division
+                            for division in divisions
+                        ]
+                    catalog.extend(divisions)
+                elif item.entity_type == "tour":
+                    detail = await self._offering_json(f"api/ticket/tour/{native_id}")
+                    facility_id = tour_facility_id(detail, native_id)
+                    listing = replace(
+                        listing,
+                        facility_id=facility_id,
+                        booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{native_id}",
+                    )
+                    if facility_id not in facilities:
+                        facilities[facility_id] = await self._offering_json(
+                            f"api/ticket/facility/{facility_id}"
+                        )
+                    listing = parse_tour_catalog(
+                        facilities[facility_id],
+                        detail,
+                        facility_id=facility_id,
+                        tour_id=native_id,
+                    )
+            except (httpx2.HTTPError, ProviderError, ValueError, ZoneInfoNotFoundError):
+                logger.warning(
+                    "Offering details unavailable",
+                    facility_id=facility_id,
+                    offering_id=native_id,
+                )
+            catalog.append(listing)
+        return catalog
+
+    async def fetch_permit_dates(
+        self,
+        dates: dict[date, set[str]],
+        now: datetime,
+        *,
+        facility_id: str = DESOLATION_ID,
+        require_public: bool = False,
+    ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
+        """Fetch each requested date once and keep per-division failures isolated."""
+        results: dict[tuple[date, str], list[RecreationOpening] | None] = {
+            (day, division): []
+            for day, divisions in dates.items()
+            for division in divisions
+        }
+        chunks: list[list[date]] = []
+        for day in sorted(dates):
+            if facility_id == DESOLATION_ID and not permit_day_eligible(day, now):
+                continue
+            if (
+                not chunks
+                or len(chunks[-1]) == _PERMIT_REQUEST_DAYS
+                or day != chunks[-1][-1] + timedelta(days=1)
+            ):
+                chunks.append([])
+            chunks[-1].append(day)
+
+        for chunk in chunks:
+            try:
+                body = await self._offering_json(
+                    f"api/permits/{facility_id}/availability",
+                    {
+                        "start_date": f"{chunk[0].isoformat()}T00:00:00.000Z",
+                        "end_date": f"{chunk[-1].isoformat()}T00:00:00.000Z",
+                        "commercial_acct": "false",
+                        "is_lottery": "false",
+                    },
+                )
+            except (httpx2.HTTPError, ProviderError, ValueError):
+                results.update(
+                    dict.fromkeys(
+                        (day, division) for day in chunk for division in dates[day]
+                    )
+                )
+                continue
+            for day in chunk:
+                for division in dates[day]:
+                    try:
+                        results[day, division] = parse_permit_day(
+                            body,
+                            {division},
+                            day,
+                            now,
+                            facility_id,
+                            require_public=require_public,
+                        )
+                    except ValueError:
+                        results[day, division] = None
+        return results
+
+    async def fetch_tour_dates(
+        self,
+        dates: dict[date, set[str]],
+        now: datetime,
+        *,
+        facility_id: str = MAMMOTH_ID,
+        timezone: str = "America/Chicago",
+        confirmed_capacity: set[tuple[date, str]] | None = None,
+    ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
+        """Share facility requests while isolating malformed departures by tour."""
+        results: dict[tuple[date, str], list[RecreationOpening] | None] = {}
+        for day, tours in sorted(dates.items()):
+            try:
+                body = await self._offering_json(
+                    f"api/ticket/availability/facility/{facility_id}",
+                    {"date": day.isoformat()},
+                )
+            except (httpx2.HTTPError, ProviderError, ValueError):
+                results.update(dict.fromkeys((day, tour) for tour in tours))
+                continue
+            for tour in tours:
+                try:
+                    openings, verified = read_tour_day(
+                        body,
+                        day,
+                        now,
+                        facility_id=facility_id,
+                        tour_id=tour,
+                        timezone=timezone,
+                    )
+                    results[day, tour] = openings
+                    if verified and confirmed_capacity is not None:
+                        confirmed_capacity.add((day, tour))
+                except ValueError:
+                    results[day, tour] = None
+        return results
+
     async def search_upstream(
         self, query: ProviderSearchQuery
     ) -> list[ProviderSearchResult]:
@@ -390,36 +640,55 @@ class RecreationGovProvider(BaseProvider):
         """Validate and aggregate complete pages or stop at a discovery limit."""
         results: dict[tuple[str, str], ProviderSearchResult] = {}
         filters = self._search_filters(query, entity_id, entity_ids)
+        async for page in self._search_pages_for_filter(query.query, filters):
+            for item in page.results:
+                result = self._to_search_result(item)
+                if result is not None and result.matches(query, match_text=False):
+                    results[(item.entity_type, item.entity_id)] = result
+            if not complete and len(results) >= query.limit:
+                break
+        return list(results.values())
+
+    async def _search_pages_for_filter(
+        self, query: str, filters: list[str], *, skip_invalid: bool = False
+    ) -> AsyncIterator[RecDotGovSearchResponse]:
+        """Yield validated pages until the provider's reported total is reached."""
         start = 0
         expected_total = None
         while True:
             response = await self.async_client.get(
                 urljoin(self.config.base_url, self.config.search_endpoint),
-                params={
-                    "q": query.query,
-                    "fq": filters,
-                    "start": start,
-                    "size": 50,
-                },
+                params={"q": query, "fq": filters, "start": start, "size": 50},
                 headers={**self.headers, "Referer": self.config.referer_header},
                 timeout=30.0,
             )
             response.raise_for_status()
-            page = RecDotGovSearchResponse.model_validate_json(response.content)
+            envelope = RecDotGovSearchEnvelope.model_validate_json(response.content)
+            rows = []
+            for entry in envelope.results:
+                try:
+                    rows.append(RecDotGovSearchResult.model_validate(entry))
+                except ValidationError:
+                    if not skip_invalid:
+                        raise
+                    logger.warning(
+                        "Skipping malformed Recreation.gov catalog listing",
+                        page_offset=start,
+                    )
+            page = RecDotGovSearchResponse(
+                start=envelope.start, total=envelope.total, results=rows
+            )
             if page.start != start:
                 raise ValueError("Recreation.gov returned an unexpected search page")
             if expected_total is None:
                 expected_total = page.total
             if page.total != expected_total:
                 raise ValueError("Recreation.gov search changed during pagination")
-            for item in page.results:
-                result = self._to_search_result(item)
-                if result is not None and result.matches(query, match_text=False):
-                    results[(item.entity_type, item.entity_id)] = result
-            start += len(page.results)
-            if (not complete and len(results) >= query.limit) or start >= page.total:
-                return list(results.values())
-            if not page.results or start >= _MAX_SEARCH_RECORDS:
+            yield page
+            start += len(envelope.results)
+            if start >= page.total:
+                return
+            if not envelope.results or start >= _MAX_SEARCH_RECORDS:
                 raise ValueError("Recreation.gov search pagination made no progress")
 
     @staticmethod

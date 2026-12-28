@@ -9,6 +9,7 @@ from camply.providers import PROVIDERS
 from camply.providers.details import DestinationDetails
 from camply.providers.dto import CampsiteDTO, CampsiteType
 from camply.providers.enrichment import Destination, refresh_destinations
+from camply.providers.recreation_gov.offerings import RecreationOffering
 from camply.providers.recreation_gov.provider import RecreationGovProvider
 from camply.worker.notifications.pushover import PushoverProvider
 
@@ -136,6 +137,10 @@ class SyntheticProvider(RecreationGovProvider):
                     ]
                 )
                 await session.commit()
+
+    async def fetch_offering_catalog(self) -> list[RecreationOffering]:
+        """Supply an empty synthetic offering catalog during provider sync."""
+        return []
 
     async def enrich_metadata(self) -> None:
         """Exercise real cache persistence without downloading a live RIDB archive."""

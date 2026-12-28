@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import httpx2
 from pydantic import ValidationError
@@ -19,6 +20,9 @@ from camply.db.config import DatabaseConfig
 from camply.db.models import (
     DeletedIdentity,
     NotificationOutbox,
+    Offering,
+    OfferingCheck,
+    Provider,
     UniqueTarget,
     User,
     UserScan,
@@ -29,11 +33,16 @@ from camply.db.notification_config import (
 from camply.db.notification_config import (
     ntfy_config as ntfy_defaults,
 )
+from camply.db.offering_availability import opening_matches, read_offering_snapshot
 from camply.notifications.token_crypto import decrypt_notification_token
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
 from camply.worker.engine.area_alerts import current_area_payload
+from camply.worker.engine.offering_scanner import (
+    OFFERING_PAYLOAD_KIND,
+    opening_notification,
+)
 from camply.worker.notifications.base import NotificationDTO
 from camply.worker.notifications.ntfy import NtfyProvider
 from camply.worker.notifications.pushover import PushoverProvider
@@ -48,6 +57,14 @@ from camply.worker.notifications.web_push import (
 
 MAX_ATTEMPTS = 4
 ("""Persisted send budget, including interrupted attempts.""")
+
+
+class _OfferingAvailabilityPending(Exception):
+    """The last known opening matches, but a failed check makes it stale."""
+
+
+class _OfferingAvailabilityChanged(Exception):
+    """A check committed while the queued opening was being validated."""
 
 
 class MissingCredentials(Exception):
@@ -67,8 +84,13 @@ async def finish_delivery(
     while True:
         try:
             async with database.get_session() as session:
-                row = await session.get(NotificationOutbox, row_id)
-                if row is None:
+                row = await session.get(
+                    NotificationOutbox, row_id, with_for_update=True
+                )
+                if row is None or (
+                    row.payload_kind == OFFERING_PAYLOAD_KIND
+                    and row.status != "sending"
+                ):
                     return False
                 row.status = {
                     "success": "sent",
@@ -164,18 +186,23 @@ async def has_overdue_area_outbox(database: DatabaseConfig) -> bool:
         return bool(rows)
 
 
-async def recover_deliveries(database: DatabaseConfig) -> None:
+async def recover_deliveries(
+    database: DatabaseConfig, *, offering_only: bool = False
+) -> None:
     """Recover interrupted attempts, respecting the finite persisted retry budget."""
     now = dt.datetime.now(dt.timezone.utc)
     async with database.get_session() as session:
-        rows = (
-            await session.scalars(
-                select(NotificationOutbox).where(NotificationOutbox.status == "sending")
-            )
-        ).all()
+        stmt = (
+            select(NotificationOutbox)
+            .where(NotificationOutbox.status == "sending")
+            .with_for_update(skip_locked=True)
+        )
+        if offering_only:
+            stmt = stmt.where(NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND)
+        rows = (await session.scalars(stmt)).all()
         for row in rows:
             if (
-                row.payload_kind == "area"
+                row.payload_kind in {"area", OFFERING_PAYLOAD_KIND}
                 and row.next_attempt_at.replace(tzinfo=dt.timezone.utc) > now
             ):
                 continue
@@ -220,6 +247,63 @@ async def delivery_outcome(
     return outcome, reason
 
 
+async def _current_offering_payload(
+    session: AsyncSession,
+    row: NotificationOutbox,
+    scan: UserScan,
+    target: UniqueTarget,
+    now: dt.datetime,
+) -> NotificationDTO | None:
+    if scan.definition_revision != row.scan_revision or scan.offering_id is None:
+        return None
+    offering = await session.get(Offering, scan.offering_id)
+    if offering is None or not offering.active or not offering.monitorable:
+        return None
+    provider = await session.get(Provider, offering.provider_id)
+    if provider is None or not provider.enabled:
+        return None
+    check, rows = await read_offering_snapshot(session, target.id, offering.id)
+    if check is None:
+        if scan.end_date < now.astimezone(ZoneInfo(offering.timezone)).date():
+            return None
+        raise _OfferingAvailabilityPending
+    requested = NotificationDTO.model_validate(row.payload)
+    opening_ids = set(requested.metadata["opening_ids"])
+    matches = [
+        opening
+        for opening in rows
+        if opening.native_key in opening_ids
+        and opening_matches(opening, offering, scan, now)
+    ]
+    if not matches:
+        return None
+    if check.failed:
+        raise _OfferingAvailabilityPending
+
+    # A conditional write holds the check through the claim on PostgreSQL and SQLite.
+    current = await session.scalar(
+        update(OfferingCheck)
+        .where(
+            OfferingCheck.target_id == target.id,
+            OfferingCheck.offering_id == offering.id,
+            OfferingCheck.last_checked_at == check.last_checked_at,
+            OfferingCheck.failed.is_(False),
+        )
+        .values(failed=False)
+        .returning(OfferingCheck.offering_id)
+        .execution_options(synchronize_session=False)
+    )
+    if current is None:
+        raise _OfferingAvailabilityChanged
+    return opening_notification(
+        offering,
+        scan,
+        matches,
+        str(worker_config.app_url),
+        summary=requested.metadata["summary"],
+    )
+
+
 async def _resolve_delivery_candidate(
     session: AsyncSession,
     row: NotificationOutbox,
@@ -256,6 +340,10 @@ async def _resolve_delivery_candidate(
                     app_url=str(worker_config.app_url),
                 )
                 if row.payload_kind == "area"
+                else await _current_offering_payload(
+                    session, row, scan, cast(UniqueTarget, target), now
+                )
+                if row.payload_kind == OFFERING_PAYLOAD_KIND
                 else current_payload(
                     NotificationDTO.model_validate(row.payload),
                     scan,
@@ -365,6 +453,7 @@ async def deliver_next(
     invite_only: bool = False,
     send: Callable[[str, NotificationDTO], Awaitable[bool]] = send_accepted,
     area_only: bool = False,
+    offering_only: bool = False,
 ) -> dict[str, Any] | None:
     """Consume one due intent without holding a transaction across network delivery."""
     started = time.monotonic()
@@ -379,6 +468,7 @@ async def deliver_next(
     scan_id: uuid.UUID | None = None
     outcome, reason = "skipped", "scan_ineligible"
     claimed_row = False
+    deferred = False
     async with database.get_session() as session:
         for _ in range(5):
             now = dt.datetime.now(dt.timezone.utc)
@@ -390,6 +480,8 @@ async def deliver_next(
                         NotificationOutbox.next_attempt_at <= now,
                         NotificationOutbox.payload_kind == "area"
                         if area_only
+                        else NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND
+                        if offering_only
                         else true(),
                     )
                     .order_by(NotificationOutbox.next_attempt_at, NotificationOutbox.id)
@@ -398,41 +490,67 @@ async def deliver_next(
             ).first()
             if row is None:
                 return None
-            (
-                payload,
-                outcome,
-                reason,
-                ntfy_config,
-                token,
-            ) = await _resolve_delivery_candidate(
-                session, row, now=now, invite_only=invite_only
-            )
-            channel = row.channel
-            if payload is not None:
-                claimed = await session.execute(
+            try:
+                (
+                    payload,
+                    outcome,
+                    reason,
+                    ntfy_config,
+                    token,
+                ) = await _resolve_delivery_candidate(
+                    session, row, now=now, invite_only=invite_only
+                )
+            except _OfferingAvailabilityChanged:
+                await session.rollback()
+                continue
+            except _OfferingAvailabilityPending:
+                # Wait for a fresh check without consuming a delivery attempt.
+                await session.execute(
                     update(NotificationOutbox)
                     .where(
                         NotificationOutbox.id == row.id,
                         NotificationOutbox.status.in_(["pending", "retry"]),
                         NotificationOutbox.payload_version == row.payload_version,
                         NotificationOutbox.attempt_count == row.attempt_count,
+                        NotificationOutbox.next_attempt_at <= now,
                     )
-                    .values(
-                        status="sending",
-                        attempt_count=row.attempt_count + 1,
-                        next_attempt_at=now + dt.timedelta(seconds=45),
-                    )
-                    .returning(NotificationOutbox.id)
+                    .values(next_attempt_at=now + dt.timedelta(seconds=15))
                     .execution_options(synchronize_session=False)
                 )
-                if claimed.scalar_one_or_none() is None:
-                    await session.rollback()
-                    continue
-                await session.refresh(row)
-            else:
-                row.status = "failed" if outcome == "failure" else "skipped"
-                row.error_category = reason
-                row.finished_at = now
+                await session.commit()
+                deferred = True
+                continue
+            channel = row.channel
+            changes = (
+                {
+                    "status": "sending",
+                    "attempt_count": row.attempt_count + 1,
+                    "next_attempt_at": now + dt.timedelta(seconds=45),
+                }
+                if payload is not None
+                else {
+                    "status": "failed" if outcome == "failure" else "skipped",
+                    "error_category": reason,
+                    "finished_at": now,
+                }
+            )
+            claimed = await session.execute(
+                update(NotificationOutbox)
+                .where(
+                    NotificationOutbox.id == row.id,
+                    NotificationOutbox.status == row.status,
+                    NotificationOutbox.payload_version == row.payload_version,
+                    NotificationOutbox.attempt_count == row.attempt_count,
+                    NotificationOutbox.next_attempt_at <= now,
+                )
+                .values(**changes)
+                .returning(NotificationOutbox.id)
+                .execution_options(synchronize_session=False)
+            )
+            if claimed.scalar_one_or_none() is None:
+                await session.rollback()
+                continue
+            await session.refresh(row)
             job_id, attempt, target_id, scan_id = (
                 row.id,
                 row.attempt_count,
@@ -443,7 +561,7 @@ async def deliver_next(
             claimed_row = True
             break
     if not claimed_row:
-        return None
+        return {"outcome": "deferred"} if deferred else None
     if payload is not None:
         outcome, reason = await _deliver_outbox_payload(
             database,

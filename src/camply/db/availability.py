@@ -204,7 +204,7 @@ def matching_scan_results(
         return []
     current = eligibility.utc_now() if now is None else now
     checkout = (scan.end_date or targets[0].end_date).isoformat()
-    grouped: dict[tuple[int, str, str], tuple[ScanResult, list[str]]] = {}
+    grouped: dict[tuple[int, str | None, str], tuple[ScanResult, list[str]]] = {}
     for target in targets:
         if tz is not None:
             today_local = local_today(tz=tz, now=current)

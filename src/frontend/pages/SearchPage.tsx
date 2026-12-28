@@ -33,6 +33,10 @@ import {
   type GeoBounds,
 } from "@/lib/maps";
 import { mapQueryParams } from "@/lib/api";
+import {
+  InventoryNavigation,
+  OfferingDiscovery,
+} from "@/components/OfferingDiscovery";
 import { ScanForm } from "@/components/ScanForm";
 import { useSearchExplore, useIpLocation } from "@/hooks/useSearch";
 import { toTitleCase } from "@/lib/utils";
@@ -40,6 +44,15 @@ import { toTitleCase } from "@/lib/utils";
 const POPULAR_STATES = ["CA", "CO", "WA", "OR", "UT", "AZ", "TX", "FL"];
 
 export function SearchPage() {
+  const [params] = useSearchParams();
+  const kind = params.get("inventory");
+  if (kind === "wilderness_permit" || kind === "scheduled_tour") {
+    return <OfferingDiscovery key={kind} kind={kind} />;
+  }
+  return <CampgroundSearchPage />;
+}
+
+function CampgroundSearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Extract search parameters from URL
@@ -226,6 +239,8 @@ export function SearchPage() {
       <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
         <span className="text-brand-heading">Discover</span> Campgrounds
       </h1>
+
+      <InventoryNavigation />
 
       {/* Search Bar & Mobile Filter Trigger */}
       <div className="mb-5 flex flex-wrap gap-3">
