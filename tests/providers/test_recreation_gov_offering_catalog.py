@@ -13,8 +13,8 @@ from camply.providers.recreation_gov.provider import RecreationGovProvider
 @pytest.mark.asyncio
 @pytest.mark.parametrize("parent", [None, "499"])
 async def test_full_catalog_follows_pages_and_keeps_unmonitorable_results(
-    monkeypatch, parent
-):
+    monkeypatch: pytest.MonkeyPatch, parent: str | None
+) -> None:
     """Keep public listings despite unsupported or unavailable booking details."""
     provider = RecreationGovProvider()
     rows = [
@@ -75,8 +75,8 @@ async def test_full_catalog_follows_pages_and_keeps_unmonitorable_results(
 
 @pytest.mark.asyncio
 async def test_shared_tour_day_does_not_hide_other_tours_when_one_is_malformed(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Use one facility-day response and isolate an incomplete tour."""
     provider = RecreationGovProvider()
     day = date(2027, 3, 2)
@@ -114,8 +114,8 @@ async def test_shared_tour_day_does_not_hide_other_tours_when_one_is_malformed(
 
 @pytest.mark.asyncio
 async def test_non_desolation_permit_uses_public_member_quota_outside_desolation_season(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Use the facility identity and exact finite member quota rather than Desolation's calendar."""
     provider = RecreationGovProvider()
     day = date(2027, 3, 2)
@@ -152,7 +152,9 @@ async def test_non_desolation_permit_uses_public_member_quota_outside_desolation
 
 
 @pytest.mark.asyncio
-async def test_catalog_exposes_date_check_for_inconclusive_permit_quota(monkeypatch):
+async def test_catalog_exposes_date_check_for_inconclusive_permit_quota(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     provider = RecreationGovProvider()
     row = {
         "entity_id": "400",

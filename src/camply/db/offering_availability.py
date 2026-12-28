@@ -4,7 +4,7 @@ import datetime as dt
 import uuid
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import Offering, OfferingCheck, OpeningSnapshot, UserScan
@@ -35,10 +35,15 @@ def opening_matches(
     )
 
 
-async def read_offering_snapshot(
-    session: AsyncSession, target_id: uuid.UUID, offering_id: uuid.UUID
-) -> tuple[OfferingCheck | None, list[OpeningSnapshot]]:
-    """Read check status and openings with one database statement."""
+OfferingSnapshot = tuple[OfferingCheck | None, list[OpeningSnapshot]]
+
+
+async def read_offering_snapshots(
+    session: AsyncSession, keys: set[tuple[uuid.UUID, uuid.UUID]]
+) -> dict[tuple[uuid.UUID, uuid.UUID], OfferingSnapshot]:
+    """Read each check and its openings together in one database statement."""
+    if not keys:
+        return {}
     rows = (
         await session.execute(
             select(OfferingCheck, OpeningSnapshot)
@@ -49,10 +54,7 @@ async def read_offering_snapshot(
                     OpeningSnapshot.offering_id == OfferingCheck.offering_id,
                 ),
             )
-            .where(
-                OfferingCheck.target_id == target_id,
-                OfferingCheck.offering_id == offering_id,
-            )
+            .where(tuple_(OfferingCheck.target_id, OfferingCheck.offering_id).in_(keys))
             .order_by(
                 OpeningSnapshot.local_date,
                 OpeningSnapshot.starts_at,
@@ -61,8 +63,19 @@ async def read_offering_snapshot(
             .execution_options(populate_existing=True)
         )
     ).all()
-    return (
-        (rows[0][0], [opening for _, opening in rows if opening is not None])
-        if rows
-        else (None, [])
-    )
+    snapshots: dict[tuple[uuid.UUID, uuid.UUID], OfferingSnapshot] = {}
+    for check, opening in rows:
+        snapshot = snapshots.setdefault(
+            (check.target_id, check.offering_id), (check, [])
+        )
+        if opening is not None:
+            snapshot[1].append(opening)
+    return snapshots
+
+
+async def read_offering_snapshot(
+    session: AsyncSession, target_id: uuid.UUID, offering_id: uuid.UUID
+) -> OfferingSnapshot:
+    """Read one check and its openings."""
+    key = (target_id, offering_id)
+    return (await read_offering_snapshots(session, {key})).get(key, (None, []))

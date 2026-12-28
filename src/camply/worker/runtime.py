@@ -427,5 +427,5 @@ class LocalRunner:
                 continue
             if result is None:
                 await asyncio.sleep(0.5)
-            else:
+            elif result.get("outcome") != "deferred":
                 self.record("notifications.send_pushover", **result)

@@ -19,13 +19,13 @@ const statusText = {
     "This offering is unavailable for monitoring. Edit your scan to choose another offering.",
 };
 
-export function OfferingScanDetail({
+export const OfferingScanDetail = ({
   scan,
   kind,
 }: {
   scan: ScanDetailResponse;
   kind: OfferingKind;
-}) {
+}) => {
   const [editing, setEditing] = useState(false);
   const [replacement, setReplacement] = useState("");
   const [offeringQuery, setOfferingQuery] = useState("");
@@ -205,4 +205,4 @@ export function OfferingScanDetail({
       </section>
     </section>
   );
-}
+};

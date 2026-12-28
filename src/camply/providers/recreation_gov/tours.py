@@ -18,10 +18,13 @@ class _Facility(BaseModel):
     facility_timezone: str
 
 
-class _Tour(BaseModel):
+class _TourIdentity(BaseModel):
     tour_id: str
-    tour_name: str
     facility_id: str
+
+
+class _Tour(_TourIdentity):
+    tour_name: str
     booking_method: str
     is_active: bool
     is_reservable: bool
@@ -47,7 +50,7 @@ class _Departure(BaseModel):
 
 def tour_facility_id(body: object, tour_id: str) -> str:
     """Use direct tour metadata to identify its booking facility."""
-    tour = _Tour.model_validate(body)
+    tour = _TourIdentity.model_validate(body)
     if tour.tour_id != tour_id or not (
         tour.facility_id.isascii() and tour.facility_id.isdecimal()
     ):
@@ -100,7 +103,25 @@ def parse_tour_day(
     timezone: str = "America/Chicago",
     require_public: bool = False,
 ) -> list[RecreationOpening]:
-    """Read public departures for the requested tour within a facility day."""
+    """Read public departures, optionally requiring provider capacity evidence."""
+    openings, verified = read_tour_day(
+        body, day, now, facility_id=facility_id, tour_id=tour_id, timezone=timezone
+    )
+    if require_public and not verified:
+        raise ValueError("No verified public tour departures")
+    return openings
+
+
+def read_tour_day(
+    body: object,
+    day: date,
+    now: datetime,
+    *,
+    facility_id: str = MAMMOTH_ID,
+    tour_id: str = BROADWAY_ID,
+    timezone: str = "America/Chicago",
+) -> tuple[list[RecreationOpening], bool]:
+    """Read public departures and whether the day confirms public capacity."""
     if not isinstance(body, list):
         raise ValueError("Incomplete tour facility day")
     openings = []
@@ -140,9 +161,7 @@ def parse_tour_day(
                     closes_at=closes_at,
                 )
             )
-    if require_public and not verified:
-        raise ValueError("No verified public tour departures")
-    return openings
+    return openings, verified
 
 
 def _public_capacity(

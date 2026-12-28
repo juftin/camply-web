@@ -6,6 +6,7 @@ import uuid
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi.testclient import TestClient
 
 from camply.db.models import Offering, User
 from camply.providers.recreation_gov.provider import RecreationGovProvider
@@ -15,7 +16,9 @@ from tests.server import conftest
 
 
 @pytest.mark.parametrize("kind", ["wilderness_permit", "scheduled_tour"])
-def test_offering_discovery_and_watch_lifecycle(test_client, kind):
+def test_offering_discovery_and_watch_lifecycle(
+    test_client: TestClient, kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Exercise both pilot variants through discovery, ownership and admin reads."""
     offering_id = uuid.uuid4()
     conftest.seed_data(
@@ -41,6 +44,21 @@ def test_offering_discovery_and_watch_lifecycle(test_client, kind):
     assert offers.status_code == 200, offers.text
     assert any(row["offering_id"] == str(offering_id) for row in offers.json())
     day = (dt.date.today() + dt.timedelta(days=2)).isoformat()
+
+    async def verified(
+        _provider: RecreationGovProvider,
+        dates: dict[dt.date, set[str]],
+        *_args: object,
+        confirmed_capacity: set[tuple[dt.date, str]],
+        **_kwargs: object,
+    ) -> dict[tuple[dt.date, str], list]:
+        """Return explicitly verified, sold-out capacity for the synthetic tour."""
+        keys = {(day, native_id) for day, ids in dates.items() for native_id in ids}
+        confirmed_capacity.update(keys)
+        return {key: [] for key in keys}
+
+    monkeypatch.setattr(RecreationGovProvider, "fetch_tour_dates", verified)
+
     body = {
         "destination_type": kind,
         "offering_id": str(offering_id),
@@ -114,7 +132,7 @@ def test_offering_discovery_and_watch_lifecycle(test_client, kind):
 
 
 def test_pilot_scan_invitation_isolation_and_shared_active_cap(
-    test_client, monkeypatch
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Apply invitation, seven-day validation and campsite limits to permit writes."""
     owner_id, visitor_id, offering_id = (uuid.uuid4() for _ in range(3))
@@ -202,7 +220,9 @@ def test_pilot_scan_invitation_isolation_and_shared_active_cap(
     assert test_client.post("/api/scans", json=body).status_code == 403
 
 
-def test_browse_only_listing_has_booking_link_but_cannot_be_saved(test_client):
+def test_browse_only_listing_has_booking_link_but_cannot_be_saved(
+    test_client: TestClient,
+) -> None:
     """Discover an unsupported catalog entry without enrolling it in polling."""
     listing_id = uuid.uuid4()
     conftest.seed_data(
@@ -246,7 +266,9 @@ def test_browse_only_listing_has_booking_link_but_cannot_be_saved(test_client):
     assert "supports monitoring" in response.json()["detail"]
 
 
-def test_permit_monitoring_can_be_verified_on_requested_dates(test_client, monkeypatch):
+def test_permit_monitoring_can_be_verified_on_requested_dates(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     offering_id = uuid.uuid4()
     conftest.seed_data(
         [
@@ -295,8 +317,8 @@ def test_permit_monitoring_can_be_verified_on_requested_dates(test_client, monke
 
 
 def test_tour_enrollment_requires_public_capacity_on_requested_dates(
-    test_client, monkeypatch
-):
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify real tour payloads before enrolling a previously unverified listing."""
     offering_id = uuid.uuid4()
     conftest.seed_data(
@@ -361,3 +383,22 @@ def test_tour_enrollment_requires_public_capacity_on_requested_dates(
         params={"kind": "scheduled_tour", "q": "Example Seasonal Tour"},
     ).json()
     assert listing["monitorable"] and not listing["check_dates"]
+    later_day = (today + dt.timedelta(days=121)).isoformat()
+    fetch.side_effect = None
+    fetch.return_value = []
+    rejected = test_client.post(
+        "/api/scans", json={**body, "start_date": later_day, "end_date": later_day}
+    )
+    assert rejected.status_code == 422
+    assert "could not be verified for these dates" in rejected.json()["detail"]
+    edited = test_client.patch(
+        f"/api/scans/{created.json()['id']}",
+        json={"start_date": later_day, "end_date": later_day},
+    )
+    assert edited.status_code == 422
+    fetch.side_effect = [[departure], []]
+    changed = test_client.patch(
+        f"/api/scans/{created.json()['id']}", json={"end_date": later_day}
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["end_date"] == later_day

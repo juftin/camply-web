@@ -55,9 +55,13 @@ from camply.server.config import backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import SCANS_CREATED_TOTAL
 from camply.server.routers.offering_scans import (
+    OfferingDateProof,
     assign_offering,
     edit_offering,
+    load_offering_responses,
+    offering_edit_request,
     offering_response,
+    verify_offering_dates,
 )
 from camply.server.schemas import (
     OfferingScanCreateRequest,
@@ -548,9 +552,10 @@ async def list_scans(
     total = (
         await session.scalar(select(func.count(UserScanDB.id)).where(*predicate)) or 0
     )
+    offering_data = await load_offering_responses(session, scans)
     return ScanListResponse(
         scans=[
-            (await offering_response(session, scan))[0]
+            (await offering_response(session, scan, data=offering_data))[0]
             if scan.offering_id
             else await _scan_to_response(scan)
             for scan in scans
@@ -566,6 +571,11 @@ async def create_scan(
     session: SessionDep,
 ) -> SavedScanResponse:
     """Save one validated destination and its shared member links in one transaction."""
+    proof = (
+        await verify_offering_dates(session, body)
+        if isinstance(body, OfferingScanCreateRequest) and current_user.scanning_enabled
+        else None
+    )
     user = await session.scalar(
         select(UserDB).where(UserDB.id == current_user.id).with_for_update()
     )
@@ -587,7 +597,7 @@ async def create_scan(
         row_version=1,
     )
     if isinstance(body, OfferingScanCreateRequest):
-        await assign_offering(session, scan, body)
+        await assign_offering(session, scan, body, proof=proof)
         session.add(scan)
         await _commit_offering(session)
         SCANS_CREATED_TOTAL.inc()
@@ -682,6 +692,31 @@ async def get_scan(
     )
 
 
+async def _probe_offering_edit(
+    session: AsyncSession,
+    scan_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: ScanUpdateRequest,
+) -> tuple[int | None, OfferingDateProof | None]:
+    """Verify a changed date window before acquiring write locks."""
+    if not (body.offering_id or body.start_date or body.end_date):
+        return None, None
+    scan = await _load(session, scan_id, user_id)
+    if not scan.offering_id:
+        return None, None
+    request = offering_edit_request(scan, body)
+    if (request.offering_id, request.start_date, request.end_date) == (
+        scan.offering_id,
+        scan.start_date,
+        scan.end_date,
+    ):
+        return None, None
+    version = scan.row_version
+    if body.row_version is not None and body.row_version != version:
+        raise HTTPException(409, "scan_changed: Reload and review the saved scan")
+    return version, await verify_offering_dates(session, request)
+
+
 @scan_router.patch("/{scan_id}")
 async def update_scan(  # noqa: C901 - dispatch and merge supported scan variants
     scan_id: uuid.UUID,
@@ -690,11 +725,16 @@ async def update_scan(  # noqa: C901 - dispatch and merge supported scan variant
     session: SessionDep,
 ) -> SavedScanResponse:
     """Merge edits while retaining unavailable selections and isolating other users."""
+    probed_version, proof = await _probe_offering_edit(
+        session, scan_id, current_user.id, body
+    )
     user = await session.scalar(
         select(UserDB).where(UserDB.id == current_user.id).with_for_update()
     )
     scan = await _load(session, scan_id, current_user.id)
-    if body.row_version is not None and body.row_version != scan.row_version:
+    if (body.row_version is not None and body.row_version != scan.row_version) or (
+        probed_version is not None and probed_version != scan.row_version
+    ):
         raise HTTPException(
             status_code=409, detail="scan_changed: Reload and review the saved scan"
         )
@@ -708,7 +748,7 @@ async def update_scan(  # noqa: C901 - dispatch and merge supported scan variant
         )
     await _enforce_reactivation_limit(session, user, scan, body)
     if scan.offering_id:
-        await edit_offering(session, scan, body)
+        await edit_offering(session, scan, body, proof=proof)
         await _commit_offering(session)
         saved = await _load(session, scan.id, current_user.id)
         return (await offering_response(session, saved))[0]

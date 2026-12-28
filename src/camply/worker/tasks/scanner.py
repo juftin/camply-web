@@ -191,17 +191,19 @@ def check_offering_windows() -> None:
 
 async def _check_offering_windows() -> None:
     lock = ValkeyLock(valkey_url=worker_config.valkey_url)
-    if not await lock.acquire(
-        key="lock:offering-windows", timeout=worker_config.lock_timeout
-    ):
-        return
+    key = "lock:offering-windows"
     try:
-        await poll_offering_windows(
-            db,
-            cooldown=worker_config.target_cooldown,
-            invite_only=worker_config.invite_only,
-            direct=worker_config.notification_mode == "direct",
-            app_url=str(worker_config.app_url),
-        )
+        if not await lock.acquire(key=key, timeout=worker_config.lock_timeout):
+            return
+        try:
+            await poll_offering_windows(
+                db,
+                cooldown=worker_config.target_cooldown,
+                invite_only=worker_config.invite_only,
+                direct=worker_config.notification_mode == "direct",
+                app_url=str(worker_config.app_url),
+            )
+        finally:
+            await lock.release(key)
     finally:
-        await lock.release("lock:offering-windows")
+        await lock.close()

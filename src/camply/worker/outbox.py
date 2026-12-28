@@ -468,6 +468,7 @@ async def deliver_next(
     scan_id: uuid.UUID | None = None
     outcome, reason = "skipped", "scan_ineligible"
     claimed_row = False
+    deferred = False
     async with database.get_session() as session:
         for _ in range(5):
             now = dt.datetime.now(dt.timezone.utc)
@@ -517,6 +518,7 @@ async def deliver_next(
                     .execution_options(synchronize_session=False)
                 )
                 await session.commit()
+                deferred = True
                 continue
             channel = row.channel
             changes = (
@@ -559,7 +561,7 @@ async def deliver_next(
             claimed_row = True
             break
     if not claimed_row:
-        return None
+        return {"outcome": "deferred"} if deferred else None
     if payload is not None:
         outcome, reason = await _deliver_outbox_payload(
             database,

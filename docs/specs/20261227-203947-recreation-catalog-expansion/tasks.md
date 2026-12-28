@@ -17,3 +17,12 @@
 
 - [x] T010 CRITICAL: Keep installed standalone smoke tests independent of live Recreation.gov catalog traffic. Give `SyntheticProvider` in `tests/server/integration/standalone_fixture.py` a deterministic offering catalog so provider sync reaches synthetic campground enrichment. Verify `task standalone:test`, including the campground details assertion in `tests/server/integration/test_standalone_smoke.py`, per Constitution V and T005 (contradicts).
 - [x] T011 Verify public departure capacity before offering monitoring for a standard scheduled tour. In `src/camply/providers/recreation_gov/provider.py` and tour scan enrollment, keep inconclusive tours browsable with their booking links and let a supported tour qualify on requested dates when provider data verifies usable public capacity. Preserve existing watches on transient failures and test representative public capacity, sold-out capacity, and ambiguous or missing data per monitoring scope, plan steps 2–4, and T003–T004 (partial).
+
+## Phase 3: Review fixes
+
+- [x] T012 Keep the outbox draining after batches of deferred alerts and release polling resources on every path.
+- [x] T013 Claim offering windows immediately before a bounded provider batch and protect unfinished claims from overlap.
+- [x] T014 Verify each new or changed tour date window before acquiring write locks, then revalidate persisted criteria before saving.
+- [x] T015 Batch offering snapshots for owner and admin scan lists.
+- [x] T016 Isolate malformed permit divisions and quota dates and resolve tour identities independently of booking metadata.
+- [x] T017 Align new offering component and test signatures with the style guide.

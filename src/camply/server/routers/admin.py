@@ -63,7 +63,12 @@ from camply.server.auth import AdminUserDep, CurrentUser, hash_password
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import USERS_CREATED_TOTAL
-from camply.server.routers.offering_scans import edit_offering, offering_response
+from camply.server.routers.offering_scans import (
+    OfferingResponseData,
+    edit_offering,
+    load_offering_responses,
+    offering_response,
+)
 from camply.server.routers.scans import _scan_to_response, get_scan
 from camply.server.schemas import (
     AdminAccessRequestItem,
@@ -1358,11 +1363,12 @@ async def _serialize_admin_scan_item(
     s: UserScan,
     cg_map: dict[tuple[int, str], Campground],
     providers_map: dict[int, Provider],
+    offering_data: OfferingResponseData,
 ) -> AdminSavedScanItem:
     """Serialize one UserScan row for the cross-user admin scan list."""
     if s.destination_type == "recreation_area" or s.offering_id:
         response = (
-            (await offering_response(session, s))[0]
+            (await offering_response(session, s, data=offering_data))[0]
             if s.offering_id
             else await _scan_to_response(s)
         )
@@ -1497,8 +1503,11 @@ async def list_admin_scans(
     cg_map = await _lookup_campgrounds_map(session, cg_keys)
     providers_map = await _lookup_providers_map(session)
 
+    offering_data = await load_offering_responses(session, scans)
     items = [
-        await _serialize_admin_scan_item(session, s, cg_map, providers_map)
+        await _serialize_admin_scan_item(
+            session, s, cg_map, providers_map, offering_data
+        )
         for s in scans
     ]
 

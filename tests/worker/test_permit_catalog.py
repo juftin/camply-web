@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select
 
+from camply.db.config import DatabaseConfig
 from camply.db.coverage import get_or_create_offering_target
 from camply.db.models import Offering, UniqueTarget, UserScan
 from camply.providers.recreation_gov.offerings import RecreationOffering
@@ -15,7 +16,9 @@ from camply.worker.engine.catalog import replace_offering_catalog
 
 
 @pytest.mark.anyio
-async def test_verified_catalog_preserves_stable_identity(local_data):
+async def test_verified_catalog_preserves_stable_identity(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+) -> None:
     item = RecreationOffering(
         kind="wilderness_permit",
         facility_id="233261",
@@ -43,8 +46,8 @@ async def test_verified_catalog_preserves_stable_identity(local_data):
 
 @pytest.mark.anyio
 async def test_catalog_keeps_browse_only_listings_without_downgrading_existing_watches(
-    local_data,
-):
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+) -> None:
     """Persist discovery metadata even when an optional detail check is unavailable."""
     database, _, _ = local_data
     watched = RecreationOffering(
@@ -88,8 +91,10 @@ async def test_catalog_keeps_browse_only_listings_without_downgrading_existing_w
 @pytest.mark.anyio
 @pytest.mark.parametrize("kind", ["wilderness_permit", "scheduled_tour"])
 async def test_refresh_preserves_watches_on_partial_permits_and_tour_parent_correction(
-    local_data, monkeypatch, kind
-):
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
     database, window, campsite_scan = local_data
     monkeypatch.setattr(catalog, "db", database)
     item = RecreationOffering(

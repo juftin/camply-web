@@ -70,7 +70,7 @@ from camply.providers.recreation_gov.permits import (
 from camply.providers.recreation_gov.tours import (
     MAMMOTH_ID,
     parse_tour_catalog,
-    parse_tour_day,
+    read_tour_day,
     tour_facility_id,
 )
 from camply.providers.utils import (
@@ -372,13 +372,7 @@ class RecreationGovProvider(BaseProvider):
                 parent = item.parent_id or ""
                 if parent.isascii() and parent.isdecimal():
                     facility_id = parent
-                    url = (
-                        f"https://www.recreation.gov/ticket/{parent}/ticket/{native_id}"
-                    )
-                else:
-                    url = "https://www.recreation.gov/search?" + urlencode(
-                        {"q": item.name}
-                    )
+                url = "https://www.recreation.gov/search?" + urlencode({"q": item.name})
             listing = RecreationOffering(
                 kind="wilderness_permit"
                 if item.entity_type == "permit"
@@ -528,7 +522,7 @@ class RecreationGovProvider(BaseProvider):
         *,
         facility_id: str = MAMMOTH_ID,
         timezone: str = "America/Chicago",
-        require_public: bool = False,
+        confirmed_capacity: set[tuple[date, str]] | None = None,
     ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
         """Share facility requests while isolating malformed departures by tour."""
         results: dict[tuple[date, str], list[RecreationOpening] | None] = {}
@@ -543,15 +537,17 @@ class RecreationGovProvider(BaseProvider):
                 continue
             for tour in tours:
                 try:
-                    results[day, tour] = parse_tour_day(
+                    openings, verified = read_tour_day(
                         body,
                         day,
                         now,
                         facility_id=facility_id,
                         tour_id=tour,
                         timezone=timezone,
-                        require_public=require_public,
                     )
+                    results[day, tour] = openings
+                    if verified and confirmed_capacity is not None:
+                        confirmed_capacity.add((day, tour))
                 except ValueError:
                     results[day, tour] = None
         return results

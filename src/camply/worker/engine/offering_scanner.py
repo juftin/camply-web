@@ -1,11 +1,13 @@
 """Shared facility checks and durable alert detection for non-camping watches."""
 
+import asyncio
 import datetime as dt
 import uuid
 from collections import defaultdict
+from collections.abc import Iterator
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import DatabaseConfig
@@ -28,6 +30,9 @@ from camply.worker.engine.catalog import close_provider
 from camply.worker.notifications.base import NotificationDTO
 
 _POLL_LIMIT = 100
+_FETCH_TIMEOUT = 90
+_CLAIM_TIMEOUT = 120
+_MAX_BATCH_DATES = 7
 _ALERT_DATE_LIMIT = 3
 OFFERING_PAYLOAD_KIND = "offering"
 
@@ -266,15 +271,28 @@ async def _publish(
 _ClaimedWindow = tuple[UniqueTarget, uuid.UUID, set[dt.date], set[str]]
 
 
-async def _claim_windows(
+def _due_attempt(now: dt.datetime, cooldown: int) -> ColumnElement[bool]:
+    """Keep active claims protected through the bounded provider request."""
+    started = UniqueTarget.attempt_started_at
+    finished = UniqueTarget.attempt_finished_at
+    return (
+        started.is_(None)
+        | (finished.is_not(None) & (started < now - dt.timedelta(seconds=cooldown)))
+        | (started < now - dt.timedelta(seconds=max(cooldown, _CLAIM_TIMEOUT)))
+    )
+
+
+_Window = tuple[UniqueTarget, set[dt.date], set[str]]
+
+
+async def _due_windows(
     database: DatabaseConfig,
     now: dt.datetime,
     cooldown: int,
     *,
     invite_only: bool,
-) -> dict[tuple[str, str, str], list[_ClaimedWindow]]:
-    threshold = now - dt.timedelta(seconds=cooldown)
-    groups: dict[tuple[str, str, str], list[_ClaimedWindow]] = defaultdict(list)
+) -> dict[tuple[str, str, str], list[_Window]]:
+    groups: dict[tuple[str, str, str], list[_Window]] = defaultdict(list)
     async with database.get_session() as session:
         stmt = (
             select(UniqueTarget, Offering.timezone, Offering.native_id)
@@ -293,8 +311,7 @@ async def _claim_windows(
                 UniqueTarget.kind == Offering.kind,
                 UniqueTarget.facility_id == Offering.facility_id,
                 UniqueTarget.end_date >= now.date() - dt.timedelta(days=1),
-                (UniqueTarget.attempt_started_at.is_(None))
-                | (UniqueTarget.attempt_started_at < threshold),
+                _due_attempt(now, cooldown),
             )
             .distinct()
             .order_by(
@@ -318,26 +335,47 @@ async def _claim_windows(
         for target, tz, dates, native_ids in list(targets.values())[:_POLL_LIMIT]:
             if target.facility_id is None:
                 continue
+            groups[target.kind, target.facility_id, tz].append(
+                (target, dates, native_ids)
+            )
+    return groups
+
+
+async def _claim_facility(
+    database: DatabaseConfig, windows: list[_Window], now: dt.datetime, cooldown: int
+) -> list[_ClaimedWindow]:
+    """Claim only the windows whose facility will be fetched next."""
+    claimed_windows = []
+    async with database.get_session() as session:
+        for target, dates, native_ids in windows:
             attempt = uuid.uuid4()
-            claimed = await session.execute(
+            claimed = await session.scalar(
                 update(UniqueTarget)
-                .where(
-                    UniqueTarget.id == target.id,
-                    (UniqueTarget.attempt_started_at.is_(None))
-                    | (UniqueTarget.attempt_started_at < threshold),
-                )
+                .where(UniqueTarget.id == target.id, _due_attempt(now, cooldown))
                 .values(
                     attempt_id=attempt, attempt_started_at=now, attempt_finished_at=None
                 )
                 .returning(UniqueTarget.id)
-                .execution_options(synchronize_session=False)
             )
-            if claimed.scalar_one_or_none() is not None:
-                groups[target.kind, target.facility_id, tz].append(
-                    (target, attempt, dates, native_ids)
-                )
+            if claimed is not None:
+                claimed_windows.append((target, attempt, dates, native_ids))
         await session.commit()
-    return groups
+    return claimed_windows
+
+
+def _facility_batches(windows: list[_Window]) -> Iterator[list[_Window]]:
+    """Share dates within each batch and bound the amount of sequential provider I/O."""
+    batch = []
+    days: set[dt.date] = set()
+    for window in windows:
+        if len(days | window[1]) > _MAX_BATCH_DATES and batch:
+            yield batch
+            batch = []
+            days = set()
+        batch.append(window)
+        days.update(window[1])
+    if batch:
+        yield batch
 
 
 async def poll_offering_windows(
@@ -350,47 +388,64 @@ async def poll_offering_windows(
 ) -> None:
     """Poll the union of due dates once per facility and publish complete windows."""
     now = dt.datetime.now(dt.UTC)
-    groups = await _claim_windows(database, now, cooldown, invite_only=invite_only)
+    groups = await _due_windows(database, now, cooldown, invite_only=invite_only)
     if not groups:
         return
     provider = RecreationGovProvider()
     try:
-        for (kind, facility_id, tz), windows in groups.items():
-            dates: dict[dt.date, set[str]] = defaultdict(set)
-            for _, _, days, native_ids in windows:
-                for day in days:
-                    dates[day].update(native_ids)
-            openings_by_day = (
-                await provider.fetch_permit_dates(dates, now, facility_id=facility_id)
-                if kind == "wilderness_permit"
-                else await provider.fetch_tour_dates(
-                    dates, now, facility_id=facility_id, timezone=tz
+        for (kind, facility_id, tz), due in groups.items():
+            for batch in _facility_batches(due):
+                attempt_start = dt.datetime.now(dt.UTC)
+                windows = await _claim_facility(
+                    database, batch, attempt_start, cooldown
                 )
-            )
-            for target, attempt, days, native_ids in windows:
-                availability: dict[str, list[RecreationOpening] | None] = {}
-                for native_id in native_ids:
-                    results = [
-                        openings_by_day.get((day, native_id)) for day in sorted(days)
-                    ]
-                    availability[native_id] = (
-                        None
-                        if any(result is None for result in results)
-                        else [
-                            opening
-                            for result in results
-                            for opening in result or []
-                            if opening.offering_id == native_id
+                if not windows:
+                    continue
+                dates: dict[dt.date, set[str]] = defaultdict(set)
+                for _, _, days, native_ids in windows:
+                    for day in days:
+                        dates[day].update(native_ids)
+                try:
+                    async with asyncio.timeout(_FETCH_TIMEOUT):
+                        openings_by_day = (
+                            await provider.fetch_permit_dates(
+                                dates, attempt_start, facility_id=facility_id
+                            )
+                            if kind == "wilderness_permit"
+                            else await provider.fetch_tour_dates(
+                                dates,
+                                attempt_start,
+                                facility_id=facility_id,
+                                timezone=tz,
+                            )
+                        )
+                except TimeoutError:
+                    openings_by_day = {}
+                for target, attempt, days, native_ids in windows:
+                    availability: dict[str, list[RecreationOpening] | None] = {}
+                    for native_id in native_ids:
+                        results = [
+                            openings_by_day.get((day, native_id))
+                            for day in sorted(days)
                         ]
+                        availability[native_id] = (
+                            None
+                            if any(result is None for result in results)
+                            else [
+                                opening
+                                for result in results
+                                for opening in result or []
+                                if opening.offering_id == native_id
+                            ]
+                        )
+                    await _publish(
+                        database,
+                        target,
+                        attempt,
+                        availability,
+                        invite_only=invite_only,
+                        direct=direct,
+                        app_url=app_url,
                     )
-                await _publish(
-                    database,
-                    target,
-                    attempt,
-                    availability,
-                    invite_only=invite_only,
-                    direct=direct,
-                    app_url=app_url,
-                )
     finally:
         await close_provider(provider)

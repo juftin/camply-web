@@ -4,7 +4,7 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .offerings import RecreationOffering, RecreationOpening
 
@@ -17,7 +17,7 @@ class _Division(BaseModel):
     id: str
     permit_id: str
     name: str
-    type: str
+    type: str | None = None
     is_active: bool
     is_hidden: bool
     is_lottery_option: bool
@@ -28,7 +28,7 @@ class _Catalog(BaseModel):
     id: str
     name: str
     time_zone: str
-    divisions: dict[str, _Division]
+    divisions: dict[str, object]
 
 
 class _CatalogResponse(BaseModel):
@@ -44,7 +44,7 @@ class _Quota(BaseModel):
 
 class _DivisionAvailability(BaseModel):
     division_id: str
-    quota_type_maps: dict[str, dict[datetime, _Quota]]
+    quota_type_maps: dict[str, object]
 
 
 class _Availability(BaseModel):
@@ -67,9 +67,13 @@ def parse_permit_catalog(
     if not catalog.divisions:
         raise ValueError("Incomplete permit division catalog")
     offerings = []
-    for native_id, division in catalog.divisions.items():
+    for native_id, raw in catalog.divisions.items():
+        try:
+            division = _Division.model_validate(raw)
+        except ValidationError:
+            continue
         if division.id != native_id or division.permit_id != facility_id:
-            raise ValueError("Mismatched permit division identity")
+            continue
         public = (
             division.is_active
             and not division.is_hidden
@@ -86,10 +90,18 @@ def parse_permit_catalog(
                 booking_url=f"https://www.recreation.gov/permits/{facility_id}/registration/detailed-availability",
                 party_limit=12 if facility_id == DESOLATION_ID else None,
                 active=public,
-                monitorable=public
-                and not division.is_lottery_option
-                and (
-                    facility_id != DESOLATION_ID or division.type == "Destination Zone"
+                monitorable=(
+                    None
+                    if public
+                    and not division.is_lottery_option
+                    and facility_id == DESOLATION_ID
+                    and division.type is None
+                    else public
+                    and not division.is_lottery_option
+                    and (
+                        facility_id != DESOLATION_ID
+                        or division.type == "Destination Zone"
+                    )
                 ),
             )
         )
@@ -135,13 +147,7 @@ def parse_permit_day(
         )
         if division.division_id != division_id:
             raise ValueError("Missing permit division availability")
-        member_quotas = division.quota_type_maps.get("QuotaUsageByMember", {})
-        quotas = [
-            quota for stamp, quota in member_quotas.items() if stamp.date() == day
-        ]
-        if len(quotas) != 1:
-            raise ValueError("Missing or ambiguous permit member quota")
-        quota = quotas[0]
+        quota = _member_quota(division, day)
         if quota.show_walkup or quota.is_secret_quota:
             if require_public:
                 raise ValueError("Permit division has no public quota")
@@ -159,3 +165,20 @@ def parse_permit_day(
                 )
             )
     return openings
+
+
+def _member_quota(division: _DivisionAvailability, day: date) -> _Quota:
+    """Validate only the member quota for the requested date."""
+    member_quotas = division.quota_type_maps.get("QuotaUsageByMember")
+    if not isinstance(member_quotas, dict):
+        raise ValueError("Missing permit member quota")
+    quotas = [
+        quota
+        for stamp, quota in member_quotas.items()
+        if isinstance(stamp, str)
+        and stamp[:10] == day.isoformat()
+        and datetime.fromisoformat(stamp).date() == day
+    ]
+    if len(quotas) != 1:
+        raise ValueError("Missing or ambiguous permit member quota")
+    return _Quota.model_validate(quotas[0])

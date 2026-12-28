@@ -11,7 +11,7 @@ import type { OfferingKind } from "@/lib/structs";
 const permitTitle = ["Wilderness", "Permits"] as const;
 const tourTitle = ["Tickets and", "Tours"] as const;
 
-export function InventoryNavigation({ active }: { active?: OfferingKind }) {
+export const InventoryNavigation = ({ active }: { active?: OfferingKind }) => {
   const [params] = useSearchParams();
   const modes = [
     [undefined, "Campgrounds"],
@@ -47,9 +47,9 @@ export function InventoryNavigation({ active }: { active?: OfferingKind }) {
       })}
     </nav>
   );
-}
+};
 
-export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
+export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
   const [params, setParams] = useSearchParams();
   const query = params.get("offering_q") ?? "";
   const selected = params.get("offering");
@@ -170,7 +170,11 @@ export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
                     rel="noreferrer"
                     className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-ink underline underline-offset-4"
                   >
-                    View on Recreation.gov{" "}
+                    {offer.booking_url.startsWith(
+                      "https://www.recreation.gov/search?",
+                    )
+                      ? "Search Recreation.gov"
+                      : "View on Recreation.gov"}{" "}
                     <ExternalLink aria-hidden="true" className="size-3.5" />
                   </a>
                 </li>
@@ -200,4 +204,4 @@ export function OfferingDiscovery({ kind }: { kind: OfferingKind }) {
       </section>
     </div>
   );
-}
+};

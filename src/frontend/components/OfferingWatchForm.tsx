@@ -9,7 +9,7 @@ import { authReturnTo } from "@/lib/authRedirect";
 import { getScanWriteErrorMessage } from "@/lib/api";
 import type { OfferingItem, ScanResponse } from "@/lib/structs";
 
-export function OfferingWatchForm({
+export const OfferingWatchForm = ({
   offering,
   scan,
   onSaved,
@@ -17,7 +17,7 @@ export function OfferingWatchForm({
   offering: Pick<OfferingItem, "offering_id" | "kind" | "party_limit">;
   scan?: ScanResponse;
   onSaved?: () => void;
-}) {
+}) => {
   const { user, authMode, isLoading } = useAuth();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
@@ -139,4 +139,4 @@ export function OfferingWatchForm({
       </Button>
     </form>
   );
-}
+};
