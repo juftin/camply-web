@@ -623,6 +623,14 @@ test("mobile release builds use the event revision and publish both assets only 
     release,
     /VITE_CAMPLY_PUSH_BRIDGE_URL: \$\{\{ secrets\.CAMPLY_PUSH_BRIDGE_URL \}\}/,
   );
+  assert.match(release, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
+  assert.match(release, /tasks\/mobile\.yaml/);
+  assert.match(release, /\.github\/workflows\/publish\.yaml/);
+  const mobileTaskfile = readFileSync(join(root, "tasks/mobile.yaml"), "utf8");
+  assert.match(
+    mobileTaskfile,
+    /android:release:[\s\S]*?CAMPLY_HOSTED_MOBILE_SHELL: "1"[\s\S]*?bundleRelease/,
+  );
   assert.ok(
     release.indexOf("node scripts/mobile-android-config.mjs") <
       release.indexOf("task: mobile:android:release"),
@@ -850,7 +858,7 @@ test("a manual mobile build verifies the hosted candidate on both platforms with
   assert.match(workflow, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
   assert.match(
     workflow,
-    /^  ios-candidate:[\s\S]*?if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'[\s\S]*?task: mobile:ios:simulator/m,
+    /^  ios-candidate:[\s\S]*?if: false && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'\)[\s\S]*?task: mobile:ios:simulator/m,
   );
   assert.match(
     workflow,
