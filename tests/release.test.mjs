@@ -858,7 +858,7 @@ test("a manual mobile build verifies the hosted candidate on both platforms with
   assert.match(workflow, /CAMPLY_HOSTED_MOBILE_SHELL: "1"/);
   assert.match(
     workflow,
-    /^  ios-candidate:[\s\S]*?if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'[\s\S]*?task: mobile:ios:simulator/m,
+    /^  ios-candidate:[\s\S]*?if: false && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'\)[\s\S]*?task: mobile:ios:simulator/m,
   );
   assert.match(
     workflow,

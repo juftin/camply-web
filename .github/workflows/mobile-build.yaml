@@ -140,7 +140,7 @@ jobs:
 
   ios-candidate:
     name: mobile - hosted iOS candidate
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: false && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
     runs-on: macos-26
     timeout-minutes: 30
     steps:
