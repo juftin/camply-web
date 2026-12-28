@@ -357,7 +357,9 @@ jobs:
             src/android/ \
             src/frontend/mobile-shell/ \
             src/frontend/lib/mobile-server.ts \
-            capacitor.config.ts)"
+            capacitor.config.ts \
+            tasks/mobile.yaml \
+            .github/workflows/publish.yaml)"
           if [[ -n "$changed_files" ]]; then
             echo "Android/mobile shell files changed:"
             echo "$changed_files"
@@ -431,6 +433,7 @@ jobs:
           task: mobile:android:release
           install: frontend
         env:
+          CAMPLY_HOSTED_MOBILE_SHELL: "1"
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
