@@ -8,7 +8,7 @@ The hosted `camply.rocks` deployment routes through Cloudflare Tunnel into Envoy
 
 1. **Cloudflare Tunnel and WAF**: Keep the origin unreachable outside the tunnel. Enable Cloudflare Managed Rules and Bot Fight Mode on the zone.
 2. **Cloudflare Rate Limiting Rules**: Rate-limit `POST /api/request-access`, `POST /api/login*`, `POST /api/push/v1/register`, and high-rate anonymous `/api/search*` bursts by client IP. Exempt `/api/push/v1/push/*` from browser bot challenges because self-hosted servers call it server-to-server with VAPID signatures.
-3. **Cloudflare Edge Caching**: Cache anonymous `GET`/`HEAD` responses on `/api/search*`, `/api/campground/*`, `/api/rec-area/*`, and `/api/providers`, which return `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600`. Leave auth, private, and mutation routes uncached.
+3. **Cloudflare Edge Caching**: Cache anonymous `GET`/`HEAD` responses on `/api/search*`, `/api/campground/*`, `/api/rec-area/*`, `/api/providers`, and `/api/offerings*`, which return `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600`. Leave auth, private, and mutation routes uncached.
 4. **Envoy Gateway policies**: Apply `BackendTrafficPolicy` for timeouts, circuit breakers, and aggregate `:path`-based local ceilings, and apply `ClientTrafficPolicy` separately on the `Gateway` in its namespace (see `deploy/helm/examples/envoy-protection.yaml` in the repository). Per-client-IP limits remain enforced by Cloudflare and Camply's Valkey-backed FastAPI middleware unless Envoy global rate limiting is deployed.
 5. **FastAPI protection layer**: Runs behind CORS so `429` and `413` responses include CORS headers while `OPTIONS` preflight requests skip quotas.
 
@@ -49,12 +49,12 @@ Exact `GET`/`HEAD` `/api/ping` and `/api/health`, `OPTIONS` preflight, and `/api
 
 Run ephemeral search and catalog caching on a separate Valkey instance (`volatile-lfu`) when scaling by setting `CAMPLY_CACHE_VALKEY_URL`. Keep Celery queues, distributed locks, push-bridge subscriptions, and rate-limit counters (`CAMPLY_RATE_LIMIT_VALKEY_URL` or `CAMPLY_VALKEY_URL`) on a persistent `noeviction` instance so cache pressure cannot evict active subscriptions or counters.
 
-Search caching uses a 30-minute TTL, normalizes query text, rounds geographic coordinates to three decimals, skips caching Explore pages beyond 5, and skips payloads larger than 256 KiB.
+Search caching uses a 30-minute TTL, normalizes query text, rounds geographic coordinates to three decimals, skips caching Explore pages beyond 5 and `/api/offerings` offsets beyond 150, and skips payloads larger than 256 KiB.
 
 ## Resource caps, query bounds, and SSRF
 
 - **Body size limit**: `CAMPLY_API_MAX_BODY_BYTES` defaults to `131072` (128 KiB) for declared and streamed request bodies (`413`).
-- **Search bounds**: Queries cap parsed tokens at 8 and Explore offsets at `50,000` (`422`).
+- **Search bounds**: Queries cap parsed tokens at 8 and Explore and `/api/offerings` offsets at `50,000` (`422`).
 - **Database safety**: PostgreSQL enforces `CAMPLY_DB_STATEMENT_TIMEOUT_MS` (`10000` ms) on API connections and bounded pool settings (`CAMPLY_DB_POOL_SIZE`, `CAMPLY_DB_MAX_OVERFLOW`, `CAMPLY_DB_POOL_TIMEOUT`). Alembic migrations disable `statement_timeout` (`statement_timeout_ms=0`) so DDL index builds are not interrupted, and Compose defaults workers to `CAMPLY_WORKER_DB_STATEMENT_TIMEOUT_MS=0`.
 - **Account caps (non-admin)**: 5 active scans, 25 total saved scans, 365-day max scan window, 100 unique active targets across active scans, and 15 Web Push subscriptions.
 - **Access-request alert cooldown**: `CAMPLY_ACCESS_REQUEST_ALERT_COOLDOWN_SECONDS` (default `300`) suppresses repeated admin push alerts while still persisting submitted requests.

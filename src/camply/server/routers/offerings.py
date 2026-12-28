@@ -13,6 +13,7 @@ from camply.server.services.search_cache import (
 )
 
 offering_router = APIRouter(prefix="/offerings", tags=["offerings"])
+MAX_OFFERINGS_OFFSET = 50_000
 
 _OFFERING_LIST_ADAPTER: TypeAdapter[list[OfferingItem]] = TypeAdapter(
     list[OfferingItem]
@@ -26,12 +27,12 @@ async def list_offerings(
     kind: OfferingKind,
     q: str = Query(default="", max_length=200),
     limit: int = Query(default=30, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=MAX_OFFERINGS_OFFSET),
     monitorable: bool = False,
 ) -> list[OfferingItem]:
     """Search public listings, optionally limiting results to watchable inventory."""
     response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
-    normalized_q = q.strip()
+    normalized_q = " ".join(q.split())
 
     async def _load() -> list[OfferingItem]:
         stmt = (

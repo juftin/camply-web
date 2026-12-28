@@ -509,3 +509,40 @@ def test_public_catalog_endpoints_round_trip_and_normalize_whitespace(
     assert single_space.status_code == 200
     assert len(double_space.json()["items"]) == 1
     assert double_space.json() == single_space.json()
+
+
+def test_offerings_skips_deep_offsets_and_normalizes_whitespace(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """/api/offerings caches through offset 150, bypasses deeper offsets, and collapses whitespace."""
+    fake_redis = _FakeRedis()
+    monkeypatch.setattr(backend_config, "runtime_mode", RuntimeMode.DISTRIBUTED)
+    monkeypatch.setattr(search_cache, "_get_client", lambda: fake_redis)
+
+    at_boundary = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "offset": 150},
+    )
+    assert at_boundary.status_code == 200
+    assert len(fake_redis.set_calls) == 1
+
+    past_boundary = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "offset": 151},
+    )
+    assert past_boundary.status_code == 200
+    assert len(fake_redis.set_calls) == 1
+
+    double_space = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "q": "Test  Permit"},
+    )
+    single_space = test_client.get(
+        "/api/offerings",
+        params={"kind": "wilderness_permit", "q": "Test Permit"},
+    )
+    assert double_space.status_code == 200
+    assert single_space.status_code == 200
+    assert double_space.json() == single_space.json()
+    assert len(fake_redis.set_calls) == 2

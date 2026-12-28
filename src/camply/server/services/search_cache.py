@@ -43,6 +43,7 @@ SEARCH_CACHE_TTL_SECONDS = (
 )
 MAX_CACHED_PAYLOAD_BYTES = 256 * 1024
 MAX_CACHED_EXPLORE_PAGE = 5
+MAX_CACHED_OFFERINGS_OFFSET = 150
 PUBLIC_CATALOG_CACHE_CONTROL = (
     "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
 )
@@ -121,13 +122,21 @@ def _normalize_cache_params(value: Any, *, key: str | None = None) -> Any:
 
 
 def _should_skip_cache(endpoint: str, params: dict[str, Any]) -> bool:
-    """Skip reading and caching deep Explore pages vulnerable to cache stuffing."""
+    """Skip reading and caching deep pagination vulnerable to cache stuffing."""
     if endpoint == "explore":
         page = params.get("page")
         if (
             isinstance(page, int)
             and not isinstance(page, bool)
             and page > MAX_CACHED_EXPLORE_PAGE
+        ):
+            return True
+    if endpoint == "offerings":
+        offset = params.get("offset")
+        if (
+            isinstance(offset, int)
+            and not isinstance(offset, bool)
+            and offset > MAX_CACHED_OFFERINGS_OFFSET
         ):
             return True
     return False

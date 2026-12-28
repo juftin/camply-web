@@ -293,3 +293,17 @@ class TestSearchHardening:
             params={"query": "a" * 201},
         )
         assert too_long.status_code == 422
+
+    def test_offerings_offset_bounds(self, test_client: TestClient) -> None:
+        """Reject /api/offerings offsets above 50,000 with HTTP 422."""
+        allowed = test_client.get(
+            "/api/offerings",
+            params={"kind": "wilderness_permit", "offset": 50_000},
+        )
+        assert allowed.status_code == 200
+
+        blocked = test_client.get(
+            "/api/offerings",
+            params={"kind": "wilderness_permit", "offset": 50_001},
+        )
+        assert blocked.status_code == 422

@@ -53,8 +53,8 @@ Unlike draft PR #383, this design does not mandate a Cloudflare Pages gateway se
 
 ### 4. Search, Valkey cache, and database hardening
 
-- **FR-014** · Cap tokenized search queries to 8 tokens (`MAX_SEARCH_TOKENS`) in SQLite and PostgreSQL queries and reject `/api/search/explore` offsets above `50_000` with HTTP `422`, clamping advertised `total_pages`.
-- **FR-015** · Support optional `CAMPLY_CACHE_VALKEY_URL`, lower search cache TTL to 30 minutes (`1800s`), quantize float coordinates (`lat`, `lng`, viewport bounds) to 3 decimals in cache keys, normalize `term`, skip caching `explore` pages `> 5` and payloads `> 256 KiB`, and cache public catalog endpoints (`/api/campground/*`, `/api/rec-area/*`, `/api/providers`).
+- **FR-014** · Cap tokenized search queries to 8 tokens (`MAX_SEARCH_TOKENS`) in SQLite and PostgreSQL queries and reject `/api/search/explore` and `/api/offerings` offsets above `50_000` with HTTP `422`, clamping advertised `total_pages`.
+- **FR-015** · Support optional `CAMPLY_CACHE_VALKEY_URL`, lower search cache TTL to 30 minutes (`1800s`), quantize float coordinates (`lat`, `lng`, viewport bounds) to 3 decimals in cache keys, normalize `term`, skip caching `explore` pages `> 5`, `/api/offerings` offsets `> 150`, and payloads `> 256 KiB`, and cache public catalog endpoints (`/api/campground/*`, `/api/rec-area/*`, `/api/providers`, `/api/offerings`).
 - **FR-016** · Emit `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600` on public read-only catalog/search routes and allow Cloudflare Pages proxy passthrough for anonymous `GET`/`HEAD` responses with public cache headers while stripping caller forwarding headers.
 - **FR-017** · Add configurable PostgreSQL `statement_timeout` (`CAMPLY_DB_STATEMENT_TIMEOUT_MS=10000`) and connection pool bounds (`CAMPLY_DB_POOL_SIZE`, `CAMPLY_DB_MAX_OVERFLOW`, `CAMPLY_DB_POOL_TIMEOUT`). Cap `/monitoring-campgrounds` `query` length to 200 chars.
 
