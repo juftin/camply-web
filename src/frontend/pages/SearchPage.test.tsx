@@ -33,13 +33,19 @@ vi.mock("@/components/ExploreMap", () => ({
     params,
     onSave,
     onViewport,
+    initialBounds,
   }: {
     saved: SavedMapView | null;
     params: SearchExploreParams;
     onSave: (view: SavedMapView) => void;
     onViewport: (bounds: SavedMapView["bounds"], resetPage: boolean) => void;
+    initialBounds?: SavedMapView["bounds"];
   }) => (
-    <div data-testid="explore-map" data-camera={JSON.stringify(saved?.camera)}>
+    <div
+      data-testid="explore-map"
+      data-camera={JSON.stringify(saved?.camera)}
+      data-initial-bounds={JSON.stringify(initialBounds)}
+    >
       Map results
       <button
         onClick={() =>
@@ -375,13 +381,20 @@ describe("live Explore", () => {
     );
   });
 
-  it("falls back to broad discovery when the IP lookup fails", () => {
+  it("falls back to North America map framing when the IP lookup fails", () => {
     renderSearchPage(["/search"]);
     expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
       expect.objectContaining({ bounds: undefined }),
       true,
     );
-    expect(screen.getByTestId("explore-map")).toBeVisible();
+    const map = screen.getByTestId("explore-map");
+    expect(map).toBeVisible();
+    expect(JSON.parse(map.getAttribute("data-initial-bounds")!)).toEqual({
+      west: -130,
+      south: 24,
+      east: -64,
+      north: 62,
+    });
   });
 
   it("abandons pending location initialization when the visitor starts a search", () => {
