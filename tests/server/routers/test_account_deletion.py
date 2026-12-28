@@ -362,18 +362,6 @@ def test_self_delete_session_mode_full_erasure_and_shared_target_preservation(
         )
     )
 
-    # Issue a native bearer session BEFORE deletion as well as a web cookie session.
-    native_resp = test_client.post(
-        "/api/login",
-        headers={
-            "Origin": "https://localhost",
-            "X-Camply-Session-Transport": "bearer",
-        },
-        json={"username": email, "password": password},
-    )
-    assert native_resp.status_code == 200
-    native_bearer = native_resp.headers["X-Camply-Session-Token"]
-
     _login_session(test_client, email, password)
 
     # Wrong email confirmation is rejected without touching data.
@@ -405,14 +393,8 @@ def test_self_delete_session_mode_full_erasure_and_shared_target_preservation(
     assert delete_resp.json() == {"status": "deleted", "auth0_identity_deleted": False}
     assert delete_resp.headers["Cache-Control"] == "no-store"
 
-    # Both web cookie and prior native bearer credential fail immediately.
+    # The active cookie session is revoked immediately.
     assert test_client.get("/api/me").status_code == 401
-    assert (
-        test_client.get(
-            "/api/me", headers={"Authorization": f"Bearer {native_bearer}"}
-        ).status_code
-        == 401
-    )
 
     async def _verify_db() -> None:
         async with maker() as session:

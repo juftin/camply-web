@@ -7,18 +7,18 @@
 `CAMPLY_AUTH_MODE` selects authentication independently of `CAMPLY_ENVIRONMENT`:
 
 - **`none` (default):** Signs every request in as the shared admin account and hides login/logout UI.
-- **`session`:** Authenticates via `POST /api/login`. Web clients use signed HTTP-only JWT session cookies and supply `X-CSRF-Token` on mutations. Native clients use the bearer transport described below. Both transports use `jti` backed by `user_sessions`. Password changes or `DELETE /api/me/sessions/{id}` revoke sessions immediately.
+- **`session`:** Authenticates via `POST /api/login`. Browsers and the hosted mobile shell use signed HTTP-only JWT session cookies and supply `X-CSRF-Token` on mutations. Sessions use `jti` backed by `user_sessions`. Password changes or `DELETE /api/me/sessions/{id}` revoke sessions immediately.
 - **`auth0`:** Validates RS256 bearer tokens against Auth0 JWKS (with 10-minute cached `/userinfo` fallback for email claims and 24-hour hashed `deleted_identities` tombstones blocking stale pre-deletion tokens). The React SDK keeps tokens strictly in memory with refresh token rotation; `Axios` retries at most one `401` on idempotent reads. `GET /api/auth-config` advertises `account_deletion_enabled` and `auth0_identity_deletion_enabled`.
 
 camply never merges accounts by email automatically: verified email collisions across distinct identities return `409 Conflict` (`ERR_EMAIL_CONFLICT`), and missing verified emails return `403 Forbidden`.
 
 ### Native password sessions
 
-`GET /api/auth-config` advertises `native_password_sessions` and `native_browser_login` in session mode. The app opens the deployment's `/auth` page in a browser with an S256 PKCE challenge. A user can submit credentials to `POST /api/login/native-code` or explicitly approve their current browser account via `POST /api/login/native-approval`. Approval requires a browser cookie session, a valid CSRF token, and the expected user ID. Both endpoints issue a short-lived, single-use code and leave the browser session intact.
+`GET /api/auth-config` advertises `native_browser_login` in session mode. The app opens the deployment's `/auth` page in a browser with an S256 PKCE challenge. A user can submit credentials to `POST /api/login/native-code` or explicitly approve their current browser account via `POST /api/login/native-approval`. Approval requires a browser cookie session, a valid CSRF token, and the expected user ID. Both endpoints issue a short-lived, single-use code and leave the browser session intact.
 
-`POST /api/login/exchange` redeems the code and verifier. Hosted WebViews request `X-Camply-Session-Transport: cookie` from a trusted browser origin and receive a separate HTTP-only session cookie and CSRF cookie. Bundled apps redeem from `https://localhost` or `capacitor://localhost` and receive the profile and `X-Camply-Session-Token` with `Cache-Control: no-store`. The CORS response exposes that header to the app. Bundled apps can also request `X-Camply-Session-Transport: bearer` on `POST /api/login`.
+`POST /api/login/exchange` redeems the code and verifier from a trusted browser origin. The hosted WebView receives a separate HTTP-only session cookie and CSRF cookie. Each authenticated request checks expiration, current credentials, and the stored session record. Password changes issue replacement cookies.
 
-Send the token in `Authorization: Bearer …`. The token has a native-only audience, and each request checks expiration, the user's current credentials, and the stored session record. The API rejects a web cookie presented as a bearer and a native token presented as a cookie. Password changes issue a replacement credential via the same transport. `/api/logout` revokes the session, its approving browser session, and any sessions or pending handoffs linked to that browser. Independent logins and sessions created before browser links were recorded remain separate.
+`/api/logout` revokes the session, its approving browser session, and any sessions or pending handoffs linked to that browser. Independent logins and sessions created before browser links were recorded remain separate.
 
 ## Invite-only access
 

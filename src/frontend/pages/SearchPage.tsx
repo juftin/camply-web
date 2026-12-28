@@ -30,6 +30,7 @@ import { ExploreMap, type SavedMapView } from "@/components/ExploreMap";
 import {
   toCampground,
   detailUrl,
+  NORTH_AMERICA_BOUNDS,
   regionalBounds,
   type GeoBounds,
 } from "@/lib/maps";
@@ -108,7 +109,10 @@ function CampgroundSearchPage() {
     context: string;
     bounds: GeoBounds;
   } | null>(null);
-  const [initialBounds, setInitialBounds] = useState<GeoBounds>();
+  const [initialBounds, setInitialBounds] = useState<{
+    context: string;
+    bounds: GeoBounds;
+  }>();
   const initialSearch = useRef(searchParams.toString());
   const [initializingLocation, setInitializingLocation] = useState(
     () => ![...searchParams.keys()].some((key) => key !== "view"),
@@ -123,8 +127,10 @@ function CampgroundSearchPage() {
     if (!canInitialize || location.isPending) return;
     if (location.data) {
       const bounds = regionalBounds(location.data.lat, location.data.lng);
-      setInitialBounds(bounds);
+      setInitialBounds({ context, bounds });
       setListViewport({ context, bounds });
+    } else {
+      setInitialBounds({ context, bounds: NORTH_AMERICA_BOUNDS });
     }
     setInitializingLocation(false);
   }, [canInitialize, location.isPending, location.data, context]);
@@ -528,8 +534,8 @@ function CampgroundSearchPage() {
                   onSave={setSavedMap}
                   onViewport={onViewport}
                   initialBounds={
-                    listViewport?.context === context
-                      ? initialBounds
+                    initialBounds?.context === context
+                      ? initialBounds.bounds
                       : undefined
                   }
                 />

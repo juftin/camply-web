@@ -7,18 +7,15 @@ import re
 import secrets
 import time
 import uuid
-from typing import Annotated, Any, Literal
 
 import jwt
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import User as UserDB
 from camply.db.models import UserSession
 from camply.server.auth import (
-    NATIVE_SESSION_AUDIENCE,
-    NATIVE_SESSION_TOKEN_HEADER,
     CurrentUserDep,
     _get_or_create_admin_user,
     clear_session_cookies,
@@ -29,7 +26,7 @@ from camply.server.auth import (
     verify_password_async,
 )
 from camply.server.client_ip import resolve_client_ip
-from camply.server.config import NATIVE_WEBVIEW_ORIGINS, AuthMode, backend_config
+from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.routers.me import serialize_me_response
 from camply.server.schemas import (
@@ -51,16 +48,6 @@ _MAX_USER_AGENT_LENGTH: int = 512
 _MAX_IP_ADDRESS_LENGTH: int = 64
 _NATIVE_LOGIN_CODE_AUDIENCE: str = "camply:native-login-code"
 _NATIVE_LOGIN_CODE_TTL_SECONDS: int = 120
-_SESSION_RESPONSE: dict[int | str, dict[str, Any]] = {
-    200: {
-        "headers": {
-            NATIVE_SESSION_TOKEN_HEADER: {
-                "description": "Bearer credential issued for a native password session.",
-                "schema": {"type": "string"},
-            }
-        }
-    }
-}
 
 
 def _extract_client_ip(request: Request) -> str | None:
@@ -106,9 +93,9 @@ async def _create_user_session(
 
 
 def _issue_password_session(
-    response: Response, user: UserDB, session_id: uuid.UUID, *, native: bool
+    response: Response, user: UserDB, session_id: uuid.UUID
 ) -> None:
-    """Issue a bounded credential for the selected password-session transport."""
+    """Issue the password session and its CSRF cookie."""
     claims = {
         "sub": user.email,
         "jti": str(session_id),
@@ -116,14 +103,6 @@ def _issue_password_session(
         "exp": int(time.time()) + backend_config.session_max_age,
     }
     response.headers["Cache-Control"] = "no-store"
-    if native:
-        response.headers[NATIVE_SESSION_TOKEN_HEADER] = jwt.encode(
-            {**claims, "aud": NATIVE_SESSION_AUDIENCE},
-            session_signing_key(),
-            algorithm="HS256",
-        )
-        return
-
     csrf = secrets.token_urlsafe(32)
     cookie = jwt.encode(
         {**claims, "csrf": csrf}, session_signing_key(), algorithm="HS256"
@@ -196,23 +175,16 @@ def _pkce_s256_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-@session_router.post("/login", responses=_SESSION_RESPONSE)
+@session_router.post("/login")
 async def login(
     body: SessionLoginRequest,
     request: Request,
     response: Response,
     session: SessionDep,
-    transport: Annotated[
-        Literal["bearer"] | None, Header(alias="X-Camply-Session-Transport")
-    ] = None,
 ) -> MeResponse:
     """Validate credentials and establish an expiring signed session."""
     require_session_mode()
-    if transport == "bearer":
-        if request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
-            raise HTTPException(status_code=403, detail="Untrusted native login origin")
-    else:
-        require_trusted_origin(request)
+    require_trusted_origin(request)
 
     user = await _authenticate_password_credentials(
         session=session, username=body.username, password=body.password
@@ -225,7 +197,6 @@ async def login(
         response,
         user=user,
         session_id=session_id,
-        native=transport == "bearer",
     )
     return await serialize_me_response(session=session, user=user)
 
@@ -259,7 +230,7 @@ async def approve_native_login(
     """Approve a native sign-in using an authenticated browser session."""
     require_session_mode()
     require_trusted_origin(request)
-    if current_user.native_session or current_user.session_id is None:
+    if current_user.session_id is None:
         raise HTTPException(status_code=403, detail="Browser session required")
     if current_user.id != body.expected_user_id:
         raise HTTPException(
@@ -341,24 +312,18 @@ async def _lock_active_browser(
     return (await session.scalar(stmt)) is not None
 
 
-@session_router.post("/login/exchange", responses=_SESSION_RESPONSE)
+@session_router.post("/login/exchange")
 async def exchange_native_login_code(
     body: NativeLoginExchangeRequest,
     request: Request,
     response: Response,
     session: SessionDep,
-    transport: Annotated[
-        Literal["cookie"] | None, Header(alias="X-Camply-Session-Transport")
-    ] = None,
 ) -> MeResponse:
     """Exchange a single-use handoff code for an isolated app session."""
     require_session_mode()
-    if transport == "cookie":
-        if not request.headers.get("Origin"):
-            raise HTTPException(status_code=403, detail="Browser origin required")
-        require_trusted_origin(request)
-    elif request.headers.get("Origin") not in NATIVE_WEBVIEW_ORIGINS:
-        raise HTTPException(status_code=403, detail="Untrusted native login origin")
+    if not request.headers.get("Origin"):
+        raise HTTPException(status_code=403, detail="Browser origin required")
+    require_trusted_origin(request)
 
     invalid_code = HTTPException(
         status_code=401, detail="Invalid or expired login code"
@@ -429,12 +394,11 @@ async def exchange_native_login_code(
         response,
         user=user,
         session_id=session_id,
-        native=transport != "cookie",
     )
     return await serialize_me_response(session=session, user=user)
 
 
-@session_router.post("/change-password", responses=_SESSION_RESPONSE)
+@session_router.post("/change-password")
 async def change_password(
     body: ChangePasswordRequest,
     request: Request,
@@ -486,7 +450,6 @@ async def change_password(
         response,
         user=user,
         session_id=new_session_id,
-        native=current_user.native_session,
     )
     return await serialize_me_response(session=session, user=user)
 
@@ -529,8 +492,7 @@ async def logout(current_user: CurrentUserDep, session: SessionDep) -> Response:
         )
         await session.commit()
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
-    if not current_user.native_session:
-        clear_session_cookies(response)
+    clear_session_cookies(response)
     return response
 
 

@@ -51,13 +51,6 @@ enum WebPushKeys {
         return Keys(privateKey: key, auth: auth)
     }
 
-    static func clear() throws {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw Failure.keychain(status)
-        }
-    }
-
     static func encode(_ data: Data) -> String {
         data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")

@@ -12,8 +12,6 @@ from urllib.parse import urlsplit
 from pydantic import Field, IPvAnyNetwork, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-NATIVE_WEBVIEW_ORIGINS = ("https://localhost", "capacitor://localhost")
-
 DEFAULT_TRUSTED_PROXY_CIDRS: tuple[str, ...] = (
     "127.0.0.0/8",
     "::1/128",
@@ -68,6 +66,8 @@ class BackendConfig(BaseSettings):
     """Execution mode, independent of authentication and environment."""
     frontend_dir: Optional[Path] = None
     """Built asset override; otherwise use assets bundled with the backend."""
+    geoip_db_path: Optional[Path] = None
+    """Optional path to a MaxMind/DB-IP City MMDB file for /api/location lookups."""
 
     # Proxy trust & abuse prevention
     trusted_proxy_mode: TrustedProxyMode = TrustedProxyMode.DIRECT

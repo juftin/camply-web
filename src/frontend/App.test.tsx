@@ -10,9 +10,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { Auth0Provider } from "@auth0/auth0-react";
-import { App as NativeApp, type URLOpenListenerEvent } from "@capacitor/app";
-import { Browser } from "@capacitor/browser";
-import { Capacitor } from "@capacitor/core";
 import { AxiosError } from "axios";
 import App from "./App";
 import {
@@ -41,7 +38,6 @@ import type { AuthConfig } from "@/lib/api";
 import type { GeoBounds, MapCamera, MapPin } from "@/lib/maps";
 import { useScans, useScanDetail } from "@/hooks/useScans";
 import { auth0BrowserOptions, mobileAuthCallback } from "@/lib/mobile-auth";
-import { loadMobileServer, saveMobileServer } from "@/lib/mobile-server";
 
 const auth0 = vi.hoisted(() => ({
   isAuthenticated: false,
@@ -52,25 +48,6 @@ const auth0 = vi.hoisted(() => ({
   loginWithRedirect: vi.fn(),
   logout: vi.fn(),
   handleRedirectCallback: vi.fn(),
-}));
-
-vi.mock("@capacitor/app", () => ({
-  App: { addListener: vi.fn(), getLaunchUrl: vi.fn() },
-}));
-vi.mock("@capacitor/browser", () => ({
-  Browser: { open: vi.fn(), close: vi.fn() },
-}));
-vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: vi.fn(() => false) },
-}));
-vi.mock("@capacitor/preferences", () => ({
-  Preferences: {
-    get: async ({ key }: { key: string }) => ({
-      value: localStorage.getItem(`test-preference:${key}`),
-    }),
-    set: async ({ key, value }: { key: string; value: string }) =>
-      localStorage.setItem(`test-preference:${key}`, value),
-  },
 }));
 
 vi.mock("@auth0/auth0-react", () => ({
@@ -204,18 +181,10 @@ function renderApp(config: AuthConfig = localConfig, path = "/") {
   };
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   sessionStorage.clear();
-  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
-  await loadMobileServer();
-  vi.mocked(NativeApp.addListener).mockResolvedValue({
-    remove: vi.fn().mockResolvedValue(undefined),
-  });
-  vi.mocked(NativeApp.getLaunchUrl).mockResolvedValue(undefined);
-  vi.mocked(Browser.open).mockResolvedValue(undefined);
-  vi.mocked(Browser.close).mockResolvedValue(undefined);
   auth0.isAuthenticated = false;
   auth0.isLoading = false;
   auth0.user = undefined;
@@ -599,7 +568,6 @@ describe("Application authentication", () => {
           "https://test.example.com/authorize?state=active-sign-in-state",
         );
         expect(postMessage).toHaveBeenCalledOnce();
-        expect(Browser.open).not.toHaveBeenCalled();
 
         const callback = `${redirect}?code=synthetic-code&state=active-sign-in-state`;
         await act(async () => {
@@ -617,213 +585,12 @@ describe("Application authentication", () => {
         expect(auth0.handleRedirectCallback).toHaveBeenCalledExactlyOnceWith(
           callback,
         );
-        expect(Browser.close).not.toHaveBeenCalled();
         unmount();
       } finally {
         vi.unstubAllGlobals();
       }
     },
   );
-
-  it("uses the native Auth0 client and accepts only the current sign-in callback", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await loadMobileServer();
-    vi.stubEnv("VITE_MOBILE_AUTH0_CLIENT_ID", "native-client");
-    const redirectUri = mobileAuthCallback;
-    const nativeCallback = `${redirectUri}?code=synthetic-code&state=synthetic-state`;
-    const remove = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(NativeApp.addListener).mockResolvedValue({ remove });
-    auth0.handleRedirectCallback.mockResolvedValue({});
-
-    try {
-      const { unmount } = renderApp(auth0Config, "/auth");
-      await waitFor(() =>
-        expect(auth0.loginWithRedirect).toHaveBeenCalledOnce(),
-      );
-      expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
-        expect.objectContaining({
-          clientId: "native-client",
-          cacheLocation: "localstorage",
-          useRefreshTokensFallback: false,
-          authorizationParams: expect.objectContaining({
-            redirect_uri: redirectUri,
-          }),
-        }),
-      );
-      const options = auth0.loginWithRedirect.mock.lastCall?.[0];
-      expect(options.authorizationParams).toEqual({
-        screen_hint: "login",
-        prompt: "login",
-      });
-      const authorizeUrl =
-        "https://test.example.com/authorize?state=synthetic-state";
-      await options.openUrl(
-        authorizeUrl.replace("synthetic-state", "older-state"),
-      );
-      await options.openUrl(authorizeUrl);
-      expect(Browser.open).toHaveBeenCalledWith({ url: authorizeUrl });
-
-      expect(NativeApp.addListener).toHaveBeenCalledWith(
-        "appUrlOpen",
-        expect.any(Function),
-      );
-      const onAppUrlOpen = vi.mocked(NativeApp.addListener).mock
-        .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
-      await act(async () => {
-        onAppUrlOpen({
-          url: nativeCallback.replace("synthetic-state", "older-state"),
-        });
-        onAppUrlOpen({ url: `${redirectUri}?error=access_denied` });
-        onAppUrlOpen({ url: `${nativeCallback}&state=older-state` });
-        onAppUrlOpen({ url: redirectUri });
-        onAppUrlOpen({ url: nativeCallback.replace("//auth/", "//other/") });
-      });
-      expect(auth0.handleRedirectCallback).not.toHaveBeenCalled();
-      expect(Browser.close).not.toHaveBeenCalled();
-
-      await act(async () => {
-        onAppUrlOpen({ url: nativeCallback });
-        onAppUrlOpen({ url: nativeCallback });
-      });
-      expect(auth0.handleRedirectCallback).toHaveBeenCalledExactlyOnceWith(
-        nativeCallback,
-      );
-      expect(Browser.close).toHaveBeenCalledTimes(1);
-      unmount();
-      await waitFor(() => expect(remove).toHaveBeenCalledOnce());
-    } finally {
-      vi.unstubAllEnvs();
-      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
-    }
-  });
-
-  it("handles a launch callback for a sign-in already pending in the WebView session", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "native-client");
-    await loadMobileServer();
-    const callback = `${mobileAuthCallback}?code=synthetic-code&state=synthetic-state`;
-    await auth0BrowserOptions().openUrl?.(
-      "https://test.example.com/authorize?state=synthetic-state",
-    );
-    vi.mocked(NativeApp.getLaunchUrl).mockResolvedValue({ url: callback });
-    auth0.handleRedirectCallback.mockResolvedValue({});
-
-    renderApp(auth0Config, "/auth");
-
-    await waitFor(() => {
-      expect(auth0.handleRedirectCallback).toHaveBeenCalledExactlyOnceWith(
-        callback,
-      );
-      expect(Browser.close).toHaveBeenCalledOnce();
-    });
-  });
-
-  it("explains cookie-session availability in native builds", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example/camply", "");
-    await loadMobileServer();
-    try {
-      renderApp(sessionConfig);
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Open Camply in your browser to use this deployment’s password sign-in.",
-      );
-      expect(
-        screen.getByRole("link", { name: "Open Camply in browser" }),
-      ).toHaveAttribute("href", "https://camply.example/camply/");
-      expect(Auth0Provider).not.toHaveBeenCalled();
-    } finally {
-      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
-    }
-  });
-
-  it("signs in natively when the server advertises password-session support", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await loadMobileServer();
-    const profile = { ...user, is_invited: true };
-    vi.mocked(loginSession).mockImplementationOnce(async () => {
-      vi.mocked(getMe).mockResolvedValue(profile);
-      return profile;
-    });
-    renderApp({ ...sessionConfig, native_password_sessions: true }, "/auth");
-    fireEvent.change(await screen.findByLabelText("Username"), {
-      target: { value: "test-user" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "synthetic-password" },
-    });
-    fireEvent.click(
-      screen
-        .getAllByRole("button", { name: "Sign In" })
-        .find((button) => button.getAttribute("type") === "submit")!,
-    );
-    await waitFor(() => {
-      expect(window.location.pathname).toBe(appPath("/dashboard"));
-      expect(screen.getByText("Scan dashboard")).toBeVisible();
-    });
-    expect(loginSession).toHaveBeenCalledWith(
-      "test-user",
-      "synthetic-password",
-    );
-  });
-
-  it("waits for explicit sign-in after mobile session logout", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "");
-    await loadMobileServer();
-    vi.mocked(getMe).mockResolvedValue(user);
-    renderApp(
-      {
-        ...sessionConfig,
-        native_browser_login: true,
-        native_password_sessions: true,
-      },
-      "/profile",
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
-
-    await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
-    expect(Browser.open).not.toHaveBeenCalled();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Sign In" }));
-    await waitFor(() => expect(Browser.open).toHaveBeenCalledOnce());
-  });
-
-  it("opens session sign-in automatically and ignores callbacks after choosing a password", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "");
-    await loadMobileServer();
-    renderApp(
-      {
-        ...sessionConfig,
-        native_password_sessions: true,
-        native_browser_login: true,
-      },
-      "/auth",
-    );
-    await waitFor(() => {
-      expect(Browser.open).toHaveBeenCalledOnce();
-    });
-    const openedUrl = new URL(
-      vi.mocked(Browser.open).mock.calls[0][0].url as string,
-    );
-    expect(openedUrl.origin).toBe("https://camply.example");
-    expect(openedUrl.pathname).toBe("/auth");
-    expect(openedUrl.searchParams.get("native_login")).toBe("1");
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Enter password here" }),
-    );
-    expect(screen.getByLabelText("Password")).toBeVisible();
-    const listener = vi.mocked(NativeApp.addListener).mock
-      .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
-    await act(async () =>
-      listener({
-        url: `${mobileAuthCallback}?code=old-browser-code&state=${openedUrl.searchParams.get("state")}`,
-      }),
-    );
-    expect(exchangeNativeLoginCode).not.toHaveBeenCalled();
-  });
 
   it("exchanges only the matching hosted session callback", async () => {
     const channel = new EventTarget();
@@ -858,9 +625,37 @@ describe("Application authentication", () => {
       expect(exchangeNativeLoginCode).toHaveBeenCalledExactlyOnceWith(
         "synthetic-code",
         expect.any(String),
-        true,
       );
-      expect(Browser.open).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("clears the hosted handoff when the user chooses the password form", async () => {
+    const postMessage = vi.fn(async (message: string) => {
+      const { requestId } = JSON.parse(message);
+      return JSON.stringify({ requestId, result: { opened: true } });
+    });
+    vi.stubGlobal("camplyNativeDocument", "active-document");
+    vi.stubGlobal("webkit", {
+      messageHandlers: { camplyAuth0: { postMessage } },
+    });
+    try {
+      renderApp({ ...sessionConfig, native_browser_login: true }, "/auth");
+      await waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+      const { payload } = JSON.parse(postMessage.mock.calls[0][0]);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Enter password here" }),
+      );
+      expect(screen.getByLabelText("Password")).toBeVisible();
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent("camply-session-callback", {
+            detail: `${mobileAuthCallback}?code=synthetic-code&state=${payload.state}`,
+          }),
+        );
+      });
+      expect(exchangeNativeLoginCode).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -920,76 +715,6 @@ describe("Application authentication", () => {
     );
     expect(screen.getByLabelText("Password")).toBeVisible();
     expect(logoutSession).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])(
-    "allows retry when the Auth0 browser fails to open (signup=%s)",
-    async (signup) => {
-      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-      await saveMobileServer("https://camply.example", "native-client");
-      await loadMobileServer();
-      const authorizeUrl =
-        "https://test.example.com/authorize?state=synthetic-state";
-      auth0.loginWithRedirect.mockImplementationOnce(
-        async ({ openUrl }) => await openUrl(authorizeUrl),
-      );
-      vi.mocked(Browser.open).mockRejectedValueOnce(
-        new Error("Unable to display URL"),
-      );
-      renderApp(auth0Config, signup ? "/auth?mode=signup" : "/auth");
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn’t open sign-in. Try again.",
-      );
-      const button = screen.getByRole("button", { name: "Try again" });
-      expect(button).toBeEnabled();
-      auth0.loginWithRedirect.mockImplementationOnce(
-        async ({ openUrl }) => await openUrl(authorizeUrl),
-      );
-      fireEvent.click(button);
-      await waitFor(() => expect(Browser.open).toHaveBeenCalledTimes(2));
-      expect(screen.queryByRole("alert")).toBeNull();
-    },
-  );
-
-  it("waits for the logout browser and lets the user retry after local sign-out", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "native-client");
-    await loadMobileServer();
-    auth0.isAuthenticated = true;
-    auth0.user = { sub: "test-user" };
-    vi.mocked(getMe).mockResolvedValue(user);
-    const logoutUrl = "https://test.example.com/v2/logout";
-    auth0.logout.mockImplementationOnce(
-      async ({ openUrl }) => await openUrl(logoutUrl),
-    );
-    let rejectBrowser!: (error: Error) => void;
-    vi.mocked(Browser.open).mockImplementationOnce(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectBrowser = reject;
-        }),
-    );
-    const { client } = renderApp(auth0Config, "/profile");
-    fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
-    await waitFor(() =>
-      expect(Browser.open).toHaveBeenCalledWith({ url: logoutUrl }),
-    );
-    expect(window.location.pathname).toBe(appPath("/profile"));
-    await act(async () => rejectBrowser(new Error("Unable to display URL")));
-    expect(
-      await screen.findByText(/Couldn’t finish signing out/),
-    ).toBeVisible();
-    expect(client.getQueryData(["me"])).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(Browser.open).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(screen.queryByText(/Couldn’t finish signing out/)).toBeNull(),
-    );
-    const onAppUrlOpen = vi.mocked(NativeApp.addListener).mock
-      .lastCall![1] as unknown as (event: URLOpenListenerEvent) => void;
-    await act(async () => onAppUrlOpen({ url: mobileAuthCallback }));
-    expect(Browser.close).toHaveBeenCalledOnce();
-    expect(auth0.handleRedirectCallback).not.toHaveBeenCalled();
   });
 
   it("does not abort Auth0 web logout by redirecting from /profile to /auth", async () => {
@@ -1054,141 +779,6 @@ describe("Application authentication", () => {
       );
     },
   );
-
-  it("opens fresh Auth0 authentication automatically on mobile after logout", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "native-client");
-    await loadMobileServer();
-    auth0.isAuthenticated = true;
-    auth0.user = { sub: "test-user" };
-    vi.mocked(getMe).mockResolvedValueOnce(user);
-    auth0.logout.mockImplementationOnce(async () => {
-      auth0.isAuthenticated = false;
-      auth0.user = undefined;
-    });
-    const previous = renderApp(auth0Config, "/profile");
-    fireEvent.click(await screen.findByRole("button", { name: "Sign Out" }));
-    await waitFor(() =>
-      expect(previous.client.getQueryData(["me"])).toBeNull(),
-    );
-    await waitFor(() => expect(window.location.pathname).toBe(appPath("/")));
-    expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Sign In" }));
-    await waitFor(() => expect(auth0.loginWithRedirect).toHaveBeenCalledOnce());
-    expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        authorizationParams: { screen_hint: "login", prompt: "login" },
-      }),
-    );
-  });
-
-  it("retries the selected deployment after a connection failure", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example", "");
-    await loadMobileServer();
-    vi.mocked(fetchAuthConfig).mockRejectedValueOnce(new Error("Offline"));
-
-    renderApp({ ...sessionConfig, native_password_sessions: true }, "/auth");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not connect to camply.example",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText("Username")).toBeVisible();
-    expect(fetchAuthConfig).toHaveBeenCalledTimes(2);
-  });
-
-  it("allows server recovery when the selected deployment is unavailable", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://unavailable.example/camply", "old-client");
-    await loadMobileServer();
-    const replace = vi.fn();
-    vi.stubGlobal("location", { replace });
-    sessionStorage.setItem("previous-auth-transaction", "synthetic-state");
-    try {
-      vi.mocked(fetchAuthConfig).mockRejectedValueOnce(new Error("Offline"));
-      render(
-        <QueryClientProvider client={new QueryClient()}>
-          <App />
-        </QueryClientProvider>,
-      );
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "unavailable.example",
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Server settings" }));
-      const serverUrl = screen.getByLabelText("Server URL");
-      expect(serverUrl).toHaveValue("https://unavailable.example/camply/");
-      fireEvent.change(serverUrl, {
-        target: { value: "http://camply.example" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-      expect(
-        await screen.findByText(/Enter an HTTPS server URL/),
-      ).toBeVisible();
-      fireEvent.click(screen.getByRole("button", { name: "Use camply.rocks" }));
-      expect(serverUrl).toHaveValue("https://camply.rocks/");
-      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-      await waitFor(() =>
-        expect(replace).toHaveBeenCalledWith(import.meta.env.BASE_URL),
-      );
-      expect(await loadMobileServer()).toEqual({
-        url: "https://camply.rocks/",
-        auth0ClientId: "",
-      });
-      expect(sessionStorage.getItem("previous-auth-transaction")).toBeNull();
-      expect(replace).toHaveBeenCalledWith(import.meta.env.BASE_URL);
-    } finally {
-      vi.unstubAllGlobals();
-      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
-    }
-  });
-
-  it("does not reuse the hosted Auth0 client ID on a different server", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    vi.stubEnv("VITE_MOBILE_AUTH0_CLIENT_ID", "hosted-client");
-    await saveMobileServer("https://camply.example/trips", "");
-    await loadMobileServer();
-    try {
-      renderApp(auth0Config, "/auth");
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "native Auth0 client ID",
-      );
-      expect(Auth0Provider).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllEnvs();
-      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
-    }
-  });
-
-  it("uses server-advertised auth0_mobile_client_id automatically on native", async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-    await saveMobileServer("https://camply.example/trips", "");
-    await loadMobileServer();
-    try {
-      renderApp(
-        {
-          ...auth0Config,
-          auth0_mobile_client_id: "server-native-client",
-          auth0_mobile_callback_url: "https://camply.rocks/auth/callback",
-        },
-        "/auth",
-      );
-      await waitFor(() =>
-        expect(auth0.loginWithRedirect).toHaveBeenCalledOnce(),
-      );
-      expect(vi.mocked(Auth0Provider).mock.lastCall?.[0]).toEqual(
-        expect.objectContaining({
-          clientId: "server-native-client",
-          authorizationParams: expect.objectContaining({
-            redirect_uri: "https://camply.rocks/auth/callback",
-          }),
-        }),
-      );
-    } finally {
-      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
-    }
-  });
 
   it("opens the notified scan when Auth0 completes while the router is mounted", async () => {
     const { client } = renderApp(auth0Config, "/auth");

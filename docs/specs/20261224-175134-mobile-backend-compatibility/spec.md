@@ -223,3 +223,12 @@ alerts elsewhere. The camper chooses whether to enable notifications.
 The modal's enable button starts device enrollment directly and requests system
 permission if needed. Successful enrollment closes the modal without navigating
 away. Failed enrollment leaves it open with retry guidance.
+
+### In-app browser presentation
+
+On iOS and Android, the hosted shell presents Auth0 and Camply session sign-in
+over the app. Completing sign-in returns the camper to the initiating Camply
+page. Closing the browser surface lets the camper retry. A callback from an
+earlier attempt or a replaced document cannot complete a new sign-in. The
+explicit browser-only fallback remains available for Auth0 deployments without
+a usable native callback.

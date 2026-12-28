@@ -1263,7 +1263,7 @@ async def delete_me(
         bearer_token=bearer_token,
     )
     response.headers["Cache-Control"] = "no-store"
-    if backend_config.auth_mode == AuthMode.SESSION and not current_user.native_session:
+    if backend_config.auth_mode == AuthMode.SESSION:
         clear_session_cookies(response)
     return AccountDeleteResponse(
         status="deleted",

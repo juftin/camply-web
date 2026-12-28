@@ -11,18 +11,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
-import { listWebPushSubscriptions } from "@/lib/api";
 import {
   discoverNativeCapabilities,
   hasHostedNativeShell,
 } from "@/lib/hosted-native";
 import { enableHostedPush, reconcileHostedPush } from "@/lib/hosted-web-push";
-import {
-  currentNativeSubscription,
-  enableNativePush,
-  nativePushAvailable,
-} from "@/lib/native-web-push";
-
 const HIDDEN_ROUTES = [
   "/auth",
   "/notifications",
@@ -31,15 +24,12 @@ const HIDDEN_ROUTES = [
 ];
 
 async function phoneNeedsNotificationSetup(account: string): Promise<boolean> {
-  if (hasHostedNativeShell()) {
-    if (!(await discoverNativeCapabilities())?.nativePush) return false;
-    return (await reconcileHostedPush(account)) === null;
-  }
-  if (!nativePushAvailable()) return false;
-  const subscriptionId = await currentNativeSubscription(account);
-  if (!subscriptionId) return true;
-  const { items } = await listWebPushSubscriptions();
-  return !items.some((item) => item.id === subscriptionId && !item.expired_at);
+  if (
+    !hasHostedNativeShell() ||
+    !(await discoverNativeCapabilities())?.nativePush
+  )
+    return false;
+  return (await reconcileHostedPush(account)) === null;
 }
 
 export function MobileNotificationPrompt() {
@@ -60,9 +50,7 @@ export function MobileNotificationPrompt() {
     variables,
   } = useMutation({
     mutationFn: async (accountId: string) => {
-      const saved = await (hasHostedNativeShell()
-        ? enableHostedPush(accountId)
-        : enableNativePush(accountId));
+      const saved = await enableHostedPush(accountId);
       if (!saved) throw new Error("No device registration was returned.");
     },
     onSuccess: () => {

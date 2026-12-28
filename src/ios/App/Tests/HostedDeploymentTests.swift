@@ -12,7 +12,7 @@ final class HostedDeploymentTests: XCTestCase {
         """
 
     private func screen(
-        html: String? = nil, openBrowser: @escaping (URL) async -> Bool = { _ in false },
+        html: String? = nil, startAuthentication: ((URL, @escaping (URL?) -> Void) -> Bool)? = nil,
         finished: @escaping (String?) -> Void = { _ in }
     ) -> (DeploymentViewController, WKWebView, WKNavigation?) {
         let source = html ?? entry
@@ -23,7 +23,7 @@ final class HostedDeploymentTests: XCTestCase {
                 navigation = view.loadHTMLString(source, baseURL: url)
                 return navigation
             },
-            openBrowser: openBrowser, finished: finished
+            startAuthentication: startAuthentication, finished: finished
         )
         controller.loadViewIfNeeded()
         return (controller, controller.view as! WKWebView, navigation)
@@ -39,28 +39,45 @@ final class HostedDeploymentTests: XCTestCase {
         XCTFail("The WebView did not satisfy: \(script)", file: file, line: line)
     }
 
-    func testSessionSignInOpensTheDeploymentAndDeliversOneCallback() async throws {
+    func testSessionSignInCanRetryAfterCancellationAndDeliversOnlyTheCurrentCallback() async throws {
         let state = "synthetic-state-123"
         let challenge = String(repeating: "a", count: 43)
         var opened: URL?
-        let (controller, view, _) = screen(openBrowser: { opened = $0; return true })
+        var completions: [(URL?) -> Void] = []
+        let (controller, view, _) = screen(startAuthentication: { url, completion in
+            opened = url
+            completions.append(completion)
+            return true
+        })
         defer { withExtendedLifetime(controller) {} }
         await expectPage("typeof window.camplyNativeDocument === 'string'", in: view)
         _ = try await view.evaluateJavaScript("""
             window.sessionCallbacks = [];
             window.addEventListener('camply-session-callback', event => sessionCallbacks.push(event.detail));
-            void window.webkit.messageHandlers.camplyAuth0.postMessage(JSON.stringify({
-                version: 1, requestId: 'fixture', documentId: window.camplyNativeDocument,
-                operation: 'openSessionSignIn', payload: { state: '\(state)', challenge: '\(challenge)' }
-            })).then(reply => { window.signInOpened = JSON.parse(reply).result.opened; });
+            window.startSignIn = () => {
+                window.signInOpened = false;
+                void window.webkit.messageHandlers.camplyAuth0.postMessage(JSON.stringify({
+                    version: 1, requestId: 'fixture', documentId: window.camplyNativeDocument,
+                    operation: 'openSessionSignIn', payload: { state: '\(state)', challenge: '\(challenge)' }
+                })).then(reply => { window.signInOpened = JSON.parse(reply).result.opened; });
+            };
+            window.startSignIn();
             """)
         await expectPage("window.signInOpened === true", in: view)
         XCTAssertEqual(opened?.absoluteString,
                        "https://camply.example.test/camp/trips/auth?native_login=1&state=\(state)&code_challenge=\(challenge)")
         let callback = URL(string: "com.juftin.camply://auth/callback?state=\(state)&code=fixture")!
-        for _ in 0..<2 {
-            NotificationCenter.default.post(name: .camplyHostedAuth0Callback, object: callback)
-        }
+        let cancelled = try XCTUnwrap(completions.first)
+        cancelled(nil)
+        _ = try await view.evaluateJavaScript("window.startSignIn()")
+        await expectPage("window.signInOpened === true", in: view)
+        XCTAssertEqual(completions.count, 2)
+
+        let stale = URL(string: "com.juftin.camply://auth/callback?state=\(state)&code=stale")!
+        cancelled(stale)
+        let complete = try XCTUnwrap(completions.last)
+        complete(callback)
+        complete(callback)
         await expectPage("sessionCallbacks[0] === '\(callback.absoluteString)'", in: view)
         let count = try await view.evaluateJavaScript("sessionCallbacks.length") as? Int
         XCTAssertEqual(count, 1)

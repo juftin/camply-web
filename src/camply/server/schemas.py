@@ -454,7 +454,7 @@ class NativeLoginCodeResponse(BaseModel):
 
 
 class NativeLoginExchangeRequest(BaseModel):
-    """Single-use handoff code and PKCE verifier exchanged for a native bearer."""
+    """Single-use handoff code and PKCE verifier exchanged for a hosted session cookie."""
 
     code: str = Field(min_length=1, max_length=2048, repr=False)
     code_verifier: str = Field(

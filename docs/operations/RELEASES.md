@@ -8,7 +8,7 @@ Every push to `main` starts `.github/workflows/release.yaml` and runs the full C
 
 A maintainer reviews the draft and publishes it from GitHub. The native `release: published` event starts `.github/workflows/publish.yaml`, which checks out the stable full-version tag, stamps the version, builds and attaches the Python wheel and sdist, publishes versioned images and charts, and attaches `manifest.json` checksums.
 
-A stable release automatically builds and attaches the signed Android APK and AAB whenever files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, or `capacitor.config.ts` changed since the previous stable release tag. It also uploads the AAB to the Google Play internal track when the repository has Play credentials. Web-only releases skip Android publication automatically.
+A stable release automatically builds and attaches the signed Android APK and AAB whenever files under `src/android/`, `src/frontend/mobile-shell/`, `src/frontend/lib/mobile-server.ts`, the shared shell helpers and Vite configuration under `src/frontend/`, `capacitor.config.json`, `tasks/mobile.yaml`, or `.github/workflows/publish.yaml` changed since the previous stable release tag. It also uploads the AAB to the Google Play internal track when the repository has Play credentials. Web-only releases skip Android publication automatically.
 
 Main runs are serialized without cancelling an active run. Artifact publication shares a queue across both entrypoints. Pending runs stay queued when another run arrives, up to GitHub’s queue limit.
 
@@ -131,23 +131,23 @@ Keep the last known-good paired digest available for rollback.
 
 ### Hosted mobile compatibility and migration
 
-The hosted shell is a release candidate. The store builds still ship the
-bundled frontend. The first hosted-shell release requires an in-place app
-update. Install that update over the existing app to retain a valid saved
-HTTPS server address, including its path prefix. Open Camply and sign in as
-needed. If the server address has changed, open **Server settings** and enter
-the new deployment URL or restore the hosted default.
+All native builds use the hosted shell. Make the shell update available before
+deploying the server change that retires the bundled app’s API access.
+Installing the update over the existing app retains a valid saved HTTPS
+server address, including its path prefix. Open Camply and sign in as
+needed. If the server address has changed, open **Server settings** and
+enter the new deployment URL or restore the hosted default.
 
-| Feature         | Compatibility policy                                                                                                                                                                                                                                                       | Candidate status                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Core web access | Verify the current store shell against the new paired server release. Verify the candidate shell against both that new release and the supported prior deployment used for rollback. Track the tested builds and deployment revisions for both platforms.                  | Native upgrade and rollback exercise pending.            |
-| Native push     | Publish each supported shell and server combination after version negotiation, enrollment, background delivery, and account-bound tap handling pass on both platforms. A pairing without shared push capability uses the deployment's available web notification channels. | Version 1 capability discovery reports push unavailable. |
+| Feature         | Compatibility policy                                                                                                                                                                                                                                                       | Candidate status                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Core web access | Verify the installed hosted shell against the new paired server release and the prior deployment supported for rollback. Track the tested builds and deployment revisions for both platforms.                                                                              | Native upgrade and rollback exercise pending.                       |
+| Native push     | Publish each supported shell and server combination after version negotiation, enrollment, background delivery, and account-bound tap handling pass on both platforms. A pairing without shared push capability uses the deployment's available web notification channels. | Available in builds with a relay origin and Firebase configuration. |
 
 After the migration, ordinary changes to the deployment's UI and API ship
 together in the server release. Changes to the installed shell or native
 integrations still ship as app updates.
 
-Before enabling the hosted shell for the stores, record the results and exact
+Before publishing the hosted shell to the stores, record the results and exact
 supported builds in the [mobile compatibility exercise](../specs/20261224-175134-mobile-backend-compatibility/quickstart.md).
 Verify saved-address migration, hosted sign-in, connection recovery, and
 server and account isolation on both platforms. Run the upgrade and rollback

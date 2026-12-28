@@ -69,9 +69,7 @@ import {
 } from "@/lib/mobile-auth";
 import { MobileAuthCallback } from "@/components/MobileAuthCallback";
 import { MobileSessionCallback } from "@/components/MobileSessionCallback";
-import { MobileServerSettings } from "@/components/MobileServerSettings";
 import { Button } from "@/components/ui/button";
-import { defaultMobileServerUrl, getMobileServer } from "@/lib/mobile-server";
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -262,7 +260,6 @@ function App() {
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
-  const [mobileServer] = useState(getMobileServer);
   const [hostedAuth] = useState(hasHostedSignInBridge);
   const [openingBrowser, setOpeningBrowser] = useState(false);
   const [browserError, setBrowserError] = useState(false);
@@ -345,32 +342,10 @@ function App() {
       </main>
     );
   }
-  const clientId = mobileServer
-    ? mobileServer.auth0ClientId ||
-      config?.auth0_mobile_client_id ||
-      (mobileServer.url === defaultMobileServerUrl
-        ? import.meta.env.VITE_MOBILE_AUTH0_CLIENT_ID
-        : undefined)
-    : hostedAuth
-      ? config?.auth0_mobile_client_id
-      : config?.auth0_client_id;
-  let message = error;
-  if (mobileServer) {
-    if (error) {
-      message = `Could not connect to ${new URL(mobileServer.url).host}.`;
-    } else if (
-      config?.auth_mode === "session" &&
-      !config.native_password_sessions
-    ) {
-      message =
-        "Open Camply in your browser to use this deployment’s password sign-in.";
-    } else if (isAuth0 && !clientId) {
-      message =
-        "Enter the deployment’s native Auth0 client ID in Server settings.";
-    }
-  }
-
-  if (message) {
+  const clientId = hostedAuth
+    ? config?.auth0_mobile_client_id
+    : config?.auth0_client_id;
+  if (error) {
     return (
       <main className="min-h-dvh bg-background flex items-center justify-center">
         <ErrorPage
@@ -379,20 +354,18 @@ function App() {
           role="alert"
           title="Basecamp"
           titleAccent="unreachable"
-          description={message}
+          description={error}
           actions={
             <>
-              {error && (
-                <Button
-                  onClick={() => {
-                    setError(null);
-                    setConnectionAttempt((attempt) => attempt + 1);
-                  }}
-                >
-                  Try again
-                </Button>
-              )}
-              {!mobileServer && hasHostedNativeShell() && (
+              <Button
+                onClick={() => {
+                  setError(null);
+                  setConnectionAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Try again
+              </Button>
+              {hasHostedNativeShell() && (
                 <Button
                   type="button"
                   variant="outline"
@@ -400,14 +373,6 @@ function App() {
                 >
                   Server settings
                 </Button>
-              )}
-              {mobileServer && (
-                <>
-                  <Button asChild variant="outline">
-                    <a href={mobileServer.url}>Open Camply in browser</a>
-                  </Button>
-                  <MobileServerSettings server={mobileServer} />
-                </>
               )}
             </>
           }
@@ -425,7 +390,7 @@ function App() {
   }
 
   if (isAuth0 && clientId) {
-    const native = mobileServer !== null || hostedAuth;
+    const native = hostedAuth;
     const redirectUri = native
       ? resolveAppAuthCallback(config.auth0_mobile_callback_url)
       : new URL(import.meta.env.BASE_URL, window.location.origin).href;
@@ -464,7 +429,7 @@ function App() {
   }
 
   const nativeSessionBrowser =
-    (mobileServer !== null || hostedAuth) &&
+    hostedAuth &&
     config.auth_mode === "session" &&
     Boolean(config.native_browser_login);
 

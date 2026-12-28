@@ -22,8 +22,7 @@ from fastapi.responses import Response
 
 from camply.server.__about__ import __application__, __version__
 from camply.server.api_protection import ApiProtectionMiddleware
-from camply.server.auth import NATIVE_SESSION_TOKEN_HEADER
-from camply.server.config import NATIVE_WEBVIEW_ORIGINS, RuntimeMode, backend_config
+from camply.server.config import RuntimeMode, backend_config
 from camply.server.push_telemetry import (
     filter_push_error,
     protect_push_access_logs,
@@ -35,6 +34,7 @@ from camply.server.routers.admin import admin_router
 from camply.server.routers.auth_config import auth_config_router, well_known_router
 from camply.server.routers.campgrounds import campground_router
 from camply.server.routers.health import health_router
+from camply.server.routers.location import location_router
 from camply.server.routers.me import me_router
 from camply.server.routers.offerings import offering_router
 from camply.server.routers.providers import provider_router
@@ -150,12 +150,12 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(ApiProtectionMiddleware, config=backend_config)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[*backend_config.cors_origins, *NATIVE_WEBVIEW_ORIGINS],
+    allow_origins=backend_config.cors_origins,
     allow_origin_regex=backend_config.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[NATIVE_SESSION_TOKEN_HEADER, "Retry-After"],
+    expose_headers=["Retry-After"],
 )
 
 if backend_config.runtime_mode == RuntimeMode.DISTRIBUTED:
@@ -176,6 +176,7 @@ if backend_config.runtime_mode == RuntimeMode.DISTRIBUTED:
 
 API_ROUTERS: list[APIRouter] = [
     health_router,
+    location_router,
     auth_config_router,
     session_router,
     access_router,

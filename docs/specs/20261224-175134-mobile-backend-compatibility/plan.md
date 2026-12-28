@@ -99,3 +99,13 @@ Record the approving browser session on the password handoff and issued app
 session. Serialize approval and redemption with logout on the browser session
 row. Leave existing session rows unlinked. Refresh session authentication when
 the web app regains focus so users see revocation from the app.
+
+### In-app browser presentation
+
+Use an iOS web authentication session for sign-in requests with a callback and
+Android Custom Tabs for hosted sign-in. Keep the browser's authentication state
+so the existing session approval flow can recognize an account. Feed the iOS
+session completion and Android intent into the existing state and document
+checks. On iOS, cancel the active session when the page or deployment closes.
+Verify callback delivery with hosted-shell tests, then exercise success,
+cancellation, retry, and deployment switching for both auth modes on devices.

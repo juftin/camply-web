@@ -360,6 +360,15 @@ export const detailUrl = (item: SearchResult | MapSearchResult): string =>
     ? `/campground/${item.provider_id}/${encodeURIComponent(item.campground_id)}`
     : `/rec-area/${item.provider_id}/${encodeURIComponent(item.recreation_area_id || "")}`;
 
+/** Default North America framing matching the provider coverage map. */
+export const NORTH_AMERICA_CENTER: [number, number] = [-97, 43];
+export const NORTH_AMERICA_BOUNDS: GeoBounds = {
+  west: -130,
+  south: 24,
+  east: -64,
+  north: 62,
+};
+
 /** Start nearby discovery with a broad regional area around approximate coordinates. */
 export const regionalBounds = (lat: number, lng: number): GeoBounds => ({
   west: normalizeLongitude(lng - 3),

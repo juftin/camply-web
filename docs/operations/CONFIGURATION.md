@@ -64,6 +64,7 @@ They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 | `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE`             | Optional Auth0 Management API audience override (defaults to `https://<CAMPLY_AUTH0_DOMAIN>/api/v2/`)                            | `None`                                                             |
 | `CAMPLY_ANDROID_APP_LINK_SHA256`               | Comma-separated Android signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`                                    | `""` (returns 404)                                                 |
 | `CAMPLY_ANDROID_APP_LINK_PACKAGE`              | Android application package name served at `/.well-known/assetlinks.json`                                                        | `com.juftin.camply`                                                |
+| `CAMPLY_GEOIP_DB_PATH`                         | Optional path to a local MaxMind/DB-IP City `.mmdb` file for `/api/location` lookups (requires `maxminddb`)                      | `None` (disabled)                                                  |
 
 Database config uses `CAMPLY_DB_` prefix (defined in `src/camply/db/config.py`):
 
@@ -201,7 +202,7 @@ Set `CAMPLY_AUTH_MODE=session`, `CAMPLY_LOGIN_USERNAME`, `CAMPLY_LOGIN_PASSWORD`
 
 - **Bootstrapped admin & password management:** Configured credentials bootstrap `CAMPLY_ADMIN_EMAIL`. Once a password is set or reset in the UI, the stored password replaces `CAMPLY_LOGIN_PASSWORD` and the admin role follows the database. Create User and Reset Password include client-side **Generate Password** / **Copy** helpers that clear when closed.
 - **Cookies, CORS, and CSRF:** Cookies default to `Secure` and `SameSite=Strict` with a separate CSRF cookie for mutations. Over plain HTTP, set `CAMPLY_SESSION_COOKIE_SECURE=false` and ensure `CAMPLY_CORS_ORIGINS` (or `CAMPLY_CORS_ORIGIN_REGEX`) matches the browser origin. Local Compose sets dev-only `admin` / `camply` defaults and `CAMPLY_SESSION_COOKIE_SECURE=false`.
-- **Sessions & native app:** Sessions expire after `CAMPLY_SESSION_MAX_AGE` seconds. Rotating credentials or resetting a password revokes prior sessions immediately. The Capacitor app uses in-memory bearer tokens (see [mobile deployment settings](../development/MOBILE.md#deployment-settings)).
+- **Sessions & native app:** Sessions expire after `CAMPLY_SESSION_MAX_AGE` seconds. Rotating credentials or resetting a password revokes prior sessions immediately. The hosted shell uses the deployment’s cookie session (see [mobile deployment settings](../development/MOBILE.md#deployment-settings)).
 - **Troubleshooting login 401s:** The frontend checks `/api/me` after login. Immediate 401s usually indicate a cookie mismatch (`CAMPLY_SESSION_COOKIE_SECURE`), blocked cookies, or mismatched frontend/API origins.
 
 ### Auth0 (`auth0`)

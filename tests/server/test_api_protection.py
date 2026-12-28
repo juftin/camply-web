@@ -86,7 +86,7 @@ def test_middleware_rate_limit_preserves_cors_and_exempts_probes(
 ) -> None:
     """Exhausted IP quota returns 429 with Retry-After and CORS; probes stay open."""
     monkeypatch.setattr(api_protection, "DISCOVERY", Policy("discovery", 2, 60))
-    headers = {"Origin": "capacitor://localhost"}
+    headers = {"Origin": "https://camply.rocks"}
     assert test_client.get("/api/providers", headers=headers).status_code == 200
     assert test_client.get("/api/providers", headers=headers).status_code == 200
 
@@ -94,14 +94,14 @@ def test_middleware_rate_limit_preserves_cors_and_exempts_probes(
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) >= 1
     assert blocked.headers["Cache-Control"] == "no-store"
-    assert blocked.headers["Access-Control-Allow-Origin"] == "capacitor://localhost"
+    assert blocked.headers["Access-Control-Allow-Origin"] == "https://camply.rocks"
     assert "Retry-After" in blocked.headers["Access-Control-Expose-Headers"]
 
     # OPTIONS preflight and infrastructure probes remain unaffected.
     preflight = test_client.options(
         "/api/providers",
         headers={
-            "Origin": "capacitor://localhost",
+            "Origin": "https://camply.rocks",
             "Access-Control-Request-Method": "GET",
         },
     )

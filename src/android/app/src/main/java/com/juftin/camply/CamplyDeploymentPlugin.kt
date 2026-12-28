@@ -17,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebMessageCompat
@@ -192,6 +193,11 @@ class CamplyDeploymentPlugin : Plugin() {
         var documentId: String? = null
         var hasCommands = false
         var authOpening = false
+        fun openSignIn(url: URI): Boolean = runCatching {
+            CustomTabsIntent.Builder().setShowTitle(true).build()
+                .launchUrl(activity, Uri.parse(url.toASCIIString()))
+        }.isSuccess
+
         fun registerSignIn(view: WebView, source: URI, document: String, callbackUrl: String, state: String, event: String) {
             val pending = PendingHostedSignIn(document, System.nanoTime() + TimeUnit.MINUTES.toNanos(10), callbackUrl, state, event)
             authCallback = callback@{ callback ->
@@ -313,9 +319,7 @@ class CamplyDeploymentPlugin : Plugin() {
                     if (request.opt("operation") == "openSessionSignIn") {
                         val signIn = HostedSessionSignIn.create(base, payload.optString("state"), payload.optString("challenge"))
                         val response = JSONObject().put("requestId", requestId)
-                        if (!authOpening && signIn != null && runCatching {
-                            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signIn.url.toASCIIString())))
-                        }.isSuccess) {
+                        if (!authOpening && signIn != null && openSignIn(signIn.url)) {
                             registerSignIn(view, source, currentId, HOSTED_AUTH_CALLBACK, signIn.state, "camply-session-callback")
                             response.put("result", JSONObject().put("opened", true))
                         } else {
@@ -340,7 +344,7 @@ class CamplyDeploymentPlugin : Plugin() {
                             val response = JSONObject().put("requestId", requestId)
                             val page = runCatching { URI(view.url ?: "") }.getOrNull()
                             if (configured && page != null && commandAllowed(base, page, source, true)) {
-                                val opened = runCatching {
+                                val opened = if (auth.state != null) openSignIn(auth.url) else runCatching {
                                     activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(auth.url.toASCIIString())))
                                 }.isSuccess
                                 if (opened) {

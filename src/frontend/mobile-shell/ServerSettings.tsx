@@ -45,9 +45,9 @@ export function ServerSettings({
         const server = await loadMobileServer();
         if (!active) return;
         if (server) {
-          setAddress(server.url);
-          setSaved(server.url);
-          await launch.current(server.url);
+          setAddress(server);
+          setSaved(server);
+          await launch.current(server);
         }
       } catch (cause) {
         if (active) setError(connectionError(cause));
@@ -77,7 +77,7 @@ export function ServerSettings({
     setBusy(true);
     try {
       if (url !== saved) {
-        await saveMobileServer(url, "");
+        await saveMobileServer(url);
         setSaved(url);
       }
       setAddress(url);

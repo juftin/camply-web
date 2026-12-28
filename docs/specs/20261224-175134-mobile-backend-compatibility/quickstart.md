@@ -29,8 +29,8 @@ Use a macOS runner for the iOS simulator. Signed devices and a test push relay
 are required for permission, background delivery, and notification tap checks.
 
 Build or run the hosted WebView candidate with the same app ID using
-`CAMPLY_HOSTED_MOBILE_SHELL=1 task mobile:run -- android` or
-`CAMPLY_HOSTED_MOBILE_SHELL=1 task mobile:run -- ios`. An existing saved
+`task mobile:run -- android` or
+`task mobile:run -- ios`. An existing saved
 address is reused, including its path prefix. On Android the candidate needs
 a system WebView with multiple profile support. If that support is unavailable,
 the local settings screen offers to open the deployment in a browser.
@@ -55,7 +55,7 @@ WebView commands. Live sign-in and signed push delivery are verified
 separately.
 
 With an Android emulator or device attached, run the candidate's deployment
-recovery tests with `CAMPLY_HOSTED_MOBILE_SHELL=1 task mobile:android:instrumentation`.
+recovery tests with `task mobile:android:instrumentation`.
 The renderer-exit test uses a loopback fixture and simulates the Android
 callback. It verifies that the failed view is detached immediately, the local
 screen offers retry, and retry opens a different WebView.
@@ -69,8 +69,9 @@ Also load a working Camply page with an invalid-certificate subresource and
 verify the resource stays blocked while the page remains open.
 The command tests verify version 1 discovery and rejection of stale documents,
 unsupported versions, unknown operations, and invalid payloads. Discovery
-reports native push unavailable in this candidate. Verify real WebView message
-delivery from the deployment's main frame on both platforms before release.
+reports native push unavailable in builds without relay or Firebase
+configuration. Verify real WebView message delivery from the deployment's main
+frame on both platforms before release.
 
 ## Release exercise
 

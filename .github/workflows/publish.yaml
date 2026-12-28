@@ -357,7 +357,12 @@ jobs:
             src/android/ \
             src/frontend/mobile-shell/ \
             src/frontend/lib/mobile-server.ts \
-            capacitor.config.ts)"
+            src/frontend/lib/native-web-push.ts \
+            src/frontend/lib/notification-route.ts \
+            src/frontend/vite.config.ts \
+            capacitor.config.json \
+            tasks/mobile.yaml \
+            .github/workflows/publish.yaml)"
           if [[ -n "$changed_files" ]]; then
             echo "Android/mobile shell files changed:"
             echo "$changed_files"

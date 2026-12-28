@@ -312,7 +312,7 @@ try {
     largest_member_page: largestPage,
   };
 
-  await page.route("https://ipapi.co/json/", async (route) => {
+  await page.route("**/api/location", async (route) => {
     const headers = route.request().headers();
     expect(headers.authorization).toBeUndefined();
     expect(headers.cookie).toBeUndefined();

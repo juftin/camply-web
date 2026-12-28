@@ -22,8 +22,9 @@ Android uses `window.camplyNative.postMessage` and delivers replies through
 its `message` event. iOS uses
 `window.webkit.messageHandlers.camplyNative.postMessage` and resolves the
 reply through its promise. A successful reply contains `requestId` and
-`result: { version: 1, nativePush: false }` in the current candidate.
-The candidate returns `STALE_DOCUMENT`, `UNSUPPORTED_VERSION`,
+`result: { version: 1, nativePush: boolean }`. The shell advertises native
+push when the relay origin, Firebase configuration, and push listener are ready.
+The shell returns `STALE_DOCUMENT`, `UNSUPPORTED_VERSION`,
 `UNSUPPORTED_OPERATION`, or `INVALID_PAYLOAD` in the reply's `error`
 field when it can identify the request. The web client treats an absent
 transport, missing reply, or failed negotiation as unavailable. Discovery is
@@ -87,9 +88,8 @@ confirmation. After a successful server deletion, the client sends
 `removePush` with the account and subscription ID to retire the relay.
 Ownership checks use only the selected deployment's HTTPS API with its
 WebView session cookie or the current web access token. Native requests
-decline redirects and use isolated HTTP clients. The candidate enables
-these commands only when the app-local test flag and native configuration
-are present.
+decline redirects and use isolated HTTP clients. The shell enables these
+commands when native push capability is available.
 
 The shell queues previous-deployment relay revocations when opening a
 different server address. `syncPushAccount` verifies the authenticated

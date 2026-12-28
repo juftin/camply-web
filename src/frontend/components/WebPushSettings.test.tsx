@@ -4,16 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WebPushSettings } from "@/components/WebPushSettings";
 import * as api from "@/lib/api";
-import * as nativeWebPush from "@/lib/native-web-push";
 import * as webPush from "@/lib/web-push";
 import type { WebPushSubscriptionItem } from "@/lib/structs";
-
-vi.mock("@/lib/native-web-push", () => ({
-  currentNativeSubscription: vi.fn().mockResolvedValue(null),
-  enableNativePush: vi.fn(),
-  nativePushAvailable: vi.fn().mockReturnValue(false),
-  removeCurrentNativeSubscription: vi.fn().mockResolvedValue(false),
-}));
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
@@ -75,6 +67,7 @@ describe("WebPushSettings", () => {
   let installListener: (() => void) | null = null;
 
   beforeEach(() => {
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
     installListener = null;
     vi.mocked(webPush.detectWebPushEnvironment).mockReturnValue({
@@ -266,7 +259,6 @@ describe("WebPushSettings", () => {
       vi.stubGlobal("webkit", {
         messageHandlers: { camplyNative: { postMessage } },
       });
-      vi.mocked(nativeWebPush.nativePushAvailable).mockReturnValue(false);
       vi.mocked(api.getWebPushConfig).mockResolvedValue({
         vapid_public_key: "vapid",
       });
@@ -307,11 +299,21 @@ describe("WebPushSettings", () => {
   );
 
   it("shows prominent Mobile App enrolled status and Refresh button in native app mode", async () => {
-    vi.mocked(webPush.getWebPushSupportState).mockReturnValue("native_app");
-    vi.mocked(nativeWebPush.nativePushAvailable).mockReturnValue(true);
-    vi.mocked(nativeWebPush.currentNativeSubscription).mockResolvedValue(
-      "sub-native",
-    );
+    vi.stubGlobal("camplyNativeDocument", "current-document");
+    vi.stubGlobal("webkit", {
+      messageHandlers: {
+        camplyNative: {
+          postMessage: async (message: string) => {
+            const { requestId, operation } = JSON.parse(message);
+            const result =
+              operation === "capabilities"
+                ? { version: 1, nativePush: true }
+                : { subscriptionId: "sub-native" };
+            return JSON.stringify({ requestId, result });
+          },
+        },
+      },
+    });
 
     const nativeSub: WebPushSubscriptionItem = {
       id: "sub-native",

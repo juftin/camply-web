@@ -3,7 +3,7 @@ version: "3"
 
 tasks:
   bundle:
-    desc: Build the Capacitor app or the hosted WebView candidate when CAMPLY_HOSTED_MOBILE_SHELL=1
+    desc: Build the hosted shell for Capacitor
     deps: [":frontend:install"]
     env:
       CAMPLY_MOBILE_BUILD: "1"
@@ -34,7 +34,7 @@ tasks:
       - ./gradlew :app:assembleDebug
 
   android:release:
-    desc: Build a signed Android release APK and AAB (requires keystore environment)
+    desc: Build a signed Android release APK and AAB using the hosted shell (requires keystore environment)
     dir: "{{.ROOT_DIR}}/src/android"
     cmds:
       - task: sync
@@ -58,7 +58,6 @@ tasks:
     requires:
       vars: [IOS_SIMULATOR_UDID]
     env:
-      CAMPLY_HOSTED_MOBILE_SHELL: "1"
       IOS_SIMULATOR_UDID: "{{.IOS_SIMULATOR_UDID}}"
     cmds:
       - task: sync
