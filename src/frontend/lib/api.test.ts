@@ -64,12 +64,12 @@ vi.mock("axios", async (importOriginal) => {
 });
 
 describe("API Client", () => {
-  it("uses an isolated bounded IP request and returns only valid coordinates", async () => {
+  it("uses an isolated bounded same-origin location request and returns only valid coordinates", async () => {
     const { locateByIp } = await import("./api");
     const signal = new AbortController().signal;
     mockLocationGet.mockResolvedValue({ data: { latitude: 0, longitude: 0 } });
     expect(await locateByIp(signal)).toEqual({ lat: 0, lng: 0 });
-    expect(mockLocationGet).toHaveBeenCalledWith("https://ipapi.co/json/", {
+    expect(mockLocationGet).toHaveBeenCalledWith("/api/location", {
       signal,
       timeout: 2500,
       withCredentials: false,

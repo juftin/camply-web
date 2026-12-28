@@ -573,16 +573,17 @@ export async function searchCampgrounds(
   return response.data;
 }
 
-/** Resolve only approximate public coordinates without application credentials. */
+/** Resolve approximate coordinates from the same-origin /api/location endpoint. */
 export async function locateByIp(
   signal?: AbortSignal,
 ): Promise<{ lat: number; lng: number } | null> {
   try {
+    const base = api.defaults.baseURL || "/api";
     const response = await axios.get<{
-      latitude?: number;
-      longitude?: number;
+      latitude?: number | null;
+      longitude?: number | null;
       error?: boolean;
-    }>("https://ipapi.co/json/", {
+    }>(`${base.replace(/\/$/, "")}/location`, {
       signal,
       timeout: 2500,
       withCredentials: false,
