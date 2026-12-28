@@ -51,6 +51,7 @@ They are defined in `src/camply/server/config.py` via `pydantic-settings`.
 | `CAMPLY_AUTH0_MANAGEMENT_AUDIENCE`      | Optional Auth0 Management API audience override (defaults to `https://<CAMPLY_AUTH0_DOMAIN>/api/v2/`)             | `None`                                                             |
 | `CAMPLY_ANDROID_APP_LINK_SHA256`        | Comma-separated Android signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`                     | `""` (returns 404)                                                 |
 | `CAMPLY_ANDROID_APP_LINK_PACKAGE`       | Android application package name served at `/.well-known/assetlinks.json`                                         | `com.juftin.camply`                                                |
+| `CAMPLY_GEOIP_DB_PATH`                  | Optional path to a local MaxMind/DB-IP City `.mmdb` file for `/api/location` lookups (requires `maxminddb`)       | `None` (disabled)                                                  |
 
 Database config uses `CAMPLY_DB_` prefix (defined in `src/camply/db/config.py`):
 

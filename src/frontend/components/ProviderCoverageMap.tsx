@@ -21,6 +21,7 @@ import {
   basemapConfig,
   fitLocations,
   initialMapAttributions,
+  NORTH_AMERICA_CENTER,
   OPENFREEMAP_MINIMUM_ATTRIBUTIONS,
   viewportBounds,
   type GeoBounds,
@@ -51,7 +52,7 @@ interface CameraPreset {
 const MOBILE_BREAKPOINT_PX = 640;
 
 const CAMERA_PRESETS: readonly CameraPreset[] = [
-  { id: "na", label: "North America", center: [-97, 43], zoom: 2.8 },
+  { id: "na", label: "North America", center: NORTH_AMERICA_CENTER, zoom: 2.8 },
   { id: "west", label: "West Coast", center: [-120.5, 41.5], zoom: 4.8 },
   { id: "lakes", label: "Great Lakes", center: [-84.5, 44.5], zoom: 5.2 },
   { id: "east", label: "East Coast", center: [-79.5, 34.5], zoom: 4.8 },

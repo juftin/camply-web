@@ -33,6 +33,7 @@ from camply.server.routers.admin import admin_router
 from camply.server.routers.auth_config import auth_config_router, well_known_router
 from camply.server.routers.campgrounds import campground_router
 from camply.server.routers.health import health_router
+from camply.server.routers.location import location_router
 from camply.server.routers.me import me_router
 from camply.server.routers.offerings import offering_router
 from camply.server.routers.providers import provider_router
@@ -169,6 +170,7 @@ if backend_config.runtime_mode == RuntimeMode.DISTRIBUTED:
 
 API_ROUTERS: list[APIRouter] = [
     health_router,
+    location_router,
     auth_config_router,
     session_router,
     access_router,

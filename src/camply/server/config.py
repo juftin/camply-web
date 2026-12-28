@@ -46,6 +46,8 @@ class BackendConfig(BaseSettings):
     """Execution mode, independent of authentication and environment."""
     frontend_dir: Optional[Path] = None
     """Built asset override; otherwise use assets bundled with the backend."""
+    geoip_db_path: Optional[Path] = None
+    """Optional path to a MaxMind/DB-IP City MMDB file for /api/location lookups."""
 
     # Authentication
     auth_mode: AuthMode = AuthMode.NONE
