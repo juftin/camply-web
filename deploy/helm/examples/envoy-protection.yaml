@@ -1,0 +1,115 @@
+# Hosted Cloudflare Tunnel -> Envoy Gateway protection example.
+# Combine with Cloudflare WAF, Managed Rules, Rate Limiting, and Cache Rules.
+# Per-client-IP limits are enforced at Cloudflare and in Camply's Valkey-backed
+# FastAPI middleware; Envoy Local rules below provide aggregate per-replica
+# safety ceilings on /api/ paths without throttling frontend static assets.
+fullnameOverride: camply
+env:
+  CAMPLY_ENVIRONMENT: production
+  CAMPLY_DEBUG: "false"
+  CAMPLY_TRUSTED_PROXY_MODE: cloudflare
+  CAMPLY_API_RATE_LIMIT_ENABLED: "true"
+  CAMPLY_API_RATE_LIMIT_STORAGE: auto
+  CAMPLY_MAX_ACTIVE_SCANS_PER_USER: "5"
+  CAMPLY_MAX_TOTAL_SCANS_PER_USER: "25"
+  CAMPLY_MAX_SCAN_WINDOW_DAYS: "365"
+  CAMPLY_MAX_ACTIVE_TARGETS_PER_USER: "100"
+  CAMPLY_MAX_WEB_PUSH_SUBSCRIPTIONS_PER_USER: "15"
+  CAMPLY_ACCESS_REQUEST_ALERT_COOLDOWN_SECONDS: "300"
+  # Separate ephemeral search cache (volatile-lfu) from persistent Valkey (noeviction).
+  # Set here so both backend reads and worker catalog-sync epoch bumps target it:
+  # CAMPLY_CACHE_VALKEY_URL: redis://camply-cache-valkey:6379/0
+backend:
+  replicas: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 75
+  env:
+    # Keep statement_timeout scoped to API traffic so Alembic jobs and bulk worker syncs aren't aborted.
+    CAMPLY_DB_STATEMENT_TIMEOUT_MS: "10000"
+    GUNICORN_WORKERS: "2"
+worker:
+  env:
+    CAMPLY_DB_STATEMENT_TIMEOUT_MS: "0"
+beat:
+  env:
+    CAMPLY_DB_STATEMENT_TIMEOUT_MS: "0"
+route:
+  enabled: true
+  hostnames: [camply.example.com]
+  parentRefs:
+    - name: envoy-external
+      namespace: network
+      sectionName: https
+extraObjects:
+  - apiVersion: gateway.envoyproxy.io/v1alpha1
+    kind: BackendTrafficPolicy
+    metadata:
+      name: camply-api-protection
+    spec:
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: camply-app
+      circuitBreaker:
+        maxConnections: 1024
+        maxPendingRequests: 256
+        maxParallelRequests: 512
+      rateLimit:
+        type: Local
+        local:
+          rules:
+            # Aggregate per-replica ceilings keyed on :path (use Envoy Global rate
+            # limiting with Redis if you want Envoy-side per-client-IP Distinct rules).
+            - clientSelectors:
+                - headers:
+                    - name: ":path"
+                      type: RegularExpression
+                      value: "^/api/.*"
+              limit:
+                requests: 1200
+                unit: Minute
+            - clientSelectors:
+                - headers:
+                    - name: ":path"
+                      type: RegularExpression
+                      value: "^/api/request-access([/?].*)?$"
+              limit:
+                requests: 60
+                unit: Hour
+            - clientSelectors:
+                - headers:
+                    - name: ":path"
+                      type: RegularExpression
+                      value: "^/api/login([/?].*)?$"
+              limit:
+                requests: 120
+                unit: Minute
+      timeout:
+        http:
+          requestTimeout: 30s
+# Apply ClientTrafficPolicy separately in the Gateway's namespace (for example `network`),
+# because Envoy Gateway v1alpha1 restricts ClientTrafficPolicy targetRefs to Gateway/ListenerSet:
+#
+# apiVersion: gateway.envoyproxy.io/v1alpha1
+# kind: ClientTrafficPolicy
+# metadata:
+#   name: camply-client-traffic
+#   namespace: network
+# spec:
+#   targetRefs:
+#     - group: gateway.networking.k8s.io
+#       kind: Gateway
+#       name: envoy-external
+#   clientIPDetection:
+#     xForwardedFor:
+#       numTrustedHops: 1
+#   timeout:
+#     http:
+#       requestReceivedTimeout: 10s
+#       idleTimeout: 60s

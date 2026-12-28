@@ -218,3 +218,41 @@ def test_invalid_draft_settings(
         )
     assert response.status_code == 422
     send.assert_not_awaited()
+
+
+def test_blocked_custom_ntfy_destination_returns_400(test_client: TestClient) -> None:
+    """SSRF-blocked custom ntfy URLs return a clean 400 without leaking DNS details."""
+    from camply.notifications.ntfy import NtfyDestinationError
+
+    with patch.object(
+        NtfyProvider,
+        "send_accepted",
+        new_callable=AsyncMock,
+        side_effect=NtfyDestinationError("169.254.169.254 metadata blocked"),
+    ):
+        response = test_client.post(
+            PATH,
+            json={
+                "notification_provider": "ntfy",
+                "ntfy_topic": "ssrf-test",
+                "ntfy_server_url": "http://169.254.169.254",
+            },
+        )
+    assert response.status_code == 400
+    assert "169.254.169.254" not in response.text
+    assert "not allowed" in response.json()["detail"].lower()
+
+
+def test_patch_me_rejects_disallowed_literal_ntfy_ip(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saving a metadata or private literal IP as ntfy_server_url fails with 400."""
+    from camply.db.notification_config import ntfy_config
+
+    monkeypatch.setattr(ntfy_config, "publish_url", None)
+    monkeypatch.setattr(ntfy_config, "allowed_private_networks", [])
+    response = test_client.patch(
+        "/api/me", json={"ntfy_server_url": "http://169.254.169.254"}
+    )
+    assert response.status_code == 400
+    assert "outside the allowed networks" in response.json()["detail"].lower()

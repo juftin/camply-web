@@ -36,12 +36,13 @@ logger = structlog.getLogger(__name__)
 
 def _bump_search_cache_epoch() -> None:
     """Advance the Valkey search cache epoch after a provider catalog sync."""
-    if not worker_config.valkey_url:
+    cache_url = worker_config.cache_valkey_url or worker_config.valkey_url
+    if not cache_url:
         return
     client: redis.Redis | None = None
     try:
         client = redis.Redis.from_url(
-            worker_config.valkey_url,
+            cache_url,
             socket_timeout=1.0,
             socket_connect_timeout=1.0,
         )

@@ -38,7 +38,7 @@ from camply.db.eligibility import scan_lifecycle_status, scan_timezone
 from camply.db.models import (
     Campground as CampgroundDB,
 )
-from camply.db.models import NotificationOutbox, Provider, RecreationArea
+from camply.db.models import NotificationOutbox, Provider, RecreationArea, ScanTarget
 from camply.db.models import (
     User as UserDB,
 )
@@ -105,6 +105,57 @@ async def _enforce_reactivation_limit(
     """Apply the active scan limit when a paused scan is being resumed."""
     if user is not None and body.is_active is True and not scan.is_active:
         await _enforce_active_scan_limit(session, user)
+
+
+async def _enforce_total_scan_limit(session: AsyncSession, user: UserDB) -> None:
+    """Reject creating another scan once a non-admin user hits the total saved cap."""
+    if user.is_admin:
+        return
+    limit = backend_config.max_total_scans_per_user
+    total = await session.scalar(
+        select(func.count(UserScanDB.id)).where(UserScanDB.user_id == user.id)
+    )
+    if (total or 0) >= limit:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "ERR_TOTAL_SCAN_LIMIT",
+                "message": f"You can have at most {limit} saved scans.",
+            },
+        )
+
+
+async def _enforce_active_target_limit(
+    session: AsyncSession,
+    user: UserDB | None,
+    *,
+    enforce: bool = True,
+) -> None:
+    """Reject active scan expansions that exceed the per-user target cap."""
+    if not enforce or user is None or user.is_admin:
+        return
+    await session.flush()
+    limit = backend_config.max_active_targets_per_user
+    active_targets = await session.scalar(
+        select(func.count(func.distinct(ScanTarget.target_id)))
+        .select_from(ScanTarget)
+        .join(UserScanDB, ScanTarget.scan_id == UserScanDB.id)
+        .where(
+            UserScanDB.user_id == user.id,
+            UserScanDB.is_active.is_(True),
+            ScanTarget.coverage_revision == UserScanDB.coverage_revision,
+        )
+    )
+    if (active_targets or 0) > limit:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "ERR_ACTIVE_TARGET_LIMIT",
+                "message": (
+                    f"Active scans can monitor at most {limit} unique campgrounds total."
+                ),
+            },
+        )
 
 
 async def _lookup_campground(
@@ -495,6 +546,7 @@ def _validate_scan_criteria(
     end_date: datetime.date,
     min_stay_length: int,
     allowed_weekdays: list[int] | None,
+    is_admin: bool = False,
 ) -> None:
     """Translate impossible calendar combinations to actionable request errors."""
     try:
@@ -506,6 +558,12 @@ def _validate_scan_criteria(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    max_window = backend_config.max_scan_window_days
+    if not is_admin and (end_date - start_date).days > max_window:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Scan date range cannot exceed {max_window} days.",
+        )
 
 
 @scan_router.get("")
@@ -558,6 +616,7 @@ async def create_scan(
                 "message": "Scanning is currently disabled for this account.",
             },
         )
+    await _enforce_total_scan_limit(session, user)
     await _enforce_active_scan_limit(session, user)
     scan = UserScanDB(
         id=uuid.uuid4(),
@@ -572,6 +631,7 @@ async def create_scan(
         end_date=body.end_date,
         min_stay_length=body.min_stay_length,
         allowed_weekdays=body.allowed_weekdays,
+        is_admin=user.is_admin,
     )
     await _assign_definition(session, scan, body)
     session.add(scan)
@@ -580,7 +640,11 @@ async def create_scan(
         # The compatibility insert hook already persisted campground links.
         await session.refresh(scan, ["coverage"])
         await reconcile_coverage(session, scan, bump_row_version=False)
+        await _enforce_active_target_limit(session, user)
         await session.commit()
+    except HTTPException:
+        await session.rollback()
+        raise
     except IntegrityError as error:
         await session.rollback()
         raise HTTPException(
@@ -641,6 +705,28 @@ async def get_scan(
     )
 
 
+def _validate_update_dates(
+    scan: UserScanDB, body: ScanUpdateRequest, *, is_admin: bool = False
+) -> None:
+    """Validate merged scan dates and stay rules when a PATCH touches calendar fields."""
+    if not (
+        body.model_fields_set
+        & {"start_date", "end_date", "min_stay_length", "allowed_weekdays"}
+    ):
+        return
+    _validate_scan_criteria(
+        start_date=body.start_date or scan.start_date,
+        end_date=body.end_date or scan.end_date,
+        min_stay_length=body.min_stay_length or scan.min_stay_length,
+        allowed_weekdays=(
+            body.allowed_weekdays
+            if "allowed_weekdays" in body.model_fields_set
+            else scan.allowed_weekdays
+        ),
+        is_admin=is_admin,
+    )
+
+
 @scan_router.patch("/{scan_id}")
 async def update_scan(
     scan_id: uuid.UUID,
@@ -665,21 +751,9 @@ async def update_scan(
                 "message": "Scanning is currently disabled for this account.",
             },
         )
+    was_active = scan.is_active
     await _enforce_reactivation_limit(session, user, scan, body)
-    if body.model_fields_set & {
-        "start_date",
-        "end_date",
-        "min_stay_length",
-        "allowed_weekdays",
-    }:
-        _validate_scan_criteria(
-            start_date=body.start_date or scan.start_date,
-            end_date=body.end_date or scan.end_date,
-            min_stay_length=body.min_stay_length or scan.min_stay_length,
-            allowed_weekdays=body.allowed_weekdays
-            if "allowed_weekdays" in body.model_fields_set
-            else scan.allowed_weekdays,
-        )
+    _validate_update_dates(scan, body, is_admin=bool(user and user.is_admin))
     definition_fields = {
         "provider_id",
         "destination_type",
@@ -690,7 +764,8 @@ async def update_scan(
         "start_date",
         "end_date",
     }
-    if body.model_fields_set & definition_fields:
+    definition_changed = bool(body.model_fields_set & definition_fields)
+    if definition_changed:
         kind = body.destination_type or scan.destination_type
         replacement = (
             (body.provider_id is not None and body.provider_id != scan.provider_id)
@@ -786,7 +861,7 @@ async def update_scan(
         session,
         scan,
         body,
-        definition_changed=bool(body.model_fields_set & definition_fields),
+        definition_changed=definition_changed,
     )
     if scan.min_stay_length > (scan.end_date - scan.start_date).days:
         raise HTTPException(status_code=422, detail="Minimum stay exceeds date window")
@@ -796,6 +871,11 @@ async def update_scan(
     scan.round_completed_at = None
     try:
         await reconcile_coverage(session, scan, bump_row_version=False)
+        await _enforce_active_target_limit(
+            session,
+            user,
+            enforce=scan.is_active and (not was_active or definition_changed),
+        )
         await session.execute(
             update(NotificationOutbox)
             .where(
@@ -809,6 +889,9 @@ async def update_scan(
             )
         )
         await session.commit()
+    except HTTPException:
+        await session.rollback()
+        raise
     except (IntegrityError, StaleDataError) as error:
         await session.rollback()
         raise HTTPException(

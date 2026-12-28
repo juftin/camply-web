@@ -124,3 +124,43 @@ class TestBackendConfigAuth0Management:
             auth0_management_client_secret="mgmt-secret",
         )
         assert disabled_session.auth0_management_enabled is False
+
+
+class TestBackendConfigAbusePrevention:
+    """Verify NoDecode CIDR parsing and blank env override normalization."""
+
+    def test_empty_env_overrides_fall_back_safely(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Blank Compose env placeholders normalize to defaults or None."""
+        from ipaddress import ip_network
+
+        from camply.server.config import DEFAULT_TRUSTED_PROXY_CIDRS
+
+        monkeypatch.setenv("CAMPLY_TRUSTED_PROXY_CIDRS", "   ")
+        monkeypatch.setenv("CAMPLY_RATE_LIMIT_VALKEY_URL", "")
+        monkeypatch.setenv("CAMPLY_CACHE_VALKEY_URL", "   ")
+        monkeypatch.setenv("CAMPLY_EXPOSE_API_DOCS", "")
+
+        config = BackendConfig()
+        assert config.trusted_proxy_cidrs == [
+            ip_network(cidr) for cidr in DEFAULT_TRUSTED_PROXY_CIDRS
+        ]
+        assert config.rate_limit_valkey_url is None
+        assert config.cache_valkey_url is None
+        assert config.expose_api_docs is None
+
+    def test_trusted_proxy_cidrs_json_env_override(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """JSON CIDR arrays parse cleanly with NoDecode enabled."""
+        from ipaddress import ip_network
+
+        monkeypatch.setenv(
+            "CAMPLY_TRUSTED_PROXY_CIDRS", '["10.0.0.0/8","192.168.0.0/16"]'
+        )
+        config = BackendConfig()
+        assert config.trusted_proxy_cidrs == [
+            ip_network("10.0.0.0/8"),
+            ip_network("192.168.0.0/16"),
+        ]

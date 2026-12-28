@@ -8,7 +8,7 @@ from typing import Any, AsyncGenerator, ClassVar, Optional
 
 import platformdirs
 import sqlalchemy.engine
-from pydantic import PrivateAttr
+from pydantic import Field, PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -47,6 +47,10 @@ class DatabaseConfig(BaseSettings):
     HOST: str = f"/{DEFAULT_SQLITE_FILE}"
     PORT: Optional[int] = None
     DATABASE: str = "camply"
+    STATEMENT_TIMEOUT_MS: int = Field(default=10000, ge=0)
+    POOL_SIZE: int = Field(default=5, ge=1)
+    MAX_OVERFLOW: int = Field(default=10, ge=0)
+    POOL_TIMEOUT: int = Field(default=30, ge=1)
     _engine: Optional[AsyncEngine] = PrivateAttr(default=None)
     _maker: Optional[async_sessionmaker[AsyncSession]] = PrivateAttr(default=None)
 
@@ -78,7 +82,9 @@ class DatabaseConfig(BaseSettings):
             ),
         )
 
-    def create_async_engine(self, **kwargs: Any) -> AsyncEngine:
+    def create_async_engine(
+        self, *, statement_timeout_ms: int | None = None, **kwargs: Any
+    ) -> AsyncEngine:
         """
         Get the SQLAlchemy engine
         """
@@ -87,11 +93,26 @@ class DatabaseConfig(BaseSettings):
             sqlite_file.parent.mkdir(parents=True, exist_ok=True)
         try:
             engine_kwargs = dict(kwargs)
-            if (
-                self.DRIVERNAME == DatabaseDrivers.POSTGRES
-                and engine_kwargs.get("poolclass") is not NullPool
-            ):
-                engine_kwargs.setdefault("pool_pre_ping", True)
+            if self.DRIVERNAME == DatabaseDrivers.POSTGRES:
+                timeout_ms = (
+                    self.STATEMENT_TIMEOUT_MS
+                    if statement_timeout_ms is None
+                    else statement_timeout_ms
+                )
+                if timeout_ms > 0:
+                    connect_args = dict(engine_kwargs.get("connect_args") or {})
+                    existing_opts = str(connect_args.get("options") or "").strip()
+                    timeout_opt = f"-c statement_timeout={timeout_ms}"
+                    if "statement_timeout=" not in existing_opts:
+                        connect_args["options"] = (
+                            f"{existing_opts} {timeout_opt}".strip()
+                        )
+                    engine_kwargs["connect_args"] = connect_args
+                if engine_kwargs.get("poolclass") is not NullPool:
+                    engine_kwargs.setdefault("pool_pre_ping", True)
+                    engine_kwargs.setdefault("pool_size", self.POOL_SIZE)
+                    engine_kwargs.setdefault("max_overflow", self.MAX_OVERFLOW)
+                    engine_kwargs.setdefault("pool_timeout", self.POOL_TIMEOUT)
             engine = create_async_engine(
                 str(self.url)
                 if self.DRIVERNAME == DatabaseDrivers.SQLITE

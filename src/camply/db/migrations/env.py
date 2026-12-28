@@ -67,7 +67,7 @@ async def run_migrations_online_async() -> None:
     """
     Run migrations in 'online' mode (Async).
     """
-    engine: AsyncEngine = database_config.create_async_engine()
+    engine: AsyncEngine = database_config.create_async_engine(statement_timeout_ms=0)
     try:
         async with engine.connect() as connection:
             await connection.run_sync(do_migrations)

@@ -722,13 +722,13 @@ def test_multi_session_listing_and_individual_revocation(
     password = "SyntheticPassword123!"
     _create_user_with_password(email, password)
 
-    client_a = TestClient(app)
-    client_b = TestClient(app)
+    client_a = TestClient(app, client=("203.0.113.10", 50000))
+    client_b = TestClient(app, client=("198.51.100.42", 50000))
 
     long_ua = "BrowserA/" + ("x" * 600)
     resp_a = client_a.post(
         "/api/login",
-        headers={"User-Agent": long_ua, "X-Forwarded-For": "203.0.113.10, 10.0.0.1"},
+        headers={"User-Agent": long_ua, "X-Forwarded-For": "192.0.2.1"},
         json={"username": email, "password": password},
     )
     assert resp_a.status_code == 200
@@ -736,7 +736,7 @@ def test_multi_session_listing_and_individual_revocation(
 
     resp_b = client_b.post(
         "/api/login",
-        headers={"User-Agent": "BrowserB/2.0", "X-Forwarded-For": "198.51.100.42"},
+        headers={"User-Agent": "BrowserB/2.0", "X-Forwarded-For": "192.0.2.2"},
         json={"username": email, "password": password},
     )
     assert resp_b.status_code == 200
@@ -974,3 +974,50 @@ def test_session_management_endpoints_disabled_outside_session_mode(
     monkeypatch.setattr(backend_config, "auth_mode", auth_mode)
     assert test_client.get("/api/me/sessions").status_code == 404
     assert test_client.delete(f"/api/me/sessions/{uuid.uuid4()}").status_code == 404
+
+
+def test_session_records_ip_from_trusted_proxy_modes(
+    session_mode: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Trusted cloudflare and forwarded modes store the validated visitor IP."""
+    from ipaddress import ip_network
+
+    from camply.server.config import TrustedProxyMode
+
+    email = f"proxy-{uuid.uuid4().hex}@example.test"
+    password = "SyntheticPassword123!"
+    _create_user_with_password(email, password)
+
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_mode", TrustedProxyMode.CLOUDFLARE
+    )
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_cidrs", [ip_network("10.0.0.0/8")]
+    )
+    cf_client = TestClient(app, client=("10.1.2.3", 50000))
+    resp_cf = cf_client.post(
+        "/api/login",
+        headers={"CF-Connecting-IP": "203.0.113.55", "X-Forwarded-For": "192.0.2.9"},
+        json={"username": email, "password": password},
+    )
+    assert resp_cf.status_code == 200
+    assert (
+        cf_client.get("/api/me/sessions").json()["items"][0]["ip_address"]
+        == "203.0.113.55"
+    )
+
+    monkeypatch.setattr(
+        backend_config, "trusted_proxy_mode", TrustedProxyMode.FORWARDED
+    )
+    fwd_client = TestClient(app, client=("10.1.2.3", 50000))
+    resp_fwd = fwd_client.post(
+        "/api/login",
+        headers={"X-Forwarded-For": "192.0.2.1, 198.51.100.77, 10.1.2.1"},
+        json={"username": email, "password": password},
+    )
+    assert resp_fwd.status_code == 200
+    assert (
+        fwd_client.get("/api/me/sessions").json()["items"][0]["ip_address"]
+        == "198.51.100.77"
+    )

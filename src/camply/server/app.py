@@ -21,6 +21,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from camply.server.__about__ import __application__, __version__
+from camply.server.api_protection import ApiProtectionMiddleware
 from camply.server.auth import NATIVE_SESSION_TOKEN_HEADER
 from camply.server.config import NATIVE_WEBVIEW_ORIGINS, RuntimeMode, backend_config
 from camply.server.push_telemetry import (
@@ -28,6 +29,7 @@ from camply.server.push_telemetry import (
     protect_push_access_logs,
     sample_push_safe_trace,
 )
+from camply.server.rate_limits import build_rate_limits
 from camply.server.routers.access import access_router
 from camply.server.routers.admin import admin_router
 from camply.server.routers.auth_config import auth_config_router, well_known_router
@@ -127,6 +129,9 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
         try:
             yield
         finally:
+            rate_limits = getattr(application.state, "api_rate_limits", None)
+            if rate_limits is not None:
+                await rate_limits.close()
             await close_search_cache()
 
 
@@ -134,12 +139,14 @@ app = FastAPI(
     lifespan=lifespan,
     title=__application__,
     version=__version__,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if backend_config.docs_exposed else None,
+    openapi_url="/api/openapi.json" if backend_config.docs_exposed else None,
     redoc_url=None,
 )
+app.state.api_rate_limits = build_rate_limits(backend_config)
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(ApiProtectionMiddleware, config=backend_config)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[*backend_config.cors_origins, *NATIVE_WEBVIEW_ORIGINS],
@@ -147,7 +154,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[NATIVE_SESSION_TOKEN_HEADER],
+    expose_headers=[NATIVE_SESSION_TOKEN_HEADER, "Retry-After"],
 )
 
 if backend_config.runtime_mode == RuntimeMode.DISTRIBUTED:

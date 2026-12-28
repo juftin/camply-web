@@ -14,7 +14,7 @@ import json
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 from weakref import WeakKeyDictionary
 
 import structlog
@@ -38,7 +38,15 @@ if TYPE_CHECKING:
 
 logger = structlog.getLogger(__name__)
 
-SEARCH_CACHE_TTL_SECONDS = 2_592_000  # 30 days (keeps keys volatile for LFU eviction)
+SEARCH_CACHE_TTL_SECONDS = (
+    1800  # 30 minutes (invalidated earlier on catalog epoch bump)
+)
+MAX_CACHED_PAYLOAD_BYTES = 256 * 1024
+MAX_CACHED_EXPLORE_PAGE = 5
+PUBLIC_CATALOG_CACHE_CONTROL = (
+    "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+)
+_COORDINATE_KEYS = frozenset({"lat", "lng", "west", "south", "east", "north"})
 _FAILURE_BACKOFF_SECONDS = 30.0
 _SOCKET_TIMEOUT_SECONDS = 0.5
 
@@ -62,7 +70,7 @@ def _is_cache_enabled() -> bool:
         return False
     if backend_config.runtime_mode != RuntimeMode.DISTRIBUTED:
         return False
-    if not backend_config.valkey_url:
+    if not (backend_config.cache_valkey_url or backend_config.valkey_url):
         return False
     return time.monotonic() >= _backoff.unavailable_until
 
@@ -75,7 +83,7 @@ def _get_client() -> Redis | None:
     client = _clients.get(loop)
     if client is None:
         client = aioredis.Redis.from_url(
-            backend_config.valkey_url,
+            backend_config.cache_valkey_url or backend_config.valkey_url,
             decode_responses=False,
             socket_timeout=_SOCKET_TIMEOUT_SECONDS,
             socket_connect_timeout=_SOCKET_TIMEOUT_SECONDS,
@@ -91,6 +99,38 @@ def _mark_unavailable(exc: Exception) -> None:
         "Valkey search cache unavailable; falling back to database",
         error=str(exc),
     )
+
+
+def _normalize_cache_params(value: Any, *, key: str | None = None) -> Any:
+    """Normalize search text and quantize geographic floats to improve cache hit rates."""
+    if isinstance(value, dict):
+        return {
+            str(k): _normalize_cache_params(v, key=str(k)) for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_normalize_cache_params(item) for item in value]
+    if key == "term" and isinstance(value, str):
+        return " ".join(value.lower().split())
+    if (
+        key in _COORDINATE_KEYS
+        and isinstance(value, (int, float))
+        and not isinstance(value, bool)
+    ):
+        return round(float(value), 3)
+    return value
+
+
+def _should_skip_cache(endpoint: str, params: dict[str, Any]) -> bool:
+    """Skip reading and caching deep Explore pages vulnerable to cache stuffing."""
+    if endpoint == "explore":
+        page = params.get("page")
+        if (
+            isinstance(page, int)
+            and not isinstance(page, bool)
+            and page > MAX_CACHED_EXPLORE_PAGE
+        ):
+            return True
+    return False
 
 
 def build_search_cache_key(
@@ -114,7 +154,10 @@ def build_search_cache_key(
     str
         Deterministic Valkey cache key.
     """
-    canonical = json.dumps(params, sort_keys=True, separators=(",", ":"), default=str)
+    normalized = _normalize_cache_params(params)
+    canonical = json.dumps(
+        normalized, sort_keys=True, separators=(",", ":"), default=str
+    )
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return f"{SEARCH_CACHE_PREFIX}:{epoch}:{endpoint}:{digest}"
 
@@ -127,6 +170,39 @@ async def _get_epoch(client: Redis) -> str:
     if isinstance(raw, bytes):
         return raw.decode("utf-8", errors="replace") or "0"
     return str(raw) or "0"
+
+
+async def _lookup_cached_value(
+    client: Redis,
+    endpoint: str,
+    params: dict[str, Any],
+    adapter: TypeAdapter[T],
+) -> tuple[bool, T | None, Redis | None, str | None]:
+    """Read and validate one cache entry, returning ``(hit, value, client, key)``."""
+    cache_key: str | None = None
+    try:
+        epoch = await _get_epoch(client)
+        cache_key = build_search_cache_key(endpoint, params, epoch=epoch)
+        raw = await client.getex(cache_key, ex=SEARCH_CACHE_TTL_SECONDS)
+    except (RedisError, OSError, TimeoutError) as exc:
+        _mark_unavailable(exc)
+        SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
+        return False, None, None, None
+    if raw is None:
+        SEARCH_CACHE_REQUESTS_TOTAL.labels(result="miss").inc()
+        return False, None, client, cache_key
+    try:
+        parsed = adapter.validate_json(raw)
+    except Exception as exc:
+        logger.debug(
+            "Failed to deserialize cached search payload",
+            key=cache_key,
+            error=str(exc),
+        )
+        SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
+        return False, None, client, cache_key
+    SEARCH_CACHE_REQUESTS_TOTAL.labels(result="hit").inc()
+    return True, parsed, client, cache_key
 
 
 async def cached_search(
@@ -157,42 +233,28 @@ async def cached_search(
     T
         Deserialized cached response or freshly loaded response.
     """
+    if _should_skip_cache(endpoint, params):
+        SEARCH_CACHE_REQUESTS_TOTAL.labels(result="bypass").inc()
+        return await loader()
+
     client = _get_client()
     cache_key: str | None = None
     if client is None:
         SEARCH_CACHE_REQUESTS_TOTAL.labels(result="bypass").inc()
     else:
-        try:
-            epoch = await _get_epoch(client)
-            cache_key = build_search_cache_key(endpoint, params, epoch=epoch)
-            raw = await client.getex(cache_key, ex=SEARCH_CACHE_TTL_SECONDS)
-        except (RedisError, OSError, TimeoutError) as exc:
-            _mark_unavailable(exc)
-            SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
-            client = None
-            raw = None
-        if raw is not None:
-            try:
-                parsed = adapter.validate_json(raw)
-            except Exception as exc:
-                logger.debug(
-                    "Failed to deserialize cached search payload",
-                    key=cache_key,
-                    error=str(exc),
-                )
-                SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()
-            else:
-                SEARCH_CACHE_REQUESTS_TOTAL.labels(result="hit").inc()
-                return parsed
-        elif client is not None:
-            SEARCH_CACHE_REQUESTS_TOTAL.labels(result="miss").inc()
+        hit, parsed, client, cache_key = await _lookup_cached_value(
+            client, endpoint, params, adapter
+        )
+        if hit:
+            return cast(T, parsed)
 
     result = await loader()
 
     if client is not None and cache_key is not None and _is_cache_enabled():
         try:
             payload = adapter.dump_json(result)
-            await client.set(cache_key, payload, ex=SEARCH_CACHE_TTL_SECONDS)
+            if len(payload) <= MAX_CACHED_PAYLOAD_BYTES:
+                await client.set(cache_key, payload, ex=SEARCH_CACHE_TTL_SECONDS)
         except (RedisError, OSError, TimeoutError) as exc:
             _mark_unavailable(exc)
             SEARCH_CACHE_REQUESTS_TOTAL.labels(result="error").inc()

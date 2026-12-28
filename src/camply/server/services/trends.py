@@ -1595,6 +1595,36 @@ async def get_admin_trends(
                         "Failed query for server_errors_by_endpoint", error=str(e)
                     )
 
+                try:
+                    res = await _query_prometheus_range(
+                        client,
+                        backend_config.prometheus_url,
+                        f"sum(rate(camply_api_rate_limit_rejections_total[{step_str}])) by (scope) * 60",
+                        start_ts,
+                        end_ts,
+                        step_sec,
+                    )
+                    metrics.append(
+                        _finalize_metric(
+                            metric_id="rate_limit_rejections_by_scope",
+                            title="Rate-Limited Requests (429)",
+                            description="Requests rejected per minute by API rate-limit scope.",
+                            unit="req/min",
+                            chart_type="line",
+                            series=_matrix_to_series(res, "Scope", label_key="scope"),
+                            step_seconds=step_sec,
+                            range_param=range_param,
+                            kind="rate",
+                            tier="secondary",
+                            layout="wide",
+                            anomaly_threshold=0.0,
+                        )
+                    )
+                except (ValueError, KeyError) as e:
+                    logger.debug(
+                        "Failed query for rate_limit_rejections_by_scope", error=str(e)
+                    )
+
             elif norm_group == "worker":
                 task_filter = _promql_label_matcher("task_name", task_name_filter)
                 try:

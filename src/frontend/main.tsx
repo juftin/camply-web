@@ -6,7 +6,11 @@ import App from "./App.tsx";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { loadMobileServer } from "@/lib/mobile-server";
-import { configureMobileApi, restoreMobileSession } from "@/lib/api";
+import {
+  configureMobileApi,
+  restoreMobileSession,
+  shouldRetryPublicQuery,
+} from "@/lib/api";
 import {
   initPwaInstallCapture,
   registerWebPushServiceWorker,
@@ -15,7 +19,7 @@ import {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: shouldRetryPublicQuery,
       refetchOnWindowFocus: false,
     },
   },

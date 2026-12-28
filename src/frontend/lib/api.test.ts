@@ -881,6 +881,27 @@ describe("Token acquisition classification and bounded 401 renewal", () => {
     expect(api.shouldRetryProtectedQuery(0, new Error("generic"))).toBe(true);
   });
 
+  it("guards public queries from retrying 4xx errors including 429", async () => {
+    const api = await import("@/lib/api");
+
+    expect(api.shouldRetryPublicQuery(0, makeAxiosHttpError(429, "GET"))).toBe(
+      false,
+    );
+    expect(api.shouldRetryPublicQuery(0, makeAxiosHttpError(422, "GET"))).toBe(
+      false,
+    );
+    expect(api.shouldRetryPublicQuery(0, makeAxiosHttpError(404, "GET"))).toBe(
+      false,
+    );
+    expect(api.shouldRetryPublicQuery(0, makeAxiosHttpError(503, "GET"))).toBe(
+      true,
+    );
+    expect(api.shouldRetryPublicQuery(1, makeAxiosHttpError(503, "GET"))).toBe(
+      false,
+    );
+    expect(api.shouldRetryPublicQuery(0, new Error("network"))).toBe(true);
+  });
+
   it("classifies auth_failure descriptions, formats all getApiErrorMessage shapes, and handles null 401 refresh tokens", async () => {
     vi.resetModules();
     const api = await import("@/lib/api");

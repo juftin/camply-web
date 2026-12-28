@@ -19,6 +19,17 @@ def test_notification_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) ->
     assert str(config.app_url) == "https://camply.example/prefix/"
 
 
+def test_worker_cache_valkey_url_env_normalization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Blank CAMPLY_CACHE_VALKEY_URL normalizes to None while URLs are preserved."""
+    monkeypatch.setenv("CAMPLY_CACHE_VALKEY_URL", "   ")
+    assert WorkerConfig().cache_valkey_url is None
+
+    monkeypatch.setenv("CAMPLY_CACHE_VALKEY_URL", "redis://cache:6379/0")
+    assert WorkerConfig().cache_valkey_url == "redis://cache:6379/0"
+
+
 @pytest.mark.parametrize(
     "value",
     [

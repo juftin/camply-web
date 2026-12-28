@@ -657,3 +657,146 @@ def test_web_push_client_type_classification_is_server_authoritative(
     )
     assert legacy_ios.status_code == 201
     assert legacy_ios.json()["client_type"] == "pwa"
+
+
+def _seed_web_push_user(email: str, *, is_admin: bool = False) -> CurrentUser:
+    """Create and return a synthetic user for Web Push cap tests."""
+
+    async def _seed() -> CurrentUser:
+        async with maker() as session:
+            user = User(email=email, is_invited=True, is_admin=is_admin)
+            session.add(user)
+            await session.commit()
+            return CurrentUser(
+                id=user.id, email=user.email, is_invited=True, is_admin=is_admin
+            )
+
+    return asyncio.run(_seed())
+
+
+def test_web_push_subscription_limit_returns_409(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Registering past max_web_push_subscriptions_per_user returns 409."""
+    from camply.server.app import app
+    from camply.server.auth import resolve_current_user
+    from camply.server.config import backend_config
+
+    monkeypatch.setattr(backend_config, "max_web_push_subscriptions_per_user", 1)
+    p256dh, auth = _synthetic_keys()
+    current = _seed_web_push_user(f"wp-cap-{uuid.uuid4().hex[:8]}@example.test")
+    app.dependency_overrides[resolve_current_user] = lambda: current
+    try:
+        first = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"https://push.example.test/cap-1/{uuid.uuid4().hex}",
+                "p256dh": p256dh,
+                "auth": auth,
+            },
+        )
+        assert first.status_code == 201
+        second = test_client.post(
+            "/api/me/web-push/subscriptions",
+            json={
+                "endpoint": f"https://push.example.test/cap-2/{uuid.uuid4().hex}",
+                "p256dh": p256dh,
+                "auth": auth,
+            },
+        )
+        assert second.status_code == 409
+        assert second.json()["detail"]["error"] == "ERR_WEB_PUSH_SUBSCRIPTION_LIMIT"
+
+        # Admins are exempt from the non-admin subscription cap.
+        admin_user = _seed_web_push_user(
+            f"wp-admin-{uuid.uuid4().hex[:8]}@example.test", is_admin=True
+        )
+        app.dependency_overrides[resolve_current_user] = lambda: admin_user
+        for idx in range(2):
+            res = test_client.post(
+                "/api/me/web-push/subscriptions",
+                json={
+                    "endpoint": f"https://push.example.test/admin-{idx}/{uuid.uuid4().hex}",
+                    "p256dh": p256dh,
+                    "auth": auth,
+                },
+            )
+            assert res.status_code == 201
+    finally:
+        app.dependency_overrides.pop(resolve_current_user, None)
+
+
+def test_stage_native_push_replacement_enforces_pending_cap(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Non-admins cannot stage unbounded pending native push replacements."""
+    from camply.server.app import app
+    from camply.server.auth import resolve_current_user
+    from camply.server.config import backend_config
+
+    monkeypatch.setattr(backend_config, "max_web_push_subscriptions_per_user", 1)
+    p256dh, auth = _synthetic_keys()
+    current = _seed_web_push_user(f"wp-stage-{uuid.uuid4().hex[:8]}@example.test")
+    app.dependency_overrides[resolve_current_user] = lambda: current
+    try:
+        active = test_client.post(
+            "/api/me/web-push/subscriptions",
+            params={"expected_account_id": str(current.id)},
+            json={
+                "endpoint": f"https://relay.example.test/api/push/v1/push/{'a' * 32}",
+                "p256dh": p256dh,
+                "auth": auth,
+                "client_type": "mobile_app",
+            },
+        )
+        assert active.status_code == 201
+        prior_id = active.json()["id"]
+
+        first_stage = test_client.post(
+            "/api/me/web-push/subscriptions/stage-replacement",
+            params={"expected_account_id": str(current.id)},
+            json={
+                "endpoint": f"https://relay.example.test/api/push/v1/push/{'b' * 32}",
+                "p256dh": p256dh,
+                "auth": auth,
+                "client_type": "mobile_app",
+                "replace_subscription_id": prior_id,
+            },
+        )
+        assert first_stage.status_code == 201
+        staged_id = first_stage.json()["id"]
+
+        # Passing a staged pending row's ID as replace_subscription_id must not
+        # delete the pending row and bypass the active subscription cap.
+        bypass = test_client.post(
+            "/api/me/web-push/subscriptions",
+            params={"expected_account_id": str(current.id)},
+            json={
+                "endpoint": f"https://relay.example.test/api/push/v1/push/{'d' * 32}",
+                "p256dh": p256dh,
+                "auth": auth,
+                "client_type": "mobile_app",
+                "replace_subscription_id": staged_id,
+            },
+        )
+        assert bypass.status_code == 404
+
+        second_stage = test_client.post(
+            "/api/me/web-push/subscriptions/stage-replacement",
+            params={"expected_account_id": str(current.id)},
+            json={
+                "endpoint": f"https://relay.example.test/api/push/v1/push/{'c' * 32}",
+                "p256dh": p256dh,
+                "auth": auth,
+                "client_type": "mobile_app",
+                "replace_subscription_id": prior_id,
+            },
+        )
+        assert second_stage.status_code == 409
+        assert (
+            second_stage.json()["detail"]["error"] == "ERR_WEB_PUSH_SUBSCRIPTION_LIMIT"
+        )
+    finally:
+        app.dependency_overrides.pop(resolve_current_user, None)

@@ -410,7 +410,7 @@ async def _send_to_channel(
         return await PushoverProvider().send_accepted(config.pushover_user_key, payload)
     if channel == "ntfy":
         assert config.ntfy_topic is not None
-        return await NtfyProvider().send_accepted(
+        return await NtfyProvider(allow_private_destinations=True).send_accepted(
             {
                 "topic": config.ntfy_topic,
                 "server_url": config.ntfy_server_url,

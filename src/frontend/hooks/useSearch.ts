@@ -7,6 +7,7 @@ import {
   searchMap,
   searchMapSummary,
   searchMapMembers,
+  shouldRetryPublicQuery,
   type SearchExploreParams,
 } from "@/lib/api";
 import { SearchResult, SearchExploreResponse } from "@/lib/structs.ts";
@@ -22,7 +23,7 @@ export function useSearch(query: string, enabled: boolean = true) {
     staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes
     gcTime: 10 * 60 * 1000, // Keep cache for 10 minutes
     refetchOnWindowFocus: false,
-    retry: 1,
+    retry: shouldRetryPublicQuery,
     // Keep previous data while loading new results to prevent flicker
     placeholderData: (previousData) => previousData,
   });
@@ -39,6 +40,7 @@ export function useSearchExplore(
     staleTime: 2 * 60 * 1000,
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
+    retry: shouldRetryPublicQuery,
     placeholderData: (previousData) => previousData,
   });
 }
@@ -48,7 +50,7 @@ export function useMapSummary(params: SearchExploreParams) {
     queryKey: ["map-summary", mapQueryParams(params)],
     queryFn: ({ signal }) => searchMapSummary(params, signal),
     staleTime: 120000,
-    retry: 1,
+    retry: shouldRetryPublicQuery,
   });
 }
 export function useMapFeatures(
@@ -61,7 +63,7 @@ export function useMapFeatures(
       searchMap(params, viewport!.bounds, viewport!.zoom, signal),
     enabled: viewport !== null,
     staleTime: 120000,
-    retry: 1,
+    retry: shouldRetryPublicQuery,
     placeholderData: (previous) => previous,
   });
 }
@@ -83,7 +85,7 @@ export function useMapMembers(
     getNextPageParam: (page) => page.next_cursor ?? undefined,
     enabled: selection !== null,
     staleTime: 120000,
-    retry: 1,
+    retry: shouldRetryPublicQuery,
   });
 }
 

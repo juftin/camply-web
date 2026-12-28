@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /docs/
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /notifications
+Disallow: /onboarding
+Disallow: /search?*

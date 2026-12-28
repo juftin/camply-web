@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useSearchParams, Link } from "react-router-dom";
+import axios from "axios";
 import {
   Search,
   Filter,
@@ -524,7 +525,9 @@ export function SearchPage() {
               {error ? (
                 <Card>
                   <CardContent className="p-8 text-center text-red-600">
-                    Couldn't load campgrounds.
+                    {axios.isAxiosError(error) && error.response?.status === 429
+                      ? "Too many search requests right now. Please wait a moment and try again."
+                      : "Couldn't load campgrounds."}
                     <Button
                       variant="outline"
                       className="mt-4"

@@ -273,6 +273,23 @@ export function classifyTokenAcquisitionError(
   return new TokenAcquisitionError("auth_failure", authFailureMessage, code);
 }
 
+/** Guard public queries against retrying non-5xx HTTP responses (including 429). */
+export function shouldRetryPublicQuery(
+  failureCount: number,
+  error: unknown,
+): boolean {
+  if (failureCount >= 1) {
+    return false;
+  }
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status !== undefined && status < 500) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Guard protected queries against retrying terminal auth, access, or conflict errors. */
 export function shouldRetryProtectedQuery(
   failureCount: number,
@@ -284,14 +301,7 @@ export function shouldRetryProtectedQuery(
   if (error instanceof TokenAcquisitionError) {
     return error.kind === "outage";
   }
-  if (axios.isAxiosError(error)) {
-    const status = error.response?.status;
-    if (status === 401 || status === 403 || status === 409) {
-      return false;
-    }
-    return status === undefined || status >= 500;
-  }
-  return true;
+  return shouldRetryPublicQuery(failureCount, error);
 }
 
 export interface AccessTokenRequestOptions {

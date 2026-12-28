@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -28,6 +28,7 @@ from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
 from camply.server.app import app as real_app
 from camply.server.config import AuthMode, backend_config
+from camply.server.rate_limits import MemoryRateLimits
 
 # ---------------------------------------------------------------------------
 # Temp-file database — shared across all tests (file-based so event-loop-safe)
@@ -194,6 +195,18 @@ def local_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     """Use the automatic local admin unless a test opts into deployed authentication."""
     monkeypatch.setattr(backend_config, "auth_mode", AuthMode.NONE)
     monkeypatch.setattr(backend_config, "invite_only", False)
+    monkeypatch.setattr(backend_config, "access_request_alert_cooldown_seconds", 0)
+
+
+@pytest.fixture(autouse=True)
+def local_quotas() -> Iterator[None]:
+    """Isolate in-memory rate-limit and cooldown windows across independent tests."""
+    previous = real_app.state.api_rate_limits
+    real_app.state.api_rate_limits = MemoryRateLimits()
+    try:
+        yield
+    finally:
+        real_app.state.api_rate_limits = previous
 
 
 @pytest.fixture(autouse=True)

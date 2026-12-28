@@ -33,7 +33,26 @@ export async function onRequest({
   upstream.pathname = frontend.pathname;
   upstream.search = frontend.search;
   const forwarded = new Request(upstream, request);
-  forwarded.headers.delete("Host");
+  const cfConnectingIp = request.headers.get("CF-Connecting-IP");
+  for (const header of [
+    "Host",
+    "Forwarded",
+    "X-Forwarded-For",
+    "X-Forwarded-Host",
+    "X-Forwarded-Port",
+    "X-Forwarded-Proto",
+    "X-Real-IP",
+  ]) {
+    forwarded.headers.delete(header);
+  }
+  if (cfConnectingIp) {
+    forwarded.headers.set("CF-Connecting-IP", cfConnectingIp);
+  }
+
+  const isAnonymousRead =
+    (request.method === "GET" || request.method === "HEAD") &&
+    !request.headers.has("Cookie") &&
+    !request.headers.has("Authorization");
 
   try {
     const result = await fetch(forwarded, {
@@ -41,7 +60,14 @@ export async function onRequest({
       cache: "no-store",
     });
     const response = new Response(result.body, result);
-    response.headers.set("Cache-Control", "no-store");
+    const upstreamCacheControl = response.headers.get("Cache-Control");
+    if (!(
+      isAnonymousRead &&
+      upstreamCacheControl &&
+      upstreamCacheControl.trim().toLowerCase().startsWith("public")
+    )) {
+      response.headers.set("Cache-Control", "no-store");
+    }
     const location = response.headers.get("Location");
     if (location) {
       const redirect = new URL(location, upstream);

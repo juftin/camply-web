@@ -58,6 +58,7 @@ const sidebar = [
     items: [
       { text: "Reference Hub", link: "/reference" },
       { text: "Environment Variables", link: "/operations/CONFIGURATION" },
+      { text: "Abuse Prevention", link: "/operations/ABUSE_PREVENTION" },
       { text: "Runtime & Packaging", link: "/operations/RUNNING" },
       { text: "Release Operations", link: "/operations/RELEASES" },
       { text: "License", link: "/license" },

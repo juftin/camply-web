@@ -151,7 +151,8 @@ worker:
   # Set to null (or enable autoscaling) to omit spec.replicas for KEDA / external HPAs.
   replicas: 1
   args: [camply, serve, worker]
-  env: {}
+  env:
+    CAMPLY_DB_STATEMENT_TIMEOUT_MS: "0"
   envFrom: []
   annotations: {}
   podAnnotations: {}
@@ -186,7 +187,8 @@ beat:
   enabled: true
   # Always one replica with Recreate to prevent overlapping schedulers.
   args: [camply, serve, beat, --sync-providers]
-  env: {}
+  env:
+    CAMPLY_DB_STATEMENT_TIMEOUT_MS: "0"
   envFrom: []
   annotations: {}
   podAnnotations: {}

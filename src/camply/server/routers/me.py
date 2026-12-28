@@ -25,7 +25,11 @@ from camply.db.notification_config import (
     resolve_web_push_client_type,
 )
 from camply.notifications.base import NotificationDTO
-from camply.notifications.ntfy import NtfyProvider
+from camply.notifications.ntfy import (
+    NtfyDestinationError,
+    NtfyProvider,
+    validate_ntfy_destination_literal,
+)
 from camply.notifications.pushover import PushoverProvider
 from camply.notifications.token_crypto import (
     decrypt_notification_token,
@@ -423,6 +427,17 @@ async def get_me(
 # ---------------------------------------------------------------------------
 
 
+def _validate_literal_ntfy_server_url(updates: dict[str, Any]) -> None:
+    """Reject literal private or reserved IPs when saving a custom ntfy server URL."""
+    ntfy_url = updates.get("ntfy_server_url")
+    if not (ntfy_url and isinstance(ntfy_url, str)):
+        return
+    try:
+        validate_ntfy_destination_literal(ntfy_url)
+    except NtfyDestinationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @me_router.patch("/me")
 async def update_me(
     body: MeUpdateRequest,
@@ -448,6 +463,7 @@ async def update_me(
         )
 
     updates = _profile_updates(body, current_user)
+    _validate_literal_ntfy_server_url(updates)
     onboarding_flag = updates.pop("notification_onboarding_completed", None)
     active_web_push_counts = await get_active_web_push_counts(
         session=session,
@@ -656,6 +672,11 @@ async def test_notification(
         )
         if accepted is not True:
             raise ValueError("Provider did not accept the test message")
+    except NtfyDestinationError:
+        raise HTTPException(
+            status_code=400,
+            detail="Custom ntfy server address is not allowed.",
+        ) from None
     except Exception as exc:
         logger.warning(
             "Test notification failed",
@@ -828,6 +849,44 @@ def _require_refreshable_subscription(
         )
 
 
+async def _enforce_web_push_subscription_limit(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    replace_subscription_id: uuid.UUID | None = None,
+    is_admin: bool = False,
+    pending_only: bool = False,
+) -> None:
+    """Reject enrollments once a non-admin reaches the configured device cap."""
+    if is_admin or replace_subscription_id is not None:
+        return
+    max_subs = backend_config.max_web_push_subscriptions_per_user
+    pending_filter = (
+        WebPushSubscription.pending_replacement_of.is_not(None)
+        if pending_only
+        else WebPushSubscription.pending_replacement_of.is_(None)
+    )
+    count = (
+        await session.scalar(
+            select(func.count(WebPushSubscription.id)).where(
+                WebPushSubscription.user_id == user_id,
+                pending_filter,
+            )
+        )
+        or 0
+    )
+    if count >= max_subs:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "ERR_WEB_PUSH_SUBSCRIPTION_LIMIT",
+                "message": (
+                    f"You can register at most {max_subs} push notification devices."
+                ),
+            },
+        )
+
+
 @me_router.post(
     "/me/web-push/subscriptions",
     status_code=status.HTTP_201_CREATED,
@@ -868,6 +927,7 @@ async def register_web_push_subscription(
             .where(
                 WebPushSubscription.id == body.replace_subscription_id,
                 WebPushSubscription.user_id == current_user.id,
+                WebPushSubscription.pending_replacement_of.is_(None),
             )
             .returning(WebPushSubscription.id)
         )
@@ -906,6 +966,13 @@ async def register_web_push_subscription(
         await session.commit()
         await session.refresh(existing)
         return _serialize_subscription(existing)
+
+    await _enforce_web_push_subscription_limit(
+        session,
+        current_user.id,
+        replace_subscription_id=body.replace_subscription_id,
+        is_admin=current_user.is_admin,
+    )
 
     subscription = WebPushSubscription(
         id=body.subscription_id,
@@ -1026,6 +1093,12 @@ async def stage_native_push_replacement(
         raise HTTPException(
             status_code=409, detail="Push endpoint is already registered"
         )
+    await _enforce_web_push_subscription_limit(
+        session,
+        user_id,
+        is_admin=current_user.is_admin,
+        pending_only=True,
+    )
     pending = WebPushSubscription(
         id=body.subscription_id,
         user_id=user_id,

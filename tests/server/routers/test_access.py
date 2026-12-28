@@ -567,3 +567,39 @@ class TestMeInvitationStatus:
         assert response.status_code == 201
         ntfy_send.assert_awaited_once()
         po_send.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_access_request_admin_alert_cooldown_suppresses_bursts(
+        self,
+        test_client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_notification_providers: tuple[AsyncMock, AsyncMock],
+    ) -> None:
+        """Repeated distinct requests persist with 201 but send only one admin alert per window."""
+        from camply.server.config import backend_config
+
+        ntfy_send, _ = mock_notification_providers
+        await _disable_existing_admins()
+        monkeypatch.setattr(
+            backend_config, "access_request_alert_cooldown_seconds", 300
+        )
+        tag = _tag()
+        await _add_user(
+            email=f"cool-admin-{tag}@example.test",
+            is_admin=True,
+            scanning_enabled=True,
+            notification_provider="ntfy",
+            ntfy_topic=f"cool-topic-{tag}",
+        )
+
+        first = test_client.post(
+            "/api/request-access",
+            json={"email": f"burst-1-{tag}@example.test"},
+        )
+        second = test_client.post(
+            "/api/request-access",
+            json={"email": f"burst-2-{tag}@example.test"},
+        )
+        assert first.status_code == 201
+        assert second.status_code == 201
+        assert ntfy_send.await_count == 1

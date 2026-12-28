@@ -1,13 +1,14 @@
 """Shared notification deployment defaults used independently by API and worker runtimes."""
 
+import json
 import os
 import re
 from collections.abc import Iterable
-from typing import ClassVar, Literal, cast
+from typing import Annotated, ClassVar, Literal, cast
 from urllib.parse import urlsplit
 
 from pydantic import Field, IPvAnyNetwork, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Supported per-user notification channels.
 NotificationProviderName = Literal["mobile_app", "web_push", "ntfy", "pushover"]
@@ -170,6 +171,23 @@ class NtfyConfig(BaseSettings):
     )
     subscription_url: str = "https://ntfy.sh"
     publish_url: str | None = Field(default=None, repr=False)
+    allowed_private_networks: Annotated[list[IPvAnyNetwork], NoDecode] = Field(
+        default_factory=list
+    )
+    """Explicit destination networks permitted for user-supplied custom ntfy servers."""
+
+    @field_validator("allowed_private_networks", mode="before")
+    @classmethod
+    def empty_allowed_private_networks(cls, value: object) -> object:
+        """Treat blank environment variables as empty and decode JSON CIDR lists."""
+        if value is None:
+            return []
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            return json.loads(stripped)
+        return value
 
     @field_validator("publish_url", mode="before")
     @classmethod

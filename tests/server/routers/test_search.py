@@ -2,6 +2,7 @@
 Tests for the ``/api/search`` endpoint.
 """
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -225,3 +226,69 @@ class TestExploreAdaFilter:
         )
         assert summary.status_code == 200
         assert summary.json()["total"] == 1
+
+
+class TestSearchHardening:
+    """Verify offset caps, token caps, and public Cache-Control headers."""
+
+    def test_explore_offset_cap_and_clamped_total_pages(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Offsets at 50,000 pass; offsets above 50,000 fail with 422 before querying."""
+        from unittest.mock import AsyncMock
+
+        from camply.db.models import Search
+
+        search_mock = AsyncMock(return_value=([], 120_000, {}))
+        monkeypatch.setattr(Search, "search", search_mock)
+
+        allowed = test_client.get(
+            "/api/search/explore", params={"page": 501, "page_size": 100}
+        )
+        assert allowed.status_code == 200
+        assert allowed.json()["total"] == 120_000
+        assert allowed.json()["total_pages"] == 501
+        assert "public" in allowed.headers["cache-control"]
+        assert search_mock.await_count == 1
+
+        blocked = test_client.get(
+            "/api/search/explore", params={"page": 502, "page_size": 100}
+        )
+        assert blocked.status_code == 422
+        assert search_mock.await_count == 1
+
+    def test_search_token_cap_bounds_text_predicates(self) -> None:
+        """Both SQLite and PostgreSQL text searches cap tokens at MAX_SEARCH_TOKENS."""
+        from camply.db.models.search import (
+            MAX_SEARCH_TOKENS,
+            Search,
+            _build_postgres_text_search,
+            _build_sqlite_text_search,
+        )
+
+        term = " ".join(f"word{i}" for i in range(25))
+        sqlite_filter, _ = _build_sqlite_text_search(Search, term)
+        assert len(sqlite_filter.clauses) == MAX_SEARCH_TOKENS
+
+        pg_filter, _ = _build_postgres_text_search(Search, term)
+        assert len(pg_filter.clauses) == MAX_SEARCH_TOKENS
+
+    def test_public_catalog_endpoints_emit_public_cache_control(
+        self, test_client: TestClient
+    ) -> None:
+        """Public catalog reads advertise edge caching."""
+        for path in (
+            "/api/providers",
+            "/api/search?q=pines",
+            "/api/campground/1/cg_1",
+            "/api/rec-area/1/rec_area_1/monitoring-campgrounds",
+        ):
+            resp = test_client.get(path)
+            assert resp.status_code == 200
+            assert resp.headers["cache-control"].startswith("public,")
+
+        too_long = test_client.get(
+            "/api/rec-area/1/rec_area_1/monitoring-campgrounds",
+            params={"query": "a" * 201},
+        )
+        assert too_long.status_code == 422
