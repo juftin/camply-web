@@ -422,3 +422,11 @@ deployed revisions and native runtime evidence.
 
 - [x] Persist browser approval links and revoke linked sessions and pending approvals on logout.
 - [x] Verify logout from either side and preservation of independent sessions.
+
+### In-app browser presentation
+
+- [x] Present hosted Auth0 and Camply session sign-in over the app on both platforms.
+- [x] Cover delivery and retry after cancellation from the iOS authentication session with hosted WebView tests.
+- [x] Run the Android native unit suite for the hosted shell.
+- [ ] Run the hosted iOS XCTest suite on a simulator.
+- [ ] Verify both sign-in modes and cancellation on iOS and Android devices.

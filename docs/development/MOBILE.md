@@ -183,22 +183,26 @@ Password sessions open the configured server's `/auth` page in the system browse
 
 For Auth0, create a public **Native** application on the same tenant as the deployment's SPA. Set its token endpoint authentication method to **None** and set both Allowed Callback URLs and Allowed Logout URLs to `com.juftin.camply://auth/callback` (and optionally `https://camply.rocks/auth/callback` when using Android App Links). Add the two WebView origins under Allowed Origins (CORS), then enable refresh token rotation for the native client and offline access for the API audience. Set `CAMPLY_AUTH0_MOBILE_CLIENT_ID` on the backend so `/api/auth-config` advertises the public mobile client ID automatically to fresh app installs (users can still override it under **Server settings → Auth0 options**, and builds can also supply `VITE_MOBILE_AUTH0_CLIENT_ID` for the default `camply.rocks` deployment). To eliminate Auth0's non-verifiable custom-scheme "Authorize App" prompt on Android, also set `CAMPLY_ANDROID_APP_LINK_SHA256` (comma-separated signing SHA-256 fingerprints served at `/.well-known/assetlinks.json`) and `CAMPLY_AUTH0_MOBILE_CALLBACK_URL=https://camply.rocks/auth/callback`. Tokens stay in memory, so reopening the app after the operating system terminates it requires sign-in again. See the [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react).
 
-### Auth0 in the hosted shell candidate
+### Sign-in in the hosted shell
 
 Advertise the native client with `CAMPLY_AUTH0_MOBILE_CLIENT_ID` and add the
 selected deployment's HTTPS origin to that client's **Allowed Origins
 (CORS)**. Register `com.juftin.camply://auth/callback` in both callback and
-logout URL lists. Android can also use `https://camply.rocks/auth/callback`
-when the deployment advertises that URL and the Android App Link is
-verified. For deployments without a native client ID or with a callback the
-installed app cannot receive, **Open browser to sign in** opens the
-deployment's normal sign-in page in the system browser. Continue using
-Camply in that browser session.
+logout URL lists. Leave `CAMPLY_AUTH0_MOBILE_CALLBACK_URL` unset to use this
+callback on both platforms. Android can also use
+`https://camply.rocks/auth/callback` when the deployment advertises that URL
+and the Android App Link is verified. For deployments without a native client
+ID or with a callback the installed app cannot receive, **Open browser to
+sign in** opens the deployment's normal sign-in page in the system browser.
+Continue using Camply in that browser session.
 
-The app checks the sign-in URL against the deployment's public authentication
-configuration before opening the system browser. The callback returns to
-the WebView that initiated the attempt. Switching deployments or reloading
-that document ends the attempt. [Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react)
+Auth0 and Camply password sign-in open in a system authentication sheet on
+iOS and a browser Custom Tab on Android. For Auth0, the app checks the
+sign-in URL against the deployment's public authentication configuration
+before opening it. The sign-in callback returns to the WebView that initiated
+the attempt. You can dismiss the sheet or tab and retry. Switching deployments
+or reloading the initiating document ends the attempt.
+[Auth0 Capacitor guide](https://auth0.com/docs/quickstart/native/ionic-react)
 
 ## Native push builds
 
