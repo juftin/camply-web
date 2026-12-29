@@ -13,6 +13,8 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import AccessRequest, User
 from camply.db.models.access_request import AccessRequestStatus
@@ -148,6 +150,22 @@ class TestRequestAccess:
         second = test_client.post("/api/request-access", json=payload)
         assert second.status_code == 201
         assert "message" in second.json()
+
+    def test_request_access_does_not_acknowledge_a_failed_insert(
+        self, test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A rolled-back insert is a success only if a matching request exists."""
+        monkeypatch.setattr(
+            AsyncSession,
+            "commit",
+            AsyncMock(
+                side_effect=IntegrityError("insert", None, Exception("write failed"))
+            ),
+        )
+        with pytest.raises(IntegrityError):
+            test_client.post(
+                "/api/request-access", json={"email": f"failed-{_tag()}@example.com"}
+            )
 
     def test_request_access_email_only(self, test_client: TestClient) -> None:
         """Submitting without a name should succeed."""

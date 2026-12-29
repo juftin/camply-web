@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Mail,
   CheckCircle,
@@ -9,14 +9,13 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CamplyLogo } from "@/components/CamplyLogo";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +23,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage, submitAccessRequest } from "@/lib/api";
 
 export function InviteOnly() {
-  const { user, refresh, autoLogin } = useAuth();
+  const { user, refresh, autoLogin, inviteOnly, signupEnabled, isReady } =
+    useAuth();
   const signedInEmail = user?.email.includes("@") ? user.email : null;
   const [email, setEmail] = useState("");
   const effectiveEmail = signedInEmail ?? email;
@@ -34,6 +34,12 @@ export function InviteOnly() {
   const [submitting, setSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [submitted]);
 
   const isApproved = Boolean(user?.is_invited);
   const isPending =
@@ -92,7 +98,7 @@ export function InviteOnly() {
     if (isApproved) return "Invitation Approved";
     if (isPending) return "Pending Review";
     if (isRejected) return "Request Declined";
-    return "Invitation Required";
+    return user ? "Invitation Required" : "Camply is currently invitation-only";
   };
 
   const renderDescription = () => {
@@ -107,23 +113,46 @@ export function InviteOnly() {
     if (isRejected) {
       return "Your invitation request was declined by an administrator.";
     }
-    return "This camply instance is invite-only. Request an invitation to start monitoring campsites.";
+    return user
+      ? "Request an invitation to start monitoring campsites."
+      : "Campsite monitoring is in early access. You can request an invitation without creating an account.";
   };
 
+  if (inviteOnly && signupEnabled && !user) {
+    if (!isReady) return <p role="status">Loading your account…</p>;
+    return <Navigate to="/auth?mode=signup" replace />;
+  }
+
   return (
-    <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-4">
-      <div className="w-full max-w-md text-center">
-        <div className="mb-6">
-          <div className="inline-flex items-center space-x-2">
-            <CamplyLogo variant="stacked" height={128} />
-          </div>
-        </div>
+    <section
+      aria-labelledby="invitation-title"
+      className="min-h-dvh bg-background flex flex-col items-center justify-center px-4 py-8"
+    >
+      <div className="w-full max-w-md">
+        <Link
+          to="/"
+          aria-label="Camply home"
+          className="mb-6 flex min-h-11 w-fit items-center"
+        >
+          <CamplyLogo height={36} />
+        </Link>
 
         <Card className="text-left">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-2">{renderHeaderIcon()}</div>
-            <CardTitle className="text-xl">{renderTitle()}</CardTitle>
-            <CardDescription className="text-sm mt-2">
+          <CardHeader>
+            {user && (
+              <div aria-hidden="true" className="mb-2">
+                {renderHeaderIcon()}
+              </div>
+            )}
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              id="invitation-title"
+              className="text-2xl font-semibold leading-tight tracking-tight focus:outline-none"
+            >
+              {renderTitle()}
+            </h1>
+            <CardDescription className="break-words text-base">
               {renderDescription()}
             </CardDescription>
           </CardHeader>
@@ -144,7 +173,9 @@ export function InviteOnly() {
                 <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 p-4 border border-amber-200 dark:border-amber-800">
                   <p className="text-sm text-amber-900 dark:text-amber-200">
                     Requests are reviewed manually, without email notifications.
-                    Check back here to see when your access is ready.
+                    {user
+                      ? " Refresh your status here to check for a decision."
+                      : " Once you have an account, sign in with the same email to check your status."}
                   </p>
                 </div>
                 {user && (
@@ -194,6 +225,8 @@ export function InviteOnly() {
                   <Input
                     id="invite-email"
                     type="email"
+                    autoComplete="email"
+                    className="min-h-11"
                     value={effectiveEmail}
                     onChange={(event) => setEmail(event.target.value)}
                     disabled={signedInEmail !== null}
@@ -204,7 +237,8 @@ export function InviteOnly() {
                   <Label htmlFor="invite-name">Name (optional)</Label>
                   <Input
                     id="invite-name"
-                    placeholder="Your name"
+                    autoComplete="name"
+                    className="min-h-11"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
@@ -217,9 +251,9 @@ export function InviteOnly() {
                   {submitting ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
                   ) : null}
-                  Request Access
+                  {submitting ? "Sending request…" : "Request Access"}
                 </Button>
-                <p className="text-xs text-muted-foreground text-center">
+                <p className="text-sm text-muted-foreground">
                   By requesting access, you agree to our{" "}
                   <Link
                     to="/terms"
@@ -245,16 +279,19 @@ export function InviteOnly() {
               </p>
             )}
 
-            <p className="text-xs text-muted-foreground text-center">
-              In the meantime, feel free to{" "}
-              <Link
-                to="/"
-                className="text-primary-ink hover:text-primary-ink/80 font-medium"
-              >
-                explore what campgrounds are available
-              </Link>
-              .
-            </p>
+            {!user && !autoLogin && (
+              <div className="space-y-2.5 border-t pt-4">
+                <p className="text-sm text-muted-foreground">
+                  Already have an account?{" "}
+                  <Link
+                    to="/auth?returnTo=%2Finvite-only"
+                    className="inline-flex min-h-11 items-center font-semibold text-primary-ink underline underline-offset-4"
+                  >
+                    Sign in
+                  </Link>
+                </p>
+              </div>
+            )}
             {user && !autoLogin && (
               <p className="text-xs text-muted-foreground text-center">
                 Open{" "}
@@ -267,19 +304,17 @@ export function InviteOnly() {
                 to manage notifications or delete your account.
               </p>
             )}
-            <Button
-              variant="outline"
-              className="min-h-11 w-full sm:min-h-0"
-              asChild
-            >
-              <Link to="/">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Home
-              </Link>
-            </Button>
           </CardContent>
         </Card>
+
+        <Link
+          to="/search"
+          className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-ink hover:underline underline-offset-4"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Explore campgrounds
+        </Link>
       </div>
-    </div>
+    </section>
   );
 }

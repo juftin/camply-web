@@ -280,6 +280,7 @@ export interface paths {
          * Request Access
          * @description Submit an invitation request.
          *
+         *     Link the request immediately if a verified Auth0 account already exists.
          *     Duplicate emails are silently accepted (idempotent).
          */
         post: operations["request_access_api_request_access_post"];
