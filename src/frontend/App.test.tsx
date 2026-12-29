@@ -847,7 +847,7 @@ describe("Application authentication", () => {
   it("shows the invitation notice from the header without a separate form", async () => {
     renderApp({ ...auth0Config, invite_only: true }, "/");
     fireEvent.click(
-      await screen.findByRole("button", { name: "Request early access" }),
+      await screen.findByRole("button", { name: "Request Access" }),
     );
 
     const notice = await screen.findByRole("heading", {
@@ -893,9 +893,7 @@ describe("Application authentication", () => {
       name: "Camply is currently invitation-only",
     });
     expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Request early access" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Request Access" }));
 
     await waitFor(() =>
       expect(auth0.loginWithRedirect).toHaveBeenCalledWith({

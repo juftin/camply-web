@@ -135,7 +135,7 @@ function Auth0Content() {
                 onClick={() => void handleLogin()}
                 disabled={openingBrowser}
               >
-                {openingBrowser ? "Opening sign-up…" : "Request early access"}
+                {openingBrowser ? "Opening sign-up…" : "Request Access"}
               </Button>
               <p className="text-sm text-muted-foreground">
                 By requesting access, you agree to our{" "}

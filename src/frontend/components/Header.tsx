@@ -269,7 +269,7 @@ export function Header({
                   </Button>
                   {signupEnabled && (
                     <Button onClick={() => handleAuthNavigation("signup")}>
-                      {inviteOnly ? "Request early access" : "Sign Up"}
+                      {inviteOnly ? "Request Access" : "Sign Up"}
                     </Button>
                   )}
                 </>
@@ -448,7 +448,7 @@ export function Header({
                         handleAuthNavigation("signup");
                       }}
                     >
-                      {inviteOnly ? "Request early access" : "Sign Up"}
+                      {inviteOnly ? "Request Access" : "Sign Up"}
                     </Button>
                   )}
                 </>
