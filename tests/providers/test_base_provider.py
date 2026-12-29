@@ -927,12 +927,14 @@ class TestBaseProviderSharedTransportState:
         resp1 = await provider_one.async_client.get("https://example.com/1")
         assert resp1.status_code == 200
 
-        # Manually set a cooldown on the shared gate and confirm provider_two sees it
-        t1._cooldown_gate.trigger_cooldown(0.08, reason="429")
-        assert t2._cooldown_gate.remaining_cooldown() > 0.04
+        # Freeze the gate's clock so worker scheduling cannot consume the cooldown.
+        with patch("camply.providers.cooldown.time") as clock:
+            clock.monotonic.return_value = t1._cooldown_gate.cooldown_until + 1.0
+            t1._cooldown_gate.trigger_cooldown(0.08, reason="429")
+            assert t2._cooldown_gate.remaining_cooldown() == pytest.approx(0.08)
 
-        BaseProvider.reset_transport_state()
-        assert t2._cooldown_gate.remaining_cooldown() == 0.0
+            BaseProvider.reset_transport_state()
+            assert t2._cooldown_gate.remaining_cooldown() == 0.0
 
         await provider_one.async_client.aclose()
         await provider_two.async_client.aclose()

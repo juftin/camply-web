@@ -5,6 +5,8 @@ Best-effort administrator notifications for new access requests.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
 from typing import Any
 
 import structlog
@@ -33,6 +35,24 @@ from camply.server.config import backend_config
 from camply.server.rate_limits import RateLimits
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass
+class AuthAccessRequestAlerts:
+    """Hold committed request alerts independently of the route response."""
+
+    tasks: BackgroundTasks = field(default_factory=BackgroundTasks)
+
+
+async def deliver_auth_access_request_alerts() -> AsyncIterator[
+    AuthAccessRequestAlerts
+]:
+    """Run queued access alerts during auth cleanup, including on a handled error."""
+    alerts = AuthAccessRequestAlerts()
+    try:
+        yield alerts
+    finally:
+        await alerts.tasks()
 
 
 async def _load_admin_notification_targets(

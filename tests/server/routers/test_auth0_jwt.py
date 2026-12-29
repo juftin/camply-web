@@ -1491,6 +1491,38 @@ class TestSignedTokenApi:
             assert str(request.user_id) == response.json()["id"]
         assert alert.await_count == 1
 
+    def test_first_invite_only_scan_call_delivers_admin_alert(
+        self,
+        test_client: TestClient,
+        signed_token: Callable[..., tuple[str, dict[str, str]]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The invitation guard can reject a scan request after provisioning commits."""
+        from camply.server.services import access_requests
+
+        monkeypatch.setattr(backend_config, "invite_only", True)
+        monkeypatch.setattr(backend_config, "access_request_alert_cooldown_seconds", 0)
+        monkeypatch.setattr(
+            access_requests,
+            "_load_admin_notification_targets",
+            AsyncMock(return_value=[{}]),
+        )
+        deliver = AsyncMock()
+        monkeypatch.setattr(
+            access_requests, "_notify_admins_of_access_request", deliver
+        )
+        email = f"guarded-request-{uuid.uuid4().hex[:8]}@example.test"
+        _, headers = signed_token(email=email)
+
+        response = test_client.get(API_SCANS, headers=headers)
+        assert response.status_code == 403
+        assert response.json()["detail"]["error"] == "ERR_INVITE_REQUIRED"
+        assert (
+            test_client.get(API_ME, headers=headers).json()["invitation_status"]
+            == "pending"
+        )
+        deliver.assert_awaited_once()
+
     @pytest.mark.parametrize("request_first", [True, False])
     def test_access_request_links_to_verified_auth0_account(
         self,

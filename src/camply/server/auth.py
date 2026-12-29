@@ -42,7 +42,11 @@ from camply.server.api_protection import enforce_account_quota
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
 from camply.server.metrics import ACCESS_REQUESTS_TOTAL, USERS_CREATED_TOTAL
-from camply.server.services.access_requests import queue_access_request_alert
+from camply.server.services.access_requests import (
+    AuthAccessRequestAlerts,
+    deliver_auth_access_request_alerts,
+    queue_access_request_alert,
+)
 from camply.server.services.users import flush_new_user
 
 logger = structlog.getLogger(__name__)
@@ -928,7 +932,9 @@ async def _resolve_auth0_user(
 
 async def resolve_current_user(
     request: Request,
-    background_tasks: BackgroundTasks,
+    alerts: Annotated[
+        AuthAccessRequestAlerts, Depends(deliver_auth_access_request_alerts)
+    ],
     credentials: Annotated[
         Optional[HTTPAuthorizationCredentials], Depends(bearer_scheme)
     ],
@@ -1011,7 +1017,7 @@ async def resolve_current_user(
         credentials=credentials,
         session=session,
         request=request,
-        background_tasks=background_tasks,
+        background_tasks=alerts.tasks,
     )
     await enforce_account_quota(request, auth0_user.id, is_admin=auth0_user.is_admin)
     return CurrentUser(
