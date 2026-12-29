@@ -74,10 +74,6 @@ def create_celery_app() -> Celery:
             "task": "search.check_offering_windows",
             "schedule": worker_config.heartbeat_interval,
         },
-        "deliver-offering-alerts": {
-            "task": "notifications.send_offering_alerts",
-            "schedule": 15.0,
-        },
         "schedule-availability-checks": {
             "task": "search.schedule_checks",
             "schedule": worker_config.heartbeat_interval,

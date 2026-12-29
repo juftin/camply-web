@@ -5,7 +5,7 @@ import datetime as dt
 import uuid
 from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy import select
@@ -220,6 +220,7 @@ def offering_runtime(
     database, _, _ = local_data
     monkeypatch.setattr(notifications, "db", database)
     monkeypatch.setattr(scanner, "db", database)
+    monkeypatch.setattr(scanner.celery_app, "send_task", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         scanner,
         "ValkeyLock",
@@ -489,8 +490,14 @@ async def test_offering_drain_continues_past_deferred_batch(
     )
     monkeypatch.setattr("camply.worker.outbox._resolve_delivery_candidate", resolver)
     monkeypatch.setattr(notifications, "db", database)
+    send_task = MagicMock()
+    monkeypatch.setattr(notifications.celery_app, "send_task", send_task)
     await asyncio.to_thread(notifications.deliver_offering_outbox.run)
     assert resolver.await_count == 6
+    send_task.assert_called_once()
+    assert send_task.call_args.kwargs["name"] == "notifications.send_offering_alerts"
+    assert send_task.call_args.kwargs["queue"] == "celery"
+    assert "eta" in send_task.call_args.kwargs
     async with database.get_session() as session:
         rows = (await session.scalars(select(NotificationOutbox))).all()
         assert sum(row.status == "skipped" for row in rows) == 1

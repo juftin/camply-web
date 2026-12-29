@@ -227,7 +227,7 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
             }
             assert celery_app.conf.beat_schedule['schedule-availability-checks']['task'] == 'search.schedule_checks'
             assert celery_app.conf.beat_schedule['schedule-offering-availability']['task'] == 'search.check_offering_windows'
-            assert celery_app.conf.beat_schedule['deliver-offering-alerts']['task'] == 'notifications.send_offering_alerts'
+            assert 'deliver-offering-alerts' not in celery_app.conf.beat_schedule
             assert celery_app.conf.beat_schedule['sync-provider-catalogs-daily']['task'] == 'catalog.sync_all'
             assert celery_app.conf.beat_schedule['prune-native-push-daily']['task'] == 'notifications.prune_native_push'
             assert all(not entry['task'].startswith('catalog.enrich') for entry in celery_app.conf.beat_schedule.values())
