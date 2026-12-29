@@ -107,7 +107,7 @@ export function Header({
     } else {
       window.scrollTo({ top: 0, behavior });
     }
-  }, [location, scrollOnNavigation]);
+  }, [location.pathname, location.hash, scrollOnNavigation]);
 
   React.useEffect(() => {
     setIsMobileMenuOpen(false);

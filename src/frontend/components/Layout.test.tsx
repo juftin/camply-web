@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { render, screen, within, act } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { Layout } from "./Layout";
 import {
@@ -177,4 +177,22 @@ it("navigates without smooth scrolling when reduced motion is preferred", async 
       removeEventListener: vi.fn(),
     }));
   }
+});
+
+it("preserves scroll position when only search parameters change", async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={["/search?inventory=wilderness_permit"]}>
+      <Layout>
+        <Link to="?inventory=wilderness_permit&offering=seasonal">
+          Check monitoring for dates
+        </Link>
+      </Layout>
+    </MemoryRouter>,
+  );
+  vi.mocked(window.scrollTo).mockClear();
+  await user.click(
+    screen.getByRole("link", { name: "Check monitoring for dates" }),
+  );
+  expect(window.scrollTo).not.toHaveBeenCalled();
 });

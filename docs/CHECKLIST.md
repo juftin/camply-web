@@ -35,6 +35,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Verify public departure capacity before enrolling new tour listings and exercise installed standalone sync with a synthetic offering catalog.
 
 - [x] Address permit and tour review findings for alert draining, bounded polling, watch enrollment, scan list queries, and malformed provider data.
+- [x] Preserve scroll position when opening permit and tour monitoring setup.
 
 ## Provider-specific booking rules & classification
 
