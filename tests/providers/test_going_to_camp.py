@@ -1027,11 +1027,16 @@ async def _assert_ingested_catalog(maker: async_sessionmaker[Any]) -> None:
         assert overnight_cg.state == "WA"
         assert overnight_cg.country == "US"
         assert overnight_cg.reservable is True and overnight_cg.enabled is True
-        assert day_use_cg.reservable is False and day_use_cg.enabled is True
-        cg_search = [s for s in wa_search if s.entity_type == "Campground"]
-        assert len(cg_search) == 1
-        assert cg_search[0].campground_id == "-2147483631"
-        assert cg_search[0].recreation_area_name == "Deception Pass State Park"
+        assert day_use_cg.reservable is False and day_use_cg.enabled is False
+        cg_search = {
+            s.campground_id: s for s in wa_search if s.entity_type == "Campground"
+        }
+        assert {key: row.reservable for key, row in cg_search.items()} == {
+            "-2147483631": True,
+        }
+        assert (
+            cg_search["-2147483631"].recreation_area_name == "Deception Pass State Park"
+        )
         other_park = await session.get(RecreationArea, ("-2147483640", 1))
         assert other_park is not None
         assert other_park.name == "Colliding Other Park"
@@ -1199,7 +1204,7 @@ async def test_going_to_camp_catalog_derives_campsite_types_and_preserves_capabi
             row = (
                 await session.scalars(
                     select(Search).where(
-                        Search.provider_id == 12, Search.entity_type == "Campground"
+                        Search.provider_id == 12, Search.campground_id == cg.id
                     )
                 )
             ).one()

@@ -164,29 +164,34 @@ export function Campground() {
                 )}
               </div>
             </div>
-            <ScanForm
-              preselectedCampground={{
-                id: campground.id,
-                provider_id: provider.id,
-                recreation_area_id: campground.recreation_area_id,
-                name: campground.name,
-                description: campground.description,
-                country: campground.country,
-                state: campground.state,
-                longitude: campground.longitude,
-                latitude: campground.latitude,
-                reservable: campground.reservable,
-                enabled: campground.enabled,
-                url: campground.url,
-              }}
-              preselectedProviderId={provider.id}
-              trigger={
-                <Button size="default" className="min-h-11 shrink-0 sm:min-h-0">
-                  <Bell className="h-4 w-4 mr-1.5" />
-                  Monitor
-                </Button>
-              }
-            />
+            {campground.enabled && campground.reservable && (
+              <ScanForm
+                preselectedCampground={{
+                  id: campground.id,
+                  provider_id: provider.id,
+                  recreation_area_id: campground.recreation_area_id,
+                  name: campground.name,
+                  description: campground.description,
+                  country: campground.country,
+                  state: campground.state,
+                  longitude: campground.longitude,
+                  latitude: campground.latitude,
+                  reservable: campground.reservable,
+                  enabled: campground.enabled,
+                  url: campground.url,
+                }}
+                preselectedProviderId={provider.id}
+                trigger={
+                  <Button
+                    size="default"
+                    className="min-h-11 shrink-0 sm:min-h-0"
+                  >
+                    <Bell className="h-4 w-4 mr-1.5" />
+                    Monitor
+                  </Button>
+                }
+              />
+            )}
           </div>
         </div>
 

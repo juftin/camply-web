@@ -785,19 +785,47 @@ async def test_search_keeps_nonreservable_parks_with_bookable_campgrounds() -> N
                 Provider(id=1, name="TestProvider", url="https://test.provider")
             )
             await session.flush()
-            session.add(
-                RecreationArea(id="park", provider_id=1, name="Park", reservable=False)
+            session.add_all(
+                [
+                    RecreationArea(
+                        id="park", provider_id=1, name="Park", reservable=False
+                    ),
+                    RecreationArea(
+                        id="empty", provider_id=1, name="Empty Park", reservable=True
+                    ),
+                ]
             )
             await session.flush()
-            session.add(
-                Campground(
-                    id="camp", provider_id=1, recreation_area_id="park", name="Camp"
-                )
+            session.add_all(
+                [
+                    Campground(
+                        id="camp", provider_id=1, recreation_area_id="park", name="Camp"
+                    ),
+                    Campground(
+                        id="walk-up",
+                        provider_id=1,
+                        recreation_area_id="empty",
+                        name="Walk-up Camp",
+                        reservable=False,
+                    ),
+                    Campground(
+                        id="disabled",
+                        provider_id=1,
+                        recreation_area_id="empty",
+                        name="Disabled Camp",
+                        enabled=False,
+                    ),
+                ]
             )
             await session.flush()
             await provider.populate_search_table(session)
             rows = (await session.scalars(select(Search))).all()
-            assert {row.entity_type for row in rows} == {"RecreationArea", "Campground"}
+            assert {row.id: row.reservable for row in rows} == {
+                "RecreationArea/1/park/": True,
+                "RecreationArea/1/empty/": False,
+                "Campground/1/park/camp": True,
+                "Campground/1/empty/walk-up": False,
+            }
     finally:
         await provider.async_client.aclose()
         await engine.dispose()

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
 
-from .offerings import RecreationOffering, RecreationOpening
+from .offerings import RecreationOffering, RecreationOpening, offering_coordinates
 
 MAMMOTH_ID = "234640"
 BROADWAY_ID = "92"
@@ -29,6 +29,8 @@ class _Tour(_TourIdentity):
     is_active: bool
     is_reservable: bool
     max_guests_per_reservation: int = Field(strict=True)
+    tour_latitude: object = None
+    tour_longitude: object = None
 
 
 class _BookingWindow(BaseModel):
@@ -88,8 +90,10 @@ def parse_tour_catalog(
         booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{tour_id}",
         party_limit=tour.max_guests_per_reservation or None,
         active=active,
+        reservable=tour.is_reservable,
         monitorable=None if candidate else False,
         check_dates=candidate,
+        coordinates=offering_coordinates(tour.tour_latitude, tour.tour_longitude),
     )
 
 

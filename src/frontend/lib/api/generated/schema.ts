@@ -562,6 +562,26 @@ export interface paths {
         patch: operations["update_scan_api_scans__scan_id__patch"];
         trace?: never;
     };
+    "/api/offerings/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Map Offerings
+         * @description Get grouped pins for every matching offering with a usable location.
+         */
+        get: operations["map_offerings_api_offerings_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/offerings": {
         parameters: {
             query?: never;
@@ -571,7 +591,7 @@ export interface paths {
         };
         /**
          * List Offerings
-         * @description Search public listings, optionally limiting results to watchable inventory.
+         * @description Search public listings and optionally restrict them to one resolved map pin.
          */
         get: operations["list_offerings_api_offerings_get"];
         put?: never;
@@ -3342,6 +3362,22 @@ export interface components {
             check_dates: boolean;
         };
         /**
+         * OfferingMapPin
+         * @description One position shared by one or more filtered listings.
+         */
+        OfferingMapPin: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Count */
+            count: number;
+            /** Area Count */
+            area_count: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * OfferingScanCreateRequest
          * @description Watch one offering over inclusive local dates.
          */
@@ -5212,6 +5248,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5257,6 +5295,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5303,6 +5343,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5346,6 +5388,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5395,6 +5439,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5779,14 +5825,52 @@ export interface operations {
             };
         };
     };
-    list_offerings_api_offerings_get: {
+    map_offerings_api_offerings_map_get: {
         parameters: {
             query: {
                 kind: "wilderness_permit" | "scheduled_tour";
                 q?: string;
+                /** @description Only include reservable offerings. */
+                reservable?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingMapPin"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_offerings_api_offerings_get: {
+        parameters: {
+            query: {
                 limit?: number;
                 offset?: number;
                 monitorable?: boolean;
+                latitude?: number | null;
+                longitude?: number | null;
+                kind: "wilderness_permit" | "scheduled_tour";
+                q?: string;
+                /** @description Only include reservable offerings. */
+                reservable?: boolean;
             };
             header?: never;
             path?: never;

@@ -14,6 +14,10 @@ Search by name from the homepage or open **Explore** to browse the interactive m
 
 Click any campground or recreation area to read its description, photos and visitor details (when reported), location map, and booking-site link.
 
+**Reservable** is on by default for Campgrounds, Wilderness Permits, and Tickets and Tours. A recreation area appears in filtered results when it has a reservable campground. The filter uses published season dates where available. Turn it off to browse all public listings, including walk-up campgrounds and offerings with limited booking options.
+
+On Wilderness Permits and Tickets and Tours, choose **Show map** to see locations that match your search and filters. Select a pin to see its listings. Pins use the recreation area when an individual listing has no coordinates. Entries without a known location are available in the unselected list.
+
 ## Create and manage scans
 
 Click **Monitor** on a campground page, **Monitor recreation area** on a recreation area page, or **New Scan** in **My Scans**.

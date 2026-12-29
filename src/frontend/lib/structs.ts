@@ -216,6 +216,7 @@ export interface ScanCreateRequest {
 }
 
 export type OfferingItem = components["schemas"]["OfferingItem"];
+export type OfferingMapPin = components["schemas"]["OfferingMapPin"];
 export type OfferingKind = OfferingItem["kind"];
 export type OfferingScanCreateRequest =
   components["schemas"]["OfferingScanCreateRequest"];

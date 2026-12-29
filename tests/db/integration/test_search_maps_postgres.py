@@ -12,13 +12,26 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from fastapi import Response
 from sqlalchemy import Table, text
 from sqlalchemy.engine import URL, Connection
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from camply.db.models import Base, Search
+from camply.db.models import (
+    Base,
+    Campground,
+    Offering,
+    Provider,
+    RecreationArea,
+    Search,
+)
 from camply.db.search_maps import Bounds, map_features, map_members, map_summary
+from camply.server.routers.offerings import (
+    _offering_filters,
+    list_offerings,
+    map_offerings,
+)
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("CAMPLY_MAPS_POSTGRES") != "1",
@@ -27,8 +40,50 @@ pytestmark = pytest.mark.skipif(
 
 
 def _create_catalog(connection: Connection) -> None:
-    """Create the unchanged catalog schema without unrelated account tables."""
-    Base.metadata.create_all(bind=connection, tables=[cast(Table, Search.__table__)])
+    """Create the catalog schema without unrelated account tables."""
+    Base.metadata.create_all(
+        bind=connection,
+        tables=[
+            cast(Table, model.__table__)
+            for model in (Search, Provider, RecreationArea, Campground, Offering)
+        ],
+    )
+
+
+async def _verify_reservable_filter(session: AsyncSession) -> None:
+    """Use real PostgreSQL JSON and verify list and map counts in and out of season."""
+    session.add(Provider(id=13, name="ReserveAmerica", url="https://example.com"))
+    await session.flush()
+    session.add_all(
+        [
+            Campground(
+                id="seasonal",
+                provider_id=13,
+                name="Seasonal Pines",
+                details={
+                    "hours": [
+                        {"label": "Season: Peak", "value": "2026-06-01 - 2026-09-30"}
+                    ]
+                },
+            ),
+            Search(
+                id="Campground/13//seasonal",
+                entity_type="Campground",
+                provider_id=13,
+                provider_name="ReserveAmerica",
+                campground_id="seasonal",
+                campground_name="Seasonal Pines",
+                latitude=1,
+                longitude=1,
+            ),
+        ]
+    )
+    await session.flush()
+    for day, total in (("2026-05-01", 0), ("2026-06-01", 1), ("2027-05-01", 1)):
+        filters = {"provider_ids": [13], "reservable": True, "season_day": day}
+        assert (await map_summary(session, filters=filters)).mappable_total == total
+        _, list_total, _ = await Search.search(session, **filters)
+        assert list_total == total
 
 
 async def _verify_viewport(session: AsyncSession) -> None:
@@ -44,6 +99,48 @@ async def _verify_viewport(session: AsyncSession) -> None:
     assert total == sum(cell.count for cell in visible.cells)
     assert 65 <= total < 2500
     assert facets["states"] == {"CA": total}
+
+
+async def _verify_offering_map(session: AsyncSession) -> None:
+    """Resolve complete location pairs and select an antimeridian pin on PostgreSQL."""
+    session.add(
+        RecreationArea(
+            id="map-park",
+            provider_id=13,
+            name="Synthetic Park",
+            latitude=50,
+            longitude=180,
+        )
+    )
+    session.add(
+        Offering(
+            provider_id=13,
+            kind="scheduled_tour",
+            facility_id="map-test",
+            native_id="tour",
+            name="Tour",
+            facility_name="Synthetic Park",
+            timezone="UTC",
+            booking_url="https://example.com",
+            latitude=45,
+            recreation_area_id="map-park",
+        )
+    )
+    await session.flush()
+    filters = _offering_filters(kind="scheduled_tour", q="", reservable=True)
+    (pin,) = await map_offerings(Response(), session, filters)
+    assert (pin.latitude, pin.longitude, pin.area_count) == (50, -180, 1)
+    items = await list_offerings(
+        Response(),
+        session,
+        filters,
+        limit=30,
+        offset=0,
+        monitorable=False,
+        latitude=50,
+        longitude=180,
+    )
+    assert [item.name for item in items] == ["Tour"]
 
 
 async def _verify(port: int, password: str) -> None:
@@ -133,6 +230,8 @@ async def _verify(port: int, password: str) -> None:
                 if filters.get("term"):
                     assert total == 5000
             await _verify_viewport(session)
+            await _verify_reservable_filter(session)
+            await _verify_offering_map(session)
             plan: Any = (
                 await session.execute(
                     text(

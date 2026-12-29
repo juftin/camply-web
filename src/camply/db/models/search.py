@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     and_,
     case,
+    column,
     false,
     func,
     literal_column,
@@ -29,6 +30,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
 
 from camply.db.models.base import Base
+from camply.db.models.campgrounds import Campground
 from camply.db.search_bounds import Bounds, valid_coordinates, viewport_filter
 
 MILES_PER_LATITUDE_DEGREE: float = 69.0
@@ -158,6 +160,62 @@ def _build_attribute_filters(
         filters.append(cls.latitude.between(lat - delta_lat, lat + delta_lat))
         filters.append(cls.longitude.between(lng - delta_lng, lng + delta_lng))
     return filters
+
+
+def _out_of_season(day: str, dialect_name: str) -> ColumnElement[bool]:
+    """Recognize complete ReserveAmerica season ranges for the current year."""
+    hours = Campground.details["hours"]
+    if dialect_name == "postgresql":
+        hours = case((func.json_typeof(hours) == "array", hours), else_=None)
+        ranges = func.json_array_elements(hours)
+    else:
+        ranges = func.json_each(hours)
+    season = ranges.table_valued(column("value", JSON), joins_implicitly=True)
+    fact = season.c.value
+    period = fact["value"].as_string()
+    start = func.substr(period, 1, 10)
+    end = func.substr(period, 14, 10)
+    iso_date = r"[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])"
+    return (
+        select(func.count())
+        .select_from(season)
+        .where(
+            fact["label"].as_string().startswith("Season: "),
+            period.regexp_match(rf"^{iso_date} - {iso_date}$"),
+            start <= end,
+            start <= f"{day[:4]}-12-31",
+            end >= f"{day[:4]}-01-01",
+        )
+        .having(func.max(case((and_(start <= day, end >= day), 1), else_=0)) == 0)
+        .correlate(Campground)
+        .exists()
+    )
+
+
+def _reserve_america_in_season(
+    cls: type[Search], day: str, dialect_name: str
+) -> ColumnElement[bool]:
+    """Check the campground or require an in-season campground in the area."""
+    from camply.db.data.providers import ReserveAmerica
+
+    out_of_season = _out_of_season(day, dialect_name)
+    campgrounds = select(Campground.id).where(Campground.provider_id == cls.provider_id)
+    closed_campground = campgrounds.where(
+        Campground.id == cls.campground_id, out_of_season
+    ).exists()
+    open_area_campground = campgrounds.where(
+        Campground.recreation_area_id == cls.recreation_area_id,
+        Campground.enabled.is_(True),
+        Campground.reservable.is_(True),
+        ~out_of_season,
+    ).exists()
+    return or_(
+        cls.provider_id != ReserveAmerica.id,
+        case(
+            (cls.entity_type == "RecreationArea", open_area_campground),
+            else_=~closed_campground,
+        ),
+    )
 
 
 def _build_sqlite_text_search(
@@ -292,6 +350,8 @@ async def build_search_filters(
     provider_ids: Sequence[int] | None = None,
     entity_types: Sequence[str] | None = None,
     state: str | None = None,
+    reservable: bool = False,
+    season_day: str | None = None,
     has_electric: bool | None = None,
     pets_allowed: bool | None = None,
     ada_accessible: bool | None = None,
@@ -318,6 +378,11 @@ async def build_search_filters(
 
     bind = session.bind or session.get_bind()
     active_dialect = dialect_name or (bind.dialect.name if bind else "sqlite")
+
+    if reservable:
+        filters.append(cls.reservable.is_(True))
+        if season_day:
+            filters.append(_reserve_america_in_season(cls, season_day, active_dialect))
 
     if active_dialect == "postgresql" and term.strip():
         await session.execute(
@@ -551,6 +616,8 @@ class Search(Base):
         provider_ids: Sequence[int] | None = None,
         entity_types: Sequence[str] | None = None,
         state: str | None = None,
+        reservable: bool = False,
+        season_day: str | None = None,
         has_electric: bool | None = None,
         pets_allowed: bool | None = None,
         ada_accessible: bool | None = None,
@@ -580,6 +647,10 @@ class Search(Base):
             Filter by entity types (e.g. RecreationArea, Campground).
         state : str | None
             Filter by state abbreviation.
+        reservable : bool
+            Require bookable campground inventory.
+        season_day : str | None
+            ISO calendar day for checking published camping seasons.
         has_electric : bool | None
             Filter by electric hookup availability.
         pets_allowed : bool | None
@@ -618,6 +689,8 @@ class Search(Base):
             provider_ids=provider_ids,
             entity_types=entity_types,
             state=state,
+            reservable=reservable,
+            season_day=season_day,
             has_electric=has_electric,
             pets_allowed=pets_allowed,
             ada_accessible=ada_accessible,
@@ -670,6 +743,8 @@ class Search(Base):
         provider_ids: Sequence[int] | None = None,
         entity_types: Sequence[str] | None = None,
         state: str | None = None,
+        reservable: bool = False,
+        season_day: str | None = None,
         has_electric: bool | None = None,
         pets_allowed: bool | None = None,
         ada_accessible: bool | None = None,
@@ -689,6 +764,8 @@ class Search(Base):
             provider_ids=provider_ids,
             entity_types=entity_types,
             state=state,
+            reservable=reservable,
+            season_day=season_day,
             has_electric=has_electric,
             pets_allowed=pets_allowed,
             ada_accessible=ada_accessible,

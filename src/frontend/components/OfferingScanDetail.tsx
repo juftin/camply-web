@@ -36,7 +36,11 @@ export const OfferingScanDetail = ({
     isError,
   } = useQuery({
     queryKey: ["offering-edit", kind, offeringQuery],
-    queryFn: () => listOfferings(kind, offeringQuery, 0, 30, true),
+    queryFn: () =>
+      listOfferings(kind, offeringQuery, 0, {
+        monitorable: true,
+        reservable: false,
+      }),
     enabled: editing,
   });
   const current = offerings?.find(

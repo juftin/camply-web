@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .offerings import RecreationOffering, RecreationOpening
+from .offerings import RecreationOffering, RecreationOpening, offering_coordinates
 
 DESOLATION_ID = "233261"
 DESOLATION_TIMEZONE = "America/Los_Angeles"
@@ -22,6 +22,8 @@ class _Division(BaseModel):
     is_hidden: bool
     is_lottery_option: bool
     is_accessible_as_child_only: bool
+    latitude: object = None
+    longitude: object = None
 
 
 class _Catalog(BaseModel):
@@ -90,6 +92,7 @@ def parse_permit_catalog(
                 booking_url=f"https://www.recreation.gov/permits/{facility_id}/registration/detailed-availability",
                 party_limit=12 if facility_id == DESOLATION_ID else None,
                 active=public,
+                coordinates=offering_coordinates(division.latitude, division.longitude),
                 monitorable=(
                     None
                     if public
@@ -108,21 +111,34 @@ def parse_permit_catalog(
     return offerings
 
 
-def permit_day_eligible(day: date, now: datetime) -> bool:
-    """Check the published seasonal and six-month advance booking boundaries."""
+def desolation_permit_in_season(day: date) -> bool:
+    """Check whether a date falls within the Desolation Wilderness quota season.
+
+    Parameters
+    ----------
+    day : date
+        Local calendar date to evaluate.
+
+    Returns
+    -------
+    bool
+        ``True`` from the Friday before Memorial Day through September 30.
+    """
     last_of_may = date(day.year, 5, 31)
     memorial_day = last_of_may - timedelta(days=last_of_may.weekday())
     first_quota_day = memorial_day - timedelta(days=3)
+    return first_quota_day <= day <= date(day.year, 9, 30)
+
+
+def permit_day_eligible(day: date, now: datetime) -> bool:
+    """Check the published seasonal and six-month advance booking boundaries."""
     today = now.astimezone(ZoneInfo(DESOLATION_TIMEZONE)).date()
     year_delta, month = divmod(today.month + 5, 12)
     year = today.year + year_delta
     last_bookable = date(
         year, month + 1, min(today.day, monthrange(year, month + 1)[1])
     )
-    return (
-        first_quota_day <= day <= date(day.year, 9, 30)
-        and today <= day <= last_bookable
-    )
+    return desolation_permit_in_season(day) and today <= day <= last_bookable
 
 
 def parse_permit_day(

@@ -660,6 +660,16 @@ class OfferingItem(BaseModel):
     check_dates: bool = False
 
 
+class OfferingMapPin(BaseModel):
+    """One position shared by one or more filtered listings."""
+
+    latitude: float
+    longitude: float
+    count: int
+    area_count: int
+    name: str
+
+
 class OfferingScanCreateRequest(BaseModel):
     """Watch one offering over inclusive local dates."""
 

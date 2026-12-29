@@ -28,6 +28,7 @@ import type {
   AccountDeleteResponse,
   OfferingItem,
   OfferingKind,
+  OfferingMapPin,
   OfferingScanCreateRequest,
   ScanCreateRequest,
   ScanListResponse,
@@ -543,6 +544,7 @@ export interface SearchExploreParams {
   providerId?: number;
   entityType?: string;
   state?: string;
+  reservable?: boolean;
   hasElectric?: boolean;
   petsAllowed?: boolean;
   adaAccessible?: boolean;
@@ -564,6 +566,8 @@ export function exploreQueryParams(
     queryParams.provider_id = params.providerId;
   if (params.entityType) queryParams.entity_type = params.entityType;
   if (params.state) queryParams.state = params.state;
+  if (params.reservable !== undefined)
+    queryParams.reservable = params.reservable;
   if (params.hasElectric !== undefined)
     queryParams.has_electric = params.hasElectric;
   if (params.petsAllowed !== undefined)
@@ -922,11 +926,28 @@ export async function listOfferings(
   kind: OfferingKind,
   q: string,
   offset = 0,
-  limit = 30,
-  monitorable = false,
+  filters?: {
+    monitorable?: boolean;
+    reservable?: boolean;
+    latitude?: number;
+    longitude?: number;
+  },
 ): Promise<OfferingItem[]> {
   const response = await api.get<OfferingItem[]>("/offerings", {
-    params: { kind, q, offset, limit, monitorable },
+    params: { kind, q, offset, ...filters },
+  });
+  return response.data;
+}
+
+export async function listOfferingMapPins(
+  kind: OfferingKind,
+  q: string,
+  reservable: boolean,
+  signal?: AbortSignal,
+): Promise<OfferingMapPin[]> {
+  const response = await api.get<OfferingMapPin[]>("/offerings/map", {
+    params: { kind, q, reservable },
+    signal,
   });
   return response.data;
 }

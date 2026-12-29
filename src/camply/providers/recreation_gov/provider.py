@@ -60,6 +60,7 @@ from camply.providers.recreation_gov.models.recreation_area import (
 from camply.providers.recreation_gov.offerings import (
     RecreationOffering,
     RecreationOpening,
+    offering_coordinates,
 )
 from camply.providers.recreation_gov.permits import (
     DESOLATION_ID,
@@ -310,6 +311,20 @@ def _read_catalog(data_file: Path, contents: ZippedDataContents) -> AddressPopul
         return parsed
 
 
+def _offering_search_coordinates(
+    item: RecDotGovSearchResult, venue: RecDotGovSearchResult | None
+) -> tuple[float, float] | None:
+    """Recognize tour search pins copied from the venue rather than the tour."""
+    coordinates = offering_coordinates(item.latitude, item.longitude)
+    if (
+        item.entity_type == "tour"
+        and venue
+        and coordinates == offering_coordinates(venue.latitude, venue.longitude)
+    ):
+        return None
+    return coordinates
+
+
 class RecreationGovProvider(BaseProvider):
     """
     Recreation.gov Provider Class
@@ -359,6 +374,16 @@ class RecreationGovProvider(BaseProvider):
             and item.entity_id.isdecimal()
             and item.name.strip()
         ]
+        area_ids = {
+            (item.entity_type, item.entity_id): item.parent_id
+            for item in listings
+            if item.entity_type in {"permit", "ticketfacility"}
+        }
+        venues = {
+            item.entity_id: item
+            for item in listings
+            if item.entity_type == "ticketfacility"
+        }
         facilities: dict[str, object] = {}
         catalog: list[RecreationOffering] = []
         now = datetime.now(UTC)
@@ -386,7 +411,19 @@ class RecreationGovProvider(BaseProvider):
                 timezone=item.time_zone or "UTC",
                 booking_url=url,
                 party_limit=None,
+                reservable=item.reservable,
                 monitorable=None,
+                coordinates=_offering_search_coordinates(
+                    item, venues.get(item.parent_id or "")
+                ),
+                recreation_area_id=area_ids.get(
+                    (
+                        "ticketfacility"
+                        if item.entity_type == "tour"
+                        else item.entity_type,
+                        facility_id,
+                    )
+                ),
             )
             try:
                 if item.entity_type == "permit":
@@ -419,6 +456,10 @@ class RecreationGovProvider(BaseProvider):
                         divisions = [
                             replace(
                                 division,
+                                reservable=False
+                                if division.native_id not in supported
+                                and item.reservable is False
+                                else division.reservable,
                                 monitorable=True
                                 if division.native_id in supported
                                 else None,
@@ -428,7 +469,10 @@ class RecreationGovProvider(BaseProvider):
                             else division
                             for division in divisions
                         ]
-                    catalog.extend(divisions)
+                    catalog.extend(
+                        replace(division, recreation_area_id=listing.recreation_area_id)
+                        for division in divisions
+                    )
                 elif item.entity_type == "tour":
                     detail = await self._offering_json(f"api/ticket/tour/{native_id}")
                     facility_id = tour_facility_id(detail, native_id)
@@ -436,16 +480,27 @@ class RecreationGovProvider(BaseProvider):
                         listing,
                         facility_id=facility_id,
                         booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{native_id}",
+                        coordinates=_offering_search_coordinates(
+                            item, venues.get(facility_id)
+                        ),
+                        recreation_area_id=area_ids.get(
+                            ("ticketfacility", facility_id)
+                        ),
                     )
                     if facility_id not in facilities:
                         facilities[facility_id] = await self._offering_json(
                             f"api/ticket/facility/{facility_id}"
                         )
-                    listing = parse_tour_catalog(
+                    tour = parse_tour_catalog(
                         facilities[facility_id],
                         detail,
                         facility_id=facility_id,
                         tour_id=native_id,
+                    )
+                    listing = replace(
+                        tour,
+                        coordinates=tour.coordinates or listing.coordinates,
+                        recreation_area_id=listing.recreation_area_id,
                     )
             except (httpx2.HTTPError, ProviderError, ValueError, ZoneInfoNotFoundError):
                 logger.warning(

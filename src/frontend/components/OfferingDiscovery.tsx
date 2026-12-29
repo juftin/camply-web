@@ -1,15 +1,26 @@
+import { useCallback, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Search } from "lucide-react";
+import { ExternalLink, MapPin, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { OfferingMap } from "@/components/OfferingMap";
 import { OfferingWatchForm } from "@/components/OfferingWatchForm";
+import { ReservableFilter } from "@/components/ReservableFilter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listOfferings } from "@/lib/api";
-import type { OfferingKind } from "@/lib/structs";
+import { hasMappableCoordinates } from "@/lib/maps";
+import type { OfferingKind, OfferingMapPin } from "@/lib/structs";
 
 const permitTitle = ["Wilderness", "Permits"] as const;
 const tourTitle = ["Tickets and", "Tours"] as const;
+
+const resetOfferingResults = (params: URLSearchParams) => {
+  params.delete("offering");
+  params.delete("offering_page");
+  params.delete("offering_lat");
+  params.delete("offering_lng");
+};
 
 export const InventoryNavigation = ({ active }: { active?: OfferingKind }) => {
   const [params] = useSearchParams();
@@ -25,10 +36,12 @@ export const InventoryNavigation = ({ active }: { active?: OfferingKind }) => {
     >
       {modes.map(([kind, label]) => {
         const next = new URLSearchParams(params);
-        next.delete("offering");
-        next.delete("offering_page");
+        resetOfferingResults(next);
         if (kind) next.set("inventory", kind);
-        else next.delete("inventory");
+        else {
+          next.delete("inventory");
+          next.delete("offering_map");
+        }
         return (
           <Button
             key={label}
@@ -52,6 +65,14 @@ export const InventoryNavigation = ({ active }: { active?: OfferingKind }) => {
 export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
   const [params, setParams] = useSearchParams();
   const query = params.get("offering_q") ?? "";
+  const reservable = params.get("reservable") !== "false";
+  const showMap = params.get("offering_map") === "true";
+  const coordinates = {
+    latitude: Number(params.get("offering_lat")?.trim() || NaN),
+    longitude: Number(params.get("offering_lng")?.trim() || NaN),
+  };
+  const location =
+    showMap && hasMappableCoordinates(coordinates) ? coordinates : undefined;
   const selected = params.get("offering");
   const rawPage = Number(params.get("offering_page") ?? "1");
   const page =
@@ -62,9 +83,30 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
     kind === "wilderness_permit" ? permitTitle : tourTitle;
   const title = `${prefix} ${highlight}`;
   const results = useQuery({
-    queryKey: ["offerings", kind, query, page],
-    queryFn: () => listOfferings(kind, query, (page - 1) * 30),
+    queryKey: ["offerings", kind, query, page, reservable, location],
+    queryFn: () =>
+      listOfferings(kind, query, (page - 1) * 30, { reservable, ...location }),
   });
+  const selectedLocation = useRef<HTMLDivElement>(null);
+  const pendingPinFocus = useRef(false);
+  useEffect(() => {
+    if (!pendingPinFocus.current || !location) return;
+    pendingPinFocus.current = false;
+    selectedLocation.current?.focus();
+  }, [location]);
+  const selectPin = useCallback(
+    (pin: OfferingMapPin) => {
+      pendingPinFocus.current = true;
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        resetOfferingResults(next);
+        next.set("offering_lat", String(pin.latitude));
+        next.set("offering_lng", String(pin.longitude));
+        return next;
+      });
+    },
+    [setParams],
+  );
   return (
     <div className="container mx-auto px-4 py-6 lg:py-8">
       <h1 className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
@@ -79,8 +121,7 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
             event.preventDefault();
             const value = new FormData(event.currentTarget).get("query");
             const next = new URLSearchParams(params);
-            next.delete("offering");
-            next.delete("offering_page");
+            resetOfferingResults(next);
             next.set("offering_q", String(value ?? "").trim());
             setParams(next);
           }}
@@ -98,6 +139,69 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
             <Search aria-hidden="true" className="size-4" /> Search
           </Button>
         </form>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ReservableFilter
+            checked={reservable}
+            onCheckedChange={(checked) => {
+              const next = new URLSearchParams(params);
+              resetOfferingResults(next);
+              next.delete("page");
+              if (checked) next.delete("reservable");
+              else next.set("reservable", "false");
+              setParams(next);
+            }}
+          />
+          <Button
+            variant="outline"
+            className="min-h-11 gap-2"
+            aria-expanded={showMap}
+            aria-controls="offering-discovery-map"
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              if (showMap) {
+                next.delete("offering_map");
+                if (location) resetOfferingResults(next);
+              } else {
+                next.set("offering_map", "true");
+              }
+              setParams(next);
+            }}
+          >
+            <MapPin aria-hidden="true" className="size-4" />
+            {showMap ? "Hide map" : "Show map"}
+          </Button>
+        </div>
+        {showMap && (
+          <div id="offering-discovery-map">
+            <OfferingMap
+              kind={kind}
+              query={query}
+              reservable={reservable}
+              selected={location}
+              onSelect={selectPin}
+            />
+          </div>
+        )}
+        {location && (
+          <div
+            ref={selectedLocation}
+            tabIndex={-1}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <h2 className="font-semibold">Listings at this map location</h2>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                resetOfferingResults(next);
+                setParams(next);
+              }}
+            >
+              Clear map selection
+            </Button>
+          </div>
+        )}
         {results.isPending && (
           <Skeleton
             role="status"
@@ -121,9 +225,13 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
             role="status"
             className="rounded-lg border bg-card p-4 text-muted-foreground"
           >
-            {query
-              ? "No matches. Try a different offering or destination name."
-              : "No offerings are available to monitor right now."}
+            {location
+              ? "No listings at this map location."
+              : query
+                ? "No matches. Try a different offering or destination name."
+                : reservable
+                  ? "No reservable offerings found. Turn off Reservable to see all listings."
+                  : "No offerings found."}
           </p>
         )}
         {Boolean(results.data?.length) && (

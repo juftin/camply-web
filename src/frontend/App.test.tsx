@@ -1369,12 +1369,15 @@ describe("scan creation sign-in", () => {
   }
 
   it("explains sign-in before monitoring a recreation area and restores focus on cancel", async () => {
+    const campground = await getCampground(1, "test-campground");
     vi.mocked(getRecreationArea).mockResolvedValue({
-      ...(await getCampground(1, "test-campground")),
+      ...campground,
       id: "test-area",
       name: "Test Area",
     });
-    vi.mocked(getCampgrounds).mockResolvedValue([]);
+    vi.mocked(getCampgrounds).mockResolvedValue([
+      { ...campground, recreation_area_id: "test-area" },
+    ]);
     renderApp(sessionConfig, "/rec-area/1/test-area?view=sites#details");
     const monitor = await screen.findByRole("button", {
       name: "Monitor recreation area",

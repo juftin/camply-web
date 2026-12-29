@@ -1022,7 +1022,7 @@ class BaseProvider(ABC):
                 RecreationArea.country.label("country"),
                 RecreationArea.latitude.label("latitude"),
                 RecreationArea.longitude.label("longitude"),
-                RecreationArea.reservable.label("reservable"),
+                (func.count(Campground.id) > 0).label("reservable"),
                 agg_electric.label("has_electric"),
                 agg_water.label("has_water"),
                 agg_sewer.label("has_sewer"),
@@ -1053,7 +1053,6 @@ class BaseProvider(ABC):
                 RecreationArea.country,
                 RecreationArea.latitude,
                 RecreationArea.longitude,
-                RecreationArea.reservable,
             ),
         )
         return rec_areas
@@ -1127,7 +1126,6 @@ class BaseProvider(ABC):
             .where(
                 Campground.provider_id == self.provider.id,
                 Campground.enabled.is_(True),
-                Campground.reservable.is_(True),
             ),
         )
         return campgrounds

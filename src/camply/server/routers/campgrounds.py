@@ -4,7 +4,7 @@ Campgrounds
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import TypeAdapter
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.models import Campground as CampgroundDB
@@ -35,7 +35,10 @@ async def get_campground(
             select(CampgroundDB).where(
                 CampgroundDB.provider_id == provider,
                 CampgroundDB.id == id,
-                CampgroundDB.reservable.is_(True),
+                or_(
+                    CampgroundDB.enabled.is_(True),
+                    CampgroundDB.reservable.is_(True),
+                ),
             )
         )
         fetched = result.scalar_one_or_none()
