@@ -1,10 +1,19 @@
 """Public discovery of permit and tour listings."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from fastapi import APIRouter, Query, Response
 from pydantic import TypeAdapter
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
+from camply.db.data.providers import RecreationDotGov
 from camply.db.models import Offering, Provider
+from camply.providers.recreation_gov.permits import (
+    DESOLATION_ID,
+    DESOLATION_TIMEZONE,
+    desolation_permit_in_season,
+)
 from camply.server.dependencies import SessionDep
 from camply.server.schemas import OfferingItem, OfferingKind
 from camply.server.services.search_cache import (
@@ -29,10 +38,20 @@ async def list_offerings(
     limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=MAX_OFFERINGS_OFFSET),
     monitorable: bool = False,
+    reservable: bool = Query(
+        default=True, description="Only include reservable offerings."
+    ),
 ) -> list[OfferingItem]:
     """Search public listings, optionally limiting results to watchable inventory."""
     response.headers["Cache-Control"] = PUBLIC_CATALOG_CACHE_CONTROL
     normalized_q = " ".join(q.split())
+    desolation_closed = (
+        reservable
+        and kind == "wilderness_permit"
+        and not desolation_permit_in_season(
+            datetime.now(ZoneInfo(DESOLATION_TIMEZONE)).date()
+        )
+    )
 
     async def _load() -> list[OfferingItem]:
         stmt = (
@@ -49,6 +68,20 @@ async def list_offerings(
         )
         if monitorable:
             stmt = stmt.where(Offering.monitorable.is_(True))
+        if reservable:
+            stmt = stmt.where(
+                func.coalesce(
+                    Offering.reservable,
+                    or_(Offering.monitorable.is_(True), Offering.check_dates.is_(True)),
+                )
+            )
+        if desolation_closed:
+            stmt = stmt.where(
+                or_(
+                    Offering.provider_id != RecreationDotGov.id,
+                    Offering.facility_id != DESOLATION_ID,
+                )
+            )
         if normalized_q:
             stmt = stmt.where(
                 or_(
@@ -80,6 +113,8 @@ async def list_offerings(
             "limit": limit,
             "offset": offset,
             "monitorable": monitorable,
+            "reservable": reservable,
+            "desolation_closed": desolation_closed,
         },
         adapter=_OFFERING_LIST_ADAPTER,
         loader=_load,

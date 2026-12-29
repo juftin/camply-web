@@ -17,7 +17,7 @@ from sqlalchemy.engine import URL, Connection
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from camply.db.models import Base, Search
+from camply.db.models import Base, Campground, Provider, RecreationArea, Search
 from camply.db.search_maps import Bounds, map_features, map_members, map_summary
 
 pytestmark = pytest.mark.skipif(
@@ -27,8 +27,50 @@ pytestmark = pytest.mark.skipif(
 
 
 def _create_catalog(connection: Connection) -> None:
-    """Create the unchanged catalog schema without unrelated account tables."""
-    Base.metadata.create_all(bind=connection, tables=[cast(Table, Search.__table__)])
+    """Create the catalog schema without unrelated account tables."""
+    Base.metadata.create_all(
+        bind=connection,
+        tables=[
+            cast(Table, model.__table__)
+            for model in (Search, Provider, RecreationArea, Campground)
+        ],
+    )
+
+
+async def _verify_reservable_filter(session: AsyncSession) -> None:
+    """Use real PostgreSQL JSON and verify list and map counts in and out of season."""
+    session.add(Provider(id=13, name="ReserveAmerica", url="https://example.com"))
+    await session.flush()
+    session.add_all(
+        [
+            Campground(
+                id="seasonal",
+                provider_id=13,
+                name="Seasonal Pines",
+                details={
+                    "hours": [
+                        {"label": "Season: Peak", "value": "2026-06-01 - 2026-09-30"}
+                    ]
+                },
+            ),
+            Search(
+                id="Campground/13//seasonal",
+                entity_type="Campground",
+                provider_id=13,
+                provider_name="ReserveAmerica",
+                campground_id="seasonal",
+                campground_name="Seasonal Pines",
+                latitude=1,
+                longitude=1,
+            ),
+        ]
+    )
+    await session.flush()
+    for day, total in (("2026-05-01", 0), ("2026-06-01", 1), ("2027-05-01", 1)):
+        filters = {"provider_ids": [13], "reservable": True, "season_day": day}
+        assert (await map_summary(session, filters=filters)).mappable_total == total
+        _, list_total, _ = await Search.search(session, **filters)
+        assert list_total == total
 
 
 async def _verify_viewport(session: AsyncSession) -> None:
@@ -133,6 +175,7 @@ async def _verify(port: int, password: str) -> None:
                 if filters.get("term"):
                     assert total == 5000
             await _verify_viewport(session)
+            await _verify_reservable_filter(session)
             plan: Any = (
                 await session.execute(
                     text(

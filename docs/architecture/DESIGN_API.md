@@ -52,6 +52,8 @@ FastAPI enforces IP- and account-scoped fixed-window rate limits, a 128 KiB stre
 
 Public read-only catalog and search endpoints emit `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600`, while authentication and private routes remain uncached.
 
+Search, map, and offering discovery default to `reservable=true`. Pass `reservable=false` to include browse-only public entries. The offerings endpoint also accepts `monitorable=true` when a caller needs confirmed monitoring support.
+
 ## Standalone static serving
 
 When `CAMPLY_RUNTIME_MODE=standalone`, FastAPI serves bundled frontend assets at `/` and static docs at `/docs/`. API misses under `/api/*` never fall back to SPA HTML, missing `/docs/*` paths return `404`, and `/metrics` is disabled.

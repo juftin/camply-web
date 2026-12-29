@@ -5212,6 +5212,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5257,6 +5259,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5303,6 +5307,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5346,6 +5352,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5395,6 +5403,8 @@ export interface operations {
                 provider_id?: number | null;
                 entity_type?: string | null;
                 state?: string | null;
+                /** @description Only include reservable places. */
+                reservable?: boolean;
                 has_electric?: boolean | null;
                 pets_allowed?: boolean | null;
                 ada_accessible?: boolean | null;
@@ -5787,6 +5797,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 monitorable?: boolean;
+                /** @description Only include reservable offerings. */
+                reservable?: boolean;
             };
             header?: never;
             path?: never;

@@ -39,6 +39,8 @@ class Offering(Base):
     timezone: Mapped[str] = mapped_column(String(64))
     booking_url: Mapped[str] = mapped_column(String(2048))
     party_limit: Mapped[int | None] = mapped_column()
+    reservable: Mapped[bool | None] = mapped_column()
+    """Public booking status when the provider publishes it."""
     monitorable: Mapped[bool] = mapped_column(default=True, server_default=true())
     check_dates: Mapped[bool] = mapped_column(default=False, server_default=false())
     active: Mapped[bool] = mapped_column(default=True, server_default=true())

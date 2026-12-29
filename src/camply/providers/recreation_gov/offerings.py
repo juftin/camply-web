@@ -20,6 +20,7 @@ class RecreationOffering:
     booking_url: str
     party_limit: int | None
     active: bool = True
+    reservable: bool | None = None
     monitorable: bool | None = True
     check_dates: bool = False
 

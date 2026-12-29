@@ -121,16 +121,20 @@ export function RecreationArea() {
               <h1 className="break-words text-2xl font-bold sm:text-3xl">
                 {toTitleCase(recreationArea.name)}
               </h1>
-              {recreationArea.enabled && (
-                <ScanForm
-                  preselectedArea={recreationArea}
-                  trigger={
-                    <Button className="min-h-11 sm:min-h-0">
-                      Monitor recreation area
-                    </Button>
-                  }
-                />
-              )}
+              {recreationArea.enabled &&
+                (campgroundsError ||
+                  campgrounds?.some(
+                    (campground) => campground.enabled && campground.reservable,
+                  )) && (
+                  <ScanForm
+                    preselectedArea={recreationArea}
+                    trigger={
+                      <Button className="min-h-11 sm:min-h-0">
+                        Monitor recreation area
+                      </Button>
+                    }
+                  />
+                )}
               <p className="flex flex-wrap items-center gap-x-2 break-words text-muted-foreground">
                 <span>Provided by {toTitleCase(provider.name)}</span>
                 {provider.url && (

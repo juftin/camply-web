@@ -543,6 +543,7 @@ export interface SearchExploreParams {
   providerId?: number;
   entityType?: string;
   state?: string;
+  reservable?: boolean;
   hasElectric?: boolean;
   petsAllowed?: boolean;
   adaAccessible?: boolean;
@@ -564,6 +565,8 @@ export function exploreQueryParams(
     queryParams.provider_id = params.providerId;
   if (params.entityType) queryParams.entity_type = params.entityType;
   if (params.state) queryParams.state = params.state;
+  if (params.reservable !== undefined)
+    queryParams.reservable = params.reservable;
   if (params.hasElectric !== undefined)
     queryParams.has_electric = params.hasElectric;
   if (params.petsAllowed !== undefined)
@@ -922,11 +925,10 @@ export async function listOfferings(
   kind: OfferingKind,
   q: string,
   offset = 0,
-  limit = 30,
-  monitorable = false,
+  filters?: { monitorable?: boolean; reservable?: boolean },
 ): Promise<OfferingItem[]> {
   const response = await api.get<OfferingItem[]>("/offerings", {
-    params: { kind, q, offset, limit, monitorable },
+    params: { kind, q, offset, ...filters },
   });
   return response.data;
 }

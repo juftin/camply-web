@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { OfferingWatchForm } from "@/components/OfferingWatchForm";
+import { ReservableFilter } from "@/components/ReservableFilter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,6 +53,7 @@ export const InventoryNavigation = ({ active }: { active?: OfferingKind }) => {
 export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
   const [params, setParams] = useSearchParams();
   const query = params.get("offering_q") ?? "";
+  const reservable = params.get("reservable") !== "false";
   const selected = params.get("offering");
   const rawPage = Number(params.get("offering_page") ?? "1");
   const page =
@@ -62,8 +64,8 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
     kind === "wilderness_permit" ? permitTitle : tourTitle;
   const title = `${prefix} ${highlight}`;
   const results = useQuery({
-    queryKey: ["offerings", kind, query, page],
-    queryFn: () => listOfferings(kind, query, (page - 1) * 30),
+    queryKey: ["offerings", kind, query, page, reservable],
+    queryFn: () => listOfferings(kind, query, (page - 1) * 30, { reservable }),
   });
   return (
     <div className="container mx-auto px-4 py-6 lg:py-8">
@@ -98,6 +100,20 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
             <Search aria-hidden="true" className="size-4" /> Search
           </Button>
         </form>
+        <div className="w-fit">
+          <ReservableFilter
+            checked={reservable}
+            onCheckedChange={(checked) => {
+              const next = new URLSearchParams(params);
+              next.delete("offering");
+              next.delete("offering_page");
+              next.delete("page");
+              if (checked) next.delete("reservable");
+              else next.set("reservable", "false");
+              setParams(next);
+            }}
+          />
+        </div>
         {results.isPending && (
           <Skeleton
             role="status"
@@ -123,7 +139,9 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
           >
             {query
               ? "No matches. Try a different offering or destination name."
-              : "No offerings are available to monitor right now."}
+              : reservable
+                ? "No reservable offerings found. Turn off Reservable to see all listings."
+                : "No offerings found."}
           </p>
         )}
         {Boolean(results.data?.length) && (

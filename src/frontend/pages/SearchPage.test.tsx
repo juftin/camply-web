@@ -45,6 +45,7 @@ vi.mock("@/components/ExploreMap", () => ({
       data-testid="explore-map"
       data-camera={JSON.stringify(saved?.camera)}
       data-initial-bounds={JSON.stringify(initialBounds)}
+      data-reservable={String(params.reservable)}
     >
       Map results
       <button
@@ -633,6 +634,57 @@ it.each([
   },
 );
 
+it("defaults to reservable campgrounds and resets list and map filters together", () => {
+  renderSearchPage(["/search?q=Pines&page=3"]);
+  const toggle = screen.getByRole("switch", { name: "Reservable" });
+  expect(toggle).toBeChecked();
+  expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
+    expect.objectContaining({ reservable: true, page: 3 }),
+    true,
+  );
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
+  expect(screen.getByTestId("location").textContent).toBe(
+    "?q=Pines&reservable=false",
+  );
+  expect(searchHook.useSearchExplore).toHaveBeenLastCalledWith(
+    expect.objectContaining({ reservable: false, page: 1 }),
+    true,
+  );
+  expect(screen.getByTestId("explore-map")).toHaveAttribute(
+    "data-reservable",
+    "false",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  expect(toggle).toBeChecked();
+});
+
+it.each(["wilderness_permit", "scheduled_tour"])(
+  "resets the %s page when turning off Reservable",
+  async (kind) => {
+    vi.mocked(listOfferings).mockResolvedValue([]);
+    renderSearchPage([
+      `/search?inventory=${kind}&offering_q=Pines&offering_page=3&page=3`,
+    ]);
+    const toggle = screen.getByRole("switch", { name: "Reservable" });
+    expect(toggle).toBeChecked();
+    await screen.findByText(/No matches/);
+    expect(listOfferings).toHaveBeenLastCalledWith(kind, "Pines", 60, {
+      reservable: true,
+    });
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    await screen.findByText(/No matches/);
+    expect(listOfferings).toHaveBeenLastCalledWith(kind, "Pines", 0, {
+      reservable: false,
+    });
+    expect(screen.getByRole("link", { name: "Campgrounds" })).toHaveAttribute(
+      "href",
+      "/search?offering_q=Pines&reservable=false",
+    );
+  },
+);
+
 it("searches permits separately and opens the watch setup", async () => {
   vi.mocked(listOfferings).mockResolvedValue([
     {
@@ -658,6 +710,7 @@ it("searches permits separately and opens the watch setup", async () => {
     "wilderness_permit",
     "Desolation",
     0,
+    { reservable: true },
   );
   expect(screen.queryByTestId("explore-map")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Monitor availability" }));
@@ -680,7 +733,7 @@ it("keeps a browse-only permit in Explore with its provider link", async () => {
     },
   ]);
   renderSearchPage([
-    "/search?inventory=wilderness_permit&offering=browse-only",
+    "/search?inventory=wilderness_permit&offering=browse-only&reservable=false",
   ]);
   expect(
     await screen.findByRole("heading", { name: "Example Lottery Permit" }),

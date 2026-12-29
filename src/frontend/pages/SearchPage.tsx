@@ -39,6 +39,7 @@ import {
   InventoryNavigation,
   OfferingDiscovery,
 } from "@/components/OfferingDiscovery";
+import { ReservableFilter } from "@/components/ReservableFilter";
 import { ScanForm } from "@/components/ScanForm";
 import { useSearchExplore, useIpLocation } from "@/hooks/useSearch";
 import { toTitleCase } from "@/lib/utils";
@@ -60,6 +61,7 @@ function CampgroundSearchPage() {
   // Extract search parameters from URL
   const query = searchParams.get("q") || "";
   const state = searchParams.get("state") || "";
+  const reservable = searchParams.get("reservable") !== "false";
   const hasElectric = searchParams.get("electric") === "true";
   const petsAllowed = searchParams.get("pets") === "true";
   const adaAccessible = searchParams.get("ada") === "true";
@@ -84,6 +86,7 @@ function CampgroundSearchPage() {
     () => ({
       query: query || undefined,
       state: state || undefined,
+      reservable,
       hasElectric: hasElectric || undefined,
       petsAllowed: petsAllowed || undefined,
       adaAccessible: adaAccessible || undefined,
@@ -95,6 +98,7 @@ function CampgroundSearchPage() {
     [
       query,
       state,
+      reservable,
       hasElectric,
       petsAllowed,
       adaAccessible,
@@ -230,6 +234,7 @@ function CampgroundSearchPage() {
 
   const activeFilterCount =
     (state ? 1 : 0) +
+    (reservable ? 0 : 1) +
     (hasElectric ? 1 : 0) +
     (petsAllowed ? 1 : 0) +
     (adaAccessible ? 1 : 0) +
@@ -321,6 +326,13 @@ function CampgroundSearchPage() {
                 </Button>
               )}
             </div>
+
+            <ReservableFilter
+              checked={reservable}
+              onCheckedChange={(checked) =>
+                updateParams({ reservable: checked ? null : "false" })
+              }
+            />
 
             {/* State Filter */}
             <div>
@@ -567,7 +579,9 @@ function CampgroundSearchPage() {
                         No campgrounds found
                       </h3>
                       <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                        Try a broader search or clear a filter.
+                        {reservable
+                          ? "Try a broader search or turn off Reservable in Filters."
+                          : "Try a broader search or clear a filter."}
                       </p>
                     </div>
                     {activeFilterCount > 0 && (
@@ -659,7 +673,8 @@ function CampgroundSearchPage() {
 
                         {/* Action Buttons */}
                         <div className="flex flex-wrap gap-2">
-                          {item.entity_type !== "Campground" &&
+                          {item.reservable !== false &&
+                            !isCampground &&
                             item.recreation_area_id && (
                               <ScanForm
                                 preselectedArea={{
@@ -676,7 +691,7 @@ function CampgroundSearchPage() {
                                 }
                               />
                             )}
-                          {isCampground && (
+                          {item.reservable !== false && isCampground && (
                             <ScanForm
                               preselectedCampground={toCampground(item)}
                               preselectedProviderId={item.provider_id}

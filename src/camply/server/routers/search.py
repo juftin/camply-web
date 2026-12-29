@@ -8,6 +8,7 @@ import math
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
+from datetime import date
 from typing import Annotated, Any, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -84,6 +85,9 @@ def _search_filters(
     provider_id: int | None = None,
     entity_type: str | None = None,
     state: str | None = None,
+    reservable: bool = Query(
+        default=True, description="Only include reservable places."
+    ),
     has_electric: bool | None = None,
     pets_allowed: bool | None = None,
     ada_accessible: bool | None = None,
@@ -98,6 +102,8 @@ def _search_filters(
         "provider_ids": [provider_id] if provider_id is not None else None,
         "entity_types": [entity_type] if entity_type else None,
         "state": state,
+        "reservable": reservable,
+        "season_day": date.today().isoformat() if reservable else None,
         "has_electric": has_electric,
         "pets_allowed": pets_allowed,
         "ada_accessible": ada_accessible,
@@ -151,6 +157,9 @@ async def search(
         and filters["lat"] is None
     ):
         return []
+
+    # The scan picker uses suggestions to plan stays in future seasons.
+    filters = {**filters, "season_day": None}
 
     async def _load() -> list[SearchResultResponse]:
         search_rows = await Search.algorithm(

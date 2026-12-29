@@ -330,7 +330,11 @@ async def test_metadata_ingestion_and_provider_isolation(
                 active_campground.name,
                 active_campground.state,
             ) == ("1", "Test Campground", "CA")
-            assert len(rows) == 2
+            assert {row.campground_id: row.reservable for row in rows} == {
+                None: True,
+                "10": True,
+                "12": False,
+            }
             assert all(row.recreation_area_name == "Updated Park" for row in rows)
             assert (
                 await session.scalar(

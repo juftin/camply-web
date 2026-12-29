@@ -177,12 +177,8 @@ describe("RecreationArea location coordinates", () => {
       await screen.findByRole("heading", { name: "Synthetic area" });
       expect(screen.queryByTestId("map")).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "Monitor recreation area" }),
-      ).toBeInTheDocument();
-      expect(screen.getByTestId("area-monitor-form")).toHaveAttribute(
-        "data-area-id",
-        "area",
-      );
+        screen.queryByRole("button", { name: "Monitor recreation area" }),
+      ).not.toBeInTheDocument();
     },
   );
 });

@@ -386,6 +386,7 @@ class RecreationGovProvider(BaseProvider):
                 timezone=item.time_zone or "UTC",
                 booking_url=url,
                 party_limit=None,
+                reservable=item.reservable,
                 monitorable=None,
             )
             try:
@@ -419,6 +420,10 @@ class RecreationGovProvider(BaseProvider):
                         divisions = [
                             replace(
                                 division,
+                                reservable=False
+                                if division.native_id not in supported
+                                and item.reservable is False
+                                else division.reservable,
                                 monitorable=True
                                 if division.native_id in supported
                                 else None,

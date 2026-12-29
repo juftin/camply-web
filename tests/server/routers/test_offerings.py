@@ -242,7 +242,8 @@ def test_browse_only_listing_has_booking_link_but_cannot_be_saved(
         ]
     )
     params = {"kind": "wilderness_permit", "q": "Example Lottery Permit"}
-    response = test_client.get("/api/offerings", params=params)
+    assert test_client.get("/api/offerings", params=params).json() == []
+    response = test_client.get("/api/offerings", params={**params, "reservable": False})
     (listing,) = response.json()
     assert listing["offering_id"] == str(listing_id)
     assert listing["booking_url"].endswith("/permits/400")
@@ -264,6 +265,57 @@ def test_browse_only_listing_has_booking_link_but_cannot_be_saved(
     )
     assert response.status_code == 422
     assert "supports monitoring" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("kind", ["wilderness_permit", "scheduled_tour"])
+def test_reservable_offerings_filter_before_pagination(
+    test_client: TestClient, kind: str
+) -> None:
+    """Exclude browse-only results by default, while retaining date-check listings."""
+    conftest.seed_data(
+        [
+            Offering(
+                provider_id=1,
+                kind=kind,
+                facility_id="filter-test",
+                native_id=name,
+                name=name,
+                facility_name="Reservable Filter Test",
+                timezone="UTC",
+                booking_url="https://www.recreation.gov/",
+                reservable=reservable,
+                monitorable=monitorable,
+                check_dates=check_dates,
+                active=active,
+            )
+            for name, reservable, monitorable, check_dates, active in [
+                ("A Browse only", False, False, False, True),
+                ("B Date check", None, False, True, True),
+                ("C Confirmed", None, True, False, True),
+                ("D Retired", True, True, False, False),
+                ("E Book on provider", True, False, False, True),
+            ]
+        ]
+    )
+    params = {"kind": kind, "q": "Reservable Filter Test", "limit": 1}
+    for opt_out, expected in (
+        ({}, ["B Date check", "C Confirmed", "E Book on provider", None]),
+        (
+            {"reservable": False},
+            [
+                "A Browse only",
+                "B Date check",
+                "C Confirmed",
+                "E Book on provider",
+                None,
+            ],
+        ),
+    ):
+        for offset, name in enumerate(expected):
+            rows = test_client.get(
+                "/api/offerings", params={**params, **opt_out, "offset": offset}
+            ).json()
+            assert [row["name"] for row in rows] == ([name] if name else [])
 
 
 def test_permit_monitoring_can_be_verified_on_requested_dates(
@@ -314,6 +366,49 @@ def test_permit_monitoring_can_be_verified_on_requested_dates(
         params={"kind": "wilderness_permit", "q": "Example Seasonal Permit"},
     ).json()
     assert listing["monitorable"] and not listing["check_dates"]
+
+
+@pytest.mark.parametrize(("month", "in_season"), [(1, False), (7, True)])
+def test_desolation_permit_season(
+    test_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    month: int,
+    in_season: bool,
+) -> None:
+    """Hide closed Desolation permits by default and retain their public links."""
+    from camply.server.routers import offerings
+
+    class SeasonDateTime(dt.datetime):
+        """Use a date before or during the overnight quota season."""
+
+        @classmethod
+        def now(cls, tz: dt.tzinfo | None = None) -> dt.datetime:
+            """Return a deterministic provider-local date."""
+            return cls(2026, month, 15, tzinfo=tz)
+
+    monkeypatch.setattr(offerings, "datetime", SeasonDateTime)
+    name = f"Seasonal Zone {month}"
+    conftest.seed_data(
+        [
+            Offering(
+                provider_id=1,
+                kind="wilderness_permit",
+                facility_id="233261",
+                native_id=f"season-{month}",
+                name=name,
+                facility_name="Synthetic Wilderness",
+                timezone="America/Los_Angeles",
+                booking_url="https://www.recreation.gov/permits/233261",
+            )
+        ]
+    )
+    params = {"kind": "wilderness_permit", "q": name}
+    response = test_client.get("/api/offerings", params=params)
+    assert [row["name"] for row in response.json()] == ([name] if in_season else [])
+    unfiltered = test_client.get(
+        "/api/offerings", params={**params, "reservable": False}
+    )
+    assert [row["name"] for row in unfiltered.json()] == [name]
 
 
 def test_tour_enrollment_requires_public_capacity_on_requested_dates(

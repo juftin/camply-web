@@ -20,7 +20,12 @@ async def test_full_catalog_follows_pages_and_keeps_unmonitorable_results(
     rows = [
         {"entity_id": "400", "entity_type": "permit", "name": "Example Forest Permit"},
         {"entity_id": "invalid-without-type"},
-        {"entity_id": "401", "entity_type": "ticketfacility", "name": "Cave Tours"},
+        {
+            "entity_id": "401",
+            "entity_type": "ticketfacility",
+            "name": "Cave Tours",
+            "reservable": True,
+        },
         {
             "entity_id": "402",
             "entity_type": "tour",
@@ -67,6 +72,7 @@ async def test_full_catalog_follows_pages_and_keeps_unmonitorable_results(
     assert [call.kwargs["params"]["start"] for call in client.await_args_list] == [0, 2]
     assert not permit.monitorable and permit.booking_url.endswith("/permits/400")
     assert not facility.monitorable and facility.booking_url.endswith("/facility/401")
+    assert facility.reservable and tour.reservable
     assert tour.monitorable is None and tour.check_dates and tour.party_limit == 8
     assert tour.facility_id == "401"
     assert detail.await_args.args[0] == "api/ticket/facility/401"
@@ -152,14 +158,17 @@ async def test_non_desolation_permit_uses_public_member_quota_outside_desolation
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("reservable", [None, False])
 async def test_catalog_exposes_date_check_for_inconclusive_permit_quota(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, reservable: bool | None
 ) -> None:
+    """Retain an explicit provider booking status when the quota probe is inconclusive."""
     provider = RecreationGovProvider()
     row = {
         "entity_id": "400",
         "entity_type": "permit",
         "name": "Example Seasonal Permit",
+        "reservable": reservable,
     }
     response = httpx2.Response(
         200,
@@ -184,6 +193,7 @@ async def test_catalog_exposes_date_check_for_inconclusive_permit_quota(
     monkeypatch.setattr(provider, "fetch_permit_dates", probe)
     division, facility = await provider.fetch_offering_catalog()
     assert division.monitorable is None and division.check_dates
+    assert division.reservable is reservable
     assert division.booking_url == candidate.booking_url
     assert not facility.check_dates
     assert probe.await_args.kwargs == {"facility_id": "400", "require_public": True}

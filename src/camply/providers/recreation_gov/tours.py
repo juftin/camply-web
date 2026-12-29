@@ -88,6 +88,7 @@ def parse_tour_catalog(
         booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{tour_id}",
         party_limit=tour.max_guests_per_reservation or None,
         active=active,
+        reservable=tour.is_reservable,
         monitorable=None if candidate else False,
         check_dates=candidate,
     )

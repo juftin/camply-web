@@ -501,7 +501,7 @@ class GoingToCampProvider(BaseProvider, ABC):
             latitude=lat,
             longitude=lon,
             reservable=enabled and facility.rootMapId is not None and has_overnight,
-            enabled=enabled,
+            enabled=enabled and has_overnight,
             **effective_caps.as_columns(),
         )
 

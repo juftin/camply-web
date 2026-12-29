@@ -2,6 +2,8 @@
 Tests for the ``/api/search`` endpoint.
 """
 
+import datetime as dt
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -226,6 +228,110 @@ class TestExploreAdaFilter:
         )
         assert summary.status_code == 200
         assert summary.json()["total"] == 1
+
+
+def test_reservable_search_filters_before_pagination_and_mapping(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only bookable, in-season results contribute to the list and map."""
+    from camply.db.models import Campground, Provider, RecreationArea, Search
+    from camply.server.routers import search
+    from tests.server.conftest import seed_data
+
+    class SummerDate(dt.date):
+        """Use a fixed month inside the published catalog year."""
+
+        @classmethod
+        def today(cls) -> dt.date:
+            """Return a date before the seasonal campground opens."""
+            return cls(2026, 7, 1)
+
+    monkeypatch.setattr(search, "date", SummerDate)
+    seed_data([Provider(id=13, name="ReserveAmerica", url="https://example.com")])
+    seed_data(
+        [
+            RecreationArea(id="seasonal-park", provider_id=13, name="Seasonal Park"),
+            Campground(
+                id="bookable",
+                provider_id=13,
+                name="Test Pines Bookable Camp",
+                details={
+                    "hours": [
+                        {"label": "Season: Peak", "value": "2026-00-01 - 2026-01-01"}
+                    ]
+                },
+            ),
+            Campground(
+                id="off-season",
+                provider_id=13,
+                recreation_area_id="seasonal-park",
+                name="Test Pines Seasonal Camp",
+                details={
+                    "hours": [
+                        {"label": "Season: Peak", "value": "2026-08-01 - 2026-09-15"}
+                    ]
+                },
+            ),
+            *[
+                Search(
+                    id=f"reservable-test-{key}",
+                    entity_type=entity,
+                    provider_id=provider_id,
+                    provider_name=provider_name,
+                    recreation_area_id=key if entity == "RecreationArea" else None,
+                    campground_id=key if entity == "Campground" else None,
+                    campground_name=f"Test Pines {key}"
+                    if entity == "Campground"
+                    else None,
+                    recreation_area_name=f"Test Pines {key}"
+                    if entity == "RecreationArea"
+                    else None,
+                    reservable=reservable,
+                    latitude=39,
+                    longitude=-119,
+                    state="CA",
+                )
+                for key, entity, provider_id, provider_name, reservable in [
+                    ("bookable", "Campground", 13, "ReserveAmerica", True),
+                    ("walk-up", "Campground", 1, "Recreation.gov", False),
+                    ("empty-park", "RecreationArea", 1, "Recreation.gov", False),
+                    ("off-season", "Campground", 13, "ReserveAmerica", True),
+                    ("seasonal-park", "RecreationArea", 13, "ReserveAmerica", True),
+                ]
+            ],
+        ]
+    )
+    params = {"q": "Test Pines"}
+    suggestions = test_client.get("/api/search", params=params).json()
+    assert {
+        item["campground_id"] or item["recreation_area_id"] for item in suggestions
+    } == {
+        "bookable",
+        "off-season",
+        "seasonal-park",
+    }
+    for opt_out, total in (({}, 1), ({"reservable": "false"}, 5)):
+        filters = {**params, **opt_out}
+        listing = test_client.get(
+            "/api/search/explore", params={**filters, "page_size": 1}
+        ).json()
+        assert listing["total"] == listing["total_pages"] == total
+        assert listing["facets"]["states"] == {"CA": total}
+        summary = test_client.get("/api/search/map/summary", params=filters).json()
+        assert summary["mappable_total"] == total
+        bounds = {"west": -120, "east": -118, "south": 38, "north": 40}
+        features = test_client.get(
+            "/api/search/map", params={**filters, **bounds, "zoom": 12}
+        ).json()
+        assert features["represented_total"] == total
+        members = test_client.get(
+            "/api/search/map/members",
+            params={**filters, **bounds, "cell_id": features["features"][0]["cell_id"]},
+        ).json()
+        assert members["total"] == total
+        if total == 1:
+            assert listing["items"][0]["campground_id"] == "bookable"
+            assert members["items"][0]["campground_id"] == "bookable"
 
 
 class TestSearchHardening:
