@@ -117,8 +117,8 @@ function Auth0Content() {
                 Camply is invitation-only
               </h1>
               <p className="text-base text-muted-foreground">
-                Create an account and verify your email to request early access.
-                You can sign in anytime to check your request status.
+                Create an account to request early access. You can sign in
+                anytime to check your request status.
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
