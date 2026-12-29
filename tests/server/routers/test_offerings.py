@@ -497,3 +497,102 @@ def test_tour_enrollment_requires_public_capacity_on_requested_dates(
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["end_date"] == later_day
+
+
+@pytest.mark.parametrize("kind", ["wilderness_permit", "scheduled_tour"])
+def test_offering_map_uses_matching_recreation_area_as_fallback(
+    test_client: TestClient, kind: str
+) -> None:
+    """Group valid asset and fallback points across pages with the same filters."""
+    from camply.db.models import RecreationArea
+
+    area_id = f"map-area-{kind}"
+    conftest.seed_data(
+        [
+            RecreationArea(
+                id=area_id,
+                provider_id=1,
+                name="Synthetic Region",
+                latitude=39,
+                longitude=-120,
+            ),
+            RecreationArea(
+                id=area_id,
+                provider_id=2,
+                name="Other Provider",
+                latitude=49,
+                longitude=-110,
+            ),
+            RecreationArea(
+                id=f"missing-{kind}",
+                provider_id=2,
+                name="Other Park",
+                latitude=50,
+                longitude=-109,
+            ),
+        ]
+    )
+    conftest.seed_data(
+        [
+            Offering(
+                provider_id=1,
+                kind=kind,
+                facility_id="map-test",
+                native_id=name,
+                name=name,
+                facility_name="Outside this search"
+                if name == "F Excluded by text"
+                else f"Map Test {kind}",
+                timezone="UTC",
+                booking_url="https://www.recreation.gov/",
+                recreation_area_id=fallback,
+                latitude=lat,
+                longitude=lon,
+                reservable=reservable,
+            )
+            for name, fallback, lat, lon, reservable in [
+                ("A Asset", area_id, 38, -121, True),
+                ("B Area", area_id, 0, 0, True),
+                ("C Shared", area_id, 39, -120, True),
+                ("D Unknown", f"missing-{kind}", 39, None, True),
+                ("E Unreservable", area_id, 39, None, False),
+                ("F Excluded by text", area_id, 39, None, True),
+            ]
+        ]
+    )
+    params = {"kind": kind, "q": f"Map Test {kind}"}
+    response = test_client.get("/api/offerings/map", params=params)
+    assert response.status_code == 200, response.text
+    assert response.json() == [
+        {
+            "latitude": 38,
+            "longitude": -121,
+            "count": 1,
+            "area_count": 0,
+            "name": "A Asset",
+        },
+        {
+            "latitude": 39,
+            "longitude": -120,
+            "count": 2,
+            "area_count": 1,
+            "name": "B Area",
+        },
+    ]
+    selected = test_client.get(
+        "/api/offerings",
+        params={**params, "latitude": 39, "longitude": -120, "limit": 1, "offset": 1},
+    )
+    assert [item["name"] for item in selected.json()] == ["C Shared"]
+    unfiltered = test_client.get(
+        "/api/offerings/map", params={**params, "reservable": False}
+    ).json()
+    assert unfiltered[1]["count"] == 3
+    no_match = test_client.get(
+        "/api/offerings/map", params={**params, "q": "No place here"}
+    )
+    assert no_match.json() == []
+    assert (
+        test_client.get("/api/offerings", params={**params, "latitude": 39}).status_code
+        == 422
+    )

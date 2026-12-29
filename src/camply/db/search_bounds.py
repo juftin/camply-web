@@ -8,6 +8,8 @@ from sqlalchemy.sql.elements import ColumnElement
 
 MAX_LONGITUDE = 180
 """Maximum valid geographic longitude."""
+MAX_LATITUDE = 90
+"""Maximum valid geographic latitude."""
 
 
 @dataclass(frozen=True)
@@ -28,8 +30,8 @@ def normalized_longitude(cls: Any) -> Any:
 def valid_coordinates(cls: Any) -> Any:
     """Exclude missing/nonfinite/out-of-range coordinates and lat/lon of 0/0."""
     return and_(
-        cls.latitude.between(-90, 90),
-        cls.longitude.between(-180, 180),
+        cls.latitude.between(-MAX_LATITUDE, MAX_LATITUDE),
+        cls.longitude.between(-MAX_LONGITUDE, MAX_LONGITUDE),
         or_(cls.latitude != 0, cls.longitude != 0),
     )
 

@@ -28,6 +28,7 @@ import type {
   AccountDeleteResponse,
   OfferingItem,
   OfferingKind,
+  OfferingMapPin,
   OfferingScanCreateRequest,
   ScanCreateRequest,
   ScanListResponse,
@@ -925,10 +926,28 @@ export async function listOfferings(
   kind: OfferingKind,
   q: string,
   offset = 0,
-  filters?: { monitorable?: boolean; reservable?: boolean },
+  filters?: {
+    monitorable?: boolean;
+    reservable?: boolean;
+    latitude?: number;
+    longitude?: number;
+  },
 ): Promise<OfferingItem[]> {
   const response = await api.get<OfferingItem[]>("/offerings", {
     params: { kind, q, offset, ...filters },
+  });
+  return response.data;
+}
+
+export async function listOfferingMapPins(
+  kind: OfferingKind,
+  q: string,
+  reservable: boolean,
+  signal?: AbortSignal,
+): Promise<OfferingMapPin[]> {
+  const response = await api.get<OfferingMapPin[]>("/offerings/map", {
+    params: { kind, q, reservable },
+    signal,
   });
   return response.data;
 }

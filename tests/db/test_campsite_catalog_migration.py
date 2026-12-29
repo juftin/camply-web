@@ -97,5 +97,5 @@ def test_campsite_catalog_migration_round_trips(tmp_path: Path) -> None:
     command.upgrade(config, revision="head")
     with sqlite3.connect(database_file) as conn:
         assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("c893de718bc5",)
+            ("f4b71a90e2c6",)
         ]

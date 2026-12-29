@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .offerings import RecreationOffering, RecreationOpening
+from .offerings import RecreationOffering, RecreationOpening, offering_coordinates
 
 DESOLATION_ID = "233261"
 DESOLATION_TIMEZONE = "America/Los_Angeles"
@@ -22,6 +22,8 @@ class _Division(BaseModel):
     is_hidden: bool
     is_lottery_option: bool
     is_accessible_as_child_only: bool
+    latitude: object = None
+    longitude: object = None
 
 
 class _Catalog(BaseModel):
@@ -90,6 +92,7 @@ def parse_permit_catalog(
                 booking_url=f"https://www.recreation.gov/permits/{facility_id}/registration/detailed-availability",
                 party_limit=12 if facility_id == DESOLATION_ID else None,
                 active=public,
+                coordinates=offering_coordinates(division.latitude, division.longitude),
                 monitorable=(
                     None
                     if public

@@ -54,6 +54,8 @@ Public read-only catalog and search endpoints emit `Cache-Control: public, max-a
 
 Search, map, and offering discovery default to `reservable=true`. Pass `reservable=false` to include browse-only public entries. The offerings endpoint also accepts `monitorable=true` when a caller needs confirmed monitoring support.
 
+`/api/offerings/map` groups matching offerings at the same coordinates using the list's `kind`, `q`, and `reservable` filters. The public catalog resolves missing offering coordinates through the same provider's recreation area. Pass a pin's `latitude` and `longitude` to `/api/offerings` to page through the listings at that point.
+
 ## Standalone static serving
 
 When `CAMPLY_RUNTIME_MODE=standalone`, FastAPI serves bundled frontend assets at `/` and static docs at `/docs/`. API misses under `/api/*` never fall back to SPA HTML, missing `/docs/*` paths return `404`, and `/metrics` is disabled.

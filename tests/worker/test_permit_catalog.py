@@ -83,13 +83,22 @@ async def test_catalog_keeps_browse_only_listings_without_downgrading_existing_w
             watched.facility_id,
             [
                 browse,
-                replace(watched, reservable=False, monitorable=None, party_limit=None),
+                replace(
+                    watched,
+                    reservable=False,
+                    monitorable=None,
+                    party_limit=None,
+                    coordinates=(37, -109),
+                    recreation_area_id="synthetic-area",
+                ),
             ],
             retire_missing=False,
         )
         await session.flush()
         assert original.monitorable and original.party_limit == 8
         assert original.reservable is False
+        assert (original.latitude, original.longitude) == (37, -109)
+        assert original.recreation_area_id == "synthetic-area"
         listing = await session.scalar(
             select(Offering).where(Offering.native_id == browse.native_id)
         )

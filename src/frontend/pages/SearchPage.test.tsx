@@ -4,17 +4,32 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { SearchPage } from "./SearchPage";
 import {
+  listOfferingMapPins,
   listOfferings,
   mapQueryParams,
   type SearchExploreParams,
 } from "@/lib/api";
 import type { SavedMapView } from "@/components/ExploreMap";
 import * as searchHook from "@/hooks/useSearch";
+import type { MapPin } from "@/lib/maps";
 import type { SearchExploreResponse } from "@/lib/structs";
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
+  listOfferingMapPins: vi.fn(),
   listOfferings: vi.fn(),
+}));
+
+vi.mock("@/components/MapComponent", () => ({
+  MapComponent: ({ pins }: { pins: MapPin[] }) => (
+    <div data-testid="offering-map">
+      {pins.map((pin) => (
+        <button key={pin.id} title={pin.description} onClick={pin.onSelect}>
+          {pin.label}
+        </button>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock("@/components/OfferingWatchForm", () => ({
@@ -682,6 +697,85 @@ it.each(["wilderness_permit", "scheduled_tour"])(
       "href",
       "/search?offering_q=Pines&reservable=false",
     );
+  },
+);
+
+it.each(["wilderness_permit", "scheduled_tour"] as const)(
+  "filters %s listings by a shared recreation-area pin",
+  async (kind) => {
+    vi.mocked(listOfferingMapPins).mockResolvedValue([
+      {
+        latitude: 39,
+        longitude: -120,
+        count: 2,
+        area_count: 2,
+        name: "Synthetic Permit or Tour",
+      },
+    ]);
+    vi.mocked(listOfferings).mockImplementation(
+      async (_kind, _q, _offset, filters) =>
+        filters?.latitude === 39 && filters.longitude === -120
+          ? [
+              {
+                offering_id: "selected-offering",
+                kind,
+                name: "Synthetic Permit or Tour",
+                facility_name: "Pines",
+                timezone: "UTC",
+                booking_url: "https://www.recreation.gov/",
+                provider_id: 1,
+                party_limit: null,
+                monitorable: true,
+                check_dates: false,
+              },
+            ]
+          : [],
+    );
+    renderSearchPage([
+      `/search?inventory=${kind}&offering_q=Pines&offering_page=3`,
+    ]);
+    expect(screen.queryByTestId("offering-map")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show map" }));
+    const marker = await screen.findByRole("button", {
+      name: "Synthetic Permit or Tour and 1 more",
+    });
+    expect(marker).toHaveAttribute("title", "Recreation area location");
+    expect(listOfferingMapPins).toHaveBeenCalledWith(
+      kind,
+      "Pines",
+      true,
+      expect.any(AbortSignal),
+    );
+    fireEvent.click(marker);
+    expect(
+      await screen.findByRole("heading", { name: "Synthetic Permit or Tour" }),
+    ).toBeVisible();
+    expect(screen.getByText("Recreation area location")).toBeVisible();
+    expect(listOfferings).toHaveBeenLastCalledWith(kind, "Pines", 0, {
+      reservable: true,
+      latitude: 39,
+      longitude: -120,
+    });
+    expect(
+      screen.getByRole("link", { name: "Monitor availability" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "View on Recreation.gov" }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("switch", { name: "Reservable" }));
+    await screen.findByText(/No matches/);
+    expect(listOfferingMapPins).toHaveBeenLastCalledWith(
+      kind,
+      "Pines",
+      false,
+      expect.any(AbortSignal),
+    );
+    expect(listOfferings).toHaveBeenLastCalledWith(kind, "Pines", 0, {
+      reservable: false,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Clear map selection" }),
+    ).not.toBeInTheDocument();
   },
 );
 

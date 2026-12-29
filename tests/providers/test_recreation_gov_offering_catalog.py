@@ -197,3 +197,124 @@ async def test_catalog_exposes_date_check_for_inconclusive_permit_quota(
     assert division.booking_url == candidate.booking_url
     assert not facility.check_dates
     assert probe.await_args.kwargs == {"facility_id": "400", "require_public": True}
+
+
+@pytest.mark.asyncio
+async def test_catalog_keeps_asset_locations_and_recreation_area_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Use actual offering points and keep the area identity for missing locations."""
+    provider = RecreationGovProvider()
+    rows = [
+        {
+            "entity_id": "233261",
+            "entity_type": "permit",
+            "name": "Synthetic Permit",
+            "parent_id": "100",
+            "latitude": 39,
+            "longitude": -120,
+        },
+        {
+            "entity_id": "401",
+            "entity_type": "ticketfacility",
+            "name": "Synthetic Tours",
+            "parent_id": "200",
+            "latitude": 40,
+            "longitude": -119,
+        },
+        {
+            "entity_id": "402",
+            "entity_type": "tour",
+            "name": "One Tour",
+            "parent_id": "401",
+            "latitude": 40,
+            "longitude": -119,
+        },
+        {"entity_id": "403", "entity_type": "tour", "name": "Another Tour"},
+        {
+            "entity_id": "404",
+            "entity_type": "tour",
+            "name": "Tour with a venue pin",
+            "parent_id": "401",
+            "latitude": 40,
+            "longitude": -119,
+        },
+    ]
+    monkeypatch.setattr(
+        provider.async_client,
+        "get",
+        AsyncMock(
+            return_value=httpx2.Response(
+                200,
+                json={"start": 0, "total": len(rows), "results": rows},
+                request=httpx2.Request("GET", "https://example.test"),
+            )
+        ),
+    )
+    divisions = {
+        native_id: {
+            "id": native_id,
+            "permit_id": "233261",
+            "name": native_id,
+            "type": "Destination Zone",
+            "is_active": True,
+            "is_hidden": False,
+            "is_lottery_option": False,
+            "is_accessible_as_child_only": False,
+            "latitude": lat,
+            "longitude": lon,
+        }
+        for native_id, lat, lon in [("301", "39.1", "-120.2"), ("302", 0, 0)]
+    }
+    tour = {
+        "facility_id": "401",
+        "tour_name": "Synthetic Tour",
+        "booking_method": "STANDARD",
+        "is_active": True,
+        "is_reservable": True,
+        "max_guests_per_reservation": 8,
+    }
+    monkeypatch.setattr(
+        provider,
+        "_offering_json",
+        AsyncMock(
+            side_effect=[
+                {
+                    "payload": {
+                        "id": "233261",
+                        "name": "Synthetic Permit",
+                        "time_zone": "UTC",
+                        "divisions": divisions,
+                    }
+                },
+                {
+                    **tour,
+                    "tour_id": "402",
+                    "tour_latitude": 40.2,
+                    "tour_longitude": -119.1,
+                },
+                {
+                    "facility_id": "401",
+                    "facility_name": "Synthetic Tours",
+                    "facility_timezone": "UTC",
+                },
+                {**tour, "tour_id": "403", "tour_latitude": 0, "tour_longitude": 0},
+                {**tour, "tour_id": "404", "tour_latitude": 0, "tour_longitude": 0},
+            ]
+        ),
+    )
+    try:
+        results = await provider.fetch_offering_catalog()
+    finally:
+        await provider.async_client.aclose()
+    assert {
+        row.native_id: (row.coordinates, row.recreation_area_id) for row in results
+    } == {
+        "301": ((39.1, -120.2), "100"),
+        "302": (None, "100"),
+        "facility:233261": ((39.0, -120.0), "100"),
+        "facility:401": ((40.0, -119.0), "200"),
+        "402": ((40.2, -119.1), "200"),
+        "403": (None, "200"),
+        "404": (None, "200"),
+    }

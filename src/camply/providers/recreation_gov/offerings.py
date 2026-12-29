@@ -4,7 +4,29 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
 
+from camply.db.search_bounds import MAX_LATITUDE, MAX_LONGITUDE
+
 OfferingKind = Literal["wilderness_permit", "scheduled_tour"]
+
+
+def offering_coordinates(
+    latitude: object, longitude: object
+) -> tuple[float, float] | None:
+    """Normalize provider coordinate strings and reject incomplete or placeholder pairs."""
+    if (
+        isinstance(latitude, bool)
+        or isinstance(longitude, bool)
+        or not isinstance(latitude, (str, int, float))
+        or not isinstance(longitude, (str, int, float))
+    ):
+        return None
+    try:
+        lat, lon = float(latitude), float(longitude)
+    except (ValueError, OverflowError):
+        return None
+    if abs(lat) <= MAX_LATITUDE and abs(lon) <= MAX_LONGITUDE and (lat, lon) != (0, 0):
+        return lat, lon
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +45,8 @@ class RecreationOffering:
     reservable: bool | None = None
     monitorable: bool | None = True
     check_dates: bool = False
+    coordinates: tuple[float, float] | None = None
+    recreation_area_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
