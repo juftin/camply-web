@@ -191,11 +191,8 @@ async def replace_offering_catalog(
         row.reservable = (
             offering.reservable if offering.reservable is not None else row.reservable
         )
-        row.latitude, row.longitude = offering.coordinates or (
-            row.latitude,
-            row.longitude,
-        )
-        row.recreation_area_id = offering.recreation_area_id or row.recreation_area_id
+        row.latitude, row.longitude = offering.coordinates or (None, None)
+        row.recreation_area_id = offering.recreation_area_id
         if keep_monitoring_details:
             continue
         if offering.monitorable is not None or not row.monitorable:

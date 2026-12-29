@@ -239,6 +239,13 @@ async def test_catalog_keeps_asset_locations_and_recreation_area_links(
             "latitude": 40,
             "longitude": -119,
         },
+        {
+            "entity_id": "405",
+            "entity_type": "tour",
+            "name": "Tour with missing parent and venue pin",
+            "latitude": 40,
+            "longitude": -119,
+        },
     ]
     monkeypatch.setattr(
         provider.async_client,
@@ -300,6 +307,7 @@ async def test_catalog_keeps_asset_locations_and_recreation_area_links(
                 },
                 {**tour, "tour_id": "403", "tour_latitude": 0, "tour_longitude": 0},
                 {**tour, "tour_id": "404", "tour_latitude": 0, "tour_longitude": 0},
+                {**tour, "tour_id": "405", "tour_latitude": 0, "tour_longitude": 0},
             ]
         ),
     )
@@ -317,4 +325,5 @@ async def test_catalog_keeps_asset_locations_and_recreation_area_links(
         "402": ((40.2, -119.1), "200"),
         "403": (None, "200"),
         "404": (None, "200"),
+        "405": (None, "200"),
     }

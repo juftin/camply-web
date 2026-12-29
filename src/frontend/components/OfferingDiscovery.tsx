@@ -88,11 +88,15 @@ export const OfferingDiscovery = ({ kind }: { kind: OfferingKind }) => {
       listOfferings(kind, query, (page - 1) * 30, { reservable, ...location }),
   });
   const selectedLocation = useRef<HTMLDivElement>(null);
+  const pendingPinFocus = useRef(false);
   useEffect(() => {
+    if (!pendingPinFocus.current || !location) return;
+    pendingPinFocus.current = false;
     selectedLocation.current?.focus();
-  }, [location?.latitude, location?.longitude]);
+  }, [location]);
   const selectPin = useCallback(
     (pin: OfferingMapPin) => {
+      pendingPinFocus.current = true;
       setParams((current) => {
         const next = new URLSearchParams(current);
         resetOfferingResults(next);

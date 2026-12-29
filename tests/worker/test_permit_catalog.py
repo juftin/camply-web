@@ -99,6 +99,17 @@ async def test_catalog_keeps_browse_only_listings_without_downgrading_existing_w
         assert original.reservable is False
         assert (original.latitude, original.longitude) == (37, -109)
         assert original.recreation_area_id == "synthetic-area"
+        await replace_offering_catalog(
+            session,
+            1,
+            watched.kind,
+            watched.facility_id,
+            [replace(watched, coordinates=None, recreation_area_id=None)],
+            retire_missing=False,
+        )
+        await session.flush()
+        assert (original.latitude, original.longitude) == (None, None)
+        assert original.recreation_area_id is None
         listing = await session.scalar(
             select(Offering).where(Offering.native_id == browse.native_id)
         )

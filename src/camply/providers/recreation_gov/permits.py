@@ -112,7 +112,18 @@ def parse_permit_catalog(
 
 
 def desolation_permit_in_season(day: date) -> bool:
-    """Check the published Desolation Wilderness overnight quota season."""
+    """Check whether a date falls within the Desolation Wilderness quota season.
+
+    Parameters
+    ----------
+    day : date
+        Local calendar date to evaluate.
+
+    Returns
+    -------
+    bool
+        ``True`` from the Friday before Memorial Day through September 30.
+    """
     last_of_may = date(day.year, 5, 31)
     memorial_day = last_of_may - timedelta(days=last_of_may.weekday())
     first_quota_day = memorial_day - timedelta(days=3)

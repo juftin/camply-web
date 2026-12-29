@@ -480,6 +480,9 @@ class RecreationGovProvider(BaseProvider):
                         listing,
                         facility_id=facility_id,
                         booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{native_id}",
+                        coordinates=_offering_search_coordinates(
+                            item, venues.get(facility_id)
+                        ),
                         recreation_area_id=area_ids.get(
                             ("ticketfacility", facility_id)
                         ),

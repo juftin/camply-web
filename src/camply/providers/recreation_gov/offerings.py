@@ -12,7 +12,21 @@ OfferingKind = Literal["wilderness_permit", "scheduled_tour"]
 def offering_coordinates(
     latitude: object, longitude: object
 ) -> tuple[float, float] | None:
-    """Normalize provider coordinate strings and reject incomplete or placeholder pairs."""
+    """Normalize provider coordinate values into a validated pair.
+
+    Parameters
+    ----------
+    latitude : object
+        Raw latitude value from a provider payload.
+    longitude : object
+        Raw longitude value from a provider payload.
+
+    Returns
+    -------
+    tuple[float, float] | None
+        Validated ``(latitude, longitude)`` floats, or ``None`` when missing,
+        malformed, out of range, or equal to the ``(0, 0)`` placeholder.
+    """
     if (
         isinstance(latitude, bool)
         or isinstance(longitude, bool)

@@ -52,7 +52,7 @@ FastAPI enforces IP- and account-scoped fixed-window rate limits, a 128 KiB stre
 
 Public read-only catalog and search endpoints emit `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600`, while authentication and private routes remain uncached.
 
-Search, map, and offering discovery default to `reservable=true`. Pass `reservable=false` to include browse-only public entries. The offerings endpoint also accepts `monitorable=true` when a caller needs confirmed monitoring support.
+Search, map, and offering discovery default to `reservable=true`. Pass `reservable=false` to include browse-only public entries. Autocomplete at `/api/search` omits the seasonal date check so the scan picker can suggest campgrounds for future stays. The offerings endpoint also accepts `monitorable=true` when a caller needs confirmed monitoring support.
 
 `/api/offerings/map` groups matching offerings at the same coordinates using the list's `kind`, `q`, and `reservable` filters. The public catalog resolves missing offering coordinates through the same provider's recreation area. Pass a pin's `latitude` and `longitude` to `/api/offerings` to page through the listings at that point.
 
