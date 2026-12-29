@@ -851,7 +851,7 @@ describe("Application authentication", () => {
     );
 
     const notice = await screen.findByRole("heading", {
-      name: "Camply is invitation-only",
+      name: "Camply is currently invitation-only",
     });
     expect(notice).toBeVisible();
     expect(
@@ -889,7 +889,9 @@ describe("Application authentication", () => {
       "/auth?mode=signup&returnTo=%2Fsearch",
     );
 
-    await screen.findByRole("heading", { name: "Camply is invitation-only" });
+    await screen.findByRole("heading", {
+      name: "Camply is currently invitation-only",
+    });
     expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("button", { name: "Request early access" }),

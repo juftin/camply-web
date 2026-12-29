@@ -98,7 +98,7 @@ export function InviteOnly() {
     if (isApproved) return "Invitation Approved";
     if (isPending) return "Pending Review";
     if (isRejected) return "Request Declined";
-    return user ? "Invitation Required" : "Camply is invitation-only";
+    return user ? "Invitation Required" : "Camply is currently invitation-only";
   };
 
   const renderDescription = () => {

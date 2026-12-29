@@ -114,7 +114,7 @@ function Auth0Content() {
           <Card>
             <CardHeader className="space-y-2">
               <h1 className="text-2xl font-semibold leading-tight tracking-tight">
-                Camply is invitation-only
+                Camply is currently invitation-only
               </h1>
               <p className="text-base text-muted-foreground">
                 Create an account to request early access. You can sign in
