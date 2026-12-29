@@ -21,7 +21,7 @@ from typing import Annotated, Any, Optional
 import httpx2
 import jwt
 import structlog
-from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import (
     HTTPAuthorizationCredentials,
     HTTPBearer,
@@ -41,7 +41,8 @@ from camply.db.notification_config import (
 from camply.server.api_protection import enforce_account_quota
 from camply.server.config import AuthMode, backend_config
 from camply.server.dependencies import SessionDep
-from camply.server.metrics import USERS_CREATED_TOTAL
+from camply.server.metrics import ACCESS_REQUESTS_TOTAL, USERS_CREATED_TOTAL
+from camply.server.services.access_requests import queue_access_request_alert
 from camply.server.services.users import flush_new_user
 
 logger = structlog.getLogger(__name__)
@@ -587,42 +588,35 @@ async def _match_access_request_on_provision(
     session: AsyncSession,
     auth0_user: User,
     verified_email: str,
-) -> None:
-    """
-    Link a newly provisioned user to any matching access request.
-
-    Parameters
-    ----------
-    session : AsyncSession
-        Active database session after flushing the new user.
-    auth0_user : User
-        Newly flushed user instance with a populated ``id``.
-    verified_email : str
-        Verified email address from Auth0 claims or userinfo.
-    """
-    access_request = (
-        await session.execute(
-            select(AccessRequest).where(
-                func.lower(AccessRequest.email) == verified_email.lower()
-            )
-        )
-    ).scalar_one_or_none()
-    if access_request is None:
-        return
-
-    if access_request.status == AccessRequestStatus.APPROVED.value:
-        if access_request.user_id is None:
-            auth0_user.is_invited = True
-            access_request.user_id = auth0_user.id
-    elif (
-        access_request.status
-        in {
-            AccessRequestStatus.PENDING.value,
-            AccessRequestStatus.REJECTED.value,
-        }
-        and access_request.user_id is None
+) -> bool:
+    """Link a matching request or create a pending one, returning whether it was created."""
+    lookup = (
+        select(AccessRequest)
+        .where(func.lower(AccessRequest.email) == verified_email.lower())
+        .with_for_update()
+    )
+    access_request = (await session.execute(lookup)).scalar_one_or_none()
+    if (
+        access_request is None
+        and backend_config.invite_only
+        and not auth0_user.is_invited
     ):
+        try:
+            async with session.begin_nested():
+                session.add(AccessRequest(email=verified_email, user_id=auth0_user.id))
+                await session.flush()
+        except IntegrityError:
+            # A manual request may have arrived while the account was being created.
+            access_request = (await session.execute(lookup)).scalar_one_or_none()
+            if access_request is None:
+                raise
+        else:
+            return True
+    if access_request is not None and access_request.user_id is None:
         access_request.user_id = auth0_user.id
+        if access_request.status == AccessRequestStatus.APPROVED.value:
+            auth0_user.is_invited = True
+    return False
 
 
 _DEFAULT_ADMIN_EMAIL = "admin@camply.local"
@@ -722,6 +716,9 @@ async def _provision_auth0_user(
     session: AsyncSession,
     auth0_id: str,
     verified_email: str | None,
+    *,
+    request: Request | None = None,
+    background_tasks: BackgroundTasks | None = None,
 ) -> User:
     """
     Provision a new user record for a first-time Auth0 login.
@@ -777,7 +774,7 @@ async def _provision_auth0_user(
     )
     try:
         await flush_new_user(session, auth0_user)
-        await _match_access_request_on_provision(
+        created_request = await _match_access_request_on_provision(
             session=session,
             auth0_user=auth0_user,
             verified_email=verified_email,
@@ -802,6 +799,15 @@ async def _provision_auth0_user(
             USERS_CREATED_TOTAL.inc()
         except Exception:
             pass
+        if created_request:
+            ACCESS_REQUESTS_TOTAL.inc()
+            if request is not None and background_tasks is not None:
+                await queue_access_request_alert(
+                    session=session,
+                    request=request,
+                    background_tasks=background_tasks,
+                    email=verified_email,
+                )
         return auth0_user
 
 
@@ -851,6 +857,9 @@ async def _check_deleted_identity_tombstone(
 async def _resolve_auth0_user(
     credentials: Optional[HTTPAuthorizationCredentials],
     session: AsyncSession,
+    *,
+    request: Request,
+    background_tasks: BackgroundTasks,
 ) -> User:
     """
     Validate bearer token, synchronize email changes, or provision a new user.
@@ -907,6 +916,8 @@ async def _resolve_auth0_user(
         session=session,
         auth0_id=auth0_id,
         verified_email=verified_email,
+        request=request,
+        background_tasks=background_tasks,
     )
 
 
@@ -917,6 +928,7 @@ async def _resolve_auth0_user(
 
 async def resolve_current_user(
     request: Request,
+    background_tasks: BackgroundTasks,
     credentials: Annotated[
         Optional[HTTPAuthorizationCredentials], Depends(bearer_scheme)
     ],
@@ -995,7 +1007,12 @@ async def resolve_current_user(
         )
 
     # --- Auth0 mode ---
-    auth0_user = await _resolve_auth0_user(credentials=credentials, session=session)
+    auth0_user = await _resolve_auth0_user(
+        credentials=credentials,
+        session=session,
+        request=request,
+        background_tasks=background_tasks,
+    )
     await enforce_account_quota(request, auth0_user.id, is_admin=auth0_user.is_admin)
     return CurrentUser(
         id=auth0_user.id,

@@ -829,16 +829,82 @@ describe("Application authentication", () => {
     expect(window.location.pathname).toBe(appPath("/dashboard"));
   });
 
-  it("redirects directly to Auth0 login without a Basic credential form", async () => {
-    renderApp(auth0Config, "/auth");
+  it.each([false, true])(
+    "redirects directly to Auth0 login with invite_only=%s",
+    async (invite_only) => {
+      renderApp({ ...auth0Config, invite_only }, "/auth");
+      await waitFor(() =>
+        expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
+          appState: { returnTo: appPath("/dashboard") },
+          authorizationParams: { screen_hint: "login" },
+        }),
+      );
+      expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows the invitation notice from the header without a separate form", async () => {
+    renderApp({ ...auth0Config, invite_only: true }, "/");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Request early access" }),
+    );
+
+    const notice = await screen.findByRole("heading", {
+      name: "Camply is invitation-only",
+    });
+    expect(notice).toBeVisible();
+    expect(
+      screen.queryByRole("textbox", { name: "Email" }),
+    ).not.toBeInTheDocument();
+    expect(submitAccessRequest).not.toHaveBeenCalled();
+    expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+  });
+
+  it.each(["pending", "rejected"] as const)(
+    "shows %s status after early access signup",
+    async (invitation_status) => {
+      auth0.isAuthenticated = true;
+      vi.mocked(getMe).mockResolvedValue({ ...user, invitation_status });
+      renderApp(
+        { ...auth0Config, invite_only: true },
+        "/onboarding/notifications?from=signup",
+      );
+
+      const heading =
+        invitation_status === "pending" ? "Pending Review" : "Request Declined";
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Request Access" }),
+      ).not.toBeInTheDocument();
+      expect(submitAccessRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it("waits for explicit signup confirmation on an invite-only deep link", async () => {
+    renderApp(
+      { ...auth0Config, invite_only: true },
+      "/auth?mode=signup&returnTo=%2Fsearch",
+    );
+
+    await screen.findByRole("heading", { name: "Camply is invitation-only" });
+    expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Request early access" }),
+    );
+
     await waitFor(() =>
       expect(auth0.loginWithRedirect).toHaveBeenCalledWith({
-        appState: { returnTo: appPath("/dashboard") },
-        authorizationParams: { screen_hint: "login" },
+        appState: {
+          returnTo: appPath(
+            "/onboarding/notifications?from=signup&returnTo=%2Fsearch",
+          ),
+        },
+        authorizationParams: { screen_hint: "signup" },
       }),
     );
-    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
   it("redirects directly to Auth0 signup and passes the API audience to the SDK", async () => {

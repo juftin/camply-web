@@ -24,6 +24,8 @@ camply never merges accounts by email automatically: verified email collisions a
 
 When `CAMPLY_INVITE_ONLY=true`, `/api/scans` routes require `is_invited=true`. Uninvited users can submit `POST /api/request-access` (which alerts eligible admins via Pushover or ntfy) and admins approve or reject requests via `/api/admin/access-requests`.
 
+On invite-only Auth0 instances, Camply provisions the account and creates one linked pending request at the first verified sign-in. If a request already exists for that verified email, Camply links it and honors its existing decision. Administrators receive the same best-effort alerts for automatic and manual requests.
+
 ## Scan lifecycle
 
 Scan responses report `status` (`active`, `paused`, or `expired`). Checkout dates are exclusive and expire at local midnight in the campground's IANA timezone (falling back to UTC-12 without coordinates, or the westernmost timezone for multi-timezone areas).

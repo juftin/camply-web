@@ -30,8 +30,10 @@ function Auth0Content() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { loginWithRedirect } = useAuth0();
-  const { isReady, isLoading, user, signupEnabled, error } = useAuth();
+  const { isReady, isLoading, user, signupEnabled, inviteOnly, error } =
+    useAuth();
   const isSignUp = signupEnabled && searchParams.get("mode") === "signup";
+  const showInvitation = isSignUp && inviteOnly;
   const returnTo = authReturnTo(searchParams.get("returnTo"));
   const [browserError, setBrowserError] = React.useState<string | null>(null);
   const [openingBrowser, setOpeningBrowser] = React.useState(false);
@@ -66,7 +68,11 @@ function Auth0Content() {
         },
       });
     } catch {
-      setBrowserError("Couldn’t open sign-in. Try again.");
+      setBrowserError(
+        isSignUp
+          ? "Couldn’t open sign-up. Try again."
+          : "Couldn’t open sign-in. Try again.",
+      );
     } finally {
       setOpeningBrowser(false);
     }
@@ -75,6 +81,7 @@ function Auth0Content() {
   // Open sign-in once, leaving a retry button when the user returns without signing in.
   React.useEffect(() => {
     if (
+      showInvitation ||
       isLoading ||
       user ||
       error ||
@@ -87,7 +94,81 @@ function Auth0Content() {
     }
     autoLaunchedRef.current = true;
     void handleLogin();
-  }, [isLoading, user, error, browserError, handleLogin]);
+  }, [showInvitation, isLoading, user, error, browserError, handleLogin]);
+
+  if (showInvitation && isReady && !user) {
+    const signInTo =
+      returnTo === "/dashboard"
+        ? "/auth"
+        : `/auth?returnTo=${encodeURIComponent(returnTo)}`;
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
+        <div className="w-full max-w-md">
+          <Link
+            to="/"
+            aria-label="Camply home"
+            className="mb-6 flex min-h-11 w-fit items-center"
+          >
+            <CamplyLogo height={36} />
+          </Link>
+          <Card>
+            <CardHeader className="space-y-2">
+              <h1 className="text-2xl font-semibold leading-tight tracking-tight">
+                Camply is invitation-only
+              </h1>
+              <p className="text-base text-muted-foreground">
+                Create an account and verify your email to request early access.
+                You can sign in anytime to check your request status.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {(browserError || error) && (
+                <p
+                  role="alert"
+                  className="break-words text-sm text-destructive"
+                >
+                  {browserError || error}
+                </p>
+              )}
+              <Button
+                className="min-h-11 w-full"
+                onClick={() => void handleLogin()}
+                disabled={openingBrowser}
+              >
+                {openingBrowser ? "Opening sign-up…" : "Request early access"}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                By requesting access, you agree to our{" "}
+                <Link
+                  to="/terms"
+                  className="text-primary-ink underline underline-offset-4"
+                >
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link
+                  to="/privacy"
+                  className="text-primary-ink underline underline-offset-4"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+              <div className="border-t pt-2 text-sm text-muted-foreground">
+                Already have an account?{" "}
+                <Link
+                  to={signInTo}
+                  className="inline-flex min-h-11 items-center font-semibold text-primary-ink underline underline-offset-4"
+                >
+                  Sign in
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+    );
+  }
 
   if ((!appSignIn || isLoading || openingBrowser) && !error && !browserError) {
     return (
@@ -130,7 +211,7 @@ function Auth0Content() {
               <Button
                 className="min-h-11 w-full sm:min-h-0"
                 onClick={() => void handleLogin()}
-                disabled={openingBrowser}
+                disabled={openingBrowser || showInvitation}
               >
                 {appSignIn || browserError
                   ? "Try again"
@@ -440,5 +521,11 @@ export function Auth() {
   if (autoLogin)
     return <Navigate to={authReturnTo(searchParams.get("returnTo"))} replace />;
 
-  return authMode === "session" ? <SessionContent /> : <Auth0Content />;
+  return authMode === "session" ? (
+    <SessionContent />
+  ) : (
+    <Auth0Content
+      key={searchParams.get("mode") === "signup" ? "signup" : "login"}
+    />
+  );
 }

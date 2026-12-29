@@ -601,6 +601,22 @@ const SCENARIOS: Scenario[] = [
     description: "Invite-only request gate (Mobile, Light)",
   },
   {
+    name: "early-access-signup-desktop-light",
+    route: "/auth?mode=signup",
+    authState: "signup",
+    viewport: { width: 1280, height: 800 },
+    theme: "light",
+    description: "Invitation notice before signup (Desktop, Light)",
+  },
+  {
+    name: "early-access-signup-mobile-dark",
+    route: "/auth?mode=signup",
+    authState: "signup",
+    viewport: { width: 390, height: 844 },
+    theme: "dark",
+    description: "Invitation notice before signup (Mobile, Dark)",
+  },
+  {
     name: "auth-desktop-light",
     route: "/auth",
     viewport: { width: 1280, height: 800 },

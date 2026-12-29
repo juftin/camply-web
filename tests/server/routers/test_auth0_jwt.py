@@ -23,6 +23,7 @@ import uuid
 from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx2
 import jwt
@@ -1468,10 +1469,64 @@ class TestSignedTokenApi:
         created = test_client.post(API_SCANS, json=_scan_payload(), headers=headers)
         assert created.status_code == 201, created.text
 
+    def test_invite_only_signup_creates_one_linked_pending_request(
+        self,
+        test_client: TestClient,
+        signed_token: Callable[..., tuple[str, dict[str, str]]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """First verified sign-in creates a pending request and retries reuse it."""
+        monkeypatch.setattr(backend_config, "invite_only", True)
+        alert = AsyncMock()
+        monkeypatch.setattr(auth, "queue_access_request_alert", alert)
+        email = f"auto-request-{uuid.uuid4().hex[:8]}@example.test"
+        _, headers = signed_token(email=email)
+        for _ in range(2):
+            response = test_client.get(API_ME, headers=headers)
+            assert response.status_code == 200
+            assert response.json()["invitation_status"] == "pending"
+            assert response.json()["is_invited"] is False
+            request = _fetch_access_request(email=email)
+            assert request is not None
+            assert str(request.user_id) == response.json()["id"]
+        assert alert.await_count == 1
+
+    @pytest.mark.parametrize("request_first", [True, False])
+    def test_access_request_links_to_verified_auth0_account(
+        self,
+        test_client: TestClient,
+        signed_token: Callable[..., tuple[str, dict[str, str]]],
+        request_first: bool,
+    ) -> None:
+        """A request links to the verified account in either creation order."""
+        email = f"early-access-{uuid.uuid4().hex[:8]}@example.test"
+        subject, headers = signed_token(email=email.upper())
+        if not request_first:
+            assert test_client.get(API_ME, headers=headers).status_code == 200
+
+        payload = {"email": email}
+        response = test_client.post("/api/request-access", json=payload)
+        assert response.status_code == 201
+
+        if request_first:
+            stored_request = _fetch_access_request(email=email)
+            assert stored_request is not None
+            assert stored_request.user_id is None
+            assert test_client.get(API_ME, headers=headers).status_code == 200
+
+        user = _fetch_user(auth0_id=subject)
+        assert user is not None
+        assert not user.is_invited
+        stored_request = _fetch_access_request(email=email)
+        assert stored_request is not None
+        assert stored_request.user_id == user.id
+        assert stored_request.status == AccessRequestStatus.PENDING.value
+
     def test_verified_signin_matching_approved_request_invites_and_links_user(
         self,
         test_client: TestClient,
         signed_token: Callable[..., tuple[str, dict[str, str]]],
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """
         Verified sign-in matching an approved request sets ``is_invited=True`` and links ``user_id``.
@@ -1483,6 +1538,7 @@ class TestSignedTokenApi:
         signed_token : Callable[..., tuple[str, dict[str, str]]]
             Signed token factory.
         """
+        monkeypatch.setattr(backend_config, "invite_only", True)
         email = f"approved-{uuid.uuid4().hex[:8]}@example.test"
         _create_access_request(email=email, status=AccessRequestStatus.APPROVED.value)
 
@@ -1546,6 +1602,7 @@ class TestSignedTokenApi:
         test_client: TestClient,
         signed_token: Callable[..., tuple[str, dict[str, str]]],
         request_status: str,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """
         Pending or rejected requests link ``user_id`` on sign-in while keeping ``is_invited=False``.
@@ -1559,6 +1616,7 @@ class TestSignedTokenApi:
         request_status : str
             Pre-existing request status (``pending`` or ``rejected``).
         """
+        monkeypatch.setattr(backend_config, "invite_only", True)
         email = f"{request_status}-{uuid.uuid4().hex[:8]}@example.test"
         _create_access_request(email=email, status=request_status)
 

@@ -14,3 +14,7 @@
 ## Acceptance
 
 Test enabled/disabled invite policy, all scan operations, owner-selected auto-login, cookie login/logout, expiry/tampering/CSRF checks, rejection of Basic credentials, audience propagation, signup visibility, protected routes, and configuration failures.
+
+### Automatic early-access requests
+
+Invite-only Auth0 signup explains the invitation requirement before opening Auth0. The first verified sign-in creates a linked pending request when no request exists, and honors any existing request status. New requests follow the existing admin notification policy. Returning accounts and open signup retain their existing behavior.

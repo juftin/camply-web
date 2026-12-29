@@ -67,7 +67,10 @@ export function Header({
   const isHowItWorks = location.pathname.startsWith("/how-it-works");
 
   const handleAuthNavigation = (mode?: "signup") => {
-    if (authMode === "auth0" && (mode === "signup" || !hostedServerSettings)) {
+    if (
+      authMode === "auth0" &&
+      (mode === "signup" ? !inviteOnly : !hostedServerSettings)
+    ) {
       login(mode === "signup" ? "signup" : "login");
       return;
     }
@@ -266,7 +269,7 @@ export function Header({
                   </Button>
                   {signupEnabled && (
                     <Button onClick={() => handleAuthNavigation("signup")}>
-                      Sign Up
+                      {inviteOnly ? "Request early access" : "Sign Up"}
                     </Button>
                   )}
                 </>
@@ -445,7 +448,7 @@ export function Header({
                         handleAuthNavigation("signup");
                       }}
                     >
-                      Sign Up
+                      {inviteOnly ? "Request early access" : "Sign Up"}
                     </Button>
                   )}
                 </>

@@ -13,3 +13,5 @@
 - [x] Safe invitation matching on verified Auth0 sign-in/email change, `invitation_status` on `/api/me`, and best-effort admin ntfy/Pushover alerts on new access requests.
 - [x] Admin review UI (`/admin/invitations` and user `is_invited` toggle) and `/invite-only` requester outcome UI.
 - [x] Individual server-side password session revocation (`UserSession` persistence, `GET/DELETE /api/me/sessions`, and profile Active Sessions UI); explicit password+Auth0 account linking remains deferred/out of scope.
+- [x] Create and link the request atomically on verified invite-only signup, then notify admins.
+- [x] Replace the signup form with one action and verify first sign-in, retries, existing decisions, and open signup.

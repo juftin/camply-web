@@ -201,6 +201,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] T1.4.7 Build the `ScanForm` component using Shadcn/UI and React Hook Form.
 - [x] T1.4.8 Connect the existing `SearchBar` to the `ScanForm` flow.
 - [x] T1.4.9 Implement the optional invite-only gate UI.
+- [x] Show the invitation requirement before Auth0 sign-up and automatically create a linked early-access request on the first verified sign-in.
 - [x] T1.4.10 **Testing**: Write backend API tests (`pytest`) and frontend component tests (`vitest`). _(✅ 16 backend + 13 frontend tests passing)_
 - [x] T1.4.11 **UI Snapshots & Feedback Loop**: Implement automated UI snapshot capture across 40 viewports/routes/themes, visual diffing, and Markdown/HTML reporting (`task snapshot`, `task snapshot:update`, `task snapshot:check`). Automate visual snapshot CI gate with Playwright artifact reporting, enforce deterministic test clocks, and provide comprehensive Vitest component DOM snapshot coverage (31 component test variants).
 - [x] T1.4.11a Provide a local HTML comparison gallery linked to before/after PNG files, side-by-side, reveal-slider and diff views, search/status filters, pre-update baseline preservation, report-only regeneration and offline browser verification. See [snapshot gallery plan](specs/20261025-162334-snapshot-gallery/plan.md).

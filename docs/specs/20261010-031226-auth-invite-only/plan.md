@@ -15,3 +15,7 @@ Extend the default backend CORS origin regex to trust only HTTPS `camply-81r.pag
 ## Constitution check
 
 Changes stay within backend/frontend auth boundaries, use typed configuration and responses, and include automated regressions. No new dependency or database migration is needed because the mapped column is unchanged.
+
+## Automatic early-access requests
+
+Create the request in the same transaction as Auth0 account provisioning. Reuse the access-request notification service after the transaction commits. Replace the signup form with one action and use the protected onboarding route to show pending or declined status.
