@@ -377,8 +377,10 @@ export function WebPushSettings({
     hasPwaInstallPrompt(),
   );
   const [installingApp, setInstallingApp] = useState(false);
-  const [hostedPushSupported, setHostedPushSupported] = useState(false);
-  const hostedPush = scope !== "web_push" && hostedPushSupported;
+  const [hostedPushSupported, setHostedPushSupported] = useState<
+    boolean | null
+  >();
+  const hostedPush = scope !== "web_push" && hostedPushSupported === true;
   const [nativeSubscription, setNativeSubscription] = useState<{
     account: string;
     id: string | null;
@@ -427,7 +429,7 @@ export function WebPushSettings({
     if (scope === "web_push") return;
     let active = true;
     void discoverNativeCapabilities().then((capabilities) => {
-      if (active) setHostedPushSupported(capabilities?.nativePush === true);
+      if (active) setHostedPushSupported(capabilities?.nativePush ?? null);
     });
     return () => {
       active = false;
@@ -795,9 +797,15 @@ export function WebPushSettings({
               </div>
             )}
 
-            {hasHostedNativeShell() && !nativeEnabled && (
+            {hasHostedNativeShell() && hostedPushSupported === false && (
               <p className="text-xs text-muted-foreground">
                 Native notifications are unavailable in this build.
+              </p>
+            )}
+            {hasHostedNativeShell() && hostedPushSupported === null && (
+              <p className="text-xs text-muted-foreground">
+                Camply couldn't check native notification support. Reopen this
+                page to try again.
               </p>
             )}
 

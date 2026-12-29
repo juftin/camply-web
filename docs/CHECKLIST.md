@@ -94,6 +94,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Support Android-only relay deployments and publish a Firebase-enabled image with backend-only credential mounting.
 - [x] Bound native device and delivery retention and document how hosted mobile push handles user data.
 - [x] Lead alert setup with browser notifications and phone installation guidance from My Scans.
+- [x] Wait for the hosted mobile bridge before checking native push support and distinguish a failed check from a build with push disabled.
 - [ ] Verify signed iOS and Android builds against a provisioned relay on physical devices.
 
 ## PWA Web Push notifications

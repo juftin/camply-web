@@ -1,5 +1,8 @@
 import { getHostedPushAccessToken } from "@/lib/api";
 
+// Android and iOS allow 15 seconds for the hosted page to finish loading.
+const HOSTED_DOCUMENT_READY_TIMEOUT_MS = 15_000;
+
 interface NativeCapabilities {
   version: 1;
   nativePush: boolean;
@@ -36,6 +39,7 @@ function requestHostedNative<T>(
   result: (value: unknown) => T | null,
   timeoutMs: number,
   onError?: (message: string) => void,
+  readyTimeoutMs?: number,
 ): Promise<T | null> {
   const page: HostedWindow = window;
   const android = page[channel];
@@ -44,7 +48,10 @@ function requestHostedNative<T>(
 
   return new Promise((resolve) => {
     const requestId = crypto.randomUUID();
-    const timeout = window.setTimeout(() => finish(null), timeoutMs);
+    let timeout = window.setTimeout(
+      () => finish(null),
+      readyTimeoutMs ?? timeoutMs,
+    );
 
     function finish(value: T | null) {
       window.clearTimeout(timeout);
@@ -80,6 +87,10 @@ function requestHostedNative<T>(
       const documentId = page.camplyNativeDocument;
       if (typeof documentId !== "string") return;
       page.removeEventListener("camply-native-ready", send);
+      if (readyTimeoutMs !== undefined) {
+        window.clearTimeout(timeout);
+        timeout = window.setTimeout(() => finish(null), timeoutMs);
+      }
       const message = JSON.stringify({
         version: 1,
         requestId,
@@ -114,6 +125,8 @@ export function discoverNativeCapabilities(): Promise<NativeCapabilities | null>
         : null;
     },
     1_500,
+    undefined,
+    HOSTED_DOCUMENT_READY_TIMEOUT_MS,
   );
 }
 

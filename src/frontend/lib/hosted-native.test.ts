@@ -100,9 +100,9 @@ describe("hosted native discovery", () => {
     await expect(discoverNativeCapabilities()).resolves.toBeNull();
   });
 
-  it("ignores Android replies from other requests", async () => {
+  it("waits for delayed Android document readiness and ignores unrelated replies", async () => {
+    vi.useFakeTimers();
     const android = new EventTarget();
-    vi.stubGlobal("camplyNativeDocument", "current-document");
     vi.stubGlobal(
       "camplyNative",
       Object.assign(android, {
@@ -121,7 +121,11 @@ describe("hosted native discovery", () => {
         },
       }),
     );
-    await expect(discoverNativeCapabilities()).resolves.toEqual({
+    const capabilities = discoverNativeCapabilities();
+    await vi.advanceTimersByTimeAsync(2_000);
+    vi.stubGlobal("camplyNativeDocument", "current-document");
+    window.dispatchEvent(new Event("camply-native-ready"));
+    await expect(capabilities).resolves.toEqual({
       version: 1,
       nativePush: false,
     });

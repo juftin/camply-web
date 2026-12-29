@@ -255,7 +255,6 @@ describe("WebPushSettings", () => {
         const { requestId, operation } = JSON.parse(message);
         return JSON.stringify({ requestId, result: replies[operation] });
       });
-      vi.stubGlobal("camplyNativeDocument", "current-document");
       vi.stubGlobal("webkit", {
         messageHandlers: { camplyNative: { postMessage } },
       });
@@ -269,11 +268,13 @@ describe("WebPushSettings", () => {
       });
       try {
         renderPanel({ nativeAccount: "user-1" });
-        await waitFor(() => expect(postMessage).toHaveBeenCalled());
         const name = "Enable notifications on this device";
         const mobile = within(
           screen.getByRole("region", { name: "Mobile App notifications" }),
         );
+        expect(mobile.queryByText(/unavailable in this build/)).toBeNull();
+        vi.stubGlobal("camplyNativeDocument", "current-document");
+        window.dispatchEvent(new Event("camply-native-ready"));
         const browser = within(
           screen.getByRole("region", { name: "Browser & PWA notifications" }),
         );
@@ -287,6 +288,9 @@ describe("WebPushSettings", () => {
             ),
           );
         } else {
+          expect(
+            await mobile.findByText(/unavailable in this build/),
+          ).toBeVisible();
           expect(
             mobile.queryByRole("button", { name }),
           ).not.toBeInTheDocument();
