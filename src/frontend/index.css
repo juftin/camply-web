@@ -184,6 +184,12 @@
     linear-gradient(180deg, #0a1c19b3 38%, #0a1c1980 63%, #0a1c19a6);
 }
 
+:root:not(.dark) .home-hero-shade {
+  background:
+    radial-gradient(ellipse at 50% 45%, #0a1c19a6 25%, transparent 82%),
+    linear-gradient(180deg, #0a1c1966, #0a1c194d 60%, #0a1c1966);
+}
+
 .home-hero :focus-visible {
   outline: 2px solid color-mix(in oklab, var(--brand) 45%, white);
   outline-offset: 2px;

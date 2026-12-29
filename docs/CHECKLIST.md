@@ -76,6 +76,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 - [x] Bring search forward on the homepage, reflow the live Explore map and results, surface openings in My Scans, and put actionable links first in Admin Overview. See the [specification](specs/20261205-184115-ui-polish/spec.md).
 - [x] Center the homepage hero, restore campground browse shortcuts and practical feature copy, and serve a high-resolution Swiftcurrent Lake, Glacier National Park photograph.
+- [x] Lighten the homepage photo overlay in light mode while retaining shade behind the headline and search controls.
 - [x] Expand How It Works with a public Many Glacier example using the My Scans card and detail view. Demonstrate the provider handoff from sample results. Use the logo’s tent gold for the hero controls and “Sold-Out” text. Label the footer’s GitHub link “Built in Public.”
 - [x] Show How It Works and Ethos in the desktop and mobile menus. Link to the collapsible FAQ from the compact footer. Bring the Ethos page from PR #412 in line with the other public pages and explain how reservation timing affects campers.
 - [x] Hide Contact messaging from signed-out visitors while retaining public contact options.
