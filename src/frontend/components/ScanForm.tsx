@@ -1035,16 +1035,17 @@ export function ScanForm({
                 (!scan && user?.scanning_enabled === false)
               }
             >
-              {isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {scan ? "Saving..." : "Creating..."}
-                </>
-              ) : scan ? (
-                "Save Changes"
-              ) : (
-                "Create Scan"
-              )}
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {/* Browser translators can replace the label's text node. */}
+              <span>
+                {scan
+                  ? isPending
+                    ? "Saving..."
+                    : "Save Changes"
+                  : isPending
+                    ? "Creating..."
+                    : "Create Scan"}
+              </span>
             </Button>
           </DialogFooter>
         </form>

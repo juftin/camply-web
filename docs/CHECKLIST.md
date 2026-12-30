@@ -367,6 +367,7 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 
 ### 4.1 Stability
 
+- [x] Keep the scan editor usable when browser translation rewrites the submit label.
 - [ ] T4.1.1 Implement proxy rotation logic for provider requests.
 - [x] Add [shared provider cooldown and pacing](specs/20261214-034800-provider-cooldown/spec.md).
 - [x] T4.1.2 Implement backoff/retry strategy for provider API failures.
