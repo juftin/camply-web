@@ -61,6 +61,7 @@ from camply.providers.recreation_gov.offerings import (
     RecreationOffering,
     RecreationOpening,
     offering_coordinates,
+    valid_child_coordinates,
 )
 from camply.providers.recreation_gov.permits import (
     DESOLATION_ID,
@@ -470,19 +471,24 @@ class RecreationGovProvider(BaseProvider):
                             for division in divisions
                         ]
                     catalog.extend(
-                        replace(division, recreation_area_id=listing.recreation_area_id)
+                        replace(
+                            division,
+                            coordinates=valid_child_coordinates(
+                                division.coordinates, listing.coordinates
+                            ),
+                            recreation_area_id=listing.recreation_area_id,
+                        )
                         for division in divisions
                     )
                 elif item.entity_type == "tour":
                     detail = await self._offering_json(f"api/ticket/tour/{native_id}")
                     facility_id = tour_facility_id(detail, native_id)
+                    venue = venues.get(facility_id)
                     listing = replace(
                         listing,
                         facility_id=facility_id,
                         booking_url=f"https://www.recreation.gov/ticket/{facility_id}/ticket/{native_id}",
-                        coordinates=_offering_search_coordinates(
-                            item, venues.get(facility_id)
-                        ),
+                        coordinates=_offering_search_coordinates(item, venue),
                         recreation_area_id=area_ids.get(
                             ("ticketfacility", facility_id)
                         ),
@@ -497,9 +503,17 @@ class RecreationGovProvider(BaseProvider):
                         facility_id=facility_id,
                         tour_id=native_id,
                     )
+                    venue_coordinates = (
+                        offering_coordinates(venue.latitude, venue.longitude)
+                        if venue
+                        else None
+                    )
+                    tour_coordinates = valid_child_coordinates(
+                        tour.coordinates, venue_coordinates
+                    )
                     listing = replace(
                         tour,
-                        coordinates=tour.coordinates or listing.coordinates,
+                        coordinates=tour_coordinates or listing.coordinates,
                         recreation_area_id=listing.recreation_area_id,
                     )
             except (httpx2.HTTPError, ProviderError, ValueError, ZoneInfoNotFoundError):

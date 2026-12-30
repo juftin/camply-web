@@ -32,6 +32,8 @@ from camply.server.services.search_cache import (
 
 offering_router = APIRouter(prefix="/offerings", tags=["offerings"])
 MAX_OFFERINGS_OFFSET = 50_000
+MAX_OFFERING_LAT_DEG = 5.0
+MAX_OFFERING_LON_DEG = 8.0
 
 _OFFERING_LIST_ADAPTER: TypeAdapter[list[OfferingItem]] = TypeAdapter(
     list[OfferingItem]
@@ -110,7 +112,25 @@ def _filtered_offerings(filters: _OfferingFilters) -> Select[Offering]:
 
 def _mapped_offerings(filters: _OfferingFilters) -> Subquery:
     """Resolve whole coordinate pairs using the same provider's recreation area."""
-    has_asset_location = valid_coordinates(Offering)
+    lon_diff = func.abs(
+        normalized_longitude(Offering) - normalized_longitude(RecreationArea)
+    )
+    has_asset_location = and_(
+        valid_coordinates(Offering),
+        Offering.latitude != 0,
+        Offering.longitude != 0,
+        or_(
+            RecreationArea.id.is_(None),
+            and_(
+                func.abs(Offering.latitude - RecreationArea.latitude)
+                <= MAX_OFFERING_LAT_DEG,
+                or_(
+                    lon_diff <= MAX_OFFERING_LON_DEG,
+                    lon_diff >= 2 * MAX_LONGITUDE - MAX_OFFERING_LON_DEG,
+                ),
+            ),
+        ),
+    )
     return (
         _filtered_offerings(filters)
         .outerjoin(
