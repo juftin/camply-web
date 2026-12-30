@@ -57,7 +57,8 @@ class RecDotGovRecreationAreaData(AddressPopulator):
             address = self.ADDRESSES.get(area.RecAreaID)
             if address:
                 city = address.City
-                # TODO(@juftin): Resolve this once Recreation.gov fixes their API
+                # TODO(@juftin): Use AddressStateCode once RIDB fixes the swapped
+                # state and ZIP fields in its recreation-area export. See docs/PLAN.md.
                 state = address.PostalCode
                 country = address.AddressCountryCode
             recreation_area = RecreationArea(

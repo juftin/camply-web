@@ -123,7 +123,9 @@ PyPI publication remains separate work.
 - [x] **Recreation.gov permit and tour catalog expansion**: Browse public listings and enable monitoring by supported booking model. [Expansion spec](specs/20261227-203947-recreation-catalog-expansion/spec.md)
 - [ ] **GoingToCamp backcountry permits**: Add `BookingModel = 5` coverage after verifying read-only quota availability.
 - [ ] **Seasonal Provider Availability Cassettes**: Record the 12 remaining searches across the 6 deferred GoingToCamp providers (Maitland Valley, St. Clair, Long Point, Manitoba, Newfoundland & Labrador, Nova Scotia) once bookable inventory opens, and enable strict coverage for all 26 providers. See [seasonal recording TODOs](specs/20261125-220553-provider-availability-cassettes/tasks.md#seasonal-recording-todos).
-- [ ] **Recreation.gov Model Cleanup**: Resolve `TODO(@juftin)` in `src/camply/providers/recreation_gov/models/recreation_area.py` once Recreation.gov fixes their API.
+- [ ] **Recreation.gov Model Cleanup**: Switch the recreation-area importer in `src/camply/providers/recreation_gov/models/recreation_area.py` from `PostalCode` to `AddressStateCode` once a fresh [RIDB JSON bulk export](https://ridb.recreation.gov/downloads/RIDBFullExport_V1_JSON.zip) confirms the state and ZIP fields are corrected in `RecAreaAddresses_API_v1.json`. To recheck, select `Default` addresses and keep the last row per `RecAreaID`, as the importer does.
+
+  The export last modified December 29, 2026 at 18:47 UTC still had the swap. Of 2,857 selected rows, 2,854 had a state or territory code in `PostalCode`. Of those, 2,389 also had a five-digit or ZIP+4 code in `AddressStateCode`. For example, recreation area `10000410` had `PostalCode: "OR"` and `AddressStateCode: "97754"`.
 
 ### Phase 4: Production & Scale
 
