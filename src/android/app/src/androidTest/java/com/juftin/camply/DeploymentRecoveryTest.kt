@@ -12,6 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +37,34 @@ import javax.net.ssl.SSLSocket
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 26)
 class DeploymentRecoveryTest {
+    @Test
+    fun systemBackReturnsToDeploymentHomeAndStopsThere() = withDeployment { scenario, url ->
+        lateinit var browser: WebView
+        lateinit var localPages: LocalPageLoader
+        val pages = mapOf(url to "Camply home", "${url}search" to "Search", "${url}providers" to "Providers")
+        onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+            if (error != null) throw error
+            browser = view as WebView
+            browser.stopLoading()
+            localPages = installLocalPages(browser, pages.mapValues { (_, title) ->
+                """<meta name="apple-mobile-web-app-title" content="camply"><title>$title</title>"""
+            })
+        }
+        for ((page, title) in pages) {
+            scenario.onActivity { browser.loadUrl(page) }
+            assertPage(scenario, { browser }, "location.href === '$page' && document.title === '$title'", title, localPages)
+        }
+
+        pressBack()
+        assertPage(scenario, { browser }, "location.href === '${url}search'", "back at search", localPages)
+        pressBack()
+        assertPage(scenario, { browser }, "location.href === '$url'", "back at home", localPages)
+        repeat(2) {
+            pressBack()
+            assertPage(scenario, { browser }, "location.href === '$url'", "still at home", localPages)
+        }
+    }
+
     @Test
     fun rendererExitDismissesOnlyTheFailedDeploymentAndRetryCreatesAnotherView() =
         withDeployment { scenario, _ ->
@@ -227,12 +256,20 @@ class DeploymentRecoveryTest {
         }
     }
 
-    private fun installLocalPages(browser: WebView): LocalPageLoader {
+    private fun installLocalPages(browser: WebView, pages: Map<String, String> = emptyMap()): LocalPageLoader {
         val delegate = browser.webViewClient
         val loader = LocalPageLoader(browser, delegate)
         fun normalized(url: String): String =
             if (url.startsWith("data:")) loader.currentUrl ?: url else url
         browser.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val html = pages[request.url.toString()]
+                if (request.isForMainFrame && html != null) {
+                    return WebResourceResponse("text/html", "utf-8", html.byteInputStream())
+                }
+                return delegate.shouldInterceptRequest(view, request)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 delegate.shouldOverrideUrlLoading(view, request)
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {

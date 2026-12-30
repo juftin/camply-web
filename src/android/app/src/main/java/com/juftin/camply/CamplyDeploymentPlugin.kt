@@ -17,6 +17,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
+import androidx.activity.ComponentDialog
+import androidx.activity.addCallback
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -182,7 +184,11 @@ class CamplyDeploymentPlugin : Plugin() {
         browser.settings.domStorageEnabled = true
         browser.settings.allowFileAccess = false
         browser.settings.allowContentAccess = false
-        val modal = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val modal = ComponentDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+        modal.setCancelable(false)
+        modal.onBackPressedDispatcher.addCallback {
+            if (browser.canGoBack()) browser.goBack()
+        }
         val handler = Handler(Looper.getMainLooper())
         var failure: String? = null
         var active = true

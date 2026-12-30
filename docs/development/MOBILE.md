@@ -175,6 +175,8 @@ Publication retries preserve completed assets and upload missing files to the or
 
 Open **Server settings** in the app and enter the Camply web URL, including any path prefix. The app loads that deployment’s web frontend. Select **Connect** to save the choice in native device preferences and start a fresh app session. Settings are available from the navigation menu and on connection or sign-in errors. After a connection failure, select **Try again** to reconnect to the current server. To restore the default, select **Use camply.rocks**.
 
+On Android, system Back follows the current deployment’s history and stops at its home page.
+
 ## Deployment settings
 
 The mobile shell loads the selected deployment’s web app over HTTPS. Its API
