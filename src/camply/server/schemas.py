@@ -405,6 +405,10 @@ class WebPushSubscriptionItem(BaseModel):
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None = None
     expired_at: UtcDateTime | None = None
+    pending_replacement: bool = Field(
+        default_factory=bool,
+        description="Whether this replacement is awaiting activation.",
+    )
 
 
 class WebPushSubscriptionListResponse(BaseModel):

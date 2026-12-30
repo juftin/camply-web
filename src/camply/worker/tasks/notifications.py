@@ -12,6 +12,7 @@ from camply.db.config import db
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
 from camply.worker.engine.notifications import send_notification
+from camply.worker.engine.push_expiry_reminders import send_expiry_reminders
 from camply.worker.metrics import (
     NOTIFICATIONS_OUTCOMES_TOTAL,
     NOTIFICATIONS_SENT_TOTAL,
@@ -34,6 +35,14 @@ def prune_native_push() -> None:
     from camply.worker.outbox import prune_finished
 
     asyncio.run(prune_finished(db))
+
+
+@celery_app.task(
+    name="notifications.send_native_push_expiry_reminders", ignore_result=True
+)
+def send_native_push_expiry_reminders() -> None:
+    """Check for native registrations in the reminder window."""
+    asyncio.run(send_expiry_reminders(db, invite_only=worker_config.invite_only))
 
 
 @celery_app.task(

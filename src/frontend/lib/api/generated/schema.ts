@@ -4856,6 +4856,11 @@ export interface components {
             last_used_at?: string | null;
             /** Expired At */
             expired_at?: string | null;
+            /**
+             * Pending Replacement
+             * @description Whether this replacement is awaiting activation.
+             */
+            pending_replacement?: boolean;
         };
         /**
          * WebPushSubscriptionListResponse

@@ -6,7 +6,9 @@ import {
 
 interface NativeWebPushPlugin {
   getKeys(): Promise<{ p256dh: string; auth: string }>;
-  registration(): Promise<{ fcm_token: string; attest_token: string }>;
+  registration(options: {
+    silent: boolean;
+  }): Promise<{ fcm_token: string; attest_token: string }>;
   consumeRoute(): Promise<{
     url?: string;
     subscriptionId?: string;

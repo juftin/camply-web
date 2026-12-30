@@ -69,6 +69,7 @@ def create_celery_app() -> Celery:
     # - search.schedule_checks every 5 minutes (configurable via CAMPLY_HEARTBEAT_INTERVAL)
     # - catalog.sync_all daily at midnight UTC
     # - notifications.prune_native_push daily at midnight UTC
+    # - notifications.send_native_push_expiry_reminders daily at midnight UTC
     app.conf.beat_schedule = {
         "schedule-offering-availability": {
             "task": "search.check_offering_windows",
@@ -84,6 +85,10 @@ def create_celery_app() -> Celery:
         },
         "prune-native-push-daily": {
             "task": "notifications.prune_native_push",
+            "schedule": crontab(minute=0, hour=0),
+        },
+        "remind-native-push-expiry-daily": {
+            "task": "notifications.send_native_push_expiry_reminders",
             "schedule": crontab(minute=0, hour=0),
         },
     }

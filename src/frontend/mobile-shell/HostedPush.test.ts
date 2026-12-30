@@ -13,17 +13,17 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => "android" },
   CapacitorHttp: { post: vi.fn(), request: vi.fn() },
 }));
-const { consumeRoute } = vi.hoisted(() => ({ consumeRoute: vi.fn() }));
+const { consumeRoute, registration } = vi.hoisted(() => ({
+  consumeRoute: vi.fn(),
+  registration: vi.fn(),
+}));
 
 vi.mock("@/lib/native-web-push", async (original) => ({
   ...(await original<typeof import("@/lib/native-web-push")>()),
   nativePushAvailable: () => true,
   nativeWebPush: () => ({
     consumeRoute,
-    registration: async () => ({
-      fcm_token: "synthetic-fcm",
-      attest_token: "synthetic-attestation",
-    }),
+    registration,
     getKeys: async () => ({
       p256dh: "synthetic-key",
       auth: "synthetic-secret",
@@ -79,6 +79,10 @@ function run(request: HostedPushRequest, read: ReadHostedPush) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("VITE_CAMPLY_PUSH_BRIDGE_URL", "https://relay.example.test");
+  registration.mockResolvedValue({
+    fcm_token: "synthetic-fcm",
+    attest_token: "synthetic-attestation",
+  });
   let saved = "[]";
   storage.loadHostedPushState.mockImplementation(async () => ({
     value: saved,
@@ -207,6 +211,100 @@ it("recovers an expired preparation whose subscription was saved before restart"
   } finally {
     now.mockRestore();
   }
+});
+
+it.each([
+  { age: 149, expired: false, due: false },
+  { age: 150, expired: false, due: true },
+  { age: 1, expired: true, due: true },
+])(
+  "checks renewal eligibility for a $age-day-old registration (expired: $expired)",
+  async ({ age, expired, due }) => {
+    const { read, setRow } = fakeDeployment();
+    const { enrollmentId } = (await run(request, read)) as {
+      enrollmentId: string;
+    };
+    setRow({
+      status: 200,
+      data: {
+        endpoint,
+        client_type: "mobile_app",
+        created_at: new Date(Date.now() - age * 86_400_000).toISOString(),
+        expired_at: expired ? new Date().toISOString() : null,
+      },
+    });
+    await run(
+      {
+        ...request,
+        operation: "commitPush",
+        payload: { accountId, enrollmentId, subscriptionId },
+      },
+      read,
+    );
+    await expect(
+      run({ ...request, operation: "reconcilePush" }, read),
+    ).resolves.toEqual({
+      subscriptionId: expired ? null : subscriptionId,
+      ...(due && { renewSubscriptionId: subscriptionId }),
+    });
+
+    setRow({ status: 404 });
+    await expect(
+      run(
+        {
+          ...request,
+          payload: { ...request.payload, renewSubscriptionId: subscriptionId },
+        },
+        read,
+      ),
+    ).rejects.toThrow("Registration is no longer eligible for renewal");
+    expect(CapacitorHttp.post).toHaveBeenCalledOnce();
+  },
+);
+
+it("silently renews an activated replacement that later expired", async () => {
+  const { read, setRow } = fakeDeployment();
+  await storage.saveHostedPushState({
+    value: JSON.stringify([
+      {
+        enrollmentId: subscriptionId,
+        deployment: request.deployment,
+        accountId,
+        endpoint,
+        revokeToken: "synthetic-revoke",
+        documentId: request.documentId,
+        expiresAt: Date.now(),
+        subscriptionId,
+        previousSubscriptionId: "00000000-0000-0000-0000-000000000003",
+      },
+    ]),
+  });
+  setRow({
+    status: 200,
+    data: {
+      endpoint,
+      client_type: "mobile_app",
+      expired_at: new Date().toISOString(),
+      pending_replacement: false,
+    },
+  });
+  await expect(
+    run({ ...request, operation: "reconcilePush" }, read),
+  ).resolves.toEqual({
+    subscriptionId: null,
+    renewSubscriptionId: subscriptionId,
+  });
+  const renew = {
+    ...request,
+    payload: { ...request.payload, renewSubscriptionId: subscriptionId },
+  };
+  registration.mockRejectedValueOnce(new Error("Permission denied"));
+  await expect(run(renew, read)).rejects.toThrow("Permission denied");
+  expect(CapacitorHttp.post).not.toHaveBeenCalled();
+  await expect(run(renew, read)).resolves.toMatchObject({
+    replaceSubscriptionId: subscriptionId,
+  });
+  expect(registration).toHaveBeenLastCalledWith({ silent: true });
 });
 
 it("keeps a working predecessor when recovering a staged write without a commit", async () => {

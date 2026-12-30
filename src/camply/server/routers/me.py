@@ -748,6 +748,7 @@ def _serialize_subscription(row: WebPushSubscription) -> WebPushSubscriptionItem
         created_at=row.created_at,
         last_used_at=row.last_used_at,
         expired_at=row.expired_at,
+        pending_replacement=row.pending_replacement_of is not None,
     )
 
 

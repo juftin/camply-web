@@ -242,6 +242,48 @@ describe("hosted native push enrollment", () => {
     });
   });
 
+  it("coalesces automatic renewal and only stages a replacement", async () => {
+    const prior = "prior-subscription";
+    vi.mocked(requestHostedPush)
+      .mockResolvedValueOnce({
+        subscriptionId: prior,
+        renewSubscriptionId: prior,
+      })
+      .mockResolvedValueOnce({ ...prepared, replaceSubscriptionId: prior })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true });
+
+    await expect(
+      Promise.all([reconcileHostedPush(account), reconcileHostedPush(account)]),
+    ).resolves.toEqual([saved.id, saved.id]);
+    expect(requestHostedPush).toHaveBeenNthCalledWith(2, "preparePush", {
+      accountId: account,
+      vapidKey: "vapid-key",
+      renewSubscriptionId: prior,
+    });
+    expect(stageWebPushReplacement).toHaveBeenCalledOnce();
+    expect(registerWebPushSubscription).not.toHaveBeenCalled();
+  });
+
+  it("aborts a renewal if the shell can no longer replace the expected registration", async () => {
+    const prior = "prior-subscription";
+    vi.mocked(requestHostedPush)
+      .mockResolvedValueOnce({
+        subscriptionId: null,
+        renewSubscriptionId: prior,
+      })
+      .mockResolvedValueOnce(prepared)
+      .mockResolvedValueOnce({ ok: true });
+
+    await expect(reconcileHostedPush(account)).resolves.toBeNull();
+    expect(registerWebPushSubscription).not.toHaveBeenCalled();
+    expect(stageWebPushReplacement).not.toHaveBeenCalled();
+    expect(requestHostedPush).toHaveBeenLastCalledWith("abortPush", {
+      accountId: account,
+      enrollmentId: prepared.enrollmentId,
+    });
+  });
+
   it("confirms a staged replacement after a lost reply before retiring the prior relay", async () => {
     vi.mocked(requestHostedPush)
       .mockResolvedValueOnce({

@@ -39,7 +39,11 @@ class WebPushCryptoPlugin : Plugin() {
         if (FirebaseApp.getApps(context).isEmpty()) {
             call.reject("This Camply build has no Firebase configuration")
         } else if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
-            requestPermissionForAlias("notifications", call, "notificationPermission")
+            if (call.getBoolean("silent") == true) {
+                call.reject("Allow Camply notifications in system settings")
+            } else {
+                requestPermissionForAlias("notifications", call, "notificationPermission")
+            }
         } else {
             notificationPermission(call)
         }

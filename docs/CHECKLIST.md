@@ -493,6 +493,8 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 
 - [x] Use the hosted shell for every Android and iOS build and retire the bundled mobile client. [Spec](specs/20261228-000000-hosted-mobile-only/spec.md)
 - [x] Enable hosted native push from relay and Firebase configuration.
+- [x] Renew retained native push registrations when the signed-in app returns to the foreground. [Spec](specs/20261230-184347-auto-renew-native-push/spec.md)
+- [x] Warn users with active scans during the final week before their last phone alert destination expires. [Spec](specs/20261230-190616-native-push-expiry-reminder/spec.md)
 
 ### Capacitor mobile client (20261127-061825)
 
