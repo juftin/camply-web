@@ -37,6 +37,8 @@ Before sending any queued alert, both runtimes recheck scan ownership, active st
 
 ## Native registration expiry reminders
 
+Native renewal retains a retired registration's link to its successor during the expiry grace period. A removal from stale device settings follows that link so the replacement stops receiving alerts.
+
 The standalone runner and Celery Beat check daily for phone registrations in the final seven days of the 180-day relay lifetime. The check requires an active scan and enabled phone alerts. Camply sends the reminder to each eligible expiring registration, regardless of other devices or alert channels. Tapping it opens Notification settings.
 
 The worker claims the attempt on the subscription before sending. A new registration has its own attempt, and concurrent runs or restarts cannot repeat the warning for the old registration. Delivery is best effort because a network failure can leave the relay outcome unknown.

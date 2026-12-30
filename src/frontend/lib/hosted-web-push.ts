@@ -116,7 +116,7 @@ async function enrollHostedPush(
     }
     throw error;
   }
-  await retireHostedRelay(accountId, replaceSubscriptionId);
+  await retireHostedRelay(accountId, replaceSubscriptionId).catch(() => {});
   return activated;
 }
 
@@ -151,7 +151,7 @@ async function refreshRegistration(accountId: string): Promise<PushRefresh> {
         pendingSubscriptionId,
         accountId,
       );
-      await retireHostedRelay(accountId, subscriptionId);
+      await retireHostedRelay(accountId, subscriptionId).catch(() => {});
       return { id: activated.id, renewed: true };
     } catch (error) {
       if (!isAxiosError(error) || error.response?.status !== 404) throw error;

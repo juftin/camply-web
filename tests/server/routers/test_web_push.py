@@ -321,6 +321,11 @@ def test_staged_native_replacement_preserves_prior_delivery(
             assert promoted.json()["pending_replacement"] is False
         assert test_client.get(path).json()["items"] == [promoted.json()]
         assert test_client.get("/api/me").json()["notification_providers"] == []
+        assert test_client.get(f"{path}/{old['id']}", params=params).status_code == 404
+        assert (
+            test_client.delete(f"{path}/{old['id']}", params=params).status_code == 204
+        )
+        assert test_client.get(path).json()["items"] == []
     elif outcome == "abort":
         assert test_client.delete(f"{path}/{pending['id']}").status_code == 204
         assert test_client.get(path).json()["items"] == [old]

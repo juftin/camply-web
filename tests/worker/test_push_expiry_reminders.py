@@ -7,15 +7,54 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import DatabaseConfig
 from camply.db.coverage import get_or_create_offering_target
 from camply.db.models import Offering, UniqueTarget, User, UserScan, WebPushSubscription
 from camply.notifications.web_push import (
+    VapidKeyPair,
     WebPushDeliveryResult,
+    get_or_create_vapid_keys,
     resolve_notification_route,
 )
 from camply.worker.engine.push_expiry_reminders import send_expiry_reminders
+
+
+@pytest.mark.anyio
+async def test_reminder_rechecks_eligibility_after_vapid_lookup(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    sender: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Do not persist an attempt if the user pauses the scan during key lookup."""
+    database, _, scan = local_data
+    now = dt.datetime.now(dt.timezone.utc)
+    phone = _subscription(scan, now, age=175)
+    async with database.get_session() as session:
+        user = await session.get_one(User, scan.user_id)
+        user.notification_providers = ["mobile_app"]
+        session.add(phone)
+        await session.commit()
+        keys = await get_or_create_vapid_keys(session)
+
+    async def lookup_and_pause(_session: AsyncSession) -> VapidKeyPair:
+        """Pause from a separate transaction before the worker claims the attempt."""
+        async with database.get_session() as session:
+            saved_scan = await session.get_one(UserScan, scan.id)
+            saved_scan.is_active = False
+            await session.commit()
+        return keys
+
+    monkeypatch.setattr(
+        "camply.worker.engine.push_expiry_reminders.get_or_create_vapid_keys",
+        lookup_and_pause,
+    )
+    await send_expiry_reminders(database, now=now, invite_only=False)
+    sender.assert_not_awaited()
+    async with database.get_session() as session:
+        saved = await session.get_one(WebPushSubscription, phone.id)
+        assert saved.expiry_reminder_attempted_at is None
 
 
 def _subscription(

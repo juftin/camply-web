@@ -50,8 +50,12 @@ export function NativePushNavigation() {
       const capabilities = await discoverNativeCapabilities();
       if (!active || !capabilities?.nativePush) return;
       const { renewed } = await refreshHostedPush(accountId);
-      if (active && renewed)
+      if (active && renewed) {
+        window.dispatchEvent(
+          new CustomEvent("camply-native-push-renewed", { detail: accountId }),
+        );
         void queryClient.invalidateQueries({ queryKey: ["me"] });
+      }
     }
     const onForeground = () => void refreshOnForeground().catch(() => {});
     window.addEventListener("camply-native-notification", onTap);

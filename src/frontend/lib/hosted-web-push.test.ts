@@ -303,4 +303,15 @@ describe("hosted native push enrollment", () => {
       subscriptionId: "prior",
     });
   });
+
+  it("reports the replacement even if retiring the old relay fails", async () => {
+    vi.mocked(requestHostedPush)
+      .mockResolvedValueOnce({
+        subscriptionId: "prior",
+        pendingSubscriptionId: saved.id,
+      })
+      .mockRejectedValueOnce(new Error("Bridge timeout"));
+
+    await expect(reconcileHostedPush(account)).resolves.toBe(saved.id);
+  });
 });

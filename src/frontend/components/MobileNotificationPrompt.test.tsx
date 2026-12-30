@@ -63,6 +63,24 @@ beforeEach(() => {
 });
 
 describe("MobileNotificationPrompt", () => {
+  it("dismisses a stale setup prompt when foreground renewal succeeds", async () => {
+    vi.mocked(hasHostedNativeShell).mockReturnValue(true);
+    vi.mocked(discoverNativeCapabilities).mockResolvedValue({
+      version: 1,
+      nativePush: true,
+    });
+    vi.mocked(reconcileHostedPush).mockResolvedValue(null);
+    render(<Fixture />);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("camply-native-push-renewed", { detail: account.id }),
+      );
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("opens after sign-in on an unenrolled app and can be deferred until the next sign-in", async () => {
     auth.user = null;
     vi.mocked(hasHostedNativeShell).mockReturnValue(true);

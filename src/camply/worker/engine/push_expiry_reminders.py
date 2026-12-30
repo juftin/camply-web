@@ -110,6 +110,16 @@ async def _claim_reminder(
     )
     if row is None or not is_native_web_push_endpoint(row.endpoint):
         return None
+    vapid_keys = await get_or_create_vapid_keys(session)
+    claimed = await session.scalar(
+        update(WebPushSubscription)
+        .where(WebPushSubscription.id == subscription_id, _due(now))
+        .values(expiry_reminder_attempted_at=now)
+        .returning(WebPushSubscription.id)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed is None:
+        return None
     user = await session.get(User, row.user_id)
     if (
         user is None
@@ -122,16 +132,6 @@ async def _claim_reminder(
     ) or not await _has_active_scan(session, user.id, now=now):
         return None
 
-    vapid_keys = await get_or_create_vapid_keys(session)
-    claimed = await session.scalar(
-        update(WebPushSubscription)
-        .where(WebPushSubscription.id == subscription_id, _due(now))
-        .values(expiry_reminder_attempted_at=now)
-        .returning(WebPushSubscription.id)
-        .execution_options(synchronize_session=False)
-    )
-    if claimed is None:
-        return None
     target = WebPushTarget(
         id=row.id, endpoint=row.endpoint, p256dh=row.p256dh, auth=row.auth
     )

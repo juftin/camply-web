@@ -79,6 +79,12 @@ export function MobileNotificationPrompt() {
   useEffect(() => {
     if (!account || !eligible || hiddenRoute || dismissed) return;
     let active = true;
+    const onRenewed = (event: Event) => {
+      if ((event as CustomEvent<unknown>).detail !== account) return;
+      active = false;
+      setNeedsSetup(undefined);
+    };
+    window.addEventListener("camply-native-push-renewed", onRenewed);
     void phoneNeedsNotificationSetup(account)
       .then((needed) => {
         if (active) setNeedsSetup(needed ? account : undefined);
@@ -86,6 +92,7 @@ export function MobileNotificationPrompt() {
       .catch(() => {});
     return () => {
       active = false;
+      window.removeEventListener("camply-native-push-renewed", onRenewed);
     };
   }, [account, eligible, hiddenRoute, dismissed]);
 

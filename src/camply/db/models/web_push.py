@@ -115,6 +115,11 @@ class WebPushSubscription(Base):
     )
     """Prior subscription for a staged, inactive native replacement."""
 
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    """Successor of a retired registration, retained for removal from stale settings."""
+
     user: Mapped["User"] = relationship(
         "User",
         back_populates="web_push_subscriptions",

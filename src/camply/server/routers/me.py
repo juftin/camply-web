@@ -774,6 +774,7 @@ async def list_web_push_subscriptions(
             .where(
                 WebPushSubscription.user_id == current_user.id,
                 WebPushSubscription.pending_replacement_of.is_(None),
+                WebPushSubscription.replaced_by_id.is_(None),
             )
             .order_by(WebPushSubscription.created_at.desc())
         )
@@ -848,6 +849,8 @@ def _require_refreshable_subscription(
         raise HTTPException(
             status_code=409, detail="Subscription is pending confirmation"
         )
+    if subscription.replaced_by_id is not None:
+        raise HTTPException(status_code=409, detail="Subscription was replaced")
 
 
 async def _enforce_web_push_subscription_limit(
@@ -872,6 +875,7 @@ async def _enforce_web_push_subscription_limit(
             select(func.count(WebPushSubscription.id)).where(
                 WebPushSubscription.user_id == user_id,
                 pending_filter,
+                WebPushSubscription.replaced_by_id.is_(None),
             )
         )
         or 0
@@ -929,6 +933,7 @@ async def register_web_push_subscription(
                 WebPushSubscription.id == body.replace_subscription_id,
                 WebPushSubscription.user_id == current_user.id,
                 WebPushSubscription.pending_replacement_of.is_(None),
+                WebPushSubscription.replaced_by_id.is_(None),
             )
             .returning(WebPushSubscription.id)
         )
@@ -1075,6 +1080,7 @@ async def stage_native_push_replacement(
             WebPushSubscription.user_id == user_id,
             WebPushSubscription.client_type == "mobile_app",
             WebPushSubscription.pending_replacement_of.is_(None),
+            WebPushSubscription.replaced_by_id.is_(None),
         )
     )
     if prior is None:
@@ -1138,6 +1144,7 @@ async def get_web_push_subscription(
     subscription = await session.scalar(
         select(WebPushSubscription).where(
             WebPushSubscription.id == subscription_id,
+            WebPushSubscription.replaced_by_id.is_(None),
             WebPushSubscription.user_id == current_user.id,
         )
     )
@@ -1161,6 +1168,7 @@ async def confirm_web_push_replacement(
     pending = await session.scalar(
         select(WebPushSubscription).where(
             WebPushSubscription.id == subscription_id,
+            WebPushSubscription.replaced_by_id.is_(None),
             WebPushSubscription.user_id == current_user.id,
             WebPushSubscription.client_type == "mobile_app",
         )
@@ -1187,10 +1195,14 @@ async def confirm_web_push_replacement(
     if activated is None:
         raise HTTPException(status_code=409, detail="Web Push replacement changed")
     retired = await session.scalar(
-        delete(WebPushSubscription)
+        update(WebPushSubscription)
         .where(
             WebPushSubscription.id == prior_id,
+            WebPushSubscription.replaced_by_id.is_(None),
             WebPushSubscription.user_id == current_user.id,
+        )
+        .values(
+            replaced_by_id=subscription_id, expired_at=dt.datetime.now(dt.timezone.utc)
         )
         .returning(WebPushSubscription.id)
     )
@@ -1217,19 +1229,26 @@ async def delete_web_push_subscription(
 ) -> Response:
     """Delete one Web Push subscription owned by the authenticated user."""
     _require_web_push_account(current_user.id, expected_account_id)
-    deleted = await session.scalar(
-        delete(WebPushSubscription)
-        .where(
-            WebPushSubscription.id == subscription_id,
-            WebPushSubscription.user_id == current_user.id,
-        )
-        .returning(WebPushSubscription.id)
-    )
-    if deleted is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Web Push subscription not found",
-        )
+    target_id: uuid.UUID | None = subscription_id
+    while target_id is not None:
+        deleted = (
+            await session.execute(
+                delete(WebPushSubscription)
+                .where(
+                    WebPushSubscription.id == target_id,
+                    WebPushSubscription.user_id == current_user.id,
+                )
+                .returning(WebPushSubscription.replaced_by_id)
+            )
+        ).one_or_none()
+        if deleted is None:
+            if target_id == subscription_id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Web Push subscription not found",
+                )
+            break
+        target_id = deleted.replaced_by_id
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
