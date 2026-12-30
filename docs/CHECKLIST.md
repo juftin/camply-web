@@ -96,7 +96,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 - [x] Bound native device and delivery retention and document how hosted mobile push handles user data.
 - [x] Lead alert setup with browser notifications and phone installation guidance from My Scans.
 - [x] Wait for the hosted mobile bridge before checking native push support and distinguish a failed check from a build with push disabled.
-- [ ] Verify signed iOS and Android builds against a provisioned relay on physical devices.
+- [ ] Configure iOS native push and verify enrollment, background delivery, and notification taps against the hosted relay on a physical iPhone.
 
 ## PWA Web Push notifications
 
@@ -505,8 +505,9 @@ Feature specification: [Open-Source Maps & Explore Map View](specs/20261014-2231
 - [x] Automate Android debug and iOS Simulator builds and attach them to GitHub Releases without distribution signing credentials.
 - [x] Include the Android and iOS build results in the final PR CI status comment.
 - [x] Preserve completed release assets on retry, verify the release tag against the build, and match native Auth0 callbacks to the pending browser flow.
-- [ ] Deploy the mobile-compatible API for `camply.rocks` and validate native sign-in on both platforms.
-- [x] Add server-sent push (physical-device tap verification tracked above and in [the roadmap](PLAN.md)).
+- [x] Deploy the mobile-compatible API for `camply.rocks` and confirm Android native sign-in and push.
+- [ ] Configure iOS signing and the hosted Auth0 callback, then verify native sign-in on a physical iPhone.
+- [x] Add server-sent push.
 
 ### Dependency Maintenance
 
