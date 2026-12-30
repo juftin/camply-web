@@ -138,7 +138,7 @@ async def _record_matches(
     now: dt.datetime,
     direct: bool,
     app_url: str,
-) -> None:
+) -> bool:
     matched = [row for row in rows if opening_matches(row, offering, scan, now)]
     previous = (
         set(scan.last_matching_openings or [])
@@ -153,7 +153,8 @@ async def _record_matches(
     scan.observed_definition_revision = scan.definition_revision
     new = [row for row in matched if row.native_key not in previous]
     if not new:
-        return
+        return False
+    queued = False
     detection_id = uuid.uuid4()
     for channel in normalize_notification_providers(user.notification_providers):
         for batch in ([row] for row in new) if direct else [new]:
@@ -174,6 +175,8 @@ async def _record_matches(
                     next_attempt_at=now,
                 )
             )
+            queued = True
+    return queued
 
 
 async def _publish(
@@ -185,7 +188,7 @@ async def _publish(
     invite_only: bool,
     direct: bool,
     app_url: str,
-) -> None:
+) -> bool:
     """Publish complete offering windows and preserve only failed offerings' snapshots."""
     now = dt.datetime.now(dt.UTC)
     complete = {
@@ -205,7 +208,7 @@ async def _publish(
             .returning(UniqueTarget.id)
         )
         if result.scalar_one_or_none() is None:
-            return
+            return False
         catalog = await session.scalars(
             select(Offering).where(
                 Offering.provider_id == target.provider_id,
@@ -242,6 +245,7 @@ async def _publish(
                 )
                 for item in openings
             ]
+        queued = False
         if successful:
             await session.execute(
                 delete(OpeningSnapshot).where(
@@ -255,17 +259,21 @@ async def _publish(
                 session, target.id, invite_only=invite_only
             ):
                 if offering.id in successful:
-                    await _record_matches(
-                        session,
-                        scan,
-                        user,
-                        offering,
-                        successful[offering.id],
-                        now=now,
-                        direct=direct,
-                        app_url=app_url,
+                    queued = (
+                        await _record_matches(
+                            session,
+                            scan,
+                            user,
+                            offering,
+                            successful[offering.id],
+                            now=now,
+                            direct=direct,
+                            app_url=app_url,
+                        )
+                        or queued
                     )
         await session.commit()
+        return queued
 
 
 _ClaimedWindow = tuple[UniqueTarget, uuid.UUID, set[dt.date], set[str]]
@@ -385,12 +393,13 @@ async def poll_offering_windows(
     invite_only: bool,
     direct: bool,
     app_url: str,
-) -> None:
+) -> bool:
     """Poll the union of due dates once per facility and publish complete windows."""
     now = dt.datetime.now(dt.UTC)
     groups = await _due_windows(database, now, cooldown, invite_only=invite_only)
     if not groups:
-        return
+        return False
+    queued = False
     provider = RecreationGovProvider()
     try:
         for (kind, facility_id, tz), due in groups.items():
@@ -438,14 +447,18 @@ async def poll_offering_windows(
                                 if opening.offering_id == native_id
                             ]
                         )
-                    await _publish(
-                        database,
-                        target,
-                        attempt,
-                        availability,
-                        invite_only=invite_only,
-                        direct=direct,
-                        app_url=app_url,
+                    queued = (
+                        await _publish(
+                            database,
+                            target,
+                            attempt,
+                            availability,
+                            invite_only=invite_only,
+                            direct=direct,
+                            app_url=app_url,
+                        )
+                        or queued
                     )
     finally:
         await close_provider(provider)
+    return queued

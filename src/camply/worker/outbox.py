@@ -186,6 +186,35 @@ async def has_overdue_area_outbox(database: DatabaseConfig) -> bool:
         return bool(rows)
 
 
+async def next_offering_due(database: DatabaseConfig) -> dt.datetime | None:
+    """Return the earliest next_attempt_at for any pending or retryable offering row."""
+    async with database.get_session() as session:
+        return await session.scalar(
+            select(func.min(NotificationOutbox.next_attempt_at)).where(
+                NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND,
+                NotificationOutbox.status.in_(["pending", "retry"]),
+            )
+        )
+
+
+async def has_overdue_offering_outbox(database: DatabaseConfig) -> bool:
+    """Return whether any offering outbox row is overdue for delivery or claim recovery."""
+    now = dt.datetime.now(dt.timezone.utc)
+    async with database.get_session() as session:
+        rows = (
+            await session.scalars(
+                select(NotificationOutbox.id)
+                .where(
+                    NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND,
+                    NotificationOutbox.status.in_(["pending", "retry", "sending"]),
+                    NotificationOutbox.next_attempt_at <= now,
+                )
+                .limit(1)
+            )
+        ).all()
+        return bool(rows)
+
+
 async def recover_deliveries(
     database: DatabaseConfig, *, offering_only: bool = False
 ) -> None:

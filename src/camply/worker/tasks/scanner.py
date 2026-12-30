@@ -196,13 +196,18 @@ async def _check_offering_windows() -> None:
         if not await lock.acquire(key=key, timeout=worker_config.lock_timeout):
             return
         try:
-            await poll_offering_windows(
+            queued = await poll_offering_windows(
                 db,
                 cooldown=worker_config.target_cooldown,
                 invite_only=worker_config.invite_only,
                 direct=worker_config.notification_mode == "direct",
                 app_url=str(worker_config.app_url),
             )
+            if queued:
+                celery_app.send_task(
+                    name="notifications.send_offering_alerts",
+                    queue="celery",
+                )
         finally:
             await lock.release(key)
     finally:

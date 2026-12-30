@@ -24,6 +24,9 @@ logger = structlog.getLogger(__name__)
 AREA_OUTBOX_BATCH_SIZE = 100
 ("""Maximum area outbox intents consumed per Celery task invocation.""")
 
+OFFERING_OUTBOX_BATCH_SIZE = 100
+("""Maximum offering outbox intents consumed per Celery task invocation.""")
+
 
 @celery_app.task(name="notifications.prune_native_push", ignore_result=True)
 def prune_native_push() -> None:
@@ -204,19 +207,42 @@ def deliver_area_outbox() -> dict:
 
 
 @celery_app.task(name="notifications.send_offering_alerts", ignore_result=True)
-def deliver_offering_outbox() -> None:
-    """Drain durable offering alerts even after missed dispatch or restart."""
-    from camply.worker.outbox import deliver_next, recover_deliveries
+def deliver_offering_outbox() -> dict:
+    """Consume bounded offering work on demand and reschedule only if work remains."""
+    from camply.worker.outbox import (
+        deliver_next,
+        next_offering_due,
+        recover_deliveries,
+    )
 
-    async def consume() -> None:
+    async def consume() -> tuple[int, datetime.datetime | None]:
+        """Recover expired claims, process a bounded page, and check remaining work."""
         await recover_deliveries(db, offering_only=True)
-        for _ in range(100):
-            if (
-                await deliver_next(
-                    db, offering_only=True, invite_only=worker_config.invite_only
-                )
-                is None
-            ):
-                return
+        count = 0
+        for _ in range(OFFERING_OUTBOX_BATCH_SIZE):
+            result = await deliver_next(
+                db, offering_only=True, invite_only=worker_config.invite_only
+            )
+            if result is None:
+                break
+            count += 1
+        return count, await next_offering_due(db)
 
-    asyncio.run(consume())
+    delivered, next_due = asyncio.run(consume())
+    if next_due is not None:
+        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        if next_due.tzinfo is None:
+            next_due = next_due.replace(tzinfo=datetime.timezone.utc)
+        if next_due <= now and delivered >= OFFERING_OUTBOX_BATCH_SIZE:
+            celery_app.send_task(
+                name="notifications.send_offering_alerts",
+                queue="celery",
+            )
+        else:
+            eta = max(next_due, now + datetime.timedelta(seconds=1))
+            celery_app.send_task(
+                name="notifications.send_offering_alerts",
+                eta=eta,
+                queue="celery",
+            )
+    return {"delivered": delivered}

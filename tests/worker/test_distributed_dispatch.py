@@ -263,6 +263,135 @@ async def test_heartbeat_recovers_overdue_area_outbox(
     )
 
 
+def test_offering_outbox_event_driven_task_execution() -> None:
+    """Offering outbox is not on Beat; it drains due work and reschedules only when needed."""
+    from camply.worker.celery_app import celery_app
+    from camply.worker.tasks.notifications import deliver_offering_outbox
+
+    assert "deliver-offering-alerts" not in celery_app.conf.beat_schedule
+
+    with (
+        patch("camply.worker.outbox.recover_deliveries", new_callable=AsyncMock) as rec,
+        patch(
+            "camply.worker.outbox.deliver_next",
+            new_callable=AsyncMock,
+            side_effect=[{"outcome": "success"}, None],
+        ) as nxt,
+        patch(
+            "camply.worker.outbox.next_offering_due",
+            new_callable=AsyncMock,
+            return_value=None,
+        ),
+        patch.object(celery_app, "send_task") as send_task,
+    ):
+        result = deliver_offering_outbox()
+    assert result == {"delivered": 1}
+    rec.assert_awaited_once()
+    assert rec.await_args is not None
+    assert rec.await_args.kwargs.get("offering_only") is True
+    assert nxt.await_count == 2
+    assert all(call.kwargs.get("offering_only") is True for call in nxt.await_args_list)
+    send_task.assert_not_called()
+
+    retry_at = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=120)
+    with (
+        patch("camply.worker.outbox.recover_deliveries", new_callable=AsyncMock),
+        patch(
+            "camply.worker.outbox.deliver_next",
+            new_callable=AsyncMock,
+            side_effect=[{"outcome": "retry"}, None],
+        ),
+        patch(
+            "camply.worker.outbox.next_offering_due",
+            new_callable=AsyncMock,
+            return_value=retry_at,
+        ),
+        patch.object(celery_app, "send_task") as send_task,
+    ):
+        result = deliver_offering_outbox()
+    assert result == {"delivered": 1}
+    send_task.assert_called_once_with(
+        name="notifications.send_offering_alerts",
+        eta=retry_at,
+        queue="celery",
+    )
+
+
+@pytest.mark.anyio
+async def test_check_offering_windows_dispatches_only_when_queued(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Offering scanner enqueues delivery only when new offering outbox rows are committed."""
+    lock = AsyncMock()
+    lock.acquire.return_value = True
+    monkeypatch.setattr(scanner, "ValkeyLock", lambda **kwargs: lock)
+
+    with (
+        patch.object(
+            scanner, "poll_offering_windows", new_callable=AsyncMock, return_value=False
+        ),
+        patch.object(scanner.celery_app, "send_task") as publish,
+    ):
+        await scanner._check_offering_windows()
+    publish.assert_not_called()
+
+    with (
+        patch.object(
+            scanner, "poll_offering_windows", new_callable=AsyncMock, return_value=True
+        ),
+        patch.object(scanner.celery_app, "send_task") as publish,
+    ):
+        await scanner._check_offering_windows()
+    publish.assert_called_once_with(
+        name="notifications.send_offering_alerts",
+        queue="celery",
+    )
+
+
+@pytest.mark.anyio
+async def test_heartbeat_recovers_overdue_offering_outbox(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Heartbeat dispatches deliver_offering_outbox only when overdue offering rows exist."""
+    import uuid
+
+    from camply.worker.engine.offering_scanner import OFFERING_PAYLOAD_KIND
+
+    database, target, scan = local_data
+    now = dt.datetime.now(dt.timezone.utc)
+    async with database.get_session() as session:
+        stored_target = await session.get(UniqueTarget, target.id)
+        assert stored_target is not None
+        stored_target.last_checked_at = now
+        session.add(
+            NotificationOutbox(
+                detection_id=uuid.uuid4(),
+                user_id=scan.user_id,
+                scan_id=scan.id,
+                target_id=target.id,
+                delivery_key="summary",
+                channel="pushover",
+                payload_kind=OFFERING_PAYLOAD_KIND,
+                scan_revision=scan.definition_revision,
+                payload_version=1,
+                payload={"metadata": {"opening_ids": [], "summary": True}},
+                created_at=now - dt.timedelta(minutes=2),
+                next_attempt_at=now - dt.timedelta(minutes=1),
+            )
+        )
+        await session.commit()
+
+    monkeypatch.setattr(heartbeat, "db", database)
+    with patch.object(heartbeat.celery_app, "send_task") as publish:
+        await heartbeat._discover_targets_async()
+
+    publish.assert_called_once_with(
+        name="notifications.send_offering_alerts",
+        queue="celery",
+    )
+
+
 @pytest.mark.anyio
 async def test_multi_provider_dispatches_all_enabled_celery_tasks(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
