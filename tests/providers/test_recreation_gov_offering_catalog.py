@@ -271,7 +271,13 @@ async def test_catalog_keeps_asset_locations_and_recreation_area_links(
             "latitude": lat,
             "longitude": lon,
         }
-        for native_id, lat, lon in [("301", "39.1", "-120.2"), ("302", 0, 0)]
+        for native_id, lat, lon in [
+            ("301", "39.1", "-120.2"),
+            ("302", 0, 0),
+            ("303", -39.1, -120.2),
+            ("304", 12.0, 0.0),
+            ("305", 39.1, -12.2),
+        ]
     }
     tour = {
         "facility_id": "401",
@@ -307,7 +313,12 @@ async def test_catalog_keeps_asset_locations_and_recreation_area_links(
                 },
                 {**tour, "tour_id": "403", "tour_latitude": 0, "tour_longitude": 0},
                 {**tour, "tour_id": "404", "tour_latitude": 0, "tour_longitude": 0},
-                {**tour, "tour_id": "405", "tour_latitude": 0, "tour_longitude": 0},
+                {
+                    **tour,
+                    "tour_id": "405",
+                    "tour_latitude": 40.2,
+                    "tour_longitude": 119.1,
+                },
             ]
         ),
     )
@@ -320,6 +331,9 @@ async def test_catalog_keeps_asset_locations_and_recreation_area_links(
     } == {
         "301": ((39.1, -120.2), "100"),
         "302": (None, "100"),
+        "303": (None, "100"),
+        "304": (None, "100"),
+        "305": (None, "100"),
         "facility:233261": ((39.0, -120.0), "100"),
         "facility:401": ((40.0, -119.0), "200"),
         "402": ((40.2, -119.1), "200"),

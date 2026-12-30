@@ -596,3 +596,93 @@ def test_offering_map_uses_matching_recreation_area_as_fallback(
         test_client.get("/api/offerings", params={**params, "latitude": 39}).status_code
         == 422
     )
+
+
+@pytest.mark.parametrize("kind", ["wilderness_permit", "scheduled_tour"])
+def test_offering_map_rejects_outlier_and_zero_coordinates(
+    test_client: TestClient, kind: str
+) -> None:
+    """Fall back to parent area when stored offering coordinates are implausible."""
+    from camply.db.models import RecreationArea
+
+    area_id = f"outlier-area-{kind}"
+    conftest.seed_data(
+        [
+            RecreationArea(
+                id=area_id,
+                provider_id=1,
+                name="Synthetic Region",
+                latitude=39.95,
+                longitude=-105.67,
+            ),
+            Offering(
+                provider_id=1,
+                kind=kind,
+                facility_id="outlier-test",
+                native_id="zero-lon",
+                name="Zero Longitude",
+                facility_name=f"Outlier {kind}",
+                timezone="UTC",
+                booking_url="https://www.recreation.gov/",
+                recreation_area_id=area_id,
+                latitude=12.0,
+                longitude=0.0,
+                reservable=True,
+            ),
+            Offering(
+                provider_id=1,
+                kind=kind,
+                facility_id="outlier-test",
+                native_id="flipped-lat",
+                name="Flipped Latitude",
+                facility_name=f"Outlier {kind}",
+                timezone="UTC",
+                booking_url="https://www.recreation.gov/",
+                recreation_area_id=area_id,
+                latitude=-39.95,
+                longitude=-105.67,
+                reservable=True,
+            ),
+            Offering(
+                provider_id=1,
+                kind=kind,
+                facility_id="outlier-test",
+                native_id="flipped-lon",
+                name="Flipped Longitude",
+                facility_name=f"Outlier {kind}",
+                timezone="UTC",
+                booking_url="https://www.recreation.gov/",
+                recreation_area_id=area_id,
+                latitude=39.95,
+                longitude=105.67,
+                reservable=True,
+            ),
+            Offering(
+                provider_id=1,
+                kind=kind,
+                facility_id="outlier-test",
+                native_id="orphan-zero-lon",
+                name="Orphan Zero Longitude",
+                facility_name=f"Outlier {kind}",
+                timezone="UTC",
+                booking_url="https://www.recreation.gov/",
+                recreation_area_id=None,
+                latitude=12.0,
+                longitude=0.0,
+                reservable=True,
+            ),
+        ]
+    )
+    response = test_client.get(
+        "/api/offerings/map", params={"kind": kind, "q": f"Outlier {kind}"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == [
+        {
+            "latitude": 39.95,
+            "longitude": -105.67,
+            "count": 3,
+            "area_count": 3,
+            "name": "Flipped Latitude",
+        }
+    ]
