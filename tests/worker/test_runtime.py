@@ -284,6 +284,9 @@ async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notific
         patch("camply.worker.runtime.recover_deliveries", new_callable=AsyncMock),
         patch("camply.worker.runtime.prune_finished", new_callable=AsyncMock),
         patch(
+            "camply.worker.runtime.send_expiry_reminders", new_callable=AsyncMock
+        ) as reminders,
+        patch(
             "camply.worker.runtime.due_targets", new_callable=AsyncMock, return_value=[]
         ) as due,
         patch(
@@ -299,6 +302,7 @@ async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notific
         try:
             await asyncio.sleep(0.01)
             rec_attempts.assert_awaited_once()
+            reminders.assert_awaited_once_with(runner.database, invite_only=False)
             due.assert_awaited()
             assert due.await_args is not None
             assert due.await_args.kwargs.get("heartbeat") == 180

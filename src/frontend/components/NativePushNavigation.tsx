@@ -1,4 +1,5 @@
 import { useContext, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AuthContext } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import {
@@ -7,12 +8,15 @@ import {
   updateHostedPushAccount,
 } from "@/lib/hosted-native";
 import { notificationRoute } from "@/lib/notification-route";
+import { refreshHostedPush } from "@/lib/hosted-web-push";
 
 export function NativePushNavigation() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const account = useContext(AuthContext)?.user?.id;
   useEffect(() => {
     if (!account) return;
+    const accountId = account;
     let active = true;
     let consuming = false;
     let requested = true;
@@ -39,13 +43,30 @@ export function NativePushNavigation() {
       }
     }
     const onTap = () => void consume().catch(() => {});
+    async function refreshOnForeground() {
+      if (document.visibilityState !== "visible") return;
+      await consume().catch(() => {});
+      if (!active) return;
+      const capabilities = await discoverNativeCapabilities();
+      if (!active || !capabilities?.nativePush) return;
+      const { renewed } = await refreshHostedPush(accountId);
+      if (active && renewed) {
+        window.dispatchEvent(
+          new CustomEvent("camply-native-push-renewed", { detail: accountId }),
+        );
+        void queryClient.invalidateQueries({ queryKey: ["me"] });
+      }
+    }
+    const onForeground = () => void refreshOnForeground().catch(() => {});
     window.addEventListener("camply-native-notification", onTap);
-    onTap();
+    document.addEventListener("visibilitychange", onForeground);
+    onForeground();
     return () => {
       active = false;
       window.removeEventListener("camply-native-notification", onTap);
+      document.removeEventListener("visibilitychange", onForeground);
     };
-  }, [account, navigate]);
+  }, [account, navigate, queryClient]);
 
   return null;
 }

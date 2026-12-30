@@ -105,10 +105,20 @@ class WebPushSubscription(Base):
     )
     """Time the native endpoint stopped accepting deliveries."""
 
+    expiry_reminder_attempted_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    """Time the one-time native registration expiry warning was claimed."""
+
     pending_replacement_of: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), nullable=True
     )
     """Prior subscription for a staged, inactive native replacement."""
+
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    """Successor of a retired registration, retained for removal from stale settings."""
 
     user: Mapped["User"] = relationship(
         "User",

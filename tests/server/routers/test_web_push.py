@@ -284,6 +284,7 @@ def test_staged_native_replacement_preserves_prior_delivery(
     pending = result.json()
     assert pending["id"] == request["subscription_id"]
     assert pending["expired_at"] is not None
+    assert pending["pending_replacement"] is True
     assert (
         test_client.post(stage, params=params, json=request).json()["id"]
         == pending["id"]
@@ -309,13 +310,22 @@ def test_staged_native_replacement_preserves_prior_delivery(
 
     confirmation = f"{path}/{pending['id']}/confirm-replacement"
     if outcome == "confirm":
+        paused = test_client.patch("/api/me", json={"notification_providers": []})
+        assert paused.status_code == 200
         for _ in range(2):
             promoted = test_client.post(
                 confirmation, params={"expected_account_id": account}
             )
             assert promoted.status_code == 200
             assert promoted.json()["expired_at"] is None
+            assert promoted.json()["pending_replacement"] is False
         assert test_client.get(path).json()["items"] == [promoted.json()]
+        assert test_client.get("/api/me").json()["notification_providers"] == []
+        assert test_client.get(f"{path}/{old['id']}", params=params).status_code == 404
+        assert (
+            test_client.delete(f"{path}/{old['id']}", params=params).status_code == 204
+        )
+        assert test_client.get(path).json()["items"] == []
     elif outcome == "abort":
         assert test_client.delete(f"{path}/{pending['id']}").status_code == 204
         assert test_client.get(path).json()["items"] == [old]

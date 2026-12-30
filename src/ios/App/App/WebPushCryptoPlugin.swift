@@ -85,8 +85,15 @@ final class WebPushCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            onPermission(granted)
+        if call.getBool("silent") == true {
+            center.getNotificationSettings { settings in
+                let status = settings.authorizationStatus
+                onPermission(status == .authorized || status == .provisional || status == .ephemeral)
+            }
+        } else {
+            center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                onPermission(granted)
+            }
         }
     }
 

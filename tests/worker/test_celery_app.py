@@ -106,6 +106,14 @@ class TestCeleryTaskRegistration:
         assert schedule["schedule"].minute == {0}
         assert schedule["task"] in celery_app.tasks
 
+    def test_native_push_expiry_reminders_run_daily(self) -> None:
+        """Beat schedules one daily pass through the registrations nearing expiry."""
+        schedule = celery_app.conf.beat_schedule["remind-native-push-expiry-daily"]
+        assert schedule["task"] == "notifications.send_native_push_expiry_reminders"
+        assert schedule["schedule"].hour == {0}
+        assert schedule["schedule"].minute == {0}
+        assert schedule["task"] in celery_app.tasks
+
 
 class TestCeleryLifecycleSignals:
     """Verify Celery logging configuration and worker_init metrics startup."""

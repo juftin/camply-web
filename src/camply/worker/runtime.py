@@ -24,6 +24,7 @@ from camply.worker.engine.catalog import (
 from camply.worker.engine.coverage import recover_interrupted_attempts
 from camply.worker.engine.discovery import due_targets
 from camply.worker.engine.offering_scanner import poll_offering_windows
+from camply.worker.engine.push_expiry_reminders import send_expiry_reminders
 from camply.worker.engine.scanner import check_target
 from camply.worker.outbox import (
     MAX_ATTEMPTS,
@@ -158,6 +159,7 @@ class LocalRunner:
                 self._offerings,
                 self._catalog,
                 self._enrich,
+                self._push_expiry_reminders,
                 self._notifications,
             )
         ]
@@ -414,6 +416,15 @@ class LocalRunner:
                 self.enrichment_pending.setdefault(provider_id, None)
                 self.enrichment_ready.set()
                 await asyncio.sleep(1)
+
+    async def _push_expiry_reminders(self) -> None:
+        """Check daily without delaying startup, scans, or queued alert delivery."""
+        while not self.stopping:
+            try:
+                await send_expiry_reminders(self.database, invite_only=self.invite_only)
+            except Exception:
+                logger.exception("Standalone push expiry reminder pass failed")
+            await asyncio.sleep(dt.timedelta(days=1).total_seconds())
 
     async def _notifications(self) -> None:
         """Drain due durable alerts without blocking provider checks or HTTP."""

@@ -9,13 +9,21 @@ import {
 import { requestHostedPush } from "@/lib/hosted-native";
 import type { WebPushSubscriptionItem } from "@/lib/structs";
 
-export async function enableHostedPush(
+export function enableHostedPush(
   accountId: string,
+): Promise<WebPushSubscriptionItem> {
+  return enrollHostedPush(accountId);
+}
+
+async function enrollHostedPush(
+  accountId: string,
+  renewSubscriptionId?: string,
 ): Promise<WebPushSubscriptionItem> {
   const config = await getWebPushConfig();
   const prepared = await requestHostedPush("preparePush", {
     accountId,
     vapidKey: config.vapid_public_key,
+    ...(renewSubscriptionId && { renewSubscriptionId }),
   });
   const {
     enrollmentId,
@@ -35,6 +43,12 @@ export async function enableHostedPush(
 
   let saved: WebPushSubscriptionItem | undefined;
   try {
+    if (
+      renewSubscriptionId !== undefined &&
+      replaceSubscriptionId !== renewSubscriptionId
+    ) {
+      throw new Error("Registration is no longer eligible for renewal");
+    }
     const url = typeof endpoint === "string" ? new URL(endpoint) : null;
     if (
       !url ||
@@ -102,19 +116,32 @@ export async function enableHostedPush(
     }
     throw error;
   }
-  await retireHostedRelay(accountId, replaceSubscriptionId);
+  await retireHostedRelay(accountId, replaceSubscriptionId).catch(() => {});
   return activated;
 }
 
 export async function reconcileHostedPush(
   accountId: string,
 ): Promise<string | null> {
-  const { subscriptionId, pendingSubscriptionId } = await requestHostedPush(
-    "reconcilePush",
-    {
-      accountId,
-    },
-  );
+  return (await refreshHostedPush(accountId)).id;
+}
+
+type PushRefresh = { id: string | null; renewed: boolean };
+const refreshes = new Map<string, Promise<PushRefresh>>();
+
+export function refreshHostedPush(accountId: string): Promise<PushRefresh> {
+  const existing = refreshes.get(accountId);
+  if (existing) return existing;
+  const refresh = refreshRegistration(accountId).finally(() => {
+    refreshes.delete(accountId);
+  });
+  refreshes.set(accountId, refresh);
+  return refresh;
+}
+
+async function refreshRegistration(accountId: string): Promise<PushRefresh> {
+  const { subscriptionId, pendingSubscriptionId, renewSubscriptionId } =
+    await requestHostedPush("reconcilePush", { accountId });
   if (
     typeof pendingSubscriptionId === "string" &&
     typeof subscriptionId === "string"
@@ -124,18 +151,26 @@ export async function reconcileHostedPush(
         pendingSubscriptionId,
         accountId,
       );
-      await retireHostedRelay(accountId, subscriptionId);
-      return activated.id;
+      await retireHostedRelay(accountId, subscriptionId).catch(() => {});
+      return { id: activated.id, renewed: true };
     } catch (error) {
       if (!isAxiosError(error) || error.response?.status !== 404) throw error;
       await deleteWebPushSubscription(pendingSubscriptionId, accountId).catch(
         () => {},
       );
       await retireHostedRelay(accountId, pendingSubscriptionId).catch(() => {});
-      return null;
+      return { id: null, renewed: false };
     }
   }
-  return typeof subscriptionId === "string" ? subscriptionId : null;
+  const id = typeof subscriptionId === "string" ? subscriptionId : null;
+  if (typeof renewSubscriptionId === "string") {
+    const renewed = await enrollHostedPush(
+      accountId,
+      renewSubscriptionId,
+    ).catch(() => null);
+    if (renewed) return { id: renewed.id, renewed: true };
+  }
+  return { id, renewed: false };
 }
 
 export async function removeHostedPush(

@@ -20,7 +20,9 @@ export type ReadHostedPush = (path: string) => Promise<{
     id?: string;
     endpoint?: string;
     client_type?: string;
+    created_at?: string;
     expired_at?: string | null;
+    pending_replacement?: boolean;
     vapid_public_key?: string;
   };
 }>;
@@ -44,6 +46,8 @@ interface Enrollment {
 }
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+// Renew 30 days before the hosted relay's 180-day registration limit.
+const renewalAgeMs = 150 * 86_400_000;
 let pending: Promise<unknown> = Promise.resolve();
 let revocations: Promise<void> = Promise.resolve();
 let selection: { deployment: string } | undefined;
@@ -202,7 +206,8 @@ async function operate(
   signal: AbortSignal,
 ): Promise<object> {
   const { deployment, documentId, operation, payload } = request;
-  const { accountId, subscriptionId, enrollmentId } = payload;
+  const { accountId, subscriptionId, enrollmentId, renewSubscriptionId } =
+    payload;
   if (
     !nativePushAvailable() ||
     typeof accountId !== "string" ||
@@ -270,7 +275,11 @@ async function operate(
         found.data?.endpoint === item.endpoint &&
         found.data.client_type === "mobile_app"
       ) {
-        if (found.data.expired_at && item.previousSubscriptionId) {
+        if (
+          found.data.pending_replacement !== false &&
+          found.data.expired_at &&
+          item.previousSubscriptionId
+        ) {
           const prior = await subscription(item.previousSubscriptionId);
           assertCurrent();
           if (prior.status === 404) {
@@ -338,8 +347,20 @@ async function operate(
       if (current && current.status !== 200 && current.status !== 404)
         throw new Error("Could not verify the prior registration");
       if (previous && current?.status === 404) await revoke(previous);
+      if (
+        renewSubscriptionId !== undefined &&
+        (previous?.subscriptionId !== renewSubscriptionId ||
+          current?.status !== 200 ||
+          current.data?.endpoint !== previous?.endpoint ||
+          current.data?.client_type !== "mobile_app" ||
+          current.data.pending_replacement === true)
+      ) {
+        throw new Error("Registration is no longer eligible for renewal");
+      }
       const credentials = await interruptible(
-        nativeWebPush().registration(),
+        nativeWebPush().registration({
+          silent: renewSubscriptionId !== undefined,
+        }),
         signal,
       );
       assertCurrent();
@@ -477,9 +498,18 @@ async function operate(
           ) {
             await revoke(prior);
           }
-          return { subscriptionId: item.subscriptionId };
+          const due =
+            Date.now() - Date.parse(found.data.created_at ?? "") >=
+            renewalAgeMs;
+          return {
+            subscriptionId: id,
+            ...(due && { renewSubscriptionId: id }),
+          };
         }
-        if (item.previousSubscriptionId) {
+        if (
+          found.data.pending_replacement !== false &&
+          item.previousSubscriptionId
+        ) {
           const prior = await subscription(item.previousSubscriptionId);
           if (prior.status === 200) {
             return {
@@ -490,7 +520,9 @@ async function operate(
           if (prior.status !== 404)
             throw new Error("Could not verify the prior registration");
           await revoke(item);
+          continue;
         }
+        return { subscriptionId: null, renewSubscriptionId: id };
       }
       return { subscriptionId: null };
     }

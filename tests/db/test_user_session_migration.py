@@ -84,7 +84,7 @@ def test_user_session_migration_round_trips(tmp_path: Path) -> None:
     with sqlite3.connect(database_file) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("f4b71a90e2c6",)]
+        ).fetchall() == [("19c042a8ed73",)]
         assert "browser_session_id" in {
             column[1]
             for column in connection.execute("PRAGMA table_info(user_sessions)")

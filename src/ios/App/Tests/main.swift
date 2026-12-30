@@ -23,6 +23,8 @@ do {
     print("RFC 8291 test vector and tampered-record check passed")
 }
 
+precondition(PushAlert(title: "", body: "", url: "/notifications", subscriptionId: nil, registrationId: nil).route == "/notifications")
+precondition(PushAlert(title: "", body: "", url: "/notifications?redirect=elsewhere", subscriptionId: nil, registrationId: nil).route == "/dashboard")
 let scanRoute = "/dashboard/scans/d24622f4-fc5e-4a99-b3f7-521d06ee0834"
 let openingRoute = "\(scanRoute)?campground_id=cg%207&campsite_id=site%2F42#results"
 precondition(PushAlert(title: "", body: "", url: openingRoute, subscriptionId: nil, registrationId: nil).route == openingRoute)
