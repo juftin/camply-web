@@ -134,7 +134,7 @@ PyPI publication remains separate work.
 - [ ] **Rate Limiting & Distributed Pacing**: Implement proxy rotation (`T4.1.1`), cross-worker distributed pacing, and cached catalog filter lookups across distributed worker processes (in-process shared cooldown and pacing completed in #523).
 - [x] **Observability**: Native Admin UI monitoring backed by Prometheus for usage trends, API/worker performance, scan outcomes, and queue visibility; replaced legacy Grafana deployment as part of the [Admin UI plan](specs/20261013-032156-admin-ui/plan.md).
 - [x] **Polish**: Full mobile-responsive UI/UX with Shadcn/UI refinements. [Audit report](specs/20261126-182156-mobile-responsive-audit/audit-report.md).
-- [ ] **Playwright Visual Snapshot Baselines**: Refresh `scan-detail-*` baselines in `tests/frontend/snapshots/baselines/` on an environment with Chromium system libraries.
+- [x] **Playwright Visual Snapshot Baselines**. Verified all 12 user-facing scan-detail views against the existing baselines in the CI-pinned Playwright image.
 - [ ] **Documentation Review and Improvement**: Ruthlessly review and improve user documentation so it covers what users need, is easy to navigate and understand, and is free of filler and AI-generated slop.
 - [x] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
 - [x] **Browser translation compatibility**: Keep the scan editor usable when browser translation rewrites the submit label. Revisit built-in localization if campers report a language need that browser translation cannot meet.
