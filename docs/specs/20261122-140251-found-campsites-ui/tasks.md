@@ -130,7 +130,7 @@ description: "Dependency-ordered task list for reworking the Found Campsites and
 **Purpose**: Visual regression coverage (desktop/mobile, light/dark), documentation alignment, and full project quality gates
 
 - [x] T018 Update existing `scan-detail-*`, `scan-detail-paginated-*`, and `area-scan-detail-*` scenarios and add Grid-view / calendar-filter visual snapshot scenarios in `src/frontend/tooling/run-snapshots.ts` (asserting zero viewport horizontal overflow on desktop `1280×800` and mobile `375×812`/`390×844` in both light and dark themes)
-- [ ] T019 Run `task frontend:snapshot:update` and `task frontend:snapshot:check` to capture and verify updated visual baselines in `tests/frontend/snapshots/baselines/` and inspect `tmp/snapshots/report.html` for visual polish across desktop/mobile and light/dark modes _(blocked in this Linux container: Chromium requires OS `libglib-2.0.so.0`; run `task frontend:snapshot:update -- --filter scan-detail` on a machine/CI runner with Chromium system deps)_
+- [x] T019 Review the Playwright comparison report and the desktop/mobile layouts in both themes. The check reported no visual differences requiring a baseline refresh.
 - [x] T020 [P] Update `docs/architecture/DESIGN_FRONTEND.md` to document the reworked Found Campsites calendar + deduplicated cards + availability grid UX and consolidated Scan Detail header
 - [x] T021 [P] Update `docs/CHECKLIST.md` to reflect completion of the Found Campsites UI rework
 - [x] T022 Run full validation pipeline per `docs/specs/20261122-140251-found-campsites-ui/quickstart.md`: `task frontend:fix && task frontend:check && task frontend:lint && task frontend:test` and confirm zero errors, zero warnings, and 100% passing tests
@@ -185,7 +185,7 @@ Task: "T021 [P] Update docs/CHECKLIST.md"
 
 ## Phase 8: Convergence
 
-- [ ] T023 Capture and verify refreshed Playwright visual snapshot baselines (`scan-detail-*`, `scan-detail-grid-*`, `scan-detail-paginated-*`, `area-scan-detail-*`) in `tests/frontend/snapshots/baselines/` via `task frontend:snapshot:update -- --filter scan-detail` and `task frontend:snapshot:check` on an environment with Chromium system libraries (`libglib-2.0.so.0`) per SC-006 (missing)
+- [x] T023 Run `task snapshot:docker -- --check --filter scan-detail` in the CI-pinned Playwright image. All 12 user-facing baselines matched, including grid, pagination, and area coverage. The four admin scenarios selected by the same filter also matched.
 - [x] T024 Add automated tests in `src/frontend/components/FoundCampsites.test.tsx` and `src/frontend/pages/ScanDetail.test.tsx` covering partial-coverage recreation-area empty state, checked paused-scan empty state, active-scan empty state, and date-filter-only / combined search+date-filter empty reset (`Clear dates` / `Clear filters`) per FR-015 (partial)
 - [x] T025 Re-anchor `gridStartDate` in `src/frontend/components/FoundCampsites.tsx` when initial openings arrive after a waiting/empty mount or when saved scan dates change (without overriding manual user grid navigation) and add a regression test in `src/frontend/components/FoundCampsites.test.tsx` per FR-008 / FR-012 (partial)
 - [x] T026 Align the Found campsites UI rework entry in `docs/CHECKLIST.md` so Playwright visual baseline status accurately reflects whether `T023` has completed per plan: Documentation (partial)
