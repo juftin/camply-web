@@ -12,6 +12,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +38,46 @@ import javax.net.ssl.SSLSocket
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 26)
 class DeploymentRecoveryTest {
+    @Test
+    fun systemBackReturnsToDeploymentHomeAndStopsThere() = withDeployment { scenario, url ->
+        lateinit var browser: WebView
+        lateinit var localPages: LocalPageLoader
+        val deploymentView = onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog())
+        deploymentView.check { view, error ->
+            if (error != null) throw error
+            browser = view as WebView
+            browser.stopLoading()
+            localPages = installLocalPages(browser)
+            localPages.load(url, """
+                <meta name="apple-mobile-web-app-title" content="camply">
+                <title>Camply home</title>
+                <button style="position:fixed;inset:0">Next page</button>
+                <script>
+                  const pages = ['search', 'providers'];
+                  document.querySelector('button').onclick = () => history.pushState({}, '', pages.shift());
+                </script>
+            """.trimIndent())
+        }
+        assertPage(
+            scenario, { browser },
+            "document.readyState === 'complete' && document.title === 'Camply home'", "deployment home", localPages,
+        )
+
+        deploymentView.perform(click())
+        assertPage(scenario, { browser }, "location.href === '${url}search'", "search")
+        deploymentView.perform(click())
+        assertPage(scenario, { browser }, "location.href === '${url}providers'", "providers")
+
+        pressBack()
+        assertPage(scenario, { browser }, "location.href === '${url}search'", "search")
+        pressBack()
+        assertPage(scenario, { browser }, "location.href === '$url'", "back at home")
+        repeat(2) {
+            pressBack()
+            assertPage(scenario, { browser }, "location.href === '$url'", "still at home")
+        }
+    }
+
     @Test
     fun rendererExitDismissesOnlyTheFailedDeploymentAndRetryCreatesAnotherView() =
         withDeployment { scenario, _ ->
