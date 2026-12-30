@@ -1,6 +1,6 @@
 # Native push expiry reminder implementation
 
-1. Test the reminder window, scan eligibility, alternate destinations, replacement, and concurrent runs using synthetic registrations.
+1. Test the reminder window, scan eligibility, delivery alongside other devices and channels, replacement, and concurrent runs using synthetic registrations.
 2. Add a nullable attempt timestamp to native subscription storage. Filter by the shared relay lifetime, check current eligibility, and claim the specific registration with a conditional update before calling the existing Web Push sender.
 3. Run a daily task in Celery and a supervised daily loop in standalone. Verify the migration on disposable SQLite, test the worker paths, and update notification docs.
 

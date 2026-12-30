@@ -49,20 +49,24 @@ def sender(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
 
 
 @pytest.mark.anyio
-async def test_reminder_targets_only_the_last_phone_once(
+async def test_reminder_targets_each_expiring_phone_once(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan], sender: AsyncMock
 ) -> None:
-    """Concurrent passes, expired phones and paused browser destinations do not duplicate delivery."""
+    """Target each expiring phone once even with concurrent passes and other destinations."""
     database, _, scan = local_data
     now = dt.datetime.now(dt.timezone.utc)
     phone = _subscription(scan, now, age=173)
+    second_phone = _subscription(scan, now, age=179)
     async with database.get_session() as session:
         user = await session.get_one(User, scan.user_id)
-        user.notification_providers = ["mobile_app", "pushover"]
-        user.pushover_token = None
+        user.notification_providers = ["mobile_app", "web_push", "ntfy", "pushover"]
+        user.ntfy_topic = "synthetic-topic"
+        user.pushover_token = "synthetic-token"
         session.add_all(
             [
                 phone,
+                second_phone,
+                _subscription(scan, now, age=25),
                 _subscription(scan, now, age=180),
                 _subscription(scan, now, age=900, native=False),
             ]
@@ -74,18 +78,20 @@ async def test_reminder_targets_only_the_last_phone_once(
     )
     await send_expiry_reminders(database, now=now, invite_only=False)
 
-    sender.assert_awaited_once()
-    call = sender.await_args
-    assert call is not None
-    assert [target.id for target in call.kwargs["subscriptions"]] == [phone.id]
-    assert resolve_notification_route(call.kwargs["payload"]) == "/notifications"
+    assert sender.await_count == 2
+    recipients = []
+    for call in sender.await_args_list:
+        (target,) = call.kwargs["subscriptions"]
+        recipients.append(target.id)
+        assert resolve_notification_route(call.kwargs["payload"]) == "/notifications"
+    assert set(recipients) == {phone.id, second_phone.id}
     async with database.get_session() as session:
         sent = await session.scalars(
             select(WebPushSubscription.id).where(
                 WebPushSubscription.expiry_reminder_attempted_at.is_not(None)
             )
         )
-        assert list(sent) == [phone.id]
+        assert set(sent) == {phone.id, second_phone.id}
 
 
 @pytest.mark.anyio
@@ -147,10 +153,6 @@ async def test_reminder_counts_a_tour_on_its_last_bookable_day(
         "expired",
         "staged",
         "renewed",
-        "other-phone",
-        "browser",
-        "ntfy",
-        "pushover",
         "paused-alerts",
         "paused-scan",
         "past-scan",
@@ -163,7 +165,7 @@ async def test_reminder_skips_ineligible_phones(
     sender: AsyncMock,
     reason: str,
 ) -> None:
-    """Suppress notices outside the window or when alerts remain covered."""
+    """Suppress notices outside the window or when scanning or phone alerts are ineligible."""
     database, _, scan = local_data
     now = dt.datetime.now(dt.timezone.utc)
     age = {"early": 172, "timed-out": 180, "renewed": 0}.get(reason, 175)
@@ -184,16 +186,6 @@ async def test_reminder_skips_ineligible_phones(
             phone.expired_at = now
         if reason == "staged":
             phone.pending_replacement_of = uuid.uuid4()
-        if reason == "other-phone":
-            session.add(_subscription(scan, now, age=25))
-        if reason == "browser":
-            user.notification_providers = ["mobile_app", "web_push"]
-            session.add(_subscription(scan, now, age=900, native=False))
-        if reason == "ntfy":
-            user.notification_providers = ["mobile_app", "ntfy"]
-            user.ntfy_topic = "synthetic-topic"
-        if reason == "pushover":
-            user.notification_providers = ["mobile_app", "pushover"]
         session.add(phone)
         await session.commit()
 

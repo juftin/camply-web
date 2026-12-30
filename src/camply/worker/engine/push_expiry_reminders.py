@@ -1,4 +1,4 @@
-"""Warn active scanners when their last alert destination is about to expire."""
+"""Warn active scanners when a mobile push registration is about to expire."""
 
 import datetime as dt
 import uuid
@@ -117,27 +117,8 @@ async def _claim_reminder(
         or (invite_only and not user.is_invited)
     ):
         return None
-    enabled = normalize_notification_providers(user.notification_providers)
-    if (
-        "mobile_app" not in enabled
-        or ("ntfy" in enabled and (user.ntfy_topic or "").strip())
-        or ("pushover" in enabled and (user.pushover_token or "").strip())
-    ):
-        return None
-    alternatives = await session.execute(
-        select(
-            WebPushSubscription.endpoint,
-            WebPushSubscription.created_at > now - _REGISTRATION_LIFETIME,
-        ).where(
-            WebPushSubscription.user_id == user.id,
-            WebPushSubscription.id != subscription_id,
-            WebPushSubscription.expired_at.is_(None),
-            WebPushSubscription.pending_replacement_of.is_(None),
-        )
-    )
-    if any(
-        live_native if is_native_web_push_endpoint(endpoint) else "web_push" in enabled
-        for endpoint, live_native in alternatives
+    if "mobile_app" not in normalize_notification_providers(
+        user.notification_providers
     ) or not await _has_active_scan(session, user.id, now=now):
         return None
 

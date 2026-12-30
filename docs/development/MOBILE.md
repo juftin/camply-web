@@ -231,6 +231,6 @@ On the desired server, open **Notification settings**, select **Phone notificati
 
 Signing out in the app or switching deployments retires the associated registrations. The shell retries failed relay revocations on later connections. After upgrading from the bundled app, enable phone alerts again and remove the old device entry from Notification settings if it is still listed.
 
-When a phone is the last enabled destination for active scan alerts, Camply can send it a one-time reminder in the final seven days before its registration expires. Opening Camply on that phone gives it a chance to renew.
+With active scans and phone alerts enabled, Camply can send a one-time reminder to each phone in the final seven days before its registration expires. Opening Camply on that phone gives it a chance to renew.
 
 Use a test alert to verify delivery in the foreground, background, and after the OS terminates the app. Tap the alert and sign in if prompted to open the matching scan. Also verify denied permissions and endpoint removal from another device. The operating system controls delivery after force-stop or before the first device unlock.
