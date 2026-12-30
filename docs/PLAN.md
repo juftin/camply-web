@@ -135,7 +135,7 @@ PyPI publication remains separate work.
 - [ ] **Playwright Visual Snapshot Baselines**: Refresh `scan-detail-*` baselines in `tests/frontend/snapshots/baselines/` on an environment with Chromium system libraries.
 - [ ] **Documentation Review and Improvement**: Ruthlessly review and improve user documentation so it covers what users need, is easy to navigate and understand, and is free of filler and AI-generated slop.
 - [x] **Custom Error Pages**: Add fun, cute custom pages for 404s and other common errors.
-- [ ] **Internationalization & Translations**: Plan and implement translations for the app into other popular languages.
+- [x] **Browser translation compatibility**: Keep the scan editor usable when browser translation rewrites the submit label. Revisit built-in localization if campers report a language need that browser translation cannot meet.
 - [ ] **Security Sweep**: Perform an extensive security review of the application, dependencies, and deployment configuration, and address findings. Account for the increased risk of exposing the source code publicly.
 - [x] **Abuse Prevention and Resilience**: Review and plan anti-spam, anti-DDoS, and sensible rate-limiting protections across the application and deployment stack to help keep the service online.
 - [ ] **Hosted Mobile API & Physical Device Verification**: Deploy the mobile-compatible API for `camply.rocks`, validate native sign-in on both platforms, and verify signed iOS/Android builds and push notification taps on physical devices.

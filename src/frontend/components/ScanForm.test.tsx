@@ -93,6 +93,34 @@ beforeEach(() => {
 });
 
 describe("ScanForm editing", () => {
+  it("restores the submit label after a failed save on a translated page", async () => {
+    const user = userEvent.setup();
+    let rejectSave!: (error: Error) => void;
+    vi.mocked(updateScan).mockReturnValueOnce(
+      new Promise<ScanResponse>((_resolve, reject) => {
+        rejectSave = reject;
+      }),
+    );
+    renderForm();
+
+    await user.click(screen.getByRole("button", { name: "Edit Scan" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    const pending = await screen.findByText("Saving...");
+    const label = Array.from(pending.childNodes).find(
+      (node) =>
+        node.nodeType === Node.TEXT_NODE && node.textContent === "Saving...",
+    )!;
+    // Google Translate replaces text nodes with elements.
+    const translated = document.createElement("font");
+    translated.textContent = "Enregistrement…";
+    label.parentNode!.replaceChild(translated, label);
+
+    rejectSave(new Error("Save unavailable"));
+    expect(
+      await screen.findByRole("button", { name: "Save Changes" }),
+    ).toBeEnabled();
+  });
+
   it("anchors checkout to an edited check-in and preserves the minimum stay", async () => {
     const user = userEvent.setup();
     renderForm();
