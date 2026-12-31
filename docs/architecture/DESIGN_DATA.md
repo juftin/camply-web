@@ -39,4 +39,6 @@ Successful empty checks clear `scan_results`; failed checks keep the prior snaps
 
 The Recreation.gov pilot stores catalog entries in `offerings` and the last complete successful checks in `opening_snapshots`. Permit and tour subscriptions refer to one offering and a positive party size. Their shared targets use the provider, inventory kind, native facility, and inclusive date window. Each polling pass fetches overlapping facility dates once. Existing campsite windows continue to use exclusive checkout dates.
 
+The distributed availability heartbeat queues a permit and tour polling task only when an eligible window is due. The polling task checks eligibility again before claiming work.
+
 A successful check publishes its snapshot, per-scan alert baselines, and outbox rows in one transaction. A failed check keeps the prior snapshot and marks it stale. Retired offerings retain their identities so saved scans can explain the status and offer a replacement.

@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import Mock, call
+from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 from click.testing import CliRunner
@@ -433,12 +433,19 @@ def test_frontend_serve_renders_packaged_configuration(
     assert "pid nginx.pid;" in captured["main"]
 
 
-@pytest.mark.parametrize("sync_providers", [False, True])
+@pytest.mark.parametrize(
+    ("sync_providers", "catalog_empty"), [(False, True), (True, True), (True, False)]
+)
 def test_beat_optionally_dispatches_provider_sync(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, sync_providers: bool
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    sync_providers: bool,
+    catalog_empty: bool,
 ) -> None:
-    """Enqueue the expiring sync before exec only when explicitly requested."""
+    """Enqueue the expiring sync before exec only for an opted-in empty catalog."""
     calls = Mock()
+    check = AsyncMock(return_value=catalog_empty)
+    monkeypatch.setattr("camply.providers.campsite_catalog.catalog_is_empty", check)
     monkeypatch.setenv("CAMPLY_BEAT_HEALTH_FILE", str(tmp_path / "beat.json"))
     calls.attach_mock(Mock(), "dispatch")
     calls.attach_mock(Mock(side_effect=SystemExit(0)), "execute")
@@ -451,8 +458,9 @@ def test_beat_optionally_dispatches_provider_sync(
     result = CliRunner().invoke(cli, args)
 
     assert result.exit_code == 0, result.output
+    assert check.await_count == int(sync_providers)
     expected = []
-    if sync_providers:
+    if sync_providers and catalog_empty:
         expected.append(
             call.dispatch(
                 [
@@ -497,6 +505,10 @@ def test_beat_stops_when_provider_dispatch_fails(
 ) -> None:
     """A broker dispatch failure is visible and cannot silently start the scheduler."""
     execute = Mock()
+    monkeypatch.setattr(
+        "camply.providers.campsite_catalog.catalog_is_empty",
+        AsyncMock(return_value=True),
+    )
     monkeypatch.setenv("CAMPLY_BEAT_HEALTH_FILE", str(tmp_path / "beat.json"))
     monkeypatch.setattr("os.execv", execute)
     monkeypatch.setattr(
@@ -507,6 +519,28 @@ def test_beat_stops_when_provider_dispatch_fails(
 
     assert result.exit_code == 1, result.output
     assert "provider sync" in result.stderr
+    execute.assert_not_called()
+
+
+def test_beat_stops_when_catalog_check_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Surface database failures without dispatching an unverified bootstrap."""
+    dispatch = Mock()
+    execute = Mock()
+    monkeypatch.setenv("CAMPLY_BEAT_HEALTH_FILE", str(tmp_path / "beat.json"))
+    monkeypatch.setattr("subprocess.run", dispatch)
+    monkeypatch.setattr("os.execv", execute)
+    monkeypatch.setattr(
+        "camply.providers.campsite_catalog.catalog_is_empty",
+        AsyncMock(side_effect=RuntimeError("synthetic database failure")),
+    )
+
+    result = CliRunner().invoke(cli, ["serve", "beat", "--sync-providers"])
+
+    assert result.exit_code == 1, result.output
+    assert "Could not check whether the provider catalog is empty" in result.stderr
+    dispatch.assert_not_called()
     execute.assert_not_called()
 
 
@@ -797,6 +831,10 @@ def test_beat_sync_providers_strips_multiproc_env(
     """Beat's one-shot celery call strips Prometheus multiprocess env vars when set."""
     dispatch = Mock(return_value=subprocess.CompletedProcess([], 0))
     execute = Mock(side_effect=SystemExit(0))
+    monkeypatch.setattr(
+        "camply.providers.campsite_catalog.catalog_is_empty",
+        AsyncMock(return_value=True),
+    )
     monkeypatch.setenv("CAMPLY_BEAT_HEALTH_FILE", str(tmp_path / "beat.json"))
     monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
     monkeypatch.setenv("CAMPLY_PROMETHEUS_MULTIPROC_DIR", str(tmp_path))

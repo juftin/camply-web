@@ -98,6 +98,9 @@ def test_successful_catalog_sync_dispatches_enrichment(
         }
 
     monkeypatch.setattr(ingestion, "_populate_provider_async", populate)
+    monkeypatch.setattr(
+        ingestion, "has_due_campsite_catalog_work", AsyncMock(return_value=True)
+    )
     monkeypatch.setattr(ingestion.celery_app, "send_task", send)
     assert ingestion.populate_provider_database.run(1) == {
         "status": "success",
@@ -192,6 +195,9 @@ def test_populate_provider_bumps_search_cache_epoch(
     monkeypatch.setattr(ingestion.redis.Redis, "from_url", lambda *a, **kw: fake_client)
     monkeypatch.setattr(ingestion.celery_app, "send_task", MagicMock())
     monkeypatch.setattr(
+        ingestion, "has_due_campsite_catalog_work", AsyncMock(return_value=False)
+    )
+    monkeypatch.setattr(
         ingestion,
         "_populate_provider_async",
         AsyncMock(return_value={"status": "success", "provider_id": 1}),
@@ -249,3 +255,27 @@ def test_enrichment_bumps_epoch_only_when_complete(
     )
     ingestion.enrich_provider_details.run(1)
     bump.assert_called_once()
+
+
+def test_metadata_maintenance_dispatches_only_due_batches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Daily maintenance dispatches due metadata without syncing provider catalogs."""
+    monkeypatch.setattr(ingestion, "PROVIDERS", {1: object(), 2: object(), 3: object()})
+    send = MagicMock()
+    monkeypatch.setattr(ingestion.celery_app, "send_task", send)
+    monkeypatch.setattr(
+        ingestion,
+        "has_due_provider_details",
+        AsyncMock(side_effect=[True, False, False]),
+    )
+    monkeypatch.setattr(
+        ingestion,
+        "has_due_campsite_catalog_work",
+        AsyncMock(side_effect=[False, True, False]),
+    )
+    ingestion.refresh_due_metadata.run()
+    assert send.call_args_list == [
+        call(name="catalog.enrich_provider", kwargs={"provider_id": 1}),
+        call(name="catalog.ingest_campsites", kwargs={"provider_id": 2}),
+    ]

@@ -18,6 +18,8 @@ from camply.worker.config import worker_config
 from camply.worker.engine.catalog import (
     close_provider,
     enrich_provider_details,
+    has_due_campsite_catalog_work,
+    has_due_provider_details,
     ingest_provider_campsites_batch,
     populate_provider,
 )
@@ -30,12 +32,16 @@ from camply.worker.outbox import (
     MAX_ATTEMPTS,
     deliver_next,
     is_sqlite_busy,
+    next_delivery_due,
     prune_finished,
     recover_deliveries,
 )
 
 _MAX_TARGET_ATTEMPTS = 4
 ("""Initial target check plus at most three retries per cycle.""")
+
+# Bound how long a missed alert commit or interrupted send can go unnoticed.
+_DELIVERY_RECOVERY_INTERVAL = 30.0
 
 logger = structlog.getLogger(__name__)
 
@@ -57,7 +63,7 @@ class LocalRunner:
         self.cooldown = cooldown
         self.invite_only = invite_only
         self.scan_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
-        self.catalog_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=1)
+        self.catalog_queue: asyncio.Queue[str | None] = asyncio.Queue()
         self.enrichment_pending: dict[int, BaseProvider | None] = {}
         self.enrichment_ready = asyncio.Event()
         self.in_flight: set[str] = set()
@@ -66,9 +72,11 @@ class LocalRunner:
         self.history: deque[dict[str, Any]] = deque(maxlen=1000)
         self.last_discovery: dict[str, Any] | None = None
         self.catalog_job: str | None = None
+        self.metadata_pending = False
         self.active: int = 0
         self.stopping = False
         self.wake = asyncio.Event()
+        self.delivery_wake = asyncio.Event()
 
     @property
     def healthy(self) -> bool:
@@ -129,7 +137,7 @@ class LocalRunner:
         return list(reversed(self.history))
 
     def request_sync(self) -> str:
-        """Coalesce simultaneous manual/daily refreshes under one job identity."""
+        """Coalesce simultaneous manual and scheduled refreshes under one job identity."""
         if self.catalog_job is None:
             self.catalog_job = str(uuid.uuid4())
             self.catalog_queue.put_nowait(self.catalog_job)
@@ -158,6 +166,7 @@ class LocalRunner:
                 self._scan,
                 self._offerings,
                 self._catalog,
+                self._schedule_maintenance,
                 self._enrich,
                 self._push_expiry_reminders,
                 self._notifications,
@@ -186,15 +195,10 @@ class LocalRunner:
 
     async def _discover(self) -> None:
         """Page eligible targets and prevent duplicate local dispatch."""
-        next_catalog = dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1)
         while True:
             try:
                 self.wake.clear()
                 now = dt.datetime.now(dt.timezone.utc)
-                if now.date() >= next_catalog:
-                    self.request_sync()
-                    next_catalog = now.date() + dt.timedelta(days=1)
-                    await prune_finished(self.database)
                 targets = await due_targets(
                     sessions=self.database.get_session,
                     cooldown=self.cooldown,
@@ -265,6 +269,8 @@ class LocalRunner:
                     app_url=str(worker_config.app_url),
                     invite_only=self.invite_only,
                 )
+                if result.get("notifications_sent"):
+                    self.delivery_wake.set()
                 outcome = {
                     "success": "success",
                     "error": "failure",
@@ -318,10 +324,46 @@ class LocalRunner:
                     invite_only=self.invite_only,
                     direct=worker_config.notification_mode == "direct",
                     app_url=str(worker_config.app_url),
+                    on_alerts_queued=self.delivery_wake.set,
                 )
             except Exception:
                 logger.exception("Standalone offering poll failed")
             await asyncio.sleep(self.heartbeat)
+
+    async def _schedule_maintenance(self) -> None:
+        """Run maintenance on UTC deadlines independently of availability discovery."""
+        now = dt.datetime.now(dt.UTC)
+        next_cleanup = now.date() + dt.timedelta(days=1)
+        next_catalog = _next_catalog_date(now.date())
+        next_metadata = now.replace(hour=1, minute=0, second=0, microsecond=0)
+        if next_metadata <= now:
+            next_metadata += dt.timedelta(days=1)
+        while not self.stopping:
+            now = dt.datetime.now(dt.UTC)
+            if now.date() >= next_catalog:
+                self.request_sync()
+                next_catalog = _next_catalog_date(now.date())
+            if now >= next_metadata:
+                if not self.metadata_pending:
+                    self.metadata_pending = True
+                    self.catalog_queue.put_nowait(None)
+                next_metadata = (now + dt.timedelta(days=1)).replace(
+                    hour=1, minute=0, second=0, microsecond=0
+                )
+            if now.date() >= next_cleanup:
+                next_cleanup = now.date() + dt.timedelta(days=1)
+                try:
+                    await prune_finished(self.database)
+                except Exception:
+                    logger.exception("Standalone retention pass failed")
+            next_run = min(
+                next_metadata,
+                dt.datetime.combine(next_catalog, dt.time.min, dt.UTC),
+                dt.datetime.combine(next_cleanup, dt.time.min, dt.UTC),
+            )
+            await asyncio.sleep(
+                max(0, (next_run - dt.datetime.now(dt.UTC)).total_seconds())
+            )
 
     async def _catalog(self) -> None:
         """Refresh provider catalogs sequentially, retaining individual outcomes."""
@@ -329,54 +371,79 @@ class LocalRunner:
             job = await self.catalog_queue.get()
             try:
                 for provider_id, provider_cls in PROVIDERS.items():
-                    started = time.monotonic()
-                    self.active += 1
-                    try:
-                        await populate_provider(
-                            provider_id,
-                            provider_cls,
-                            defer_enrichment=self._queue_enrichment,
-                        )
-                        outcome = "success"
-                    except Exception:
-                        outcome = "failure"
-                    finally:
-                        self.active -= 1
-                    self.record(
-                        "catalog.sync_provider",
-                        outcome=outcome,
-                        task_id=job,
-                        duration_ms=(time.monotonic() - started) * 1000,
-                        provider_id=provider_id,
-                        provider_name=provider_cls.__name__,
-                    )
-                    while outcome == "success" and not self.stopping:
-                        site_started = time.monotonic()
-                        self.active += 1
-                        try:
-                            site_result = await ingest_provider_campsites_batch(
-                                provider_id, provider_cls
-                            )
-                        finally:
-                            self.active -= 1
-                        self.record(
-                            "catalog.ingest_campsites",
-                            outcome=site_result["status"],
-                            task_id=job,
-                            duration_ms=(time.monotonic() - site_started) * 1000,
-                            provider_id=provider_id,
-                            provider_name=provider_cls.__name__,
-                        )
-                        if (
-                            site_result["status"] != "success"
-                            or not site_result.get("has_more")
-                            or self.stopping
-                        ):
-                            break
-                        await asyncio.sleep(1)
+                    if self.stopping:
+                        break
+                    if job is None:
+                        if await has_due_provider_details(provider_id, provider_cls):
+                            self.enrichment_pending.setdefault(provider_id, None)
+                            self.enrichment_ready.set()
+                    elif not await self._sync_provider_catalog(
+                        job, provider_id, provider_cls
+                    ):
+                        continue
+                    if not await has_due_campsite_catalog_work(provider_id):
+                        continue
+                    await self._ingest_campsite_batches(job, provider_id, provider_cls)
             finally:
-                self.catalog_job = None
+                if job is None:
+                    self.metadata_pending = False
+                else:
+                    self.catalog_job = None
                 self.catalog_queue.task_done()
+
+    async def _ingest_campsite_batches(
+        self, job: str | None, provider_id: int, provider_cls: type[BaseProvider]
+    ) -> None:
+        """Drain and record bounded campsite batches once there is work due."""
+        while not self.stopping:
+            site_started = time.monotonic()
+            self.active += 1
+            try:
+                site_result = await ingest_provider_campsites_batch(
+                    provider_id, provider_cls
+                )
+            finally:
+                self.active -= 1
+            self.record(
+                "catalog.ingest_campsites",
+                outcome=site_result["status"],
+                task_id=job,
+                duration_ms=(time.monotonic() - site_started) * 1000,
+                provider_id=provider_id,
+                provider_name=provider_cls.__name__,
+            )
+            if (
+                site_result["status"] != "success"
+                or not site_result.get("has_more")
+                or self.stopping
+            ):
+                break
+            await asyncio.sleep(1)
+
+    async def _sync_provider_catalog(
+        self, job: str, provider_id: int, provider_cls: type[BaseProvider]
+    ) -> bool:
+        """Publish and record one provider catalog refresh."""
+        started = time.monotonic()
+        self.active += 1
+        try:
+            await populate_provider(
+                provider_id, provider_cls, defer_enrichment=self._queue_enrichment
+            )
+            outcome = "success"
+        except Exception:
+            outcome = "failure"
+        finally:
+            self.active -= 1
+        self.record(
+            "catalog.sync_provider",
+            outcome=outcome,
+            task_id=job,
+            duration_ms=(time.monotonic() - started) * 1000,
+            provider_id=provider_id,
+            provider_name=provider_cls.__name__,
+        )
+        return outcome == "success"
 
     def _queue_enrichment(self, provider_id: int, provider: BaseProvider) -> bool:
         """Take ownership of a catalog client for the next detail batch."""
@@ -429,14 +496,36 @@ class LocalRunner:
     async def _notifications(self) -> None:
         """Drain due durable alerts without blocking provider checks or HTTP."""
         while True:
+            self.delivery_wake.clear()
             try:
                 result = await deliver_next(self.database, invite_only=self.invite_only)
+                if result is None:
+                    await self._wait_for_delivery()
             except OperationalError as error:
                 if not is_sqlite_busy(error):
                     raise
                 await asyncio.sleep(0.5)
                 continue
-            if result is None:
-                await asyncio.sleep(0.5)
-            elif result.get("outcome") != "deferred":
+            if result is not None and result.get("outcome") != "deferred":
                 self.record("notifications.send_pushover", **result)
+
+    async def _wait_for_delivery(self) -> None:
+        """Wait for a commit, the next retry, or an idle recovery pass."""
+        due = await next_delivery_due(self.database)
+        wait = _DELIVERY_RECOVERY_INTERVAL
+        if due is not None:
+            delay = (
+                due.replace(tzinfo=dt.UTC) - dt.datetime.now(dt.UTC)
+            ).total_seconds()
+            wait = min(wait, max(0.0, delay))
+        if wait > 0:
+            try:
+                await asyncio.wait_for(self.delivery_wake.wait(), timeout=wait)
+            except TimeoutError:
+                if wait == _DELIVERY_RECOVERY_INTERVAL:
+                    await recover_deliveries(self.database)
+
+
+def _next_catalog_date(today: dt.date) -> dt.date:
+    """Return the next Sunday strictly after the given UTC date."""
+    return today + dt.timedelta(days=7 - (today.weekday() + 1) % 7)

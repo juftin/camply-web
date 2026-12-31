@@ -149,6 +149,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 ## Destination enrichment research
 
 - [x] Start bounded enrichment after successful provider catalog syncs in both runtimes and use a 28-day details cache to reduce repeat upstream requests. See the [catalog-triggered enrichment plan](specs/20261217-000000-catalog-triggered-enrichment/plan.md).
+- [x] Run weekly full catalog imports, check daily for due metadata, and gate startup sync on an empty catalog. Page due campsite discovery and coalesce notification wake-ups. See the [worker efficiency plan](specs/20261231-060000-worker-efficiency/plan.md).
 - [x] Retain verified UseDirect grid maps and cache confirmed photo misses for at least 90 days. Publish GoingToCamp catalog galleries and visitor details for all 14 deployments.
 
 - [x] Exclude placeholder `0/0` coordinates from campground and recreation-area detail maps; let campgrounds and related pins inherit their recreation area's complete coordinate pair when their own location is unusable, preserving valid equator/prime-meridian locations and detail content with regression tests.

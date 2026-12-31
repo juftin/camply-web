@@ -450,3 +450,38 @@ async def test_discovery_respects_campground_local_timezone(
         await session.commit()
 
     assert await due_targets(sessions=database.get_session, cooldown=55) == []
+
+
+@pytest.mark.anyio
+async def test_discovery_reads_past_expired_first_page(
+    local_data: tuple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A candidate expired in its local timezone cannot fill the dispatch limit."""
+    database, first, scan = local_data
+    now = dt.datetime(2030, 7, 11, 5, tzinfo=dt.UTC)
+    monkeypatch.setattr(eligibility, "utc_now", lambda: now)
+    async with database.get_session() as session:
+        expired = await session.get(UniqueTarget, first.id)
+        campground = await session.get(Campground, (first.campground_id, 1))
+        assert expired is not None and campground is not None
+        campground.latitude, campground.longitude = 44.3386, -68.2733
+        expired.start_date = now.date() - dt.timedelta(days=1)
+        expired.end_date = now.date()
+        live = UniqueTarget(
+            provider_id=1,
+            campground_id=first.campground_id,
+            start_date=now.date(),
+            end_date=now.date() + dt.timedelta(days=2),
+            last_checked_at=now - dt.timedelta(hours=1),
+        )
+        session.add(live)
+        await session.flush()
+        session.add(UserScan(user_id=scan.user_id, target_id=live.id))
+        await session.commit()
+
+    assert [
+        target.id
+        for target in await due_targets(
+            sessions=database.get_session, cooldown=55, limit=1
+        )
+    ] == [live.id]

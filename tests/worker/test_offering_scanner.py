@@ -92,6 +92,7 @@ async def test_overlapping_tour_windows_and_reopen(
         ]
     )
     monkeypatch.setattr(RecreationGovProvider, "fetch_tour_dates", mock)
+    wake = MagicMock()
 
     for attempt in range(5):
         if attempt == 1:
@@ -125,7 +126,10 @@ async def test_overlapping_tour_windows_and_reopen(
             invite_only=False,
             direct=direct,
             app_url="https://example.test",
+            on_alerts_queued=wake,
         )
+        if attempt == 0:
+            wake.assert_called_once_with()
         if attempt == 2:
             async with database.get_session() as session:
                 targets = (

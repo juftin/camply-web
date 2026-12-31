@@ -409,9 +409,8 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
                 dispatch_web_push(scan, notification, channel)
             elif channel == "pushover" and dispatch is not None:
                 dispatch(scan, notification)
-        if dispatch_area is not None:
-            for due in sorted(area_due_times):
-                dispatch_area(due)
+        if dispatch_area is not None and area_due_times:
+            dispatch_area(min(area_due_times))
 
         return {
             "status": "success",

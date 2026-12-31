@@ -4,9 +4,9 @@ Ingestion: Celery tasks for database population.
 Data ingestion tasks that populate the database with provider data
 from offline downloads (RIDB zip, recreation areas, facilities).
 
-- ``populate_database`` orchestrator runs daily at midnight UTC via Celery
-  beat, fanning out one task per registered provider. Startup ingestion is
-  not currently wired to a worker signal.
+- ``populate_database`` fans out one catalog import per registered provider
+  on Sundays at midnight UTC, on demand, and during empty-catalog bootstrap.
+- ``refresh_due_metadata`` queues eligible metadata batches daily.
 - ``populate_provider_database`` is the per-provider worker with retries.
 - Successful catalog syncs reuse their client for the first detail batch and
   queue additional batches when due work remains.
@@ -23,6 +23,10 @@ from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
 from camply.worker.engine.catalog import (
     enrich_provider_details as _enrich_provider_details_async,
+)
+from camply.worker.engine.catalog import (
+    has_due_campsite_catalog_work,
+    has_due_provider_details,
 )
 from camply.worker.engine.catalog import (
     ingest_provider_campsites_batch as _ingest_provider_campsites_async,
@@ -141,6 +145,25 @@ def populate_database() -> dict:
     }
 
 
+@celery_app.task(name="catalog.refresh_due_metadata", ignore_result=True)
+def refresh_due_metadata() -> None:
+    """Queue only metadata batches that have eligible records."""
+    asyncio.run(_refresh_due_metadata())
+
+
+async def _refresh_due_metadata() -> None:
+    """Check metadata eligibility without importing any provider catalogs."""
+    for provider_id, provider_cls in PROVIDERS.items():
+        if await has_due_provider_details(provider_id, provider_cls):
+            celery_app.send_task(
+                name="catalog.enrich_provider", kwargs={"provider_id": provider_id}
+            )
+        if await has_due_campsite_catalog_work(provider_id):
+            celery_app.send_task(
+                name="catalog.ingest_campsites", kwargs={"provider_id": provider_id}
+            )
+
+
 @celery_app.task(
     name="catalog.sync_provider",
     bind=True,
@@ -203,15 +226,18 @@ def populate_provider_database(self, provider_id: int) -> dict:
                 "Could not dispatch enrichment continuation after catalog sync",
                 provider_id=provider_id,
             )
-    try:
-        celery_app.send_task(
-            name="catalog.ingest_campsites",
-            kwargs={"provider_id": provider_id},
-            countdown=1,
-        )
-    except Exception:
-        logger.exception(
-            "Could not dispatch campsite catalog ingestion after catalog sync",
-            provider_id=provider_id,
-        )
+    if result["status"] == "success" and asyncio.run(
+        has_due_campsite_catalog_work(provider_id)
+    ):
+        try:
+            celery_app.send_task(
+                name="catalog.ingest_campsites",
+                kwargs={"provider_id": provider_id},
+                countdown=1,
+            )
+        except Exception:
+            logger.exception(
+                "Could not dispatch campsite catalog ingestion after catalog sync",
+                provider_id=provider_id,
+            )
     return result

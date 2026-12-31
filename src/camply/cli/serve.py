@@ -1,5 +1,6 @@
 """Standalone serving and individual application-role CLI commands."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -142,7 +143,7 @@ def serve_worker(args: tuple[str, ...]) -> None:
 @click.option(
     "--sync-providers",
     is_flag=True,
-    help="Enqueue an initial provider catalog sync before starting the scheduler.",
+    help="Enqueue an initial sync before starting the scheduler if the catalog is empty.",
 )
 @click.argument("args", nargs=-1, type=click.UNPROCESSED)
 def serve_beat(sync_providers: bool, args: tuple[str, ...]) -> None:
@@ -212,26 +213,7 @@ def _worker_process(
             ) from exc
         os.environ["CAMPLY_BEAT_HEALTH_FILE"] = str(path)
     if sync_providers:
-        try:
-            call_args = [
-                sys.executable,
-                "-m",
-                "celery",
-                "-A",
-                "camply.worker.celery_app",
-                "call",
-                "catalog.sync_all",
-                "--expires=600",
-            ]
-            clean_env = env_without_prometheus_multiproc()
-            if clean_env is not None:
-                subprocess.run(call_args, check=True, env=clean_env)
-            else:
-                subprocess.run(call_args, check=True)
-        except subprocess.CalledProcessError as exc:
-            raise click.ClickException(
-                f"Could not enqueue provider sync (exit status {exc.returncode})."
-            ) from exc
+        _sync_empty_catalog()
     if command == "worker":
         _cleanup_worker_multiproc_dir()
     os.execv(
@@ -248,6 +230,41 @@ def _worker_process(
             *args,
         ],
     )
+
+
+def _sync_empty_catalog() -> None:
+    """Queue an expiring bootstrap only for a database with no campgrounds."""
+    from camply.providers.campsite_catalog import catalog_is_empty
+
+    try:
+        empty = asyncio.run(catalog_is_empty())
+    except Exception as exc:
+        raise click.ClickException(
+            "Could not check whether the provider catalog is empty."
+        ) from exc
+    if not empty:
+        return
+
+    call_args = [
+        sys.executable,
+        "-m",
+        "celery",
+        "-A",
+        "camply.worker.celery_app",
+        "call",
+        "catalog.sync_all",
+        "--expires=600",
+    ]
+    try:
+        clean_env = env_without_prometheus_multiproc()
+        if clean_env is not None:
+            subprocess.run(call_args, check=True, env=clean_env)
+        else:
+            subprocess.run(call_args, check=True)
+    except subprocess.CalledProcessError as exc:
+        raise click.ClickException(
+            f"Could not enqueue provider sync (exit status {exc.returncode})."
+        ) from exc
 
 
 serve_group.add_command(healthcheck)

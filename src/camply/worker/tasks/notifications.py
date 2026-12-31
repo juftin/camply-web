@@ -19,6 +19,11 @@ from camply.worker.metrics import (
 )
 from camply.worker.notifications.pushover import PushoverProvider
 from camply.worker.notifications.web_push import WebPushTransientError
+from camply.worker.outbox_dispatch import (
+    WAKE_TOKEN_HEADER,
+    accept_outbox_wakeup,
+    schedule_outbox,
+)
 
 logger = structlog.getLogger(__name__)
 
@@ -176,9 +181,12 @@ def send_web_push_notification(
         raise
 
 
-@celery_app.task(name="notifications.send_area_alerts", ignore_result=True)
-def deliver_area_outbox() -> dict:
+@celery_app.task(name="notifications.send_area_alerts", bind=True, ignore_result=True)
+def deliver_area_outbox(self: Any) -> dict:
     """Consume bounded area work on demand and reschedule only if work remains."""
+    wake_token = (self.request.headers or {}).get(WAKE_TOKEN_HEADER)
+    if not accept_outbox_wakeup("notifications.send_area_alerts", wake_token):
+        return {"delivered": 0}
     from camply.worker.outbox import deliver_next, next_area_due, recover_deliveries
 
     async def consume() -> tuple[int, datetime.datetime | None]:
@@ -203,23 +211,23 @@ def deliver_area_outbox() -> dict:
         if next_due.tzinfo is None:
             next_due = next_due.replace(tzinfo=datetime.timezone.utc)
         if next_due <= now and delivered >= AREA_OUTBOX_BATCH_SIZE:
-            celery_app.send_task(
-                name="notifications.send_area_alerts",
-                queue="celery",
-            )
+            schedule_outbox("notifications.send_area_alerts")
         else:
-            eta = max(next_due, now + datetime.timedelta(seconds=1))
-            celery_app.send_task(
-                name="notifications.send_area_alerts",
-                eta=eta,
-                queue="celery",
+            schedule_outbox(
+                "notifications.send_area_alerts",
+                due=max(next_due, now + datetime.timedelta(seconds=1)),
             )
     return {"delivered": delivered}
 
 
-@celery_app.task(name="notifications.send_offering_alerts", ignore_result=True)
-def deliver_offering_outbox() -> dict:
+@celery_app.task(
+    name="notifications.send_offering_alerts", bind=True, ignore_result=True
+)
+def deliver_offering_outbox(self: Any) -> dict:
     """Consume bounded offering work on demand and reschedule only if work remains."""
+    wake_token = (self.request.headers or {}).get(WAKE_TOKEN_HEADER)
+    if not accept_outbox_wakeup("notifications.send_offering_alerts", wake_token):
+        return {"delivered": 0}
     from camply.worker.outbox import (
         deliver_next,
         next_offering_due,
@@ -245,15 +253,10 @@ def deliver_offering_outbox() -> dict:
         if next_due.tzinfo is None:
             next_due = next_due.replace(tzinfo=datetime.timezone.utc)
         if next_due <= now and delivered >= OFFERING_OUTBOX_BATCH_SIZE:
-            celery_app.send_task(
-                name="notifications.send_offering_alerts",
-                queue="celery",
-            )
+            schedule_outbox("notifications.send_offering_alerts")
         else:
-            eta = max(next_due, now + datetime.timedelta(seconds=1))
-            celery_app.send_task(
-                name="notifications.send_offering_alerts",
-                eta=eta,
-                queue="celery",
+            schedule_outbox(
+                "notifications.send_offering_alerts",
+                due=max(next_due, now + datetime.timedelta(seconds=1)),
             )
     return {"delivered": delivered}

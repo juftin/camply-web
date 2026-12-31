@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Literal
 
 import structlog
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import db
@@ -103,8 +103,7 @@ def _site_type_value(dto: CampsiteDTO) -> str | None:
 async def catalog_is_empty() -> bool:
     """Return True when the ``campgrounds`` catalog table has zero rows."""
     async with db.get_session() as session:
-        count = await session.scalar(select(func.count()).select_from(Campground))
-        return (count or 0) == 0
+        return await session.scalar(select(Campground.id).limit(1)) is None
 
 
 async def due_campgrounds(

@@ -132,7 +132,8 @@ Use backwards compatible migrations; the chart does not stop the previous
 release, downgrade the database on rollback, or coordinate multiple releases
 sharing a database. Beat uses one replica and `Recreate` to avoid overlapping
 schedulers. Its default `--sync-providers` argument queues an initial catalog
-sync; replace `beat.args` with `[camply, serve, beat]` to omit it.
+sync when the database has no campground records. Use
+`[camply, serve, beat]` for `beat.args` to start Beat without a startup catalog check.
 
 Backend, worker, and beat pods initialize a private data directory as the Camply
 user before startup. Recreation.gov catalog downloads use the directory as a

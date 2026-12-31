@@ -10,8 +10,10 @@ from pydantic import HttpUrl
 from sqlalchemy import select
 
 from camply.db.config import DatabaseConfig
+from camply.db.coverage import get_or_create_offering_target
 from camply.db.models import (
     NotificationOutbox,
+    Offering,
     ScanResult,
     UniqueTarget,
     User,
@@ -393,6 +395,70 @@ async def test_heartbeat_recovers_overdue_offering_outbox(
         name="notifications.send_offering_alerts",
         queue="celery",
     )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("state", ["due", "paused", "cooldown", "expired", "uninvited"])
+async def test_heartbeat_dispatches_only_due_offering_windows(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+) -> None:
+    """Use real database eligibility to decide whether to publish an offering poll."""
+    database, target, scan = local_data
+    now = dt.datetime.now(dt.UTC)
+    day = now.date() + dt.timedelta(days=-1 if state == "expired" else 2)
+    async with database.get_session() as session:
+        campground = await session.get(UniqueTarget, target.id)
+        assert campground is not None
+        campground.last_checked_at = now
+        offering = Offering(
+            provider_id=1,
+            kind="scheduled_tour",
+            facility_id="456",
+            native_id="89",
+            name="Synthetic tour",
+            facility_name="Synthetic facility",
+            timezone="Pacific/Kiritimati" if state == "expired" else "America/Chicago",
+            booking_url="https://example.test/book",
+        )
+        session.add(offering)
+        await session.flush()
+        window = await get_or_create_offering_target(session, offering, day, day)
+        if state == "cooldown":
+            window.attempt_started_at = now
+            window.attempt_finished_at = now
+        user = await session.get(User, scan.user_id)
+        assert user is not None
+        user.is_invited = state != "uninvited"
+        session.add(
+            UserScan(
+                user_id=scan.user_id,
+                target_id=window.id,
+                provider_id=1,
+                destination_type="scheduled_tour",
+                offering_id=offering.id,
+                party_size=2,
+                destination_name=offering.name,
+                start_date=day,
+                end_date=day,
+                definition_hash="synthetic-tour",
+                is_active=state != "paused",
+            )
+        )
+        await session.commit()
+
+    monkeypatch.setattr(heartbeat, "db", database)
+    monkeypatch.setattr(worker_config, "invite_only", True)
+    with patch.object(heartbeat.celery_app, "send_task") as publish:
+        await heartbeat._discover_targets_async()
+
+    if state == "due":
+        publish.assert_called_once_with(
+            name="search.check_offering_windows", queue="celery"
+        )
+    else:
+        publish.assert_not_called()
 
 
 @pytest.mark.anyio

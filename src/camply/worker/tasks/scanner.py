@@ -26,6 +26,7 @@ from camply.worker.metrics import (
     UNIQUE_TARGETS_CHECKED,
 )
 from camply.worker.notifications.base import NotificationDTO
+from camply.worker.outbox_dispatch import schedule_outbox
 
 logger = structlog.getLogger(__name__)
 
@@ -86,20 +87,7 @@ def _dispatch_web_push(
 
 def _dispatch_area_outbox(due: datetime.datetime) -> None:
     """Schedule event-driven area outbox delivery when a new window is committed."""
-    now = datetime.datetime.now(tz=datetime.timezone.utc)
-    if due.tzinfo is None:
-        due = due.replace(tzinfo=datetime.timezone.utc)
-    if due > now:
-        celery_app.send_task(
-            name="notifications.send_area_alerts",
-            eta=due,
-            queue="celery",
-        )
-    else:
-        celery_app.send_task(
-            name="notifications.send_area_alerts",
-            queue="celery",
-        )
+    schedule_outbox("notifications.send_area_alerts", due=due)
 
 
 @celery_app.task(
@@ -208,10 +196,7 @@ async def _check_offering_windows() -> None:
                 app_url=str(worker_config.app_url),
             )
             if queued:
-                celery_app.send_task(
-                    name="notifications.send_offering_alerts",
-                    queue="celery",
-                )
+                schedule_outbox("notifications.send_offering_alerts")
         finally:
             await lock.release(key)
     finally:

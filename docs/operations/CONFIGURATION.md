@@ -157,10 +157,10 @@ or external PostgreSQL/Valkey/Prometheus, configurable PVCs, Ingress, and Gatewa
 Use `task helm:test` for rendering/gate checks and `task helm:smoke` for a disposable
 kind installation and failed-upgrade verification.
 
-Compose runs `camply serve beat --sync-providers`. The opt-in flag enqueues
-`catalog.sync_all` with a ten-minute expiry before replacing the CLI with Celery
-beat. Dispatch uses the same Python environment as the CLI, and a nonzero dispatch exit stops
-startup. Bare `camply serve beat` keeps its existing schedule without dispatching an initial sync.
+Compose runs `camply serve beat --sync-providers`. If the database has no campground
+records, the flag enqueues `catalog.sync_all` with a ten-minute expiry before
+replacing the CLI with Celery beat. A failed catalog check or dispatch stops
+startup. Bare `camply serve beat` starts the scheduler without a startup catalog check.
 The flag requests work asynchronously; it does not wait for provider ingestion to finish.
 Workers and beat never apply database migrations, including when the sync flag is set.
 

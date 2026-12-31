@@ -4,10 +4,10 @@ import asyncio
 import datetime as dt
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, delete, select, update
+from sqlalchemy import ColumnElement, Select, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db.config import DatabaseConfig
@@ -188,6 +188,7 @@ async def _publish(
     invite_only: bool,
     direct: bool,
     app_url: str,
+    on_alerts_queued: Callable[[], None] | None = None,
 ) -> bool:
     """Publish complete offering windows and preserve only failed offerings' snapshots."""
     now = dt.datetime.now(dt.UTC)
@@ -273,6 +274,8 @@ async def _publish(
                         or queued
                     )
         await session.commit()
+        if queued and on_alerts_queued is not None:
+            on_alerts_queued()
         return queued
 
 
@@ -293,6 +296,54 @@ def _due_attempt(now: dt.datetime, cooldown: int) -> ColumnElement[bool]:
 _Window = tuple[UniqueTarget, set[dt.date], set[str]]
 
 
+def _due_windows_query(
+    now: dt.datetime, cooldown: int, *, invite_only: bool
+) -> Select[UniqueTarget, str, str]:
+    """Share SQL eligibility between heartbeat dispatch and provider polling."""
+    stmt = (
+        select(UniqueTarget, Offering.timezone, Offering.native_id)
+        .join(UserScan, UserScan.target_id == UniqueTarget.id)
+        .join(User, User.id == UserScan.user_id)
+        .join(Offering, Offering.id == UserScan.offering_id)
+        .join(Provider, Provider.id == UniqueTarget.provider_id)
+        .where(
+            UserScan.is_active.is_(True),
+            User.scanning_enabled.is_(True),
+            Offering.active.is_(True),
+            Offering.monitorable.is_(True),
+            Provider.enabled.is_(True),
+            UniqueTarget.provider_id == RecreationDotGov.id,
+            UniqueTarget.provider_id == Offering.provider_id,
+            UniqueTarget.kind == Offering.kind,
+            UniqueTarget.facility_id == Offering.facility_id,
+            UniqueTarget.end_date >= now.date() - dt.timedelta(days=1),
+            _due_attempt(now, cooldown),
+        )
+    )
+    if invite_only:
+        stmt = stmt.where(User.is_invited.is_(True))
+    return stmt
+
+
+async def has_due_offering_windows(
+    database: DatabaseConfig, *, cooldown: int, invite_only: bool
+) -> bool:
+    """Stop at the first eligible window that still has a local date to poll."""
+    now = dt.datetime.now(dt.UTC)
+    stmt = _due_windows_query(now, cooldown, invite_only=invite_only).with_only_columns(
+        UniqueTarget.start_date, UniqueTarget.end_date, Offering.timezone
+    )
+    async with database.get_session() as session:
+        rows = await session.stream(stmt)
+        try:
+            async for start, end, tz in rows:
+                if end >= max(start, now.astimezone(ZoneInfo(tz)).date()):
+                    return True
+        finally:
+            await rows.close()
+    return False
+
+
 async def _due_windows(
     database: DatabaseConfig,
     now: dt.datetime,
@@ -303,31 +354,12 @@ async def _due_windows(
     groups: dict[tuple[str, str, str], list[_Window]] = defaultdict(list)
     async with database.get_session() as session:
         stmt = (
-            select(UniqueTarget, Offering.timezone, Offering.native_id)
-            .join(UserScan, UserScan.target_id == UniqueTarget.id)
-            .join(User, User.id == UserScan.user_id)
-            .join(Offering, Offering.id == UserScan.offering_id)
-            .join(Provider, Provider.id == UniqueTarget.provider_id)
-            .where(
-                UserScan.is_active.is_(True),
-                User.scanning_enabled.is_(True),
-                Offering.active.is_(True),
-                Offering.monitorable.is_(True),
-                Provider.enabled.is_(True),
-                UniqueTarget.provider_id == RecreationDotGov.id,
-                UniqueTarget.provider_id == Offering.provider_id,
-                UniqueTarget.kind == Offering.kind,
-                UniqueTarget.facility_id == Offering.facility_id,
-                UniqueTarget.end_date >= now.date() - dt.timedelta(days=1),
-                _due_attempt(now, cooldown),
-            )
+            _due_windows_query(now, cooldown, invite_only=invite_only)
             .distinct()
             .order_by(
                 UniqueTarget.attempt_started_at.asc().nulls_first(), UniqueTarget.id
             )
         )
-        if invite_only:
-            stmt = stmt.where(User.is_invited.is_(True))
         due = (await session.execute(stmt)).all()
         targets: dict[uuid.UUID, tuple[UniqueTarget, str, set[dt.date], set[str]]] = {}
         for target, tz, native_id in due:
@@ -393,6 +425,7 @@ async def poll_offering_windows(
     invite_only: bool,
     direct: bool,
     app_url: str,
+    on_alerts_queued: Callable[[], None] | None = None,
 ) -> bool:
     """Poll the union of due dates once per facility and publish complete windows."""
     now = dt.datetime.now(dt.UTC)
@@ -456,6 +489,7 @@ async def poll_offering_windows(
                             invite_only=invite_only,
                             direct=direct,
                             app_url=app_url,
+                            on_alerts_queued=on_alerts_queued,
                         )
                         or queued
                     )

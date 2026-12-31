@@ -215,6 +215,7 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
                 'search.check_availability',
                 'search.check_offering_windows',
                 'catalog.sync_all',
+                'catalog.refresh_due_metadata',
                 'catalog.sync_provider',
                 'catalog.enrich_provider',
                 'catalog.ingest_campsites',
@@ -227,9 +228,9 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
                 'notifications.send_offering_alerts',
             }
             assert celery_app.conf.beat_schedule['schedule-availability-checks']['task'] == 'search.schedule_checks'
-            assert celery_app.conf.beat_schedule['schedule-offering-availability']['task'] == 'search.check_offering_windows'
+            assert all(entry['task'] != 'search.check_offering_windows' for entry in celery_app.conf.beat_schedule.values())
             assert 'deliver-offering-alerts' not in celery_app.conf.beat_schedule
-            assert celery_app.conf.beat_schedule['sync-provider-catalogs-daily']['task'] == 'catalog.sync_all'
+            assert celery_app.conf.beat_schedule['sync-provider-catalogs-weekly']['task'] == 'catalog.sync_all'
             assert celery_app.conf.beat_schedule['prune-native-push-daily']['task'] == 'notifications.prune_native_push'
             assert celery_app.conf.beat_schedule['remind-native-push-expiry-daily']['task'] == 'notifications.send_native_push_expiry_reminders'
             assert all(not entry['task'].startswith('catalog.enrich') for entry in celery_app.conf.beat_schedule.values())
@@ -238,33 +239,51 @@ def test_worker_only_registration(install: Callable[[str], Installation]) -> Non
     """)
 
 
-@pytest.mark.parametrize("sync_providers", [False, True])
+@pytest.mark.parametrize("catalog_state", ["unrequested", "empty", "populated"])
 def test_installed_beat_provider_sync(
-    install: Callable[[str], Installation], sync_providers: bool
+    install: Callable[[str], Installation], catalog_state: str
 ) -> None:
-    """Distributed-only artifacts enqueue the optional sync before replacing the CLI."""
+    """Distributed-only artifacts bootstrap an empty migrated catalog on request."""
     installation = install("distributed")
     installation.run(
-        f"        sync_providers = {sync_providers!r}\n"
+        f"        catalog_state = {catalog_state!r}\n"
         + """
+        import asyncio
         import sys
         from unittest.mock import Mock, patch
         from click.testing import CliRunner
         from camply.cli.main import cli
 
+        if catalog_state != 'unrequested':
+            from camply.db.migration import upgrade
+
+            upgrade()
+        if catalog_state == 'populated':
+            from camply.db.config import db
+            from camply.db.models import Campground
+
+            async def seed():
+                async with db.get_session() as session:
+                    session.add(Campground(
+                        id='synthetic', provider_id=1, name='Synthetic campground',
+                    ))
+                    await session.commit()
+
+            asyncio.run(seed())
+
         calls = Mock()
         calls.attach_mock(Mock(), 'dispatch')
         calls.attach_mock(Mock(side_effect=SystemExit(0)), 'execute')
         arguments = ['serve', 'beat', '--schedule', '/tmp/synthetic-beat']
-        if sync_providers:
+        if catalog_state != 'unrequested':
             arguments.append('--sync-providers')
         with patch('subprocess.run', calls.dispatch), patch('os.execv', calls.execute):
             result = CliRunner().invoke(cli, arguments)
         assert result.exit_code == 0, result.output
         assert [entry[0] for entry in calls.mock_calls] == (
-            ['dispatch', 'execute'] if sync_providers else ['execute']
+            ['dispatch', 'execute'] if catalog_state == 'empty' else ['execute']
         )
-        if sync_providers:
+        if catalog_state == 'empty':
             calls.dispatch.assert_called_once_with(
                 [sys.executable, '-m', 'celery', '-A', 'camply.worker.celery_app',
                  'call', 'catalog.sync_all', '--expires=600'],
@@ -276,9 +295,12 @@ def test_installed_beat_provider_sync(
         assert not any(name.startswith('camply.server') for name in sys.modules)
         """,
         settings={
+            "CAMPLY_DB_HOST": str(
+                installation.directory / f"beat-{catalog_state}.sqlite"
+            ),
             "CAMPLY_BEAT_HEALTH_FILE": str(
                 installation.directory / "synthetic-beat.json"
-            )
+            ),
         },
     )
 

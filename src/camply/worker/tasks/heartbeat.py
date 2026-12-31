@@ -10,11 +10,13 @@ from camply.db.config import db
 from camply.worker.celery_app import celery_app
 from camply.worker.config import worker_config
 from camply.worker.engine.discovery import due_targets
+from camply.worker.engine.offering_scanner import has_due_offering_windows
 from camply.worker.metrics import TARGETS_DISCOVERED_TOTAL, TARGETS_ENQUEUED_TOTAL
 from camply.worker.outbox import (
     has_overdue_area_outbox,
     has_overdue_offering_outbox,
 )
+from camply.worker.outbox_dispatch import schedule_outbox
 from camply.worker.telemetry import record_discovery_completion
 
 logger = structlog.getLogger(__name__)
@@ -55,6 +57,16 @@ async def _discover_targets_async() -> dict:
     """
     Async implementation of target discovery.
     """
+    try:
+        if await has_due_offering_windows(
+            db,
+            cooldown=worker_config.target_cooldown,
+            invite_only=worker_config.invite_only,
+        ):
+            celery_app.send_task(name="search.check_offering_windows", queue="celery")
+    except Exception:
+        logger.exception("Could not schedule permit and tour availability checks")
+
     targets = await due_targets(
         sessions=db.get_session,
         cooldown=worker_config.target_cooldown,
@@ -71,16 +83,10 @@ async def _discover_targets_async() -> dict:
         enqueued += 1
 
     if await has_overdue_area_outbox(db):
-        celery_app.send_task(
-            name="notifications.send_area_alerts",
-            queue="celery",
-        )
+        schedule_outbox("notifications.send_area_alerts")
 
     if await has_overdue_offering_outbox(db):
-        celery_app.send_task(
-            name="notifications.send_offering_alerts",
-            queue="celery",
-        )
+        schedule_outbox("notifications.send_offering_alerts")
 
     logger.info(
         "Heartbeat: discovered targets",
