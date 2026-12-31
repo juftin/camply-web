@@ -134,6 +134,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 ## Legacy CLI parity
 
+- [x] Restore `camply tui` as an optional Trogon interface for the v2 CLI, including lazy search and nested commands. [CLI guide](cli.md#interactive-terminal-ui).
 - [x] Audit legacy `juftin/camply` v0.34.4 CLI commands, options, YAML/configuration, providers, deployment IDs and notifications; map replacements and gaps in the [baseline inventory](specs/20261110-005958-cli-parity/legacy-audit.md).
 - [x] Write the [parity specification](specs/20261110-005958-cli-parity/spec.md), [design outline](specs/20261110-005958-cli-parity/plan.md), [delivery backlog](specs/20261110-005958-cli-parity/tasks.md) and [readiness checklist](specs/20261110-005958-cli-parity/checklists/requirements.md).
 - [x] Narrow initial CLI scope and track D01–D13 as [deferred TODOs](specs/20261110-005958-cli-parity/tasks.md#deferred-todo-registry), including site listing/selection, full notification/campground parity, YAML, permits, equipment, TUI, Rich-click, configure, notification caps and offline history.

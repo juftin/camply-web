@@ -39,6 +39,84 @@ def test_bare_invocation_prints_help() -> None:
     assert f"Usage: {__application__}" in result.output
 
 
+def test_tui_loads_lazy_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Submit a search from the TUI using the current Camply installation."""
+    pytest.importorskip("trogon")
+    from textual.app import App
+    from textual.pilot import Pilot
+    from textual.widgets import Checkbox, Input
+    from trogon import Trogon
+    from trogon.widgets.command_tree import CommandTree
+
+    run = App.run
+    execute = Mock()
+    monkeypatch.setattr(os, "execv", execute)
+
+    async def inspect_commands(pilot: Pilot[None]) -> None:
+        """Build a one-time campsite search with dates and a boolean flag."""
+        app = pilot.app
+        assert isinstance(app, Trogon)
+        try:
+            await pilot.pause()
+            tree = app.query_one(CommandTree)
+            root = tree.root.children[0]
+            commands = {node.data.name: node for node in root.children if node.data}
+            assert {"campsites", "permits", "tours", "db"} <= commands.keys()
+            assert "tui" not in commands
+            assert any(
+                node.data and node.data.name == "metadata"
+                for node in commands["db"].children
+            )
+
+            campsites = commands["campsites"]
+            assert campsites.data is not None
+            options = {option.name[0]: option.key for option in campsites.data.options}
+            tree.move_cursor(campsites)
+            await pilot.pause()
+            for flag, value in {
+                "--campground": "123",
+                "--campsite": "Loop [/] 8",
+                "--start-date": "2030-06-01",
+                "--end-date": "2030-06-03",
+            }.items():
+                app.query_one(f"#{options[flag]} Input", Input).value = value
+            app.query_one(
+                f"#{options['--search-once']} Checkbox", Checkbox
+            ).value = True
+            await pilot.pause()
+            await pilot.press("ctrl+r")
+        finally:
+            app.exit()
+
+    def run_headless(app: Trogon) -> None:
+        """Launch the real terminal UI in headless mode for the CLI test."""
+        run(app, headless=True, size=(120, 40), auto_pilot=inspect_commands)
+
+    monkeypatch.setattr(App, "run", run_headless)
+    result = CliRunner().invoke(cli, ["--provider", "RecreationDotGov", "tui"])
+    assert result.exit_code == 0, result.output or result.exception
+    execute.assert_called_once_with(
+        sys.executable,
+        [
+            sys.executable,
+            "-m",
+            "camply.cli",
+            "--provider",
+            "RecreationDotGov",
+            "campsites",
+            "--search-once",
+            "--campground",
+            "123",
+            "--campsite",
+            "Loop [/] 8",
+            "--start-date",
+            "2030-06-01",
+            "--end-date",
+            "2030-06-03",
+        ],
+    )
+
+
 def test_serve_namespace_lists_all_roles() -> None:
     """The serve group advertises each runtime under one namespace."""
     result = CliRunner().invoke(cli, ["serve", "--help"])

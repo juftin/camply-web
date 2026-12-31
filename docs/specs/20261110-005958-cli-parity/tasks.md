@@ -36,7 +36,7 @@ Status of the D01–D13 legacy inventory items across CLI full-stack parity, CLI
 - [x] D05 Implemented (CLI YAML configuration): `version: 2` multi-search/multi-provider `--yaml-config` with strict validation, shared defaults, JSON Schema, and per-search overrides.
 - [x] D06 Implemented for Recreation.gov permits and scheduled tours: `list-permits`, `permits`, `list-tours`, `tours`, `version: 2` YAML support (`type: campsite | permit | tour`, `party_size`), notifications, and JSON state-file deduplication. GoingToCamp backcountry permits remain tracked separately in `docs/PLAN.md`.
 - [x] D07 Implemented (CLI full-stack parity): `--campsite-type`, `--electric`, `--accessible`, `--rv-length` and provider capability validation.
-- [x] D08 Dropped (intentional): Legacy Trogon TUI dropped; `camply serve` provides the full interactive web UI.
+- [x] D08 Restored: The optional [`tui` extra](../../cli.md#interactive-terminal-ui) adds Trogon command forms for the v2 CLI.
 - [x] D09 Dropped (intentional): `rich-click` dropped; plain Click + `CamplyRichHandler` avoids extra dependency bloat.
 - [x] D10 Dropped (intentional): `configure` wizard and implicit `~/.camply` dotenv file dropped to keep the CLI stateless with explicit env vars and `camply.yaml`.
 - [x] D11 Implemented (redesigned): Continuous watch is the default with transient-error retries and automatic date-expiry stop; `--search-once` for single-pass checks, `--stop-on-match` to stop on first match, and `--interval` (>= 5 min). Legacy `--continuous` and `--search-forever` intentionally dropped.

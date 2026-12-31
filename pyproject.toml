@@ -56,6 +56,9 @@ sentry = [
 push-bridge = [
   "firebase-admin>=7.5"
 ]
+tui = [
+  "trogon==0.6.0"
+]
 
 [build-system]
 requires = ["hatchling"]

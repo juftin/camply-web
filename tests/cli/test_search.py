@@ -442,7 +442,6 @@ def test_invalid_inputs_fail_before_provider_io(
     [
         ["configure"],
         ["test-notifications"],
-        ["tui"],
         ["campsites", "--campsite", "123", *_DATES],
         *[
             ["campsites", "--campground", "001", *_DATES, flag]
