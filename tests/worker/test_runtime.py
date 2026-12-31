@@ -5,6 +5,7 @@ import datetime as dt
 import sqlite3
 import time
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, call, patch
 
 import pytest
@@ -342,7 +343,7 @@ async def test_standalone_delivery_wakes_for_commit_or_deadline(
             return None
         return dt.datetime.now(dt.UTC) + dt.timedelta(milliseconds=40)
 
-    async def deliver(*args, **kwargs) -> None:
+    async def deliver(*args: Any, **kwargs: Any) -> None:
         """Return no work initially and observe the next delivery query."""
         if waiting.is_set():
             delivered.set()
@@ -405,3 +406,47 @@ def test_local_catalog_deadline_is_next_sunday() -> None:
 
     assert _next_catalog_date(dt.date(2026, 12, 31)) == dt.date(2027, 1, 3)
     assert _next_catalog_date(dt.date(2027, 1, 3)) == dt.date(2027, 1, 10)
+
+
+@pytest.mark.anyio
+async def test_standalone_delivery_runs_recovery_and_handles_aware_due() -> None:
+    """Recovery runs on schedule even with short retries, and non-UTC offsets convert."""
+    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=180, cooldown=55)
+    recover = AsyncMock()
+    non_utc_future = (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=5)).astimezone(
+        dt.timezone(dt.timedelta(hours=-7))
+    )
+    due_past = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=1)
+    sleep_mock = AsyncMock()
+    timeouts: list[float] = []
+
+    async def fake_wait_for(coro: Any, *, timeout: float) -> None:
+        """Close the awaited coroutine and capture the timeout without blocking."""
+        coro.close()
+        timeouts.append(timeout)
+
+    with (
+        patch("camply.worker.runtime.recover_deliveries", recover),
+        patch(
+            "camply.worker.runtime.next_delivery_due",
+            new=AsyncMock(return_value=non_utc_future),
+        ),
+        patch("camply.worker.runtime.asyncio.wait_for", side_effect=fake_wait_for),
+    ):
+        await runner._wait_for_delivery()
+        assert len(timeouts) == 1
+        assert 0.0 < timeouts[0] <= 6.0
+
+        runner._next_recovery_at = time.monotonic() - 0.1
+        await runner._wait_for_delivery()
+        recover.assert_awaited_once_with(runner.database)
+
+    with (
+        patch(
+            "camply.worker.runtime.next_delivery_due",
+            new=AsyncMock(return_value=due_past),
+        ),
+        patch("camply.worker.runtime.asyncio.sleep", sleep_mock),
+    ):
+        await runner._wait_for_delivery()
+        sleep_mock.assert_awaited_once_with(0.05)

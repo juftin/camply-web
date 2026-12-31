@@ -88,3 +88,27 @@ def test_superseded_celery_message_skips_delivery(
     result = task.apply(headers={outbox_dispatch.WAKE_TOKEN_HEADER: "obsolete"})
     assert result.get() == {"delivered": 0}
     accept.assert_called_once_with(task.name, "obsolete")
+
+
+def test_outbox_force_replaces_reservation_and_failure_releases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Heartbeat recovery uses forced reservation; failed publish rolls it back."""
+    fake_client = Mock()
+    fake_client.__enter__ = Mock(return_value=fake_client)
+    fake_client.__exit__ = Mock(return_value=False)
+    fake_client.eval.return_value = 1
+    monkeypatch.setattr(outbox_dispatch, "_client", lambda: fake_client)
+    publish = Mock()
+    monkeypatch.setattr(outbox_dispatch.celery_app, "send_task", publish)
+    task = "notifications.send_area_alerts"
+
+    outbox_dispatch.schedule_outbox(task, force=True)
+    assert fake_client.eval.call_args.args[0] == outbox_dispatch._RESERVE_FORCE
+    token = publish.call_args.kwargs["headers"][outbox_dispatch.WAKE_TOKEN_HEADER]
+    assert token
+
+    publish.side_effect = RuntimeError("synthetic publish failure")
+    with pytest.raises(RuntimeError, match="synthetic publish failure"):
+        outbox_dispatch.schedule_outbox(task)
+    assert fake_client.eval.call_args.args[0] == outbox_dispatch._TAKE_RESERVATION

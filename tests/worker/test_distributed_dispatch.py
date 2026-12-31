@@ -462,6 +462,32 @@ async def test_heartbeat_dispatches_only_due_offering_windows(
 
 
 @pytest.mark.anyio
+async def test_heartbeat_continues_when_offering_check_fails(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An offering eligibility failure does not block campsite target discovery."""
+    database, target, _scan = local_data
+    monkeypatch.setattr(heartbeat, "db", database)
+    with (
+        patch.object(
+            heartbeat,
+            "has_due_offering_windows",
+            new=AsyncMock(side_effect=RuntimeError("synthetic offering failure")),
+        ),
+        patch.object(heartbeat.celery_app, "send_task") as publish,
+    ):
+        result = await heartbeat._discover_targets_async()
+
+    assert result["status"] == "success"
+    publish.assert_any_call(
+        name="search.check_availability",
+        kwargs={"target_id": str(target.id)},
+        queue="celery",
+    )
+
+
+@pytest.mark.anyio
 async def test_multi_provider_dispatches_all_enabled_celery_tasks(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
     monkeypatch: pytest.MonkeyPatch,

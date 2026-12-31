@@ -83,10 +83,10 @@ async def _discover_targets_async() -> dict:
         enqueued += 1
 
     if await has_overdue_area_outbox(db):
-        schedule_outbox("notifications.send_area_alerts")
+        schedule_outbox("notifications.send_area_alerts", force=True)
 
     if await has_overdue_offering_outbox(db):
-        schedule_outbox("notifications.send_offering_alerts")
+        schedule_outbox("notifications.send_offering_alerts", force=True)
 
     logger.info(
         "Heartbeat: discovered targets",

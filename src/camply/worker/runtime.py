@@ -77,6 +77,7 @@ class LocalRunner:
         self.stopping = False
         self.wake = asyncio.Event()
         self.delivery_wake = asyncio.Event()
+        self._next_recovery_at = time.monotonic() + _DELIVERY_RECOVERY_INTERVAL
 
     @property
     def healthy(self) -> bool:
@@ -510,20 +511,31 @@ class LocalRunner:
                 self.record("notifications.send_pushover", **result)
 
     async def _wait_for_delivery(self) -> None:
-        """Wait for a commit, the next retry, or an idle recovery pass."""
+        """Wait for a commit, the next retry, or a periodic recovery pass."""
+        now_mono = time.monotonic()
+        if now_mono >= self._next_recovery_at:
+            await recover_deliveries(self.database)
+            self._next_recovery_at = time.monotonic() + _DELIVERY_RECOVERY_INTERVAL
+            return
         due = await next_delivery_due(self.database)
-        wait = _DELIVERY_RECOVERY_INTERVAL
+        wait = self._next_recovery_at - now_mono
         if due is not None:
-            delay = (
-                due.replace(tzinfo=dt.UTC) - dt.datetime.now(dt.UTC)
-            ).total_seconds()
+            due = (
+                due.replace(tzinfo=dt.UTC)
+                if due.tzinfo is None
+                else due.astimezone(dt.UTC)
+            )
+            delay = (due - dt.datetime.now(dt.UTC)).total_seconds()
             wait = min(wait, max(0.0, delay))
-        if wait > 0:
-            try:
-                await asyncio.wait_for(self.delivery_wake.wait(), timeout=wait)
-            except TimeoutError:
-                if wait == _DELIVERY_RECOVERY_INTERVAL:
-                    await recover_deliveries(self.database)
+        if wait <= 0:
+            await asyncio.sleep(0.05)
+            return
+        try:
+            await asyncio.wait_for(self.delivery_wake.wait(), timeout=wait)
+        except TimeoutError:
+            if time.monotonic() >= self._next_recovery_at:
+                await recover_deliveries(self.database)
+                self._next_recovery_at = time.monotonic() + _DELIVERY_RECOVERY_INTERVAL
 
 
 def _next_catalog_date(today: dt.date) -> dt.date:

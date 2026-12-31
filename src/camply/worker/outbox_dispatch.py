@@ -26,6 +26,10 @@ end
 redis.call("SET", KEYS[1], ARGV[1] .. ":" .. ARGV[2], "EX", ARGV[3])
 return 1
 """
+_RESERVE_FORCE = """
+redis.call("SET", KEYS[1], ARGV[1] .. ":" .. ARGV[2], "EX", ARGV[3])
+return 1
+"""
 _TAKE_RESERVATION = """
 local current = redis.call("GET", KEYS[1])
 if current and string.match(current, ":(.+)$") == ARGV[1] then
@@ -47,10 +51,8 @@ def _key(task: OutboxTask) -> str:
     return f"camply:outbox:wakeup:{task}"
 
 
-def accept_outbox_wakeup(task: OutboxTask, token: str | None) -> bool:
-    """Allow legacy messages and discard messages superseded by an earlier one."""
-    if token is None:
-        return True
+def _release_reservation(task: OutboxTask, token: str) -> bool:
+    """Release a reservation only if its token is still the active one."""
     try:
         with _client() as client:
             return bool(client.eval(_TAKE_RESERVATION, 1, _key(task), token))
@@ -59,18 +61,35 @@ def accept_outbox_wakeup(task: OutboxTask, token: str | None) -> bool:
         return True
 
 
-def schedule_outbox(task: OutboxTask, *, due: dt.datetime | None = None) -> None:
-    """Enqueue at most one pending wake-up unless newer work needs an earlier one."""
+def accept_outbox_wakeup(task: OutboxTask, token: str | None) -> bool:
+    """Allow legacy messages and discard messages superseded by an earlier one."""
+    if token is None:
+        return True
+    return _release_reservation(task, token)
+
+
+def schedule_outbox(
+    task: OutboxTask,
+    *,
+    due: dt.datetime | None = None,
+    force: bool = False,
+) -> None:
+    """Enqueue at most one pending wake-up unless newer work needs an earlier one.
+
+    Pass ``force=True`` from heartbeat recovery to replace a stale reservation
+    whose broker message may have been lost.
+    """
     now = dt.datetime.now(dt.UTC)
     if due is not None and due.tzinfo is None:
         due = due.replace(tzinfo=dt.UTC)
     due = max(due, now) if due is not None else now
     options = {"eta": due} if due > now else {}
     token = uuid.uuid4().hex
+    script = _RESERVE_FORCE if force else _RESERVE_EARLIER
     try:
         with _client() as client:
             reserved = client.eval(
-                _RESERVE_EARLIER,
+                script,
                 1,
                 _key(task),
                 int(due.timestamp() * 1000),
@@ -88,5 +107,5 @@ def schedule_outbox(task: OutboxTask, *, due: dt.datetime | None = None) -> None
             name=task, queue="celery", headers={WAKE_TOKEN_HEADER: token}, **options
         )
     except Exception:
-        accept_outbox_wakeup(task, token)
+        _release_reservation(task, token)
         raise

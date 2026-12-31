@@ -104,6 +104,31 @@ def test_sync_provider_dispatches_campsite_ingestion_when_due(due: bool) -> None
         mock_send.assert_not_called()
 
 
+def test_sync_provider_skips_campsites_when_eligibility_check_fails() -> None:
+    """A failed due-campground check skips ingestion without failing provider sync."""
+    with (
+        patch(
+            "camply.worker.tasks.ingestion._populate_provider_async",
+            new=AsyncMock(
+                return_value={
+                    "status": "success",
+                    "provider_id": 1,
+                    "enrichment_pending": False,
+                }
+            ),
+        ),
+        patch(
+            "camply.worker.engine.catalog.due_campgrounds",
+            new=AsyncMock(side_effect=RuntimeError("synthetic eligibility failure")),
+        ),
+        patch.object(ingestion.celery_app, "send_task") as mock_send,
+    ):
+        result = ingestion.populate_provider_database(provider_id=1)
+
+    assert result["status"] == "success"
+    mock_send.assert_not_called()
+
+
 @pytest.mark.asyncio
 async def test_standalone_runner_bootstraps_when_enabled_and_empty() -> None:
     """LocalRunner.start() queues initial sync only when opted in and empty."""
