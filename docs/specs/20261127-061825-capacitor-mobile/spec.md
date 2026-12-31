@@ -6,7 +6,7 @@ Campers can install a native Android or iOS build of the existing Camply web app
 
 - Generate the mobile web bundle and sync it into versioned Android and iOS projects using repository tasks. Keep the ordinary browser output independent of mobile build settings.
 - Persist the HTTPS server URL on the device. Support deployments at the domain root or below a path prefix. Make server settings reachable when the current deployment cannot be reached, and let users restore the hosted default.
-- Android system Back follows the deployment’s page history to its home page and stays there on further presses.
+- Android system Back follows the deployment’s page history to its home page, closes the app from the home page, and returns to the home page when pressed from **Server settings** opened inside the app.
 - Start a fresh app session after switching servers. Keep authentication credentials and cached account data from the previous server out of requests to the new server.
 - Auth0 users sign in and out through the system browser and can retry a failed browser launch. The bundled client also supports automatic login and password sign-in on compatible servers. Older password-session deployments offer browser sign-in.
 - Accept native Auth0 sign-in callbacks only for the pending OAuth state. A stale or malformed callback leaves the current attempt and its browser intact.

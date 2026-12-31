@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Capacitor } from "@capacitor/core";
@@ -89,4 +89,39 @@ it("waits for an explicit retry after the deployment view closes unexpectedly", 
   expect(open).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(open).toHaveBeenNthCalledWith(2, defaultMobileServerUrl);
+});
+
+it("reopens the saved deployment when returning from server settings", async () => {
+  const user = userEvent.setup();
+  vi.mocked(Preferences.get).mockResolvedValue({
+    value: JSON.stringify({ url: savedUrl }),
+  });
+  let triggerReturn: (() => void) | undefined;
+  const unsubscribe = vi.fn();
+  const subscribe = vi.fn((handler: () => void) => {
+    triggerReturn = handler;
+    return unsubscribe;
+  });
+  const open = vi.fn().mockResolvedValue(undefined);
+  const { unmount } = render(
+    <ServerSettings
+      openDeployment={open}
+      subscribeReturnToDeployment={subscribe}
+    />,
+  );
+
+  await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith(savedUrl));
+  const input = screen.getByLabelText("Server URL");
+  await user.clear(input);
+  await user.type(input, "https://other.invalid/");
+  act(() => {
+    triggerReturn?.();
+  });
+
+  await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+  expect(open).toHaveBeenNthCalledWith(2, savedUrl);
+  expect(input).toHaveValue(savedUrl);
+
+  unmount();
+  expect(unsubscribe).toHaveBeenCalledOnce();
 });

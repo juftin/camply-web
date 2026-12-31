@@ -29,14 +29,17 @@ function connectionError(error: unknown): string {
 
 export function ServerSettings({
   openDeployment,
+  subscribeReturnToDeployment,
 }: {
   openDeployment: (url: string) => Promise<void>;
+  subscribeReturnToDeployment?: (handler: () => void) => () => void;
 }) {
   const [address, setAddress] = useState(defaultMobileServerUrl);
   const [saved, setSaved] = useState(defaultMobileServerUrl);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const launch = useRef(openDeployment);
+  const returnHandler = useRef<() => void>(() => {});
 
   useEffect(() => {
     let active = true;
@@ -93,6 +96,20 @@ export function ServerSettings({
     event.preventDefault();
     void connect(address);
   }
+
+  useEffect(() => {
+    returnHandler.current = () => {
+      if (busy) return;
+      void connect(saved);
+    };
+  });
+
+  useEffect(() => {
+    if (!subscribeReturnToDeployment) return;
+    return subscribeReturnToDeployment(() => {
+      returnHandler.current();
+    });
+  }, [subscribeReturnToDeployment]);
 
   const defaultHost = new URL(defaultMobileServerUrl).host;
 

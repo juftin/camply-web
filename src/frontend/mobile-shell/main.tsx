@@ -19,6 +19,10 @@ const deployment = registerPlugin<
       event: "hostedPushRequest",
       callback: (request: HostedPushRequest) => void,
     ): Promise<PluginListenerHandle>;
+    addListener(
+      event: "returnToDeployment",
+      callback: () => void,
+    ): Promise<PluginListenerHandle>;
     replyHostedPush(options: {
       id: string;
       result?: object;
@@ -62,6 +66,24 @@ if (hostedPush) {
     .catch(() => {});
 }
 
+function subscribeReturnToDeployment(handler: () => void): () => void {
+  let active = true;
+  let handle: PluginListenerHandle | undefined;
+  void deployment
+    .addListener("returnToDeployment", () => {
+      if (active) handler();
+    })
+    .then((listener) => {
+      handle = listener;
+      if (!active) void listener.remove();
+    })
+    .catch(() => {});
+  return () => {
+    active = false;
+    void handle?.remove();
+  };
+}
+
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider storageKey="camply-ui-theme">
     <ServerSettings
@@ -70,6 +92,7 @@ createRoot(document.getElementById("root")!).render(
           void selectHostedPushDeployment(url, deployment).catch(() => {});
         return deployment.open({ url, hostedPush });
       }}
+      subscribeReturnToDeployment={subscribeReturnToDeployment}
     />
   </ThemeProvider>,
 );
