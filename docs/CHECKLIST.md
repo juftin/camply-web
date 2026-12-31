@@ -36,6 +36,7 @@ This checklist tracks the granular progress of `camply`. Agents **MUST** update 
 
 - [x] Address permit and tour review findings for alert draining, bounded polling, watch enrollment, scan list queries, and malformed provider data.
 - [x] Preserve scroll position when opening permit and tour monitoring setup.
+- [x] Add Recreation.gov wilderness permit and scheduled tour support to the foreground CLI (`list-permits`, `permits`, `list-tours`, `tours`) with `version: 2` YAML configuration (`type: campsite | permit | tour`, `party_size`), shared client pooling, notifications, and JSON state-file deduplication. [Spec](specs/20261230-234000-cli-permits-tours/spec.md) | [Plan](specs/20261230-234000-cli-permits-tours/plan.md) | [Tasks](specs/20261230-234000-cli-permits-tours/tasks.md).
 
 ## Provider-specific booking rules & classification
 

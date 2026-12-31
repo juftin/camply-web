@@ -102,3 +102,5 @@ This catalog indexes all feature specifications, technical implementation plans,
   - [Plan](20261223-200623-notification-onboarding/plan.md) | [Tasks](20261223-200623-notification-onboarding/tasks.md) | [Data Model](20261223-200623-notification-onboarding/data-model.md) | [Contracts](20261223-200623-notification-onboarding/contracts/api-and-ui.md) | [Quickstart](20261223-200623-notification-onboarding/quickstart.md)
 - **[20261227-231500: Abuse Prevention and Resilience](20261227-231500-abuse-prevention-resilience/spec.md)**
   - [Plan](20261227-231500-abuse-prevention-resilience/plan.md) | [Tasks](20261227-231500-abuse-prevention-resilience/tasks.md)
+- **[20261230-234000: CLI Permits and Tours with YAML Support](20261230-234000-cli-permits-tours/spec.md)**
+  - [Plan](20261230-234000-cli-permits-tours/plan.md) | [Tasks](20261230-234000-cli-permits-tours/tasks.md)

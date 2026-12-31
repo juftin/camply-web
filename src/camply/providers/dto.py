@@ -2,11 +2,11 @@
 Unified Data Transfer Objects for Providers
 """
 
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CampsiteType(StrEnum):
@@ -108,3 +108,66 @@ class RecreationAreaSearchResult(ProviderSearchResult):
     campground_name: None = None
     recreation_area_id: str
     recreation_area_name: str
+
+
+OfferingKind = Literal["wilderness_permit", "scheduled_tour"]
+# Normalized non-camping offering inventory kinds.
+
+OpeningUnit = Literal["people", "tickets"]
+# Capacity unit reported by a permit or tour opening.
+
+
+class OfferingSearchResult(BaseModel):
+    """Provider-agnostic search result for a permit facility or scheduled tour."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: OfferingKind
+    provider_id: int
+    provider_name: str
+    offering_id: str
+    name: str
+    facility_id: str
+    facility_name: str | None = None
+    recreation_area_id: str | None = None
+    recreation_area_name: str | None = None
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    reservable: bool | None = None
+    booking_url: str
+
+
+class OfferingDescriptor(BaseModel):
+    """Detailed metadata for a monitorable permit division or scheduled tour."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: OfferingKind
+    provider_id: int
+    provider_name: str
+    facility_id: str
+    facility_name: str
+    offering_id: str
+    name: str
+    timezone: str
+    booking_url: str
+    party_limit: int | None = None
+    active: bool = True
+    reservable: bool | None = None
+    monitorable: bool | None = True
+    check_dates: bool = False
+
+
+class OfferingOpeningDTO(BaseModel):
+    """Confirmed public availability for a single permit date or tour departure."""
+
+    model_config = ConfigDict(frozen=True)
+
+    offering_id: str
+    native_key: str
+    local_date: date
+    remaining: int
+    unit: OpeningUnit
+    starts_at: datetime | None = None
+    closes_at: datetime | None = None

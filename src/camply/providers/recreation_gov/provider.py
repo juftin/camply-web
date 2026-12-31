@@ -20,11 +20,18 @@ from sqlalchemy import select, update
 from camply.db.config import db
 from camply.db.data.providers import RecreationDotGov
 from camply.db.models import Campground, Provider, RecreationArea
-from camply.providers.base import BaseProvider, CampgroundCapabilities
+from camply.providers.base import (
+    BaseProvider,
+    CampgroundCapabilities,
+    ProviderOfferingCapabilities,
+)
 from camply.providers.dto import (
     CampgroundSearchResult,
     CampsiteDTO,
     CampsiteType,
+    OfferingDescriptor,
+    OfferingOpeningDTO,
+    OfferingSearchResult,
     ProviderSearchQuery,
     ProviderSearchResult,
     RecreationAreaSearchResult,
@@ -85,6 +92,7 @@ from camply.providers.utils import (
 
 _PERMIT_REQUEST_DAYS = 3
 _MAX_SEARCH_RECORDS = 500000
+_STATE_CODE_LENGTH = 2
 _NEGATIVE_ATTR_VALUES = frozenset(
     {"", "no", "none", "0", "false", "n/a", "not allowed"}
 )
@@ -332,6 +340,10 @@ class RecreationGovProvider(BaseProvider):
     """
 
     config = RecreationGovConfig()
+    offering_capabilities: ClassVar[ProviderOfferingCapabilities] = (
+        ProviderOfferingCapabilities(wilderness_permits=True, scheduled_tours=True)
+    )
+    """Wilderness permit and scheduled tour support for Recreation.gov."""
 
     @property
     def provider(self) -> Provider:
@@ -532,6 +544,7 @@ class RecreationGovProvider(BaseProvider):
         *,
         facility_id: str = DESOLATION_ID,
         require_public: bool = False,
+        fail_fast: bool = False,
     ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
         """Fetch each requested date once and keep per-division failures isolated."""
         results: dict[tuple[date, str], list[RecreationOpening] | None] = {
@@ -562,7 +575,9 @@ class RecreationGovProvider(BaseProvider):
                         "is_lottery": "false",
                     },
                 )
-            except (httpx2.HTTPError, ProviderError, ValueError):
+            except (httpx2.HTTPError, ProviderError, ValueError) as exc:
+                if fail_fast and not isinstance(exc, ValueError):
+                    raise
                 results.update(
                     dict.fromkeys(
                         (day, division) for day in chunk for division in dates[day]
@@ -592,6 +607,7 @@ class RecreationGovProvider(BaseProvider):
         facility_id: str = MAMMOTH_ID,
         timezone: str = "America/Chicago",
         confirmed_capacity: set[tuple[date, str]] | None = None,
+        fail_fast: bool = False,
     ) -> dict[tuple[date, str], list[RecreationOpening] | None]:
         """Share facility requests while isolating malformed departures by tour."""
         results: dict[tuple[date, str], list[RecreationOpening] | None] = {}
@@ -601,7 +617,9 @@ class RecreationGovProvider(BaseProvider):
                     f"api/ticket/availability/facility/{facility_id}",
                     {"date": day.isoformat()},
                 )
-            except (httpx2.HTTPError, ProviderError, ValueError):
+            except (httpx2.HTTPError, ProviderError, ValueError) as exc:
+                if fail_fast and not isinstance(exc, ValueError):
+                    raise
                 results.update(dict.fromkeys((day, tour) for tour in tours))
                 continue
             for tour in tours:
@@ -782,6 +800,273 @@ class RecreationGovProvider(BaseProvider):
             filters.append(f"entity_id:({' OR '.join(entity_ids)})")
         return filters
 
+    @staticmethod
+    def _normalized_item_location(
+        item: RecDotGovSearchResult,
+    ) -> tuple[str | None, str | None]:
+        """Normalize ``(state, country)`` codes from a Recreation.gov search record."""
+        state = (
+            normalize_state_code(
+                next(
+                    (a.state_code for a in item.addresses if a.state_code),
+                    item.state_code,
+                ),
+                "",
+            )
+            or None
+        )
+        country = normalize_country_code(item.country_code, "") or None
+        return state, country
+
+    def _to_offering_descriptor(self, item: RecreationOffering) -> OfferingDescriptor:
+        """Convert an internal Recreation.gov offering record to the shared DTO."""
+        return OfferingDescriptor(
+            kind=item.kind,
+            provider_id=self.provider.id,
+            provider_name=self.provider.name,
+            facility_id=item.facility_id,
+            facility_name=item.facility_name,
+            offering_id=item.native_id,
+            name=item.name,
+            timezone=item.timezone,
+            booking_url=item.booking_url,
+            party_limit=item.party_limit,
+            active=item.active,
+            reservable=item.reservable,
+            monitorable=item.monitorable,
+            check_dates=item.check_dates,
+        )
+
+    @staticmethod
+    def _to_opening_dto(item: RecreationOpening) -> OfferingOpeningDTO:
+        """Convert an internal Recreation.gov opening record to the shared DTO."""
+        return OfferingOpeningDTO(
+            offering_id=item.offering_id,
+            native_key=item.native_key,
+            local_date=item.local_date,
+            remaining=item.remaining,
+            unit=item.unit,
+            starts_at=item.starts_at,
+            closes_at=item.closes_at,
+        )
+
+    @staticmethod
+    def _numeric_id(value: str, label: str = "Recreation.gov ID") -> str:
+        """Require a non-blank ASCII decimal ID before URL or Solr interpolation."""
+        cleaned = value.strip()
+        if not cleaned or not cleaned.isascii() or not cleaned.isdecimal():
+            raise ValueError(f"Invalid {label}: expected numeric ID.")
+        return cleaned
+
+    @staticmethod
+    def _validate_offering_search_args(state: str | None, limit: int) -> str | None:
+        """Validate shared offering search bounds and normalize optional state code."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("Search limit must be a positive integer.")
+        if state is None:
+            return None
+        normalized = state.strip().upper()
+        if (
+            len(normalized) != _STATE_CODE_LENGTH
+            or not normalized.isascii()
+            or not normalized.isalpha()
+        ):
+            raise ValueError("State code must be a two-letter ASCII code.")
+        return normalized
+
+    async def _search_offering_items(
+        self,
+        query: str,
+        filters: list[str],
+        *,
+        entity_type: str,
+        state: str | None,
+        limit: int,
+        facility_id: str | None = None,
+    ) -> list[tuple[RecDotGovSearchResult, str | None, str | None]]:
+        """Paginate public Recreation.gov offering search results with shared guards."""
+        target_state = self._validate_offering_search_args(state, limit)
+        matches: dict[str, tuple[RecDotGovSearchResult, str | None, str | None]] = {}
+        async for page in self._search_pages_for_filter(
+            query.strip(), filters, skip_invalid=True
+        ):
+            for item in page.results:
+                if (
+                    item.entity_type != entity_type
+                    or not item.entity_id.isascii()
+                    or not item.entity_id.isdecimal()
+                    or not item.name.strip()
+                ):
+                    continue
+                if facility_id is not None and item.parent_id != facility_id:
+                    continue
+                item_state, item_country = self._normalized_item_location(item)
+                if target_state is not None and item_state != target_state:
+                    continue
+                matches.setdefault(item.entity_id, (item, item_state, item_country))
+                if len(matches) >= limit:
+                    return list(matches.values())
+        return list(matches.values())
+
+    async def search_permits(
+        self,
+        query: str = "",
+        *,
+        state: str | None = None,
+        limit: int = 50,
+    ) -> list[OfferingSearchResult]:
+        """Search public Recreation.gov wilderness permit facilities."""
+        items = await self._search_offering_items(
+            query,
+            ["entity_type:permit"],
+            entity_type="permit",
+            state=state,
+            limit=limit,
+        )
+        return [
+            OfferingSearchResult(
+                kind="wilderness_permit",
+                provider_id=self.provider.id,
+                provider_name=self.provider.name,
+                offering_id=item.entity_id,
+                name=item.name,
+                facility_id=item.entity_id,
+                facility_name=item.name,
+                recreation_area_id=item.parent_id,
+                recreation_area_name=item.parent_name,
+                city=item.city,
+                state=item_state,
+                country=item_country,
+                reservable=item.reservable,
+                booking_url=f"https://www.recreation.gov/permits/{item.entity_id}",
+            )
+            for item, item_state, item_country in items
+        ]
+
+    async def list_permit_divisions(
+        self,
+        facility_id: str,
+    ) -> list[OfferingDescriptor]:
+        """Fetch permit division descriptors for one Recreation.gov permit facility."""
+        resolved_id = self._numeric_id(facility_id, label="permit facility ID")
+        divisions = await self.fetch_permit_catalog(resolved_id)
+        if resolved_id != DESOLATION_ID:
+            # Non-Desolation facilities require date-level verification before
+            # being advertised as confirmed monitorable.
+            divisions = [
+                replace(item, monitorable=None, check_dates=True)
+                if item.monitorable is True
+                else item
+                for item in divisions
+            ]
+        return [self._to_offering_descriptor(item) for item in divisions]
+
+    async def search_tours(
+        self,
+        query: str = "",
+        *,
+        state: str | None = None,
+        facility_id: str | None = None,
+        limit: int = 50,
+    ) -> list[OfferingSearchResult]:
+        """Search public Recreation.gov scheduled tours."""
+        expected_facility = (
+            self._numeric_id(facility_id, label="ticket facility ID")
+            if facility_id is not None
+            else None
+        )
+        filters = ["entity_type:tour"]
+        if expected_facility is not None:
+            filters.append(f"parent_asset_id:{expected_facility}")
+        items = await self._search_offering_items(
+            query,
+            filters,
+            entity_type="tour",
+            state=state,
+            limit=limit,
+            facility_id=expected_facility,
+        )
+        results: list[OfferingSearchResult] = []
+        for item, item_state, item_country in items:
+            parent = item.parent_id or ""
+            resolved_facility = (
+                parent if parent.isascii() and parent.isdecimal() else ""
+            )
+            booking_url = (
+                f"https://www.recreation.gov/ticket/{resolved_facility}/ticket/{item.entity_id}"
+                if resolved_facility
+                else "https://www.recreation.gov/search?" + urlencode({"q": item.name})
+            )
+            results.append(
+                OfferingSearchResult(
+                    kind="scheduled_tour",
+                    provider_id=self.provider.id,
+                    provider_name=self.provider.name,
+                    offering_id=item.entity_id,
+                    name=item.name,
+                    facility_id=resolved_facility,
+                    facility_name=item.parent_name,
+                    city=item.city,
+                    state=item_state,
+                    country=item_country,
+                    reservable=item.reservable,
+                    booking_url=booking_url,
+                )
+            )
+        return results
+
+    async def get_tour(
+        self,
+        tour_id: str,
+    ) -> OfferingDescriptor:
+        """Fetch verified metadata for one Recreation.gov scheduled tour."""
+        resolved_id = self._numeric_id(tour_id, label="tour ID")
+        detail = await self._offering_json(f"api/ticket/tour/{resolved_id}")
+        facility_id = tour_facility_id(detail, resolved_id)
+        facility = await self._offering_json(f"api/ticket/facility/{facility_id}")
+        tour = parse_tour_catalog(
+            facility, detail, facility_id=facility_id, tour_id=resolved_id
+        )
+        return self._to_offering_descriptor(tour)
+
+    async def find_permit_openings(
+        self,
+        facility_id: str,
+        dates: dict[date, set[str]],
+        now: datetime,
+    ) -> dict[tuple[date, str], list[OfferingOpeningDTO] | None]:
+        """Fetch public permit openings while preserving ``None`` for failed checks."""
+        resolved_id = self._numeric_id(facility_id, label="permit facility ID")
+        raw = await self.fetch_permit_dates(
+            dates, now, facility_id=resolved_id, fail_fast=True
+        )
+        return {
+            key: None
+            if openings is None
+            else [self._to_opening_dto(item) for item in openings]
+            for key, openings in raw.items()
+        }
+
+    async def find_tour_openings(
+        self,
+        facility_id: str,
+        dates: dict[date, set[str]],
+        now: datetime,
+        *,
+        timezone: str,
+    ) -> dict[tuple[date, str], list[OfferingOpeningDTO] | None]:
+        """Fetch public tour departure openings while preserving ``None`` for failures."""
+        resolved_id = self._numeric_id(facility_id, label="ticket facility ID")
+        raw = await self.fetch_tour_dates(
+            dates, now, facility_id=resolved_id, timezone=timezone, fail_fast=True
+        )
+        return {
+            key: None
+            if openings is None
+            else [self._to_opening_dto(item) for item in openings]
+            for key, openings in raw.items()
+        }
+
     def _to_search_result(
         self, item: RecDotGovSearchResult
     ) -> ProviderSearchResult | None:
@@ -790,19 +1075,13 @@ class RecreationGovProvider(BaseProvider):
             return None
         if item.entity_type == "campground" and not item.reservable:
             return None
+        state, country = self._normalized_item_location(item)
         common: dict[str, Any] = {
             "provider_id": self.provider.id,
             "provider_name": self.provider.name,
             "city": item.city,
-            "state": normalize_state_code(
-                next(
-                    (a.state_code for a in item.addresses if a.state_code),
-                    item.state_code,
-                ),
-                "",
-            )
-            or None,
-            "country": normalize_country_code(item.country_code, "") or None,
+            "state": state,
+            "country": country,
             "latitude": item.latitude,
             "longitude": item.longitude,
         }

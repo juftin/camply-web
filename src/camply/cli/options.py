@@ -142,6 +142,26 @@ def rv_length() -> Callable[[_F], _F]:
     )
 
 
+def party_size() -> Callable[[_F], _F]:
+    """Require a minimum available permit quota or tour ticket count."""
+    return click.option(
+        "--party-size",
+        type=click.IntRange(min=1),
+        default=1,
+        show_default=True,
+        help="Minimum available quota or tickets required for your party.",
+    )
+
+
+def yaml_config() -> Callable[[_F], _F]:
+    """Run named searches from a version 2 YAML configuration file."""
+    return click.option(
+        "--yaml-config",
+        type=click.Path(dir_okay=False, path_type=Path),
+        help="Run named searches from a YAML configuration file.",
+    )
+
+
 def notifications(*, required: bool = False) -> Callable[[_F], _F]:
     """Select external notification channels for availability or test delivery."""
     return click.option(
@@ -168,7 +188,7 @@ def max_notifications() -> Callable[[_F], _F]:
         show_default=True,
         help=(
             "Maximum notifications per channel per check cycle (1-100); "
-            "excess stays are collapsed into a summary alert."
+            "excess matches are collapsed into a summary alert."
         ),
     )
 
@@ -199,7 +219,7 @@ def stop_on_match() -> Callable[[_F], _F]:
         "--stop-on-match",
         is_flag=True,
         default=False,
-        help="Exit after the first check cycle that finds matching stays.",
+        help="Exit after the first check cycle that finds matches.",
     )
 
 

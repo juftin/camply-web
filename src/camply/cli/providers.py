@@ -21,7 +21,7 @@ from camply.providers.base import BaseProvider
 
 if TYPE_CHECKING:
     from camply.core.search import SearchRequest
-    from camply.providers.dto import CampsiteType
+    from camply.providers.dto import CampsiteType, OfferingKind
 
 
 def validate_site_filters(
@@ -63,6 +63,25 @@ def validate_provider_filters(
         require_electric=request.require_electric,
         require_accessible=request.require_accessible,
         min_rv_length=request.min_rv_length,
+    )
+
+
+def validate_offering_support(
+    provider_name: str,
+    provider_class: type["BaseProvider"],
+    *,
+    kind: "OfferingKind",
+) -> None:
+    """Reject permit or tour commands for providers without that capability."""
+    caps = provider_class.offering_capabilities
+    if kind == "wilderness_permit" and caps.wilderness_permits:
+        return
+    if kind == "scheduled_tour" and caps.scheduled_tours:
+        return
+    label = "wilderness permits" if kind == "wilderness_permit" else "scheduled tours"
+    raise click.UsageError(
+        f"{provider_name} does not support {label}. "
+        "Run 'camply providers' to see supported providers."
     )
 
 
