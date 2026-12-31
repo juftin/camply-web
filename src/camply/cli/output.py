@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from zoneinfo import ZoneInfo
 
 import click
 import rich.traceback
@@ -19,9 +20,16 @@ from rich.text import Text
 
 from camply.__about__ import __version__
 from camply.cli.discovery import DISPLAY_LIMIT, identity_key
-from camply.providers.dto import ProviderSearchResult, SearchEntityType
+from camply.providers.dto import (
+    OfferingDescriptor,
+    OfferingKind,
+    OfferingSearchResult,
+    ProviderSearchResult,
+    SearchEntityType,
+)
 
 if TYPE_CHECKING:
+    from camply.core.offerings import OfferingAvailability
     from camply.core.search import AvailabilityStay, CampsiteCatalogEntry
     from camply.db.models import Provider
     from camply.providers.base import BaseProvider
@@ -192,6 +200,17 @@ def _format_filter_capabilities(provider_class: type["BaseProvider"]) -> str:
     return f"filters: {', '.join(supported)}" if supported else "filters: none"
 
 
+def _format_offering_capabilities(provider_class: type["BaseProvider"]) -> str:
+    """Describe non-camping offering capabilities supported by a provider."""
+    caps = provider_class.offering_capabilities
+    supported: list[str] = []
+    if caps.wilderness_permits:
+        supported.append("permits")
+    if caps.scheduled_tours:
+        supported.append("tours")
+    return "; ".join(supported)
+
+
 def render_providers(
     entries: Mapping[str, tuple[type["BaseProvider"], "Provider"]],
 ) -> None:
@@ -204,12 +223,15 @@ def render_providers(
             else "recreation-area discovery"
         )
         filters = _format_filter_capabilities(provider_class)
+        offerings = _format_offering_capabilities(provider_class)
+        extra = f"; {offerings}" if offerings else ""
         logger.info(
-            '    "%s":    %s (%s; campground discovery; campground availability; %s)',
+            '    "%s":    %s (%s; campground discovery; campground availability; %s%s)',
             name,
             identity.name,
             areas,
             filters,
+            extra,
         )
 
 
@@ -345,6 +367,10 @@ def render_providers_json(
                 "require_electric": provider_class.filter_capabilities.require_electric,
                 "require_accessible": provider_class.filter_capabilities.require_accessible,
                 "min_rv_length": provider_class.filter_capabilities.min_rv_length,
+            },
+            "offering_capabilities": {
+                "wilderness_permits": provider_class.offering_capabilities.wilderness_permits,
+                "scheduled_tours": provider_class.offering_capabilities.scheduled_tours,
             },
         }
         for name, (provider_class, identity) in entries.items()
@@ -487,3 +513,269 @@ def render_campsite_catalog_json(
             limit,
         )
     click.echo(json.dumps(serialize_campsite_catalog(displayed), indent=2))
+
+
+def _offering_search_sort_key(
+    item: OfferingSearchResult,
+) -> tuple[int, str, str, str, str]:
+    """Order offering search results deterministically by provider, parent, name, and ID."""
+    return (
+        item.provider_id,
+        item.kind,
+        (item.facility_name or "").casefold(),
+        item.name.casefold(),
+        item.offering_id,
+    )
+
+
+def _format_offering_search_line(item: OfferingSearchResult) -> str:
+    """Format one permit facility or scheduled tour search result for terminal output."""
+    icon = "🥾" if item.kind == "wilderness_permit" else "🎟 "
+    location = item.state or item.country or ""
+    suffix = f", {location}" if location else ""
+    if item.kind == "wilderness_permit":
+        parent = (
+            f"{item.recreation_area_name} - "
+            if item.recreation_area_name and item.recreation_area_name != item.name
+            else ""
+        )
+    else:
+        parent = (
+            f"{item.facility_name} (#{item.facility_id}) - "
+            if item.facility_name
+            and item.facility_name != item.name
+            and item.facility_id
+            else ""
+        )
+    return f"{icon} {parent}{item.name}{suffix} (#{item.offering_id})"
+
+
+def render_offering_search(
+    results: Sequence[OfferingSearchResult],
+    *,
+    kind: OfferingKind,
+    empty: str,
+    limit: int = DISPLAY_LIMIT,
+) -> None:
+    """Log unique permit or tour discovery results and warn when truncated."""
+    ordered = sorted(
+        {
+            (item.provider_id, item.kind, item.offering_id): item for item in results
+        }.values(),
+        key=_offering_search_sort_key,
+    )
+    if not ordered:
+        logger.info(empty)
+        return
+    displayed = ordered[:limit]
+    noun = "Permits" if kind == "wilderness_permit" else "Tours"
+    logger.info("%s Matching %s Found", len(displayed), noun)
+    for item in displayed:
+        logger.info(_format_offering_search_line(item))
+    if len(ordered) > limit:
+        logger.warning(
+            "Showing %s results; more results exist. Narrow --search or --state.",
+            limit,
+        )
+
+
+def render_offering_search_json(
+    results: Sequence[OfferingSearchResult],
+    *,
+    limit: int = DISPLAY_LIMIT,
+) -> None:
+    """Emit unique permit or tour discovery results as JSON on stdout."""
+    ordered = sorted(
+        {
+            (item.provider_id, item.kind, item.offering_id): item for item in results
+        }.values(),
+        key=_offering_search_sort_key,
+    )
+    displayed = ordered[:limit]
+    if len(ordered) > limit:
+        logger.warning(
+            "Showing %s results; more results exist. Narrow --search or --state.",
+            limit,
+        )
+    click.echo(
+        json.dumps([item.model_dump(mode="json") for item in displayed], indent=2)
+    )
+
+
+def _division_badges(division: OfferingDescriptor) -> str:
+    """Summarize monitoring status and party limit for a permit division."""
+    if not division.active or (
+        division.monitorable is not True and not division.check_dates
+    ):
+        status = "not monitorable"
+    elif division.monitorable is True:
+        status = "monitorable"
+    else:
+        status = "check dates"
+    parts = [status]
+    if division.party_limit is not None:
+        parts.append(f"max {division.party_limit} people")
+    return f"[{', '.join(parts)}]"
+
+
+def render_permit_divisions(
+    divisions: Sequence[OfferingDescriptor],
+    *,
+    limit: int = DISPLAY_LIMIT,
+) -> None:
+    """Log permit divisions grouped by permit facility with monitoring badges."""
+    if not divisions:
+        logger.info("No matching permit divisions found for these selectors.")
+        return
+    displayed = list(divisions[:limit])
+    logger.info("%s Matching Permit Divisions Found", len(displayed))
+    grouped: dict[tuple[int, str], list[OfferingDescriptor]] = {}
+    for item in displayed:
+        grouped.setdefault((item.provider_id, item.facility_id), []).append(item)
+    for items in grouped.values():
+        first = items[0]
+        logger.info(
+            "🥾 %s (#%s) [%s]", first.facility_name, first.facility_id, first.timezone
+        )
+        for division in items:
+            logger.info(
+                "\t📍 %s (#%s) %s",
+                division.name,
+                division.offering_id,
+                _division_badges(division),
+            )
+    if len(divisions) > limit:
+        logger.warning(
+            "Showing %s results; more divisions exist. Pass --limit or narrow --search.",
+            limit,
+        )
+
+
+def render_offering_descriptors_json(
+    descriptors: Sequence[OfferingDescriptor],
+    *,
+    limit: int = DISPLAY_LIMIT,
+) -> None:
+    """Emit offering descriptors as JSON on stdout and log truncation to stderr."""
+    displayed = descriptors[:limit]
+    if len(descriptors) > limit:
+        logger.warning(
+            "Showing %s results; more results exist. Pass --limit or narrow --search.",
+            limit,
+        )
+    click.echo(
+        json.dumps([item.model_dump(mode="json") for item in displayed], indent=2)
+    )
+
+
+def _format_local_time(item: "OfferingAvailability") -> str:
+    """Format a tour departure time in the offering's local time zone."""
+    if item.starts_at is None:
+        return ""
+    local_dt = item.starts_at.astimezone(ZoneInfo(item.offering.timezone))
+    return local_dt.strftime("%I:%M %p %Z").lstrip("0")
+
+
+def render_offerings(
+    openings: Sequence["OfferingAvailability"],
+    *,
+    kind: OfferingKind,
+) -> None:
+    """Log matching permit dates or tour departures grouped by date and offering."""
+    label = "Permits" if kind == "wilderness_permit" else "Tours"
+    icon = "🥾" if kind == "wilderness_permit" else "🎟 "
+    badge = icon if openings else "❌"
+    logger.info(
+        "%s%s Available %s Matching Search Preferences",
+        f"{badge} " * 4,
+        len(openings),
+        label,
+    )
+    if not openings:
+        noun = "permit" if kind == "wilderness_permit" else "tour"
+        logger.info("No matching %s openings found in this check.", noun)
+        return
+    by_date: dict[date, list[OfferingAvailability]] = {}
+    for item in openings:
+        by_date.setdefault(item.local_date, []).append(item)
+    for local_date, date_items in by_date.items():
+        logger.info(
+            "📅 %s %s %s openings",
+            local_date.strftime("%a, %B %d"),
+            icon,
+            len(date_items),
+        )
+        by_offering: dict[tuple[str, str, str, str], list[OfferingAvailability]] = {}
+        for item in date_items:
+            by_offering.setdefault(
+                (
+                    item.offering.facility_id,
+                    item.offering.facility_name,
+                    item.offering.offering_id,
+                    item.offering.name,
+                ),
+                [],
+            ).append(item)
+        for (
+            _,
+            facility_name,
+            offering_id,
+            offering_name,
+        ), items in by_offering.items():
+            logger.info(
+                "\t%s %s — %s (#%s)", icon, facility_name, offering_name, offering_id
+            )
+            for item in items:
+                time_label = _format_local_time(item)
+                time_part = f"{time_label} · " if time_label else ""
+                logger.info(
+                    "\t\t🔗 %s%s %s remaining — %s",
+                    time_part,
+                    item.remaining,
+                    item.unit,
+                    item.booking_url,
+                )
+
+
+def serialize_offerings(
+    openings: Sequence["OfferingAvailability"],
+) -> list[dict[str, object]]:
+    """Represent permit and tour openings as JSON-ready dictionaries."""
+    results: list[dict[str, object]] = []
+    for item in openings:
+        tz = ZoneInfo(item.offering.timezone)
+        local_start = (
+            item.starts_at.astimezone(tz).isoformat()
+            if item.starts_at is not None
+            else None
+        )
+        local_close = (
+            item.closes_at.astimezone(tz).isoformat()
+            if item.closes_at is not None
+            else None
+        )
+        results.append(
+            {
+                "provider_id": item.offering.provider_id,
+                "provider_name": item.offering.provider_name,
+                "kind": item.offering.kind,
+                "facility_id": item.offering.facility_id,
+                "facility_name": item.offering.facility_name,
+                "offering_id": item.offering.offering_id,
+                "offering_name": item.offering.name,
+                "opening_id": item.opening_id,
+                "local_date": item.local_date.isoformat(),
+                "timezone": item.offering.timezone,
+                "starts_at": local_start,
+                "closes_at": local_close,
+                "remaining": item.remaining,
+                "unit": item.unit,
+                "booking_url": item.booking_url,
+            }
+        )
+    return results
+
+
+def render_offerings_json(openings: Sequence["OfferingAvailability"]) -> None:
+    """Emit qualifying permit or tour openings as a JSON array on stdout."""
+    click.echo(json.dumps(serialize_offerings(openings), indent=2))

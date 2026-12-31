@@ -5,12 +5,13 @@ import os
 import re
 import stat
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Generic, Literal, Self, TypeVar
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 import click
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,7 +31,10 @@ from camply.notifications.telegram import TelegramProvider
 from camply.notifications.webhook import WebhookProvider
 
 if TYPE_CHECKING:
+    from camply.core.offerings import OfferingAvailability
     from camply.core.search import AvailabilityStay
+
+_ItemT = TypeVar("_ItemT")
 
 ChannelName = Literal["pushover", "ntfy", "webhook", "discord", "slack", "telegram"]
 SUPPORTED_CHANNELS: tuple[ChannelName, ...] = (
@@ -285,6 +289,17 @@ def stay_key(stay: "AvailabilityStay") -> str:
     )
 
 
+def offering_key(opening: "OfferingAvailability") -> str:
+    """Return the canonical deduplication key for a permit or tour opening."""
+    return (
+        f"{opening.offering.provider_id}:"
+        f"{opening.offering.kind}:"
+        f"{opening.offering.facility_id}:"
+        f"{opening.offering.offering_id}:"
+        f"{opening.opening_id}"
+    )
+
+
 class _NonRegularStateFileError(OSError):
     """A configured state path points to a special file or directory."""
 
@@ -294,8 +309,11 @@ def _require_regular_state_file(mode: int) -> None:
         raise _NonRegularStateFileError("State path must point to a regular file.")
 
 
-class StayDeduplicationState:
-    """Track seen stay keys across poll cycles and optional JSON state-file persistence."""
+class _KeyDeduplicationState(Generic[_ItemT]):
+    """Track seen keys across poll cycles with FIFO-safe atomic JSON persistence."""
+
+    storage_key: str
+    key_fn: Callable[[_ItemT], str]
 
     def __init__(
         self,
@@ -309,10 +327,8 @@ class StayDeduplicationState:
         self.label = label
 
     @classmethod
-    def load(
-        cls, state_file: Path | None = None, *, label: str | None = None
-    ) -> "StayDeduplicationState":
-        """Load initial seen stays from ``state_file`` if present, recovering on corruption."""
+    def load(cls, state_file: Path | None = None, *, label: str | None = None) -> Self:
+        """Load initial seen keys from ``state_file`` if present, recovering on corruption."""
         if state_file is None:
             return cls(label=label)
         try:
@@ -327,7 +343,9 @@ class StayDeduplicationState:
                     payload = json.load(stream)
             finally:
                 os.close(descriptor)
-            entries = payload.get("seen_stays") if isinstance(payload, dict) else None
+            entries = (
+                payload.get(cls.storage_key) if isinstance(payload, dict) else None
+            )
             if not isinstance(entries, list) or not all(
                 isinstance(item, str) for item in entries
             ):
@@ -346,25 +364,24 @@ class StayDeduplicationState:
                 state_file = None
             return cls(state_file=state_file, label=label)
 
-    def record_cycle(
-        self, stays: Sequence["AvailabilityStay"]
-    ) -> list["AvailabilityStay"]:
-        """Return newly opened or reopened stays and update seen state after a successful check."""
-        new_stays = [stay for stay in stays if stay_key(stay) not in self.seen]
-        self.seen = {stay_key(stay) for stay in stays}
+    def record_cycle(self, items: Sequence[_ItemT]) -> list[_ItemT]:
+        """Return newly opened or reopened items and update seen state after success."""
+        key_for = type(self).key_fn
+        new_items = [item for item in items if key_for(item) not in self.seen]
+        self.seen = {key_for(item) for item in items}
         if self.state_file is not None:
             self._save()
-        return new_stays
+        return new_items
 
     def _save(self) -> None:
-        """Atomically persist the current seen stay set to ``self.state_file``."""
+        """Atomically persist the current seen key set to ``self.state_file``."""
         if self.state_file is None:
             return
         temp_path = None
         try:
             self.state_file.parent.mkdir(parents=True, exist_ok=True)
             content = json.dumps(
-                {"version": 1, "seen_stays": sorted(self.seen)},
+                {"version": 1, self.storage_key: sorted(self.seen)},
                 indent=2,
                 sort_keys=True,
             )
@@ -395,6 +412,20 @@ class StayDeduplicationState:
             if temp_path is not None:
                 with suppress(OSError):
                     temp_path.unlink(missing_ok=True)
+
+
+class StayDeduplicationState(_KeyDeduplicationState["AvailabilityStay"]):
+    """Track seen stay keys across poll cycles and optional JSON state-file persistence."""
+
+    storage_key = "seen_stays"
+    key_fn = staticmethod(stay_key)
+
+
+class OfferingDeduplicationState(_KeyDeduplicationState["OfferingAvailability"]):
+    """Track seen permit and tour opening keys across poll cycles."""
+
+    storage_key = "seen_openings"
+    key_fn = staticmethod(offering_key)
 
 
 async def _send_to_channel(
@@ -499,6 +530,65 @@ def _build_stay_payload(
     )
 
 
+_PAIR_COUNT = 2
+
+
+def _summarize_names(names: Sequence[str]) -> str:
+    """Format unique display names compactly as one name, a pair, or ``first +N more``."""
+    unique = list(dict.fromkeys(names))
+    if len(unique) == 1:
+        return unique[0]
+    if len(unique) == _PAIR_COUNT:
+        return f"{unique[0]} and {unique[1]}"
+    return f"{unique[0]} +{len(unique) - 1} more"
+
+
+async def _dispatch_capped_notifications(
+    config: CLINotificationConfig,
+    items: Sequence[_ItemT],
+    *,
+    build_item: Callable[[_ItemT], NotificationDTO],
+    build_summary: Callable[[Sequence[_ItemT], int], NotificationDTO],
+    noun: str,
+    label: str | None = None,
+    max_notifications: int = DEFAULT_MAX_NOTIFICATIONS,
+) -> None:
+    """Send direct alerts up to ``max_notifications`` and collapse overflow into a summary."""
+    if max_notifications < 1:
+        raise ValueError("max_notifications must be at least 1.")
+    if not config.channels or not items:
+        return
+    if len(items) <= max_notifications:
+        for item in items:
+            await _deliver_payload(config, build_item(item), strict=False, label=label)
+        return
+
+    direct_count = max_notifications - 1
+    for item in items[:direct_count]:
+        await _deliver_payload(config, build_item(item), strict=False, label=label)
+    overflow = items[direct_count:]
+    await _deliver_payload(
+        config, build_summary(overflow, direct_count), strict=False, label=label
+    )
+    prefix = f"{label}: " if label else ""
+    if direct_count == 0:
+        logger.warning(
+            "%sNotification cap (1) active: sent 1 summary alert covering %s matching %s(s).",
+            prefix,
+            len(overflow),
+            noun,
+        )
+    else:
+        logger.warning(
+            "%sNotification cap (%s) reached: sent %s direct alert(s) and 1 summary covering %s additional %s(s).",
+            prefix,
+            max_notifications,
+            direct_count,
+            len(overflow),
+            noun,
+        )
+
+
 def _build_overflow_summary_payload(
     overflow_stays: Sequence["AvailabilityStay"],
     *,
@@ -506,15 +596,9 @@ def _build_overflow_summary_payload(
     label: str | None = None,
 ) -> NotificationDTO:
     """Collapse capped or digest stays into a single summary notification."""
-    campgrounds = list(
-        dict.fromkeys(stay.campground.campground_name for stay in overflow_stays)
+    park_summary = _summarize_names(
+        [stay.campground.campground_name for stay in overflow_stays]
     )
-    if len(campgrounds) == 1:
-        park_summary = campgrounds[0]
-    elif len(campgrounds) == 2:  # noqa: PLR2004
-        park_summary = f"{campgrounds[0]} and {campgrounds[1]}"
-    else:
-        park_summary = f"{campgrounds[0]} +{len(campgrounds) - 1} more"
     earliest = min(stay.arrival for stay in overflow_stays)
     latest = max(stay.checkout for stay in overflow_stays)
     count = len(overflow_stays)
@@ -553,52 +637,105 @@ async def send_stay_notifications(
     max_notifications: int = DEFAULT_MAX_NOTIFICATIONS,
 ) -> None:
     """Send direct booking alerts up to ``max_notifications``, summarizing any overflow."""
-    if max_notifications < 1:
-        raise ValueError("max_notifications must be at least 1.")
-    if not config.channels or not stays:
-        return
-    if len(stays) <= max_notifications:
-        for stay in stays:
-            await _deliver_payload(
-                config,
-                _build_stay_payload(stay, label=label),
-                strict=False,
-                label=label,
-            )
-        return
-
-    direct_count = max_notifications - 1
-    for stay in stays[:direct_count]:
-        await _deliver_payload(
-            config,
-            _build_stay_payload(stay, label=label),
-            strict=False,
-            label=label,
-        )
-    overflow = stays[direct_count:]
-    await _deliver_payload(
+    await _dispatch_capped_notifications(
         config,
-        _build_overflow_summary_payload(
-            overflow, direct_count=direct_count, label=label
+        stays,
+        build_item=lambda stay: _build_stay_payload(stay, label=label),
+        build_summary=lambda overflow, direct: _build_overflow_summary_payload(
+            overflow, direct_count=direct, label=label
         ),
-        strict=False,
+        noun="stay",
         label=label,
+        max_notifications=max_notifications,
     )
+
+
+def _build_offering_payload(
+    opening: "OfferingAvailability", *, label: str | None = None
+) -> NotificationDTO:
+    """Construct a direct notification payload for one permit or tour opening."""
+    offering = opening.offering
+    is_tour = offering.kind == "scheduled_tour"
+    kind_label = "Tour" if is_tour else "Permit"
+    when = opening.local_date.isoformat()
+    if opening.starts_at is not None:
+        local_dt = opening.starts_at.astimezone(ZoneInfo(offering.timezone))
+        time_text = local_dt.strftime("%I:%M %p %Z").lstrip("0")
+        when = f"{local_dt:%Y-%m-%d} {time_text}"
     prefix = f"{label}: " if label else ""
-    if direct_count == 0:
-        logger.warning(
-            "%sNotification cap (1) active: sent 1 summary alert covering %s matching stay(s).",
-            prefix,
-            len(overflow),
-        )
-    else:
-        logger.warning(
-            "%sNotification cap (%s) reached: sent %s direct alert(s) and 1 summary covering %s additional stay(s).",
-            prefix,
-            max_notifications,
-            direct_count,
-            len(overflow),
-        )
+    return NotificationDTO(
+        title=f"{kind_label} available: {offering.name} ({opening.local_date.isoformat()})",
+        message=(
+            f"{prefix}{offering.name} at {offering.facility_name} on {when} "
+            f"({opening.remaining} {opening.unit} remaining)."
+        ),
+        booking_url=opening.booking_url,
+        url_title="Book Tour" if is_tour else "Book Permit",
+        park_name=offering.facility_name,
+        campsite_name=offering.name,
+        start_date=opening.local_date,
+        end_date=opening.local_date,
+    )
+
+
+def _build_offering_overflow_summary_payload(
+    overflow: Sequence["OfferingAvailability"],
+    *,
+    direct_count: int,
+    label: str | None = None,
+) -> NotificationDTO:
+    """Collapse capped permit or tour openings into a single summary alert."""
+    summary_name = _summarize_names([item.offering.name for item in overflow])
+    park_summary = _summarize_names([item.offering.facility_name for item in overflow])
+    earliest = min(item.local_date for item in overflow)
+    latest = max(item.local_date for item in overflow)
+    count = len(overflow)
+    prefix = f"{label}: " if label else ""
+    first = overflow[0]
+    is_tour = first.offering.kind == "scheduled_tour"
+    kind_label = "tour" if is_tour else "permit"
+    title = (
+        f"{count} {kind_label} openings available ({summary_name})"
+        if direct_count == 0
+        else f"+{count} more {kind_label} openings available ({summary_name})"
+    )
+    extra = "additional " if direct_count > 0 else ""
+    message = (
+        f"{prefix}{count} {extra}matching {kind_label} openings available for "
+        f"{summary_name} between {earliest.isoformat()} and {latest.isoformat()}."
+    )
+    return NotificationDTO(
+        title=title,
+        message=message,
+        booking_url=first.booking_url,
+        url_title="View Tour" if is_tour else "View Permit",
+        park_name=park_summary,
+        campsite_name=f"{count} openings",
+        start_date=earliest,
+        end_date=latest,
+        metadata={"summary": True, "opening_count": count},
+    )
+
+
+async def send_offering_notifications(
+    config: CLINotificationConfig,
+    openings: Sequence["OfferingAvailability"],
+    *,
+    label: str | None = None,
+    max_notifications: int = DEFAULT_MAX_NOTIFICATIONS,
+) -> None:
+    """Send direct permit or tour alerts up to ``max_notifications``, summarizing overflow."""
+    await _dispatch_capped_notifications(
+        config,
+        openings,
+        build_item=lambda item: _build_offering_payload(item, label=label),
+        build_summary=lambda overflow, direct: _build_offering_overflow_summary_payload(
+            overflow, direct_count=direct, label=label
+        ),
+        noun="opening",
+        label=label,
+        max_notifications=max_notifications,
+    )
 
 
 @click.command(name="test-notifications")

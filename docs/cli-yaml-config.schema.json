@@ -41,9 +41,9 @@
       "title": "DateWindow",
       "type": "object"
     },
-    "SearchDefaults": {
+    "OfferingDateWindow": {
       "additionalProperties": false,
-      "description": "Settings that may be shared by all searches.",
+      "description": "An inclusive date or date range for a permit or tour search.",
       "properties": {
         "days": {
           "description": "English weekday names or abbreviations. An explicit empty list clears inherited weekdays.",
@@ -56,7 +56,165 @@
         },
         "weekends": {
           "default": false,
-          "description": "Include Friday and Saturday nights. An explicit false clears an inherited weekend filter.",
+          "description": "Include Saturday and Sunday dates. An explicit false clears an inherited weekend filter.",
+          "title": "Weekends",
+          "type": "boolean"
+        },
+        "start_date": {
+          "description": "Inclusive start date.",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Optional inclusive end date. Omit for a single-day window.",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "End Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_date"
+      ],
+      "title": "OfferingDateWindow",
+      "type": "object"
+    },
+    "PermitSearchInput": {
+      "additionalProperties": false,
+      "description": "A single named wilderness permit search.",
+      "properties": {
+        "days": {
+          "description": "English weekday names or abbreviations. An explicit empty list clears inherited weekdays.",
+          "items": {
+            "pattern": "^\\s*(?:[mM][oO][nN][dD][aA][yY]|[mM][oO][nN]|[tT][uU][eE][sS][dD][aA][yY]|[tT][uU][eE]|[tT][uU][eE][sS]|[wW][eE][dD][nN][eE][sS][dD][aA][yY]|[wW][eE][dD]|[tT][hH][uU][rR][sS][dD][aA][yY]|[tT][hH][uU]|[tT][hH][uU][rR]|[tT][hH][uU][rR][sS]|[fF][rR][iI][dD][aA][yY]|[fF][rR][iI]|[sS][aA][tT][uU][rR][dD][aA][yY]|[sS][aA][tT]|[sS][uU][nN][dD][aA][yY]|[sS][uU][nN])\\s*$",
+            "type": "string"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "weekends": {
+          "default": false,
+          "description": "Include Saturday and Sunday dates. An explicit false clears an inherited weekend filter.",
+          "title": "Weekends",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Unique within the file.",
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "provider": {
+          "description": "A provider name or alias recognized by camply.",
+          "pattern": "\\S",
+          "title": "Provider",
+          "type": "string"
+        },
+        "interval": {
+          "default": 10,
+          "minimum": 5,
+          "title": "Interval",
+          "type": "integer"
+        },
+        "stop_on_match": {
+          "default": false,
+          "title": "Stop On Match",
+          "type": "boolean"
+        },
+        "notifications": {
+          "items": {
+            "examples": [
+              "pushover",
+              "ntfy",
+              "webhook",
+              "discord",
+              "slack",
+              "telegram"
+            ],
+            "pattern": "^\\s*(?:[pP][uU][sS][hH][oO][vV][eE][rR]|[nN][tT][fF][yY]|[wW][eE][bB][hH][oO][oO][kK]|[dD][iI][sS][cC][oO][rR][dD]|[sS][lL][aA][cC][kK]|[tT][eE][lL][eE][gG][rR][aA][mM])\\s*$",
+            "type": "string"
+          },
+          "title": "Notifications",
+          "type": "array"
+        },
+        "max_notifications": {
+          "default": 5,
+          "description": "Maximum notifications per channel per check cycle before collapsing overflow into a summary.",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Notifications",
+          "type": "integer"
+        },
+        "state_file": {
+          "pattern": "\\S",
+          "title": "State File",
+          "type": "string"
+        },
+        "type": {
+          "const": "permit",
+          "description": "Search inventory type.",
+          "title": "Type",
+          "type": "string"
+        },
+        "permit": {
+          "description": "Exact wilderness permit facility ID.",
+          "pattern": "\\S",
+          "title": "Permit",
+          "type": "string"
+        },
+        "divisions": {
+          "description": "Optional permit division IDs or case-insensitive names.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Divisions",
+          "type": "array"
+        },
+        "party_size": {
+          "default": 1,
+          "description": "Minimum available permit quota required for your party.",
+          "minimum": 1,
+          "title": "Party Size",
+          "type": "integer"
+        },
+        "dates": {
+          "items": {
+            "$ref": "#/$defs/OfferingDateWindow"
+          },
+          "minItems": 1,
+          "title": "Dates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "provider",
+        "type",
+        "permit",
+        "dates"
+      ],
+      "title": "PermitSearchInput",
+      "type": "object"
+    },
+    "SearchDefaults": {
+      "additionalProperties": false,
+      "description": "Settings that may be shared by compatible searches.",
+      "properties": {
+        "days": {
+          "description": "English weekday names or abbreviations. An explicit empty list clears inherited weekdays.",
+          "items": {
+            "pattern": "^\\s*(?:[mM][oO][nN][dD][aA][yY]|[mM][oO][nN]|[tT][uU][eE][sS][dD][aA][yY]|[tT][uU][eE]|[tT][uU][eE][sS]|[wW][eE][dD][nN][eE][sS][dD][aA][yY]|[wW][eE][dD]|[tT][hH][uU][rR][sS][dD][aA][yY]|[tT][hH][uU]|[tT][hH][uU][rR]|[tT][hH][uU][rR][sS]|[fF][rR][iI][dD][aA][yY]|[fF][rR][iI]|[sS][aA][tT][uU][rR][dD][aA][yY]|[sS][aA][tT]|[sS][uU][nN][dD][aA][yY]|[sS][uU][nN])\\s*$",
+            "type": "string"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "weekends": {
+          "default": false,
+          "description": "Include Friday and Saturday nights for campsites, or Saturday and Sunday dates for permits and tours. An explicit false clears an inherited weekend filter.",
           "title": "Weekends",
           "type": "boolean"
         },
@@ -64,6 +222,13 @@
           "default": 1,
           "minimum": 1,
           "title": "Nights",
+          "type": "integer"
+        },
+        "party_size": {
+          "default": 1,
+          "description": "Minimum available quota or tickets for permit and tour searches.",
+          "minimum": 1,
+          "title": "Party Size",
           "type": "integer"
         },
         "campsite_types": {
@@ -159,7 +324,7 @@
           ]
         }
       ],
-      "description": "A single named search and its optional overrides.",
+      "description": "A single named campsite search and its optional overrides.",
       "properties": {
         "days": {
           "description": "English weekday names or abbreviations. An explicit empty list clears inherited weekdays.",
@@ -175,6 +340,65 @@
           "description": "Include Friday and Saturday nights. An explicit false clears an inherited weekend filter.",
           "title": "Weekends",
           "type": "boolean"
+        },
+        "name": {
+          "description": "Unique within the file.",
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "provider": {
+          "description": "A provider name or alias recognized by camply.",
+          "pattern": "\\S",
+          "title": "Provider",
+          "type": "string"
+        },
+        "interval": {
+          "default": 10,
+          "minimum": 5,
+          "title": "Interval",
+          "type": "integer"
+        },
+        "stop_on_match": {
+          "default": false,
+          "title": "Stop On Match",
+          "type": "boolean"
+        },
+        "notifications": {
+          "items": {
+            "examples": [
+              "pushover",
+              "ntfy",
+              "webhook",
+              "discord",
+              "slack",
+              "telegram"
+            ],
+            "pattern": "^\\s*(?:[pP][uU][sS][hH][oO][vV][eE][rR]|[nN][tT][fF][yY]|[wW][eE][bB][hH][oO][oO][kK]|[dD][iI][sS][cC][oO][rR][dD]|[sS][lL][aA][cC][kK]|[tT][eE][lL][eE][gG][rR][aA][mM])\\s*$",
+            "type": "string"
+          },
+          "title": "Notifications",
+          "type": "array"
+        },
+        "max_notifications": {
+          "default": 5,
+          "description": "Maximum notifications per channel per check cycle before collapsing overflow into a summary.",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Notifications",
+          "type": "integer"
+        },
+        "state_file": {
+          "pattern": "\\S",
+          "title": "State File",
+          "type": "string"
+        },
+        "type": {
+          "const": "campsite",
+          "default": "campsite",
+          "description": "Search inventory type. Omit for campsite searches.",
+          "title": "Type",
+          "type": "string"
         },
         "nights": {
           "default": 1,
@@ -221,6 +445,78 @@
           "description": "Minimum compatible RV length. Set to null to clear an inherited length.",
           "title": "Rv Length"
         },
+        "campgrounds": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Campgrounds",
+          "type": "array"
+        },
+        "recreation_areas": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Recreation Areas",
+          "type": "array"
+        },
+        "campsites": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Campsites",
+          "type": "array"
+        },
+        "dates": {
+          "items": {
+            "$ref": "#/$defs/DateWindow"
+          },
+          "minItems": 1,
+          "title": "Dates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "provider",
+        "dates"
+      ],
+      "title": "SearchInput",
+      "type": "object"
+    },
+    "TourSearchInput": {
+      "additionalProperties": false,
+      "description": "A single named scheduled tour search.",
+      "properties": {
+        "days": {
+          "description": "English weekday names or abbreviations. An explicit empty list clears inherited weekdays.",
+          "items": {
+            "pattern": "^\\s*(?:[mM][oO][nN][dD][aA][yY]|[mM][oO][nN]|[tT][uU][eE][sS][dD][aA][yY]|[tT][uU][eE]|[tT][uU][eE][sS]|[wW][eE][dD][nN][eE][sS][dD][aA][yY]|[wW][eE][dD]|[tT][hH][uU][rR][sS][dD][aA][yY]|[tT][hH][uU]|[tT][hH][uU][rR]|[tT][hH][uU][rR][sS]|[fF][rR][iI][dD][aA][yY]|[fF][rR][iI]|[sS][aA][tT][uU][rR][dD][aA][yY]|[sS][aA][tT]|[sS][uU][nN][dD][aA][yY]|[sS][uU][nN])\\s*$",
+            "type": "string"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "weekends": {
+          "default": false,
+          "description": "Include Saturday and Sunday dates. An explicit false clears an inherited weekend filter.",
+          "title": "Weekends",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Unique within the file.",
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "provider": {
+          "description": "A provider name or alias recognized by camply.",
+          "pattern": "\\S",
+          "title": "Provider",
+          "type": "string"
+        },
         "interval": {
           "default": 10,
           "minimum": 5,
@@ -256,68 +552,57 @@
           "title": "Max Notifications",
           "type": "integer"
         },
-        "name": {
-          "description": "Unique within the file.",
-          "pattern": "\\S",
-          "title": "Name",
-          "type": "string"
-        },
-        "provider": {
-          "description": "A provider name or alias recognized by camply.",
-          "pattern": "\\S",
-          "title": "Provider",
-          "type": "string"
-        },
-        "campgrounds": {
-          "items": {
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "title": "Campgrounds",
-          "type": "array"
-        },
-        "recreation_areas": {
-          "items": {
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "title": "Recreation Areas",
-          "type": "array"
-        },
-        "campsites": {
-          "items": {
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "title": "Campsites",
-          "type": "array"
-        },
-        "dates": {
-          "items": {
-            "$ref": "#/$defs/DateWindow"
-          },
-          "minItems": 1,
-          "title": "Dates",
-          "type": "array"
-        },
         "state_file": {
           "pattern": "\\S",
           "title": "State File",
           "type": "string"
+        },
+        "type": {
+          "const": "tour",
+          "description": "Search inventory type.",
+          "title": "Type",
+          "type": "string"
+        },
+        "tours": {
+          "description": "Exact scheduled tour IDs to monitor.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Tours",
+          "type": "array"
+        },
+        "party_size": {
+          "default": 1,
+          "description": "Minimum available tickets required for your party.",
+          "minimum": 1,
+          "title": "Party Size",
+          "type": "integer"
+        },
+        "dates": {
+          "items": {
+            "$ref": "#/$defs/OfferingDateWindow"
+          },
+          "minItems": 1,
+          "title": "Dates",
+          "type": "array"
         }
       },
       "required": [
         "name",
         "provider",
+        "type",
+        "tours",
         "dates"
       ],
-      "title": "SearchInput",
+      "title": "TourSearchInput",
       "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The configuration accepted by camply campsites --yaml-config.",
+  "description": "The configuration accepted by camply campsites, permits, and tours --yaml-config.",
   "properties": {
     "version": {
       "const": 2,
@@ -332,7 +617,17 @@
     },
     "searches": {
       "items": {
-        "$ref": "#/$defs/SearchInput"
+        "oneOf": [
+          {
+            "$ref": "#/$defs/SearchInput"
+          },
+          {
+            "$ref": "#/$defs/PermitSearchInput"
+          },
+          {
+            "$ref": "#/$defs/TourSearchInput"
+          }
+        ]
       },
       "minItems": 1,
       "title": "Searches",

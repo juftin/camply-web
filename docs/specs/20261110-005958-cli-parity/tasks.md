@@ -34,7 +34,7 @@ Status of the D01–D13 legacy inventory items across CLI full-stack parity, CLI
 - [x] D03 Implemented (CLI full-stack parity + modern channels): `pushover`, `ntfy`, `webhook`, `discord`, `slack`, and `telegram` channels with `camply test-notifications`, env-var credentials, and secret redaction. Legacy `email`, `twilio`, `pushbullet`, `apprise`, and `silent` channels intentionally dropped.
 - [x] D04 Completed for verified live providers: all 26 current providers (Recreation.gov, 10 UseDirect, 14 GoingToCamp, ReserveAmerica); retired/migrated legacy providers (Yellowstone/Xanterra, Alabama, Maricopa) closed out.
 - [x] D05 Implemented (CLI YAML configuration): `version: 2` multi-search/multi-provider `--yaml-config` with strict validation, shared defaults, JSON Schema, and per-search overrides.
-- [ ] D06 TODO (roadmap): Permits and non-camping inventory (tracked separately in `docs/PLAN.md`).
+- [x] D06 Implemented for Recreation.gov permits and scheduled tours: `list-permits`, `permits`, `list-tours`, `tours`, `version: 2` YAML support (`type: campsite | permit | tour`, `party_size`), notifications, and JSON state-file deduplication. GoingToCamp backcountry permits remain tracked separately in `docs/PLAN.md`.
 - [x] D07 Implemented (CLI full-stack parity): `--campsite-type`, `--electric`, `--accessible`, `--rv-length` and provider capability validation.
 - [x] D08 Dropped (intentional): Legacy Trogon TUI dropped; `camply serve` provides the full interactive web UI.
 - [x] D09 Dropped (intentional): `rich-click` dropped; plain Click + `CamplyRichHandler` avoids extra dependency bloat.

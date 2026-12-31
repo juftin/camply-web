@@ -288,3 +288,243 @@ searches:
         _resolve_state_file("state.json", tmp_path / "cfg.yaml", tmp_path, set())
     with pytest.raises(ConfigError, match="Could not resolve the YAML"):
         prepare_searches(dup_cfg)
+
+
+@pytest.mark.parametrize(
+    ("search", "valid"),
+    [
+        (SEARCH | {"type": "campsite"}, True),
+        (
+            {
+                "name": "desolation",
+                "type": "permit",
+                "provider": "RecreationDotGov",
+                "permit": "233261",
+                "dates": [{"start_date": "2030-06-01"}],
+            },
+            True,
+        ),
+        (
+            {
+                "name": "desolation",
+                "type": "permit",
+                "provider": "RecreationDotGov",
+                "permit": "233261",
+                "divisions": ["291"],
+                "party_size": 3,
+                "dates": [{"start_date": "2030-06-01", "end_date": "2030-06-04"}],
+            },
+            True,
+        ),
+        (
+            {
+                "name": "broadway",
+                "type": "tour",
+                "provider": "RecreationDotGov",
+                "tours": ["92"],
+                "party_size": 2,
+                "dates": [{"start_date": "2030-06-01"}],
+            },
+            True,
+        ),
+        (SEARCH | {"type": "secret-marker"}, False),
+        (SEARCH | {"party_size": 2}, False),
+        (
+            {
+                "name": "bad-permit-electric",
+                "type": "permit",
+                "provider": "RecreationDotGov",
+                "permit": "233261",
+                "electric": True,
+                "dates": [{"start_date": "2030-06-01"}],
+            },
+            False,
+        ),
+        (
+            {
+                "name": "bad-tour-permit-key",
+                "type": "tour",
+                "provider": "RecreationDotGov",
+                "tours": ["92"],
+                "permit": "233261",
+                "dates": [{"start_date": "2030-06-01"}],
+            },
+            False,
+        ),
+        (
+            {
+                "name": "bad-tour-empty",
+                "type": "tour",
+                "provider": "RecreationDotGov",
+                "tours": [],
+                "dates": [{"start_date": "2030-06-01"}],
+            },
+            False,
+        ),
+        (
+            {
+                "name": "bad-permit-null-end",
+                "type": "permit",
+                "provider": "RecreationDotGov",
+                "permit": "233261",
+                "dates": [{"start_date": "2030-06-01", "end_date": None}],
+            },
+            False,
+        ),
+        (
+            {
+                "name": "bad-permit-party-zero",
+                "type": "permit",
+                "provider": "RecreationDotGov",
+                "permit": "233261",
+                "party_size": 0,
+                "dates": [{"start_date": "2030-06-01"}],
+            },
+            False,
+        ),
+    ],
+)
+def test_discriminated_search_types_match_schema_and_model(
+    tmp_path: Path, search: dict[str, object], valid: bool
+) -> None:
+    """Draft 2020-12 schema and Pydantic agree on campsite, permit, and tour entries."""
+    path = tmp_path / "mixed.yaml"
+    document = {"version": 2, "searches": [search]}
+    path.write_text(json.dumps(document))
+    validator = Draft202012Validator(json.loads(SCHEMA.read_text()))
+    assert validator.is_valid(document) == valid
+    if valid:
+        assert len(load_config(path).searches) == 1
+    else:
+        with pytest.raises(ConfigError) as error:
+            load_config(path)
+        assert "secret-marker" not in str(error.value)
+
+
+def test_defaults_inheritance_is_scoped_by_search_type(tmp_path: Path) -> None:
+    """Shared campsite defaults do not leak into permits/tours and vice versa."""
+    path = tmp_path / "scoped.yaml"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "defaults": {"rv_length": 28, "nights": 2, "party_size": 3},
+                "searches": [
+                    SEARCH,
+                    {
+                        "name": "permit",
+                        "type": "permit",
+                        "provider": "RecreationDotGov",
+                        "permit": "233261",
+                        "dates": [{"start_date": "2030-06-01"}],
+                    },
+                    {
+                        "name": "tour",
+                        "type": "tour",
+                        "provider": "RecreationDotGov",
+                        "tours": ["92"],
+                        "party_size": 2,
+                        "dates": [{"start_date": "2030-06-01"}],
+                    },
+                ],
+            }
+        )
+    )
+    from camply.cli.yaml_config import (
+        PreparedPermitSearch,
+        PreparedSearch,
+        PreparedTourSearch,
+    )
+
+    camp, permit, tour = prepare_searches(path)
+    assert isinstance(camp, PreparedSearch)
+    assert isinstance(permit, PreparedPermitSearch)
+    assert isinstance(tour, PreparedTourSearch)
+    assert camp.request.min_rv_length == 28
+    assert camp.request.nights == 2
+    assert permit.request.party_size == 3
+    assert tour.request.party_size == 2
+
+
+def test_schema_weekends_descriptions_and_yaml_error_sanitization(
+    tmp_path: Path,
+) -> None:
+    """Schema explains Sat/Sun for offerings, preserves nested paths, and omits CLI flags."""
+    schema = json.loads(SCHEMA.read_text())
+    assert (
+        "Friday and Saturday nights"
+        in schema["$defs"]["DateWindow"]["properties"]["weekends"]["description"]
+    )
+    for model_name in ("OfferingDateWindow", "PermitSearchInput", "TourSearchInput"):
+        assert (
+            "Saturday and Sunday dates"
+            in schema["$defs"][model_name]["properties"]["weekends"]["description"]
+        )
+
+    nested_unknown = tmp_path / "nested.yaml"
+    nested_unknown.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "searches": [
+                    {
+                        "name": "p",
+                        "type": "permit",
+                        "provider": "RecreationDotGov",
+                        "permit": "233261",
+                        "dates": [{"start_date": "2030-06-01", "permit": "nope"}],
+                    }
+                ],
+            }
+        )
+    )
+    with pytest.raises(ConfigError, match=r"searches\.0\.dates\.0\.<unknown field>"):
+        load_config(nested_unknown)
+
+    too_many_dates = tmp_path / "many.yaml"
+    too_many_dates.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "searches": [
+                    {
+                        "name": "p",
+                        "type": "permit",
+                        "provider": "RecreationDotGov",
+                        "permit": "233261",
+                        "dates": [
+                            {"start_date": "2030-06-01", "end_date": "2030-07-15"}
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+    with pytest.raises(ConfigError) as exc_info:
+        prepare_searches(too_many_dates)
+    assert "31 eligible dates" in str(exc_info.value)
+    assert "--day" not in str(exc_info.value)
+    assert "--weekends" not in str(exc_info.value)
+
+
+def test_offering_yaml_rejects_unsupported_provider(tmp_path: Path) -> None:
+    """Unsupported providers fail preflight during ``prepare_searches``."""
+    path = tmp_path / "bad_provider.yaml"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "searches": [
+                    {
+                        "name": "ca-permit",
+                        "type": "permit",
+                        "provider": "ReserveCalifornia",
+                        "permit": "233261",
+                        "dates": [{"start_date": "2030-06-01"}],
+                    }
+                ],
+            }
+        )
+    )
+    with pytest.raises(ConfigError, match="does not support wilderness permits"):
+        prepare_searches(path)

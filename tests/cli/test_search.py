@@ -160,6 +160,10 @@ def _install_availability(monkeypatch: pytest.MonkeyPatch, record: Transcript) -
         ["campgrounds", "--help"],
         ["list-campsites", "--help"],
         ["campsites", "--help"],
+        ["list-permits", "--help"],
+        ["permits", "--help"],
+        ["list-tours", "--help"],
+        ["tours", "--help"],
     ],
 )
 def test_help_and_listing_never_construct_a_provider(

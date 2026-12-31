@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any, ClassVar
 
 import httpx2
@@ -35,6 +35,9 @@ from camply.providers.cooldown import ProviderCooldownGate, parse_retry_after
 from camply.providers.dto import (
     CampgroundSearchResult,
     CampsiteDTO,
+    OfferingDescriptor,
+    OfferingOpeningDTO,
+    OfferingSearchResult,
     ProviderSearchQuery,
     ProviderSearchResult,
     RecreationAreaSearchResult,
@@ -86,6 +89,16 @@ class ProviderFilterCapabilities:
     """Whether the provider reports ADA accessibility per site."""
     min_rv_length: bool = True
     """Whether the provider reports maximum vehicle/RV length per site."""
+
+
+@dataclass(frozen=True)
+class ProviderOfferingCapabilities:
+    """Non-camping offering discovery and monitoring supported by a provider."""
+
+    wilderness_permits: bool = False
+    """Whether the provider supports wilderness permit discovery and monitoring."""
+    scheduled_tours: bool = False
+    """Whether the provider supports scheduled tour discovery and monitoring."""
 
 
 # ── HTTP status code constants ─────────────────────────────────────────
@@ -635,6 +648,10 @@ class BaseProvider(ABC):
         ProviderFilterCapabilities()
     )
     """Site-attribute monitor filters supported by this provider."""
+    offering_capabilities: ClassVar[ProviderOfferingCapabilities] = (
+        ProviderOfferingCapabilities()
+    )
+    """Non-camping offering capabilities supported by this provider."""
 
     def __init__(self) -> None:
         """
@@ -913,6 +930,73 @@ class BaseProvider(ABC):
         """
         raise NotImplementedError(
             f"{self.provider.name} does not expose a campsite catalog."
+        )
+
+    async def search_permits(
+        self,
+        query: str = "",
+        *,
+        state: str | None = None,
+        limit: int = 50,
+    ) -> list[OfferingSearchResult]:
+        """Search wilderness permit facilities exposed by this provider."""
+        raise NotImplementedError(
+            f"{self.provider.name} does not support wilderness permit discovery."
+        )
+
+    async def list_permit_divisions(
+        self,
+        facility_id: str,
+    ) -> list[OfferingDescriptor]:
+        """List permit divisions or zones for one permit facility."""
+        raise NotImplementedError(
+            f"{self.provider.name} does not support wilderness permit discovery."
+        )
+
+    async def search_tours(
+        self,
+        query: str = "",
+        *,
+        state: str | None = None,
+        facility_id: str | None = None,
+        limit: int = 50,
+    ) -> list[OfferingSearchResult]:
+        """Search scheduled tours exposed by this provider."""
+        raise NotImplementedError(
+            f"{self.provider.name} does not support scheduled tour discovery."
+        )
+
+    async def get_tour(
+        self,
+        tour_id: str,
+    ) -> OfferingDescriptor:
+        """Fetch metadata for one scheduled tour by native identifier."""
+        raise NotImplementedError(
+            f"{self.provider.name} does not support scheduled tour discovery."
+        )
+
+    async def find_permit_openings(
+        self,
+        facility_id: str,
+        dates: dict[date, set[str]],
+        now: datetime,
+    ) -> dict[tuple[date, str], list[OfferingOpeningDTO] | None]:
+        """Fetch public permit openings per ``(date, division_id)`` key."""
+        raise NotImplementedError(
+            f"{self.provider.name} does not support wilderness permit monitoring."
+        )
+
+    async def find_tour_openings(
+        self,
+        facility_id: str,
+        dates: dict[date, set[str]],
+        now: datetime,
+        *,
+        timezone: str,
+    ) -> dict[tuple[date, str], list[OfferingOpeningDTO] | None]:
+        """Fetch public tour departure openings per ``(date, tour_id)`` key."""
+        raise NotImplementedError(
+            f"{self.provider.name} does not support scheduled tour monitoring."
         )
 
     @abstractmethod

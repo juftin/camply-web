@@ -56,7 +56,7 @@ repos:
         entry: uv run --locked python -m camply.cli.yaml_config
         language: system
         pass_filenames: false
-        files: ^(src/camply/(cli/(yaml_config|notifications)|core/search|providers/dto)\.py|docs/cli-yaml-config\.schema\.json|uv\.lock)$
+        files: ^(src/camply/(cli/(yaml_config|notifications)|core/(search|offerings)|providers/dto)\.py|docs/cli-yaml-config\.schema\.json|uv\.lock)$
       - id: oxfmt
         # TOML, the generated schema, and Helm templates have their own checks.
         exclude: (\.toml$|^docs/cli-yaml-config\.schema\.json$|^deploy/helm/templates/)

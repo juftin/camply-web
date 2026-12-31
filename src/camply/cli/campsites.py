@@ -143,11 +143,7 @@ async def _execute_watch(
 
 
 @click.command(name="campsites")
-@click.option(
-    "--yaml-config",
-    type=click.Path(dir_okay=False, path_type=Path),
-    help="Run named searches from a YAML configuration file.",
-)
+@options.yaml_config()
 @options.provider()
 @options.debug()
 @options.rec_area()

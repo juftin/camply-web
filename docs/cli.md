@@ -83,6 +83,27 @@ camply campsites --campground 232450 \
 
 Weekday filters apply to every occupied night, not the checkout date. `--weekends --nights 2` matches Friday and Saturday nights with Sunday checkout; add `--day Sunday` to include Saturday–Monday or Sunday nights. In the [web app](using-camply.md), **Weekends** uses the same occupied-night rule while returning full open blocks meeting your minimum stay instead of exact-length windows.
 
+## Watch wilderness permits and tours
+
+Recreation.gov wilderness permits and scheduled tours have dedicated discovery and monitoring commands with no database or server required:
+
+```bash
+camply list-permits --search desolation --state CA
+camply list-permits --permit 233261
+camply permits --permit 233261 --division 291 \
+  --start-date 2027-06-01 --end-date 2027-06-07 --party-size 2
+
+camply list-tours --search mammoth
+camply tours --tour 92 --start-date 2027-07-10 --party-size 2
+```
+
+- **Inclusive dates:** `--start-date` and optional `--end-date` are inclusive dates in each offering's local time zone. Omit `--end-date` to check a single calendar day.
+- **Weekends:** On `permits` and `tours`, `--weekends` matches Saturday and Sunday dates (instead of Friday and Saturday campsite nights).
+- **Date cap:** Each permit or tour watch allows up to 31 distinct eligible dates; narrow your range or add `--day` / `--weekends` for longer spans.
+- **Party size:** `--party-size` filters to dates or departures with enough remaining quota or tickets and fails preflight when it exceeds a published provider limit.
+- **Division selectors:** On `permits`, omit `--division` to watch every monitorable division, or repeat `--division` with exact IDs or case-insensitive names.
+- **Alerts and scripts:** `permits` and `tours` support the same `--notifications`, `--max-notifications`, `--state-file`, `--search-once`, `--stop-on-match`, `--interval`, `--json` (with `--search-once`), and `--yaml-config` flags as `campsites`.
+
 ## Send notifications
 
 Pass `--notifications` (repeatable) with one or more channels to receive alerts for newly opened or reopened stays. Test your credentials first with `camply test-notifications`:
@@ -118,19 +139,19 @@ camply caps delivery at `--max-notifications` per channel per cycle (default `5`
 
 ## Run multiple searches from a YAML file
 
-Define named searches across multiple providers, date windows, filters, and alert channels in a single `camply.yaml` file (`version: 2`):
+Define named campsite, permit, and tour searches across multiple providers, date windows, filters, and alert channels in a single `camply.yaml` file (`version: 2`):
 
 ```bash
 camply campsites --yaml-config camply.yaml
-camply campsites --yaml-config camply.yaml --stop-on-match
-camply campsites --yaml-config camply.yaml --search-once --json
+camply permits --yaml-config camply.yaml --stop-on-match
+camply tours --yaml-config camply.yaml --search-once --json
 ```
 
 See [CLI YAML configuration](cli-yaml.md) for examples, the full field reference, inheritance rules, JSON exit codes, editor schema setup, and v1 migration steps.
 
 ## Script with JSON and diagnostics
 
-Pass `--json` to `providers`, `recreation-areas`, `campgrounds`, `list-campsites`, or `campsites --search-once` to emit JSON on `stdout` while routing banners and diagnostics to `stderr`. `--json` on `campsites` requires `--search-once`.
+Pass `--json` to `providers`, `recreation-areas`, `campgrounds`, `list-campsites`, `list-permits`, `list-tours`, or `campsites` / `permits` / `tours --search-once` to emit JSON on `stdout` while routing banners and diagnostics to `stderr`. `--json` on watch commands requires `--search-once`.
 
 ```json
 [

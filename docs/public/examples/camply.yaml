@@ -13,10 +13,13 @@ defaults:
   # Occupied weekdays to match. Use names or abbreviations, such as [Fri, Sat].
   # An empty list allows every day when weekends is false.
   days: []
-  # Add Friday and Saturday nights to the selected weekdays.
+  # Add Friday and Saturday nights for campsites, or Saturday and Sunday dates
+  # for permits and tours.
   weekends: false
   # Match this exact number of consecutive nights at one campsite (minimum 1).
   nights: 1
+  # Minimum available quota or tickets for permit and tour searches (minimum 1).
+  party_size: 1
 
   # Allow any campsite type with []. Options are TENT, RV, CABIN, and OTHER.
   campsite_types: []
@@ -40,7 +43,8 @@ defaults:
   max_notifications: 5
 
 # At least one search is required. Each search needs a unique name, a provider,
-# one or more campground or recreation-area IDs, and at least one date window.
+# targets (campgrounds/recreation_areas for campsites, permit for permits, or
+# tours for tours), and at least one date window.
 searches:
   # Required name used in results, diagnostics, and notifications.
   - name: yosemite
@@ -82,3 +86,21 @@ searches:
     # notifications: []
     # Uncomment to clear a shared minimum RV length for this search.
     # rv_length: null
+
+  - name: desolation-wilderness
+    type: permit
+    provider: RecreationDotGov
+    permit: "233261"
+    divisions: ["291"]
+    party_size: 2
+    dates:
+      - start_date: "2027-06-01" # Inclusive entry date.
+        end_date: "2027-06-07" # Optional inclusive end date (omit for 1 day).
+
+  - name: mammoth-broadway-tour
+    type: tour
+    provider: RecreationDotGov
+    tours: ["92"]
+    party_size: 2
+    dates:
+      - start_date: "2027-07-10" # Omit end_date to watch a single calendar day.
