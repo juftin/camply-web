@@ -4,7 +4,7 @@ import datetime
 import uuid
 from collections.abc import Callable
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from camply.db import eligibility
@@ -56,19 +56,39 @@ async def due_targets(
             stmt = stmt.where(
                 UniqueTarget.id.not_in([uuid.UUID(value) for value in exclude])
             )
+        due: list[UniqueTarget] = []
+        page = stmt
         if limit is not None:
-            stmt = stmt.order_by(
-                UniqueTarget.last_checked_at.asc().nulls_first(), UniqueTarget.id
+            checked, target_id = UniqueTarget.last_checked_at, UniqueTarget.id
+            page = stmt.order_by(checked.asc().nulls_first(), target_id).limit(limit)
+        while limit is None or len(due) < limit:
+            rows = (await session.execute(page)).all()
+            due.extend(
+                target
+                for target, latitude, longitude in rows
+                if not eligibility.scan_has_expired(
+                    target.end_date,
+                    latitude=latitude,
+                    longitude=longitude,
+                    now=now,
+                )
             )
-        result = await session.execute(stmt)
-        due = [
-            target
-            for target, latitude, longitude in result.all()
-            if not eligibility.scan_has_expired(
-                target.end_date,
-                latitude=latitude,
-                longitude=longitude,
-                now=now,
+            if limit is None or len(due) >= limit or len(rows) < limit:
+                break
+            last = rows[-1][0]
+            if last.last_checked_at is None:
+                cursor = or_(
+                    checked.is_not(None),
+                    checked.is_(None) & (target_id > last.id),
+                )
+            else:
+                cursor = or_(
+                    checked > last.last_checked_at,
+                    (checked == last.last_checked_at) & (target_id > last.id),
+                )
+            page = (
+                stmt.where(cursor)
+                .order_by(checked.asc().nulls_first(), target_id)
+                .limit(limit)
             )
-        ]
-        return due[:limit] if limit is not None else due
+        return due[:limit]

@@ -10,16 +10,23 @@ For checkout testing, `task standalone:install`, `task standalone:build`, and `t
 
 ## Destination photos and practical details
 
-Manual **Sync Providers** and scheduled catalog syncs refresh cached photos, captions, credits, and visitor info without adding requests during page reads or availability scans.
+Full catalog syncs run on Sundays at 00:00 UTC. Admin **Sync Providers** can
+request one immediately. Both runtimes also check for due campsite metadata and
+destination details daily at 01:00 UTC, without importing the full catalog.
 
 ```bash
 camply db migrate
 camply db metadata --provider all   # or --provider-id 1
 ```
 
-- **Refresh cadence:** Each catalog sync enriches up to 100 stale destinations per provider (continuing via `catalog.enrich_provider` in distributed mode or the standalone enrichment loop). Fresh details last 28 days; failed attempts retry after 1 hour; UseDirect caches confirmed `404`/`410` image misses for at least 90 days.
+- **Refresh cadence:** Enrichment processes up to 100 stale destinations per batch, with continuations while work is due. Fresh details last 28 days. Failed attempts become eligible after one hour and run on the next metadata pass or catalog sync. UseDirect caches confirmed `404`/`410` image misses for at least 90 days.
 - **Provider coverage:** Recreation.gov, UseDirect park systems, and ReserveAmerica run background enrichment batches. GoingToCamp publishes galleries, directions, and website links directly from its catalog JSON.
 - **Resilience:** Photos stay on upstream hosts; missing or broken images never block descriptions, maps, booking links, or scans. Check `catalog.enrich_provider` task outcomes when diagnosing missing details.
+
+Distributed area and permit or tour alerts share one pending delivery wake-up per
+outbox. A newly due alert can advance that wake-up, and the heartbeat recovers
+overdue deliveries. Standalone wakes after an alert commit or at the next retry
+deadline and checks for missed wake-ups at least every 30 seconds while idle.
 
 ## Build and install the complete application
 
@@ -87,7 +94,7 @@ Build the shared image with `task build`. The default command is `camply serve b
 | Worker     | `camply serve worker`             |
 | Scheduler  | `camply serve beat`               |
 
-`camply serve backend` applies database migrations unless `SKIP_MIGRATIONS=1`; frontend and worker commands do not migrate. Compose waits for the backend's post-migration health check before starting workers or beat. Its scheduler runs `camply serve beat --sync-providers` to enqueue the initial catalog sync before starting beat. Bare `camply serve beat` does not enqueue a startup sync; the option preserves the task's ten-minute expiry and exits on dispatch failure. Set `CAMPLY_VERSION` to select the image tag in Compose. PostgreSQL, Valkey, and VictoriaMetrics keep their upstream images.
+`camply serve backend` applies database migrations unless `SKIP_MIGRATIONS=1`; frontend and worker commands do not migrate. Compose waits for the backend's post-migration health check before starting workers or beat. Its scheduler runs `camply serve beat --sync-providers` to enqueue an initial sync when the database has no campground records. That startup task expires after ten minutes. A failed catalog check or dispatch stops Beat startup. Set `CAMPLY_VERSION` to select the image tag in Compose. PostgreSQL, Valkey, and VictoriaMetrics keep their upstream images.
 
 Outside Docker, standalone and backend serving require `camply-web[server]`, and worker/beat require `camply-web[distributed]`. The frontend requires system Nginx and a prepared wheel with built assets. Launchers check dependencies before startup and use the CLI's Python environment. Help remains available with only the base package installed.
 

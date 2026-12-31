@@ -85,10 +85,17 @@ class TestCeleryTaskRegistration:
             == worker_config.heartbeat_interval
         )
         assert beat_schedule["schedule-availability-checks"]["schedule"] == 300
-        assert "sync-provider-catalogs-daily" in beat_schedule
+        assert "sync-provider-catalogs-weekly" in beat_schedule
         assert (
-            beat_schedule["sync-provider-catalogs-daily"]["task"] == "catalog.sync_all"
+            beat_schedule["sync-provider-catalogs-weekly"]["task"] == "catalog.sync_all"
         )
+        assert beat_schedule["sync-provider-catalogs-weekly"][
+            "schedule"
+        ].day_of_week == {0}
+        metadata = beat_schedule["refresh-due-catalog-metadata-daily"]
+        assert metadata["task"] == "catalog.refresh_due_metadata"
+        assert metadata["schedule"].hour == {1}
+        assert metadata["schedule"].day_of_week == set(range(7))
 
     def test_enrichment_has_no_independent_schedule(self) -> None:
         """Beat drives enrichment through successful catalog syncs."""
@@ -97,6 +104,14 @@ class TestCeleryTaskRegistration:
             for entry in celery_app.conf.beat_schedule.values()
         )
         assert "catalog.enrich_provider" in celery_app.tasks
+
+    def test_offering_poll_has_no_independent_schedule(self) -> None:
+        """Beat lets the heartbeat dispatch the registered poll only when due."""
+        assert all(
+            entry["task"] != "search.check_offering_windows"
+            for entry in celery_app.conf.beat_schedule.values()
+        )
+        assert "search.check_offering_windows" in celery_app.tasks
 
     def test_native_push_retention_runs_daily(self) -> None:
         """Beat schedules the registered push retention task once a day."""

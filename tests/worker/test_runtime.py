@@ -5,6 +5,7 @@ import datetime as dt
 import sqlite3
 import time
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, call, patch
 
 import pytest
@@ -43,6 +44,11 @@ async def test_runner_shutdown_cancels_waiters() -> None:
         ),
         patch(
             "camply.worker.runtime.deliver_next",
+            new_callable=AsyncMock,
+            return_value=None,
+        ),
+        patch(
+            "camply.worker.runtime.next_delivery_due",
             new_callable=AsyncMock,
             return_value=None,
         ),
@@ -136,6 +142,10 @@ async def test_target_backoff_and_catalog_failure_isolation() -> None:
             new_callable=AsyncMock,
             return_value={"status": "success", "has_more": False},
         ),
+        patch(
+            "camply.worker.runtime.has_due_campsite_catalog_work",
+            new=AsyncMock(return_value=True),
+        ),
     ):
         catalog = asyncio.create_task(runner._catalog())
         try:
@@ -184,6 +194,10 @@ async def test_catalog_can_sync_again_while_reused_client_enriches() -> None:
     with (
         patch("camply.worker.runtime.PROVIDERS", {1: object}),
         patch("camply.worker.runtime.populate_provider", side_effect=populate),
+        patch(
+            "camply.worker.runtime.has_due_campsite_catalog_work",
+            new=AsyncMock(return_value=False),
+        ),
         patch(
             "camply.worker.runtime.enrich_provider_details", side_effect=enrich
         ) as refresh,
@@ -272,10 +286,8 @@ async def test_storage_fault_stops_notification_readiness() -> None:
 
 
 @pytest.mark.anyio
-async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notifications() -> (
-    None
-):
-    """LocalRunner recovers interrupted attempts on boot, passes heartbeat, and drains alerts <=1s."""
+async def test_local_runner_recovers_attempts_and_passes_heartbeat() -> None:
+    """Recover interrupted attempts and pass scheduler settings to the engine."""
     runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=180, cooldown=55)
     with (
         patch(
@@ -289,6 +301,9 @@ async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notific
         patch(
             "camply.worker.runtime.due_targets", new_callable=AsyncMock, return_value=[]
         ) as due,
+        patch(
+            "camply.worker.runtime.next_delivery_due", new=AsyncMock(return_value=None)
+        ),
         patch(
             "camply.worker.runtime.deliver_next",
             new_callable=AsyncMock,
@@ -309,32 +324,134 @@ async def test_local_runner_recovers_attempts_passes_heartbeat_and_polls_notific
         finally:
             await runner.close()
 
-        # Verify the notification loop sleeps <= 1s when idle and records scan telemetry.
-        runner2 = LocalRunner(
-            DatabaseConfig(HOST=":memory:"), heartbeat=180, cooldown=55
-        )
-        with (
-            patch(
-                "camply.worker.runtime.deliver_next",
-                new_callable=AsyncMock,
-                side_effect=[
-                    {
-                        "outcome": "success",
-                        "entity_type": "scan",
-                        "entity_id": "scan-1",
-                    },
-                    None,
-                ],
-            ),
-            patch(
-                "camply.worker.runtime.asyncio.sleep",
-                new_callable=AsyncMock,
-                side_effect=asyncio.CancelledError,
-            ) as sleep2,
-        ):
-            with pytest.raises(asyncio.CancelledError):
-                await runner2._notifications()
-        assert sleep2.await_args is not None
-        assert sleep2.await_args.args[0] <= 1.0
-        assert runner2.recent()[0]["entity_type"] == "scan"
-        assert runner2.recent()[0]["entity_id"] == "scan-1"
+    assert any(
+        row["task_name"] == "notifications.send_pushover"
+        and row["entity_id"] == "scan-1"
+        for row in runner.recent()
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("wake_by_commit", [True, False])
+async def test_standalone_delivery_wakes_for_commit_or_deadline(
+    wake_by_commit: bool,
+) -> None:
+    """Wait when idle and resume for a committed alert or a scheduled retry."""
+    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=180, cooldown=55)
+    waiting = asyncio.Event()
+    delivered = asyncio.Event()
+
+    async def next_due(_database: DatabaseConfig) -> dt.datetime | None:
+        """Signal that the worker is about to wait for new work."""
+        waiting.set()
+        if wake_by_commit:
+            return None
+        return dt.datetime.now(dt.UTC) + dt.timedelta(milliseconds=40)
+
+    async def deliver(*args: Any, **kwargs: Any) -> None:
+        """Return no work initially and observe the next delivery query."""
+        if waiting.is_set():
+            delivered.set()
+            raise asyncio.CancelledError
+
+    with (
+        patch("camply.worker.runtime.deliver_next", side_effect=deliver),
+        patch("camply.worker.runtime.next_delivery_due", side_effect=next_due),
+    ):
+        worker = asyncio.create_task(runner._notifications())
+        try:
+            await asyncio.wait_for(waiting.wait(), timeout=1)
+            assert not delivered.is_set()
+            if wake_by_commit:
+                runner.delivery_wake.set()
+            await asyncio.wait_for(delivered.wait(), timeout=1)
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+
+
+@pytest.mark.anyio
+async def test_local_metadata_maintenance_without_full_catalog_import() -> None:
+    """Daily local maintenance starts only the provider batches that are due."""
+    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=300, cooldown=55)
+    provider = object()
+    with (
+        patch(
+            "camply.worker.runtime.PROVIDERS", {1: provider, 2: provider, 3: provider}
+        ),
+        patch("camply.worker.runtime.populate_provider", new=AsyncMock()) as populate,
+        patch(
+            "camply.worker.runtime.has_due_provider_details",
+            new=AsyncMock(side_effect=[True, False, False]),
+        ),
+        patch(
+            "camply.worker.runtime.has_due_campsite_catalog_work",
+            new=AsyncMock(side_effect=[False, True, False]),
+        ),
+        patch(
+            "camply.worker.runtime.ingest_provider_campsites_batch",
+            new=AsyncMock(return_value={"status": "success", "has_more": False}),
+        ) as ingest,
+    ):
+        runner.catalog_queue.put_nowait(None)
+        worker = asyncio.create_task(runner._catalog())
+        try:
+            await asyncio.wait_for(runner.catalog_queue.join(), timeout=1)
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+    populate.assert_not_awaited()
+    ingest.assert_awaited_once_with(2, provider)
+    assert runner.enrichment_pending == {1: None}
+
+
+def test_local_catalog_deadline_is_next_sunday() -> None:
+    """Standalone matches the distributed Sunday UTC calendar."""
+    from camply.worker.runtime import _next_catalog_date
+
+    assert _next_catalog_date(dt.date(2026, 12, 31)) == dt.date(2027, 1, 3)
+    assert _next_catalog_date(dt.date(2027, 1, 3)) == dt.date(2027, 1, 10)
+
+
+@pytest.mark.anyio
+async def test_standalone_delivery_runs_recovery_and_handles_aware_due() -> None:
+    """Recovery runs on schedule even with short retries, and non-UTC offsets convert."""
+    runner = LocalRunner(DatabaseConfig(HOST=":memory:"), heartbeat=180, cooldown=55)
+    recover = AsyncMock()
+    non_utc_future = (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=5)).astimezone(
+        dt.timezone(dt.timedelta(hours=-7))
+    )
+    due_past = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=1)
+    sleep_mock = AsyncMock()
+    timeouts: list[float] = []
+
+    async def fake_wait_for(coro: Any, *, timeout: float) -> None:
+        """Close the awaited coroutine and capture the timeout without blocking."""
+        coro.close()
+        timeouts.append(timeout)
+
+    with (
+        patch("camply.worker.runtime.recover_deliveries", recover),
+        patch(
+            "camply.worker.runtime.next_delivery_due",
+            new=AsyncMock(return_value=non_utc_future),
+        ),
+        patch("camply.worker.runtime.asyncio.wait_for", side_effect=fake_wait_for),
+    ):
+        await runner._wait_for_delivery()
+        assert len(timeouts) == 1
+        assert 0.0 < timeouts[0] <= 6.0
+
+        runner._next_recovery_at = time.monotonic() - 0.1
+        await runner._wait_for_delivery()
+        recover.assert_awaited_once_with(runner.database)
+
+    with (
+        patch(
+            "camply.worker.runtime.next_delivery_due",
+            new=AsyncMock(return_value=due_past),
+        ),
+        patch("camply.worker.runtime.asyncio.sleep", sleep_mock),
+    ):
+        await runner._wait_for_delivery()
+        sleep_mock.assert_awaited_once_with(0.05)

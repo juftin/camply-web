@@ -12,7 +12,7 @@ from camply.db.config import db
 from camply.db.coverage import get_or_create_offering_target
 from camply.db.models import Offering, Provider, UserScan
 from camply.providers.base import BaseProvider
-from camply.providers.campsite_catalog import ingest_provider_campsites
+from camply.providers.campsite_catalog import due_campgrounds, ingest_provider_campsites
 from camply.providers.enrichment import enrich_provider, stale_destinations
 from camply.providers.errors import ProviderError
 from camply.providers.recreation_gov.offerings import RecreationOffering
@@ -63,6 +63,35 @@ async def enrich_provider_details(
         if provider is not None:
             await close_provider(provider)
     return {**result, "status": "error", "reason": "enrichment_failed"}
+
+
+async def has_due_provider_details(
+    provider_id: int, provider_cls: type[BaseProvider]
+) -> bool:
+    """Check supported providers for details that can be refreshed today."""
+    if provider_cls.enrich_metadata is BaseProvider.enrich_metadata:
+        return False
+    try:
+        return bool(await stale_destinations(provider_id, limit=1))
+    except Exception:
+        logger.exception("Provider detail due check failed", provider_id=provider_id)
+        return False
+
+
+async def has_due_campsite_catalog_work(provider_id: int) -> bool:
+    """Check whether the worker should start a campsite batch for this provider."""
+    try:
+        return bool(
+            await due_campgrounds(
+                provider_id,
+                limit=1,
+                refresh_days=worker_config.campsite_catalog_refresh_days,
+                retry_hours=worker_config.campsite_catalog_retry_hours,
+            )
+        )
+    except Exception:
+        logger.exception("Campsite catalog due check failed", provider_id=provider_id)
+        return False
 
 
 async def ingest_provider_campsites_batch(

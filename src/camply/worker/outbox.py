@@ -162,13 +162,20 @@ async def prune_finished(database: DatabaseConfig) -> None:
 
 async def next_area_due(database: DatabaseConfig) -> dt.datetime | None:
     """Return the earliest next_attempt_at for any pending or retryable area row."""
+    return await next_delivery_due(database, payload_kind="area")
+
+
+async def next_delivery_due(
+    database: DatabaseConfig, *, payload_kind: str | None = None
+) -> dt.datetime | None:
+    """Find when the next pending or retryable alert can be delivered."""
+    stmt = select(func.min(NotificationOutbox.next_attempt_at)).where(
+        NotificationOutbox.status.in_(["pending", "retry"])
+    )
+    if payload_kind is not None:
+        stmt = stmt.where(NotificationOutbox.payload_kind == payload_kind)
     async with database.get_session() as session:
-        return await session.scalar(
-            select(func.min(NotificationOutbox.next_attempt_at)).where(
-                NotificationOutbox.payload_kind == "area",
-                NotificationOutbox.status.in_(["pending", "retry"]),
-            )
-        )
+        return await session.scalar(stmt)
 
 
 async def has_overdue_area_outbox(database: DatabaseConfig) -> bool:
@@ -191,13 +198,7 @@ async def has_overdue_area_outbox(database: DatabaseConfig) -> bool:
 
 async def next_offering_due(database: DatabaseConfig) -> dt.datetime | None:
     """Return the earliest next_attempt_at for any pending or retryable offering row."""
-    async with database.get_session() as session:
-        return await session.scalar(
-            select(func.min(NotificationOutbox.next_attempt_at)).where(
-                NotificationOutbox.payload_kind == OFFERING_PAYLOAD_KIND,
-                NotificationOutbox.status.in_(["pending", "retry"]),
-            )
-        )
+    return await next_delivery_due(database, payload_kind=OFFERING_PAYLOAD_KIND)
 
 
 async def has_overdue_offering_outbox(database: DatabaseConfig) -> bool:

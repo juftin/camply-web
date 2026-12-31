@@ -67,8 +67,10 @@ def test_startup_bootstrap_only_runs_when_enabled_and_empty() -> None:
         mock_send.assert_called_once_with(name="catalog.sync_all")
 
 
-def test_sync_provider_dispatches_campsite_ingestion() -> None:
-    """Successful catalog.sync_provider chains bounded catalog.ingest_campsites."""
+@pytest.mark.parametrize("due", [True, False])
+def test_sync_provider_dispatches_campsite_ingestion_when_due(due: bool) -> None:
+    """Queue the first campsite batch only when a campground is due."""
+    due_campgrounds = AsyncMock(return_value=[object()] if due else [])
     with (
         patch(
             "camply.worker.tasks.ingestion._populate_provider_async",
@@ -80,16 +82,51 @@ def test_sync_provider_dispatches_campsite_ingestion() -> None:
                 }
             ),
         ),
+        patch("camply.worker.engine.catalog.due_campgrounds", due_campgrounds),
         patch.object(ingestion.celery_app, "send_task") as mock_send,
     ):
         result = ingestion.populate_provider_database(provider_id=1)
 
     assert result["status"] == "success"
-    mock_send.assert_called_once_with(
-        name="catalog.ingest_campsites",
-        kwargs={"provider_id": 1},
-        countdown=1,
+    due_campgrounds.assert_awaited_once_with(
+        1,
+        limit=1,
+        refresh_days=ingestion.worker_config.campsite_catalog_refresh_days,
+        retry_hours=ingestion.worker_config.campsite_catalog_retry_hours,
     )
+    if due:
+        mock_send.assert_called_once_with(
+            name="catalog.ingest_campsites",
+            kwargs={"provider_id": 1},
+            countdown=1,
+        )
+    else:
+        mock_send.assert_not_called()
+
+
+def test_sync_provider_skips_campsites_when_eligibility_check_fails() -> None:
+    """A failed due-campground check skips ingestion without failing provider sync."""
+    with (
+        patch(
+            "camply.worker.tasks.ingestion._populate_provider_async",
+            new=AsyncMock(
+                return_value={
+                    "status": "success",
+                    "provider_id": 1,
+                    "enrichment_pending": False,
+                }
+            ),
+        ),
+        patch(
+            "camply.worker.engine.catalog.due_campgrounds",
+            new=AsyncMock(side_effect=RuntimeError("synthetic eligibility failure")),
+        ),
+        patch.object(ingestion.celery_app, "send_task") as mock_send,
+    ):
+        result = ingestion.populate_provider_database(provider_id=1)
+
+    assert result["status"] == "success"
+    mock_send.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -133,8 +170,9 @@ async def test_standalone_runner_bootstraps_when_enabled_and_empty() -> None:
 
 
 @pytest.mark.asyncio
-async def test_standalone_catalog_drains_campsite_batches_until_done() -> None:
-    """LocalRunner._catalog loops bounded campsite batches while has_more is True."""
+@pytest.mark.parametrize("due", [True, False])
+async def test_standalone_catalog_drains_due_campsite_batches(due: bool) -> None:
+    """Run and record campsite batches only when there is due work."""
     import asyncio
     from unittest.mock import MagicMock
 
@@ -149,9 +187,11 @@ async def test_standalone_catalog_drains_campsite_batches_until_done() -> None:
         ]
     )
     fake_cls = MagicMock(__name__="FakeProvider")
+    due_campgrounds = AsyncMock(return_value=[object()] if due else [])
     with (
         patch.dict("camply.worker.runtime.PROVIDERS", {1: fake_cls}, clear=True),
         patch("camply.worker.runtime.populate_provider", new=AsyncMock()),
+        patch("camply.worker.engine.catalog.due_campgrounds", due_campgrounds),
         patch(
             "camply.worker.runtime.ingest_provider_campsites_batch",
             new=mock_batch,
@@ -164,10 +204,11 @@ async def test_standalone_catalog_drains_campsite_batches_until_done() -> None:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
 
-    assert mock_batch.await_count == 2
+    assert due_campgrounds.await_count == 1
+    assert mock_batch.await_count == (2 if due else 0)
     records = [
         entry
         for entry in runner.history
         if entry["task_name"] == "catalog.ingest_campsites"
     ]
-    assert len(records) == 2
+    assert len(records) == (2 if due else 0)

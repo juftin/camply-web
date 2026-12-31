@@ -51,7 +51,7 @@ Module: `src/camply/worker/tasks/ingestion.py`
 - Args/kwargs: `provider_id: int`, `limit: int | None = None`
 - `ignore_result=True`, honors shared provider cooldown/pacing.
 - On `status == "success"` and `has_more == True`, schedules a continuation with `countdown=1` (matching `catalog.enrich_provider`).
-- Registered on Celery Beat or chained after `catalog.sync_provider` completes (non-blocking).
+- After a successful `catalog.sync_provider`, check for due campgrounds before dispatching the first batch. Standalone checks the same eligibility before starting its local batch loop.
 
 ## 4. Configuration Environment Variables
 
