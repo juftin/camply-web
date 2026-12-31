@@ -16,8 +16,11 @@ except ModuleNotFoundError as exc:
     raise RuntimeError(
         "The API server requires installing 'camply-web[server]'."
     ) from exc
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.requests import Request
 from fastapi.responses import Response
 
 from camply.server.__about__ import __application__, __version__
@@ -145,6 +148,24 @@ app = FastAPI(
     redoc_url=None,
 )
 app.state.api_rate_limits = build_rate_limits(backend_config)
+
+
+@app.exception_handler(RequestValidationError)
+async def redact_notification_token_errors(
+    request: Request, exc: RequestValidationError
+) -> Response:
+    """Keep rejected notification credentials out of validation responses."""
+    token_fields = {"pushover_token", "pushover_app_token", "ntfy_access_token"}
+    errors = [
+        {key: value for key, value in error.items() if key not in {"input", "ctx"}}
+        if token_fields.intersection(error["loc"])
+        else error
+        for error in exc.errors()
+    ]
+    return await request_validation_exception_handler(
+        request, RequestValidationError(errors)
+    )
+
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(ApiProtectionMiddleware, config=backend_config)

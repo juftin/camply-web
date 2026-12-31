@@ -328,7 +328,12 @@ export function isProviderDeliverable(
   if (provider === "ntfy") {
     return Boolean(user.ntfy_topic?.trim());
   }
-  return hasPushoverToken(user);
+  return (
+    hasPushoverToken(user) &&
+    (user.pushover_app_token_source === "personal"
+      ? Boolean(user.pushover_app_token_configured)
+      : user.pushover_configured !== false)
+  );
 }
 
 /**
@@ -422,10 +427,10 @@ function formatSingleProviderLabel(
   const hasKey = hasPushoverToken(user);
   return {
     providerLabel: "Pushover",
-    detail: hasKey
+    detail: isProviderDeliverable(user, "pushover")
       ? "Pushover · User key saved"
-      : user.pushover_configured === false
-        ? "Pushover · Not configured on this server"
+      : hasKey
+        ? "Pushover · Application token required"
         : "Pushover · No user key saved yet",
   };
 }

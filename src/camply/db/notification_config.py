@@ -11,6 +11,7 @@ from pydantic import Field, IPvAnyNetwork, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Supported per-user notification channels.
+PushoverAppTokenSource = Literal["server", "personal"]
 NotificationProviderName = Literal["mobile_app", "web_push", "ntfy", "pushover"]
 
 # Canonical display and dispatch order for enabled notification methods.

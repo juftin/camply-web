@@ -21,8 +21,8 @@ def test_migration_config_uses_packaged_history() -> None:
     """Runtime configuration finds the complete graph without developer hooks."""
     config = get_alembic_config()
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == ["19c042a8ed73"]
-    assert len(list(scripts.walk_revisions())) == 56
+    assert scripts.get_heads() == ["30c4b85b2ade"]
+    assert len(list(scripts.walk_revisions())) == 57
     assert config.config_file_name is None
     assert config.get_section("post_write_hooks") is None
     assert (Path(scripts.dir) / "env.py").is_file()
@@ -55,11 +55,34 @@ def test_migration_upgrade_is_cwd_independent(
     with sqlite3.connect(database_file) as connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone() == ("19c042a8ed73",)
+        ).fetchone() == ("30c4b85b2ade",)
         if earlier_revision:
             assert connection.execute(
                 "SELECT name FROM providers WHERE id = 999"
             ).fetchone() == ("Synthetic provider",)
+
+
+def test_existing_pushover_account_keeps_server_token_source(tmp_path: Path) -> None:
+    """Upgrading adds the source without replacing the saved recipient key."""
+    database_file = tmp_path / "pushover.sqlite"
+    config = get_alembic_config(
+        DatabaseConfig(DRIVERNAME=DatabaseDrivers.SQLITE, HOST=f"/{database_file}")
+    )
+    command.upgrade(config, "19c042a8ed73")
+    with sqlite3.connect(database_file) as connection:
+        connection.execute(
+            "INSERT INTO users (id, email, pushover_token, is_early_access_user) VALUES (?, ?, ?, false)",
+            (
+                "10000000000000000000000000000000",
+                "synthetic@example.test",
+                "synthetic-user-key",
+            ),
+        )
+    command.upgrade(config, "head")
+    with sqlite3.connect(database_file) as connection:
+        assert connection.execute(
+            "SELECT pushover_token, pushover_app_token_source, pushover_app_token FROM users"
+        ).fetchone() == ("synthetic-user-key", "server", None)
 
 
 def test_discovery_backfill_on_existing_catalog(tmp_path: Path) -> None:

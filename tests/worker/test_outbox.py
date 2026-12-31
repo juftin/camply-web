@@ -105,6 +105,48 @@ async def test_delivery_clips_expired_nights_and_requires_acceptance(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("app_token", ["synthetic-personal-app", "enc:v1:unreadable"])
+async def test_pending_alert_uses_current_personal_pushover_token(
+    local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
+    monkeypatch: pytest.MonkeyPatch,
+    app_token: str,
+) -> None:
+    """Standalone delivery uses the saved selection at send time."""
+    from unittest.mock import patch
+
+    from camply.worker import outbox as outbox_mod
+
+    database, target, scan = local_data
+    await check_target(
+        str(target.id),
+        sessions=database.get_session,
+        registry={1: fake_provider(target)},
+        persistent=True,
+    )
+    async with database.get_session() as session:
+        user = await session.get(User, scan.user_id)
+        assert user is not None
+        user.pushover_app_token_source = "personal"
+        user.pushover_app_token = app_token
+        await session.commit()
+
+    monkeypatch.setattr(outbox_mod.PushoverProvider.config, "app_token", "")
+    with patch.object(
+        outbox_mod.PushoverProvider, "send_accepted", new=AsyncMock(return_value=True)
+    ) as send:
+        result = await deliver_next(database)
+    assert result is not None
+    if app_token == "enc:v1:unreadable":
+        assert result["outcome"] == "failure"
+        assert result["reason"] == "invalid_application_credentials"
+        send.assert_not_awaited()
+        assert await deliver_next(database) is None
+    else:
+        assert result["outcome"] == "success"
+        assert send.call_args.kwargs["app_token"] == app_token
+
+
+@pytest.mark.anyio
 async def test_edited_filters_skip_pending_alert(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
 ) -> None:

@@ -215,7 +215,12 @@ def is_notifications_configured(
         or ("ntfy" in enabled and bool(user.ntfy_topic and user.ntfy_topic.strip()))
         or (
             "pushover" in enabled
-            and bool(user.pushover_token and user.pushover_token.strip())
+            and has_token(user.pushover_token)
+            and has_token(
+                user.pushover_app_token
+                if user.pushover_app_token_source == "personal"
+                else PushoverProvider.config.app_token
+            )
         )
     )
 
@@ -267,6 +272,8 @@ def build_me_response(
         scanning_enabled=user.scanning_enabled,
         pushover_token=None,
         pushover_token_configured=has_token(user.pushover_token),
+        pushover_app_token_source=user.pushover_app_token_source,
+        pushover_app_token_configured=has_token(user.pushover_app_token),
         notification_providers=normalize_notification_providers(
             user.notification_providers
         ),
@@ -287,7 +294,7 @@ def build_me_response(
         active_pwa_push_count=counts.pwa,
         active_browser_push_count=counts.browser,
         notification_onboarding_completed=onboarding_completed,
-        pushover_configured=bool(PushoverProvider.config.app_token),
+        pushover_configured=has_token(PushoverProvider.config.app_token),
         must_change_password=user.must_change_password,
         invitation_status=invitation_status,
     )
@@ -319,6 +326,8 @@ def _profile_updates(
 ) -> dict[str, Any]:
     """Clear inherited credentials when a partial update changes the publisher."""
     updates = body.model_dump(exclude_unset=True)
+    if updates.get("pushover_app_token_source") is None:
+        updates.pop("pushover_app_token_source", None)
     if (
         "ntfy_server_url" in updates
         and "ntfy_access_token" not in updates
@@ -470,7 +479,7 @@ async def update_me(
         user_id=user.id,
     )
     for field, value in updates.items():
-        if field in {"pushover_token", "ntfy_access_token"}:
+        if field in {"pushover_token", "pushover_app_token", "ntfy_access_token"}:
             setattr(user, field, encrypt_notification_token(value or None))
         elif field == "notification_providers":
             user.notification_providers = [
@@ -542,7 +551,13 @@ async def _prepare_test_notification(
         raise HTTPException(
             status_code=400, detail="Enter a Pushover user key before testing."
         )
-    if not PushoverProvider.config.app_token:
+    if settings.pushover_app_token_source == "personal":
+        if not settings.pushover_app_token:
+            raise HTTPException(
+                status_code=400,
+                detail="Enter a Pushover application token before testing.",
+            )
+    elif not has_token(PushoverProvider.config.app_token):
         raise HTTPException(
             status_code=503, detail="Pushover is not configured on this server."
         )
@@ -578,7 +593,13 @@ async def _deliver_test_notification(
         )
         await prune_and_touch_subscriptions(session, delivery)
         return delivery.accepted
-    return await PushoverProvider().send_accepted(str(settings.pushover_token), payload)
+    return await PushoverProvider().send_accepted(
+        str(settings.pushover_token),
+        payload,
+        app_token=settings.pushover_app_token
+        if settings.pushover_app_token_source == "personal"
+        else None,
+    )
 
 
 def _infer_test_provider(
@@ -590,7 +611,7 @@ def _infer_test_provider(
     explicit = body.model_fields_set
     if explicit & {"ntfy_topic", "ntfy_server_url", "ntfy_access_token"}:
         return "ntfy"
-    if "pushover_token" in explicit:
+    if explicit & {"pushover_token", "pushover_app_token", "pushover_app_token_source"}:
         return "pushover"
     enabled = normalize_notification_providers(current_user.notification_providers)
     return enabled[0] if enabled else "pushover"
@@ -618,6 +639,23 @@ async def test_notification(
         if "pushover_token" in test_updates
         else decrypt_notification_token(current_user.pushover_token)
     )
+    pushover_app_token_source = test_updates.get(
+        "pushover_app_token_source", current_user.pushover_app_token_source
+    )
+    if (
+        target_provider == "pushover"
+        and pushover_app_token_source == "personal"
+        and "pushover_app_token" not in test_updates
+    ):
+        try:
+            test_updates["pushover_app_token"] = decrypt_notification_token(
+                current_user.pushover_app_token
+            )
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Re-enter your Pushover application token before testing.",
+            ) from None
     resolved_ntfy_token = (
         test_updates["ntfy_access_token"]
         if "ntfy_access_token" in test_updates
@@ -634,6 +672,7 @@ async def test_notification(
             ),
             **test_updates,
             "pushover_token": resolved_pushover_token,
+            "pushover_app_token_source": pushover_app_token_source,
             "ntfy_access_token": resolved_ntfy_token,
         }
     )

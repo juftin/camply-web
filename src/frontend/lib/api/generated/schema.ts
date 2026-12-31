@@ -3101,6 +3101,17 @@ export interface components {
              */
             pushover_token_configured: boolean;
             /**
+             * Pushover App Token Source
+             * @default server
+             * @enum {string}
+             */
+            pushover_app_token_source: "server" | "personal";
+            /**
+             * Pushover App Token Configured
+             * @default false
+             */
+            pushover_app_token_configured: boolean;
+            /**
              * Notification Providers
              * @description Enabled notification methods delivering campsite alerts.
              */
@@ -3165,6 +3176,7 @@ export interface components {
             notification_onboarding_completed: boolean;
             /**
              * Pushover Configured
+             * @description Whether the deployment offers a shared Pushover application token.
              * @default false
              */
             pushover_configured: boolean;
@@ -3183,6 +3195,10 @@ export interface components {
         MeUpdateRequest: {
             /** Pushover Token */
             pushover_token?: string | null;
+            /** Pushover App Token Source */
+            pushover_app_token_source?: ("server" | "personal") | null;
+            /** Pushover App Token */
+            pushover_app_token?: string | null;
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**
@@ -3296,6 +3312,10 @@ export interface components {
             notification_provider?: ("mobile_app" | "web_push" | "ntfy" | "pushover") | null;
             /** Pushover Token */
             pushover_token?: string | null;
+            /** Pushover App Token Source */
+            pushover_app_token_source?: ("server" | "personal") | null;
+            /** Pushover App Token */
+            pushover_app_token?: string | null;
             /** Ntfy Topic */
             ntfy_topic?: string | null;
             /**

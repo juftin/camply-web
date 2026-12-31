@@ -1,13 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  ChevronDown,
-  ChevronUp,
-  Globe,
-  Info,
-  Radio,
-  Smartphone,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, Globe, Radio, Smartphone } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
 import { WebPushSettings } from "@/components/WebPushSettings";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +20,7 @@ import {
   getNotificationStatusSummary,
   hasNtfyAccessToken,
   hasPushoverToken,
+  isProviderDeliverable,
   summarizeWebPushEnrollments,
   toggleNotificationProvider,
 } from "@/lib/notifications";
@@ -35,6 +29,7 @@ import type {
   MeUpdateRequest,
   NotificationProvider,
   NotificationTestRequest,
+  PushoverAppTokenSource,
 } from "@/lib/structs";
 import { getWebPushSupportState } from "@/lib/web-push";
 import { hasHostedNativeShell } from "@/lib/hosted-native";
@@ -68,6 +63,17 @@ export const NotificationSettings = ({
   const [pushoverExpanded, setPushoverExpanded] = useState(pushoverEnabled);
 
   const pushoverTokenSaved = hasPushoverToken(user);
+  const savedPushoverDeliverable = isProviderDeliverable(user, "pushover");
+  const serverPushoverAvailable = user.pushover_configured !== false;
+  const [draftAppTokenSource, setDraftAppTokenSource] =
+    useState<PushoverAppTokenSource | null>(null);
+  const pushoverAppTokenSource = serverPushoverAvailable
+    ? (draftAppTokenSource ?? user.pushover_app_token_source ?? "server")
+    : "personal";
+  const [appToken, setAppToken] = useState("");
+  const [appTokenCleared, setAppTokenCleared] = useState(false);
+  const hasSavedAppToken =
+    user.pushover_app_token_configured && !appTokenCleared;
   const ntfyTokenSaved = hasNtfyAccessToken(user);
   const [pushoverKey, setPushoverKey] = useState("");
   const [pushoverKeyCleared, setPushoverKeyCleared] = useState(false);
@@ -149,8 +155,16 @@ export const NotificationSettings = ({
         ? { ntfy_access_token: null }
         : {}),
   };
+  const pushoverAppSettings = {
+    pushover_app_token_source: pushoverAppTokenSource,
+    ...(pushoverAppTokenSource === "personal" &&
+    (appToken.trim() || appTokenCleared)
+      ? { pushover_app_token: appToken.trim() || null }
+      : {}),
+  };
   const pushoverSettings: NotificationTestRequest = {
     notification_provider: "pushover",
+    ...pushoverAppSettings,
     ...(pushoverKey.trim() ? { pushover_token: pushoverKey.trim() } : {}),
   };
 
@@ -177,7 +191,7 @@ export const NotificationSettings = ({
           Boolean(user.ntfy_topic?.trim() || topic.trim())
         ) {
           onConfigured?.();
-        } else if (vars.provider === "pushover" && pushoverTokenSaved) {
+        } else if (vars.provider === "pushover" && savedPushoverDeliverable) {
           onConfigured?.();
         }
       }
@@ -201,11 +215,11 @@ export const NotificationSettings = ({
     onSuccess: async (_data, payload) => {
       setPushoverKey("");
       setPushoverKeyCleared(false);
+      setAppToken("");
+      setAppTokenCleared(false);
       await refresh();
-      if (
-        payload.pushover_token?.trim() ||
-        (!("pushover_token" in payload) && hasSavedPushoverKey)
-      ) {
+      setDraftAppTokenSource(null);
+      if (payload.notification_providers?.includes("pushover")) {
         onConfigured?.();
       }
     },
@@ -255,12 +269,17 @@ export const NotificationSettings = ({
   const currentNtfyTest =
     JSON.stringify(ntfyTestMutation.variables) === JSON.stringify(ntfySettings);
 
-  const hasNextPushoverKey = Boolean(pushoverKey.trim()) || hasSavedPushoverKey;
+  const canSendPushover =
+    (Boolean(pushoverKey.trim()) || hasSavedPushoverKey) &&
+    (pushoverAppTokenSource === "server" ||
+      Boolean(appToken.trim()) ||
+      hasSavedAppToken);
   const currentPushoverSavePayload: MeUpdateRequest = {
+    ...pushoverAppSettings,
     notification_providers: toggleNotificationProvider(
       enabledProviders,
       "pushover",
-      hasNextPushoverKey,
+      Boolean(canSendPushover),
     ),
     ...(pushoverKey.trim()
       ? { pushover_token: pushoverKey.trim() }
@@ -268,9 +287,6 @@ export const NotificationSettings = ({
         ? { pushover_token: null }
         : {}),
   };
-  const currentPushoverSave =
-    JSON.stringify(pushoverSaveMutation.variables) ===
-    JSON.stringify(currentPushoverSavePayload);
   const currentPushoverTest =
     JSON.stringify(pushoverTestMutation.variables) ===
     JSON.stringify(pushoverSettings);
@@ -283,7 +299,7 @@ export const NotificationSettings = ({
   const handlePushoverToggle = (checked: boolean) => {
     if (checked) {
       setPushoverExpanded(true);
-      if (!pushoverTokenSaved) {
+      if (!savedPushoverDeliverable) {
         return;
       }
     }
@@ -752,18 +768,13 @@ export const NotificationSettings = ({
                 />
                 Pushover
               </h2>
-              {pushoverEnabled && pushoverTokenSaved && (
+              {pushoverEnabled && savedPushoverDeliverable && (
                 <Badge variant="success">Active</Badge>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
               Push alerts delivered to your Pushover account.
             </p>
-            {user.pushover_configured === false && (
-              <p className="text-xs font-medium text-muted-foreground">
-                Not configured on this server
-              </p>
-            )}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -798,7 +809,9 @@ export const NotificationSettings = ({
               <Switch
                 aria-label="Enable Pushover notifications"
                 checked={pushoverEnabled}
-                disabled={toggleMutation.isPending}
+                disabled={
+                  toggleMutation.isPending || pushoverSaveMutation.isPending
+                }
                 onCheckedChange={handlePushoverToggle}
               />
             </div>
@@ -807,19 +820,73 @@ export const NotificationSettings = ({
 
         {pushoverExpanded && (
           <div className="space-y-3 border-t p-4">
-            {user.pushover_configured === false && (
-              <div
-                role="note"
-                className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground"
-              >
-                <Info
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink"
+            {serverPushoverAvailable && (
+              <div className="space-y-1.5">
+                <Label htmlFor="pushover-app-token-source">
+                  Application token source
+                </Label>
+                <select
+                  id="pushover-app-token-source"
+                  disabled={pushoverSaveMutation.isPending}
+                  className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:min-h-0 sm:text-sm"
+                  value={pushoverAppTokenSource}
+                  onChange={(event) => {
+                    pushoverSaveMutation.reset();
+                    setDraftAppTokenSource(
+                      event.target.value as PushoverAppTokenSource,
+                    );
+                  }}
+                >
+                  <option value="server">Server application token</option>
+                  <option value="personal">Personal application token</option>
+                </select>
+              </div>
+            )}
+            {pushoverAppTokenSource === "personal" && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="pushover-app-token">
+                    Pushover Application Token
+                  </Label>
+                  {hasSavedAppToken && !appToken.trim() && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-destructive"
+                      disabled={pushoverSaveMutation.isPending}
+                      onClick={() => {
+                        pushoverSaveMutation.reset();
+                        setAppTokenCleared(true);
+                      }}
+                    >
+                      Clear saved application token
+                    </Button>
+                  )}
+                </div>
+                <Input
+                  id="pushover-app-token"
+                  disabled={pushoverSaveMutation.isPending}
+                  type="password"
+                  autoComplete="off"
+                  maxLength={128}
+                  value={appToken}
+                  onChange={(event) => {
+                    pushoverSaveMutation.reset();
+                    setAppToken(event.target.value);
+                    setAppTokenCleared(false);
+                  }}
+                  placeholder={
+                    hasSavedAppToken
+                      ? "Saved (leave blank to keep)"
+                      : appTokenCleared
+                        ? "Will be cleared on save"
+                        : "Enter your Pushover application token"
+                  }
                 />
-                <p>
-                  Pushover is not configured on this server. Choose Browser
-                  &amp; phone or ntfy, or ask your instance administrator to add
-                  a Pushover application token.
+                <p className="text-xs text-muted-foreground">
+                  Find the API token in your application settings on
+                  pushover.net.
                 </p>
               </div>
             )}
@@ -832,7 +899,11 @@ export const NotificationSettings = ({
                     variant="ghost"
                     size="sm"
                     className="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-destructive"
-                    onClick={() => setPushoverKeyCleared(true)}
+                    disabled={pushoverSaveMutation.isPending}
+                    onClick={() => {
+                      pushoverSaveMutation.reset();
+                      setPushoverKeyCleared(true);
+                    }}
                   >
                     Clear saved key
                   </Button>
@@ -840,10 +911,12 @@ export const NotificationSettings = ({
               </div>
               <Input
                 id="pushover-key"
+                disabled={pushoverSaveMutation.isPending}
                 type="password"
                 autoComplete="off"
                 value={pushoverKey}
                 onChange={(event) => {
+                  pushoverSaveMutation.reset();
                   setPushoverKey(event.target.value);
                   setPushoverKeyCleared(false);
                 }}
@@ -894,7 +967,7 @@ export const NotificationSettings = ({
                     pushoverSaveMutation.isPending ||
                     pushoverTestMutation.isPending ||
                     !canTest ||
-                    !hasNextPushoverKey
+                    !canSendPushover
                   }
                   onClick={() => pushoverTestMutation.mutate(pushoverSettings)}
                 >
@@ -906,7 +979,7 @@ export const NotificationSettings = ({
               <p className="text-xs text-muted-foreground">
                 {!canTest && testDisabledReason
                   ? testDisabledReason
-                  : "Send a test using this Pushover key without saving it."}
+                  : "Send a test using these Pushover settings without saving them."}
               </p>
               {currentPushoverTest && pushoverTestMutation.isSuccess && (
                 <p role="status" className="text-sm text-foreground">
@@ -918,12 +991,12 @@ export const NotificationSettings = ({
                   {pushoverTestMutation.error.message}
                 </p>
               )}
-              {currentPushoverSave && pushoverSaveMutation.isSuccess && (
+              {pushoverSaveMutation.isSuccess && (
                 <p role="status" className="text-sm text-foreground">
                   Pushover settings updated.
                 </p>
               )}
-              {currentPushoverSave && pushoverSaveMutation.isError && (
+              {pushoverSaveMutation.isError && (
                 <p role="alert" className="text-sm text-destructive">
                   Could not save Pushover settings. Try saving again.
                 </p>

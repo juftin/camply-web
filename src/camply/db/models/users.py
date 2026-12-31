@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from camply.db.models.base import Base
 from camply.db.notification_config import (
     NotificationProviderName,
+    PushoverAppTokenSource,
     normalize_notification_providers,
 )
 
@@ -58,6 +59,7 @@ class User(Base):
             kwargs["notification_providers"] = ["pushover"]
         else:
             kwargs["notification_providers"] = []
+        kwargs.setdefault("pushover_app_token_source", "server")
         kwargs.setdefault("is_admin", False)
         kwargs.setdefault("scanning_enabled", True)
         kwargs.setdefault("is_invited", False)
@@ -74,6 +76,10 @@ class User(Base):
     )
     """Invitation eligibility, backed by the existing access column."""
     pushover_token: Mapped[str | None] = mapped_column(String(512))
+    pushover_app_token: Mapped[str | None] = mapped_column(String(512))
+    pushover_app_token_source: Mapped[PushoverAppTokenSource] = mapped_column(
+        String(8), default="server", server_default="server", nullable=False
+    )
     ntfy_topic: Mapped[str] = mapped_column(
         String(64),
         unique=True,

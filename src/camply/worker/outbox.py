@@ -6,6 +6,7 @@ import sqlite3
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from functools import partial
 from http import HTTPStatus
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -34,7 +35,7 @@ from camply.db.notification_config import (
     ntfy_config as ntfy_defaults,
 )
 from camply.db.offering_availability import opening_matches, read_offering_snapshot
-from camply.notifications.token_crypto import decrypt_notification_token
+from camply.notifications.token_crypto import decrypt_notification_token, has_token
 from camply.notifications.web_push import prune_stale_native_subscriptions
 from camply.worker.config import worker_config
 from camply.worker.engine.alerts import matching_opening, summarize_openings
@@ -110,12 +111,14 @@ async def finish_delivery(
             await asyncio.sleep(0.25)
 
 
-async def send_accepted(user_key: str, payload: NotificationDTO) -> bool:
+async def send_accepted(
+    user_key: str, payload: NotificationDTO, *, app_token: str | None = None
+) -> bool:
     """Use current application credentials and verify the upstream response body."""
     provider = PushoverProvider()
-    if not provider.config.app_token:
+    if not has_token(provider.config.app_token if app_token is None else app_token):
         raise MissingCredentials
-    return await provider.send_accepted(user_key, payload)
+    return await provider.send_accepted(user_key, payload, app_token=app_token)
 
 
 def current_payload(
@@ -387,7 +390,7 @@ async def _resolve_delivery_candidate(
         if user and row.channel == "ntfy" and payload is not None
         else None
     )
-    ntfy_config: dict[str, Any] = (
+    config: dict[str, Any] = (
         {
             "topic": user.ntfy_topic,
             "server_url": ntfy_defaults.publish_server(user.ntfy_server_url),
@@ -404,7 +407,7 @@ async def _resolve_delivery_candidate(
             )
             if targets:
                 vapid_keys = await get_or_create_vapid_keys(session)
-                ntfy_config = {
+                config = {
                     "targets": targets,
                     "vapid_keys": vapid_keys,
                 }
@@ -425,10 +428,21 @@ async def _resolve_delivery_candidate(
             if user and payload is not None
             else None
         )
+        if (
+            user
+            and payload is not None
+            and user.pushover_app_token_source == "personal"
+        ):
+            try:
+                config["app_token"] = (
+                    decrypt_notification_token(user.pushover_app_token) or ""
+                )
+            except ValueError:
+                return None, "failure", "invalid_application_credentials", config, token
     if payload is not None and not token:
         payload = None
         reason = "missing_user_credentials"
-    return payload, outcome, reason, ntfy_config, token
+    return payload, outcome, reason, config, token
 
 
 async def _deliver_outbox_payload(
@@ -439,7 +453,7 @@ async def _deliver_outbox_payload(
     token: str,
     payload: NotificationDTO,
     scan_id: uuid.UUID | None,
-    send: Callable[[str, NotificationDTO], Awaitable[bool]],
+    send: Callable[[str, NotificationDTO], Awaitable[bool]] | None,
 ) -> tuple[str, str]:
     """Dispatch one claimed outbox payload through its selected channel."""
     if channel in {"mobile_app", "web_push"}:
@@ -471,16 +485,19 @@ async def _deliver_outbox_payload(
     async def send_ntfy(_token: str, dto: NotificationDTO) -> bool:
         return await NtfyProvider().send_accepted(config, dto)
 
-    return await delivery_outcome(
-        send_ntfy if channel == "ntfy" else send, token, payload
+    sender = (
+        send_ntfy
+        if channel == "ntfy"
+        else send or partial(send_accepted, app_token=config.get("app_token"))
     )
+    return await delivery_outcome(sender, token, payload)
 
 
 async def deliver_next(
     database: DatabaseConfig,
     *,
     invite_only: bool = False,
-    send: Callable[[str, NotificationDTO], Awaitable[bool]] = send_accepted,
+    send: Callable[[str, NotificationDTO], Awaitable[bool]] | None = None,
     area_only: bool = False,
     offering_only: bool = False,
 ) -> dict[str, Any] | None:
@@ -489,7 +506,7 @@ async def deliver_next(
     now = dt.datetime.now(dt.timezone.utc)
     payload: NotificationDTO | None = None
     channel = "pushover"
-    ntfy_config: dict[str, Any] = {}
+    delivery_config: dict[str, Any] = {}
     token: str | None = None
     job_id = uuid.UUID(int=0)
     attempt = 0
@@ -524,7 +541,7 @@ async def deliver_next(
                     payload,
                     outcome,
                     reason,
-                    ntfy_config,
+                    delivery_config,
                     token,
                 ) = await _resolve_delivery_candidate(
                     session, row, now=now, invite_only=invite_only
@@ -595,7 +612,7 @@ async def deliver_next(
         outcome, reason = await _deliver_outbox_payload(
             database,
             channel=channel,
-            config=ntfy_config,
+            config=delivery_config,
             token=str(token),
             payload=payload,
             scan_id=scan_id,
