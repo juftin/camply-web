@@ -4,7 +4,7 @@ Notification delivery Celery tasks.
 
 import asyncio
 import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import structlog
 
@@ -150,8 +150,10 @@ def send_web_push_notification(
     user_id: str,
     notification: dict,
     scan_id: Optional[str] = None,
+    *,
+    channel: Literal["mobile_app", "web_push"] = "web_push",
 ) -> dict:
-    """Deliver Web Push notifications and retry only transient push-service failures."""
+    """Deliver push to the selected channel and retry transient failures."""
     try:
         result = asyncio.run(
             send_notification(
@@ -159,18 +161,18 @@ def send_web_push_notification(
                 notification,
                 scan_id,
                 sessions=db.get_session,
-                channel="web_push",
+                channel=channel,
             )
         )
-        _record_notification_outcome("web_push", str(result.get("status", "error")))
+        _record_notification_outcome(channel, str(result.get("status", "error")))
         return result
     except WebPushTransientError:
-        _record_notification_outcome("web_push", "error")
+        _record_notification_outcome(channel, "error")
         raise self.retry(
-            exc=RuntimeError("web_push transient delivery failed")
+            exc=RuntimeError(f"{channel} transient delivery failed")
         ) from None
     except Exception:
-        _record_notification_outcome("web_push", "error")
+        _record_notification_outcome(channel, "error")
         raise
 
 

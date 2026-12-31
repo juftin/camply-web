@@ -1,5 +1,6 @@
 """Keep shared scanning on Celery transport in the existing distributed runtime."""
 
+import asyncio
 import datetime as dt
 from typing import Literal
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -15,10 +16,12 @@ from camply.db.models import (
     UniqueTarget,
     User,
     UserScan,
+    WebPushSubscription,
 )
 from camply.worker.config import worker_config
 from camply.worker.notifications.base import NotificationDTO
-from camply.worker.tasks import heartbeat, scanner
+from camply.worker.notifications.web_push import WebPushDeliveryResult, WebPushProvider
+from camply.worker.tasks import heartbeat, notifications, scanner
 
 from .test_outbox import fake_provider
 
@@ -397,12 +400,27 @@ async def test_multi_provider_dispatches_all_enabled_celery_tasks(
     local_data: tuple[DatabaseConfig, UniqueTarget, UserScan],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One detection fans out to every enabled channel in distributed mode."""
+    """One detection delivers to both push scopes and queues the other methods."""
     database, target, scan = local_data
+    mobile_endpoint = f"https://relay.example.test/api/push/v1/push/{'a' * 32}"
+    browser_endpoint = "https://push.example.test/browser"
     async with database.get_session() as session:
         user = await session.get(User, scan.user_id)
         assert user is not None
-        user.notification_providers = ["web_push", "ntfy", "pushover"]
+        user.notification_providers = ["mobile_app", "web_push", "ntfy", "pushover"]
+        session.add_all(
+            WebPushSubscription(
+                user_id=user.id,
+                endpoint=endpoint,
+                client_type=client_type,
+                p256dh="test-key",
+                auth="test-auth",
+            )
+            for endpoint, client_type in (
+                (mobile_endpoint, "mobile_app"),
+                (browser_endpoint, "browser"),
+            )
+        )
         await session.commit()
 
     provider = fake_provider(target)
@@ -420,10 +438,32 @@ async def test_multi_provider_dispatches_all_enabled_celery_tasks(
         result = await scanner._check_target_availability_async(task, str(target.id))
 
     assert result is not None
-    assert result["notifications_sent"] == 3
+    assert result["notifications_sent"] == 4
     dispatched_names = [call.kwargs["name"] for call in publish.call_args_list]
     assert dispatched_names == [
+        "notifications.send_web_push",
         "notifications.send_web_push",
         "notifications.send_ntfy",
         "notifications.send_pushover",
     ]
+    push_jobs = publish.call_args_list[:2]
+    assert push_jobs[0].kwargs["kwargs"]["channel"] == "mobile_app"
+    assert "channel" not in push_jobs[1].kwargs["kwargs"]
+
+    monkeypatch.setattr(notifications, "db", database)
+    with patch.object(
+        WebPushProvider, "send_to_subscriptions", new_callable=AsyncMock
+    ) as send:
+        send.side_effect = lambda **kwargs: WebPushDeliveryResult(
+            sent_ids=[subscription.id for subscription in kwargs["subscriptions"]]
+        )
+        for job in push_jobs:
+            delivered = await asyncio.to_thread(
+                notifications.send_web_push_notification.run, **job.kwargs["kwargs"]
+            )
+            assert delivered["status"] == "success"
+
+    assert [
+        [subscription.endpoint for subscription in call.kwargs["subscriptions"]]
+        for call in send.await_args_list
+    ] == [[mobile_endpoint], [browser_endpoint]]

@@ -34,7 +34,7 @@ import {
 } from "@/lib/hosted-native";
 import {
   enableHostedPush,
-  reconcileHostedPush,
+  refreshHostedPush,
   removeHostedPush,
 } from "@/lib/hosted-web-push";
 import { parseDateTime } from "@/lib/utils";
@@ -428,26 +428,58 @@ export function WebPushSettings({
   useEffect(() => {
     if (scope === "web_push") return;
     let active = true;
-    void discoverNativeCapabilities().then((capabilities) => {
+    const discover = async () => {
+      const capabilities = await discoverNativeCapabilities();
       if (active) setHostedPushSupported(capabilities?.nativePush ?? null);
-    });
+      return capabilities !== null;
+    };
+    let discovery = discover();
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      discovery = discovery.then((known) => known || (active && discover()));
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [scope]);
 
   useEffect(() => {
     if (!nativeEnabled || !nativeAccount) return;
     let active = true;
-    void reconcileHostedPush(nativeAccount)
-      .then((id) => {
-        if (active) setNativeSubscription({ account: nativeAccount, id });
-      })
-      .catch(() => {});
+    const account = nativeAccount;
+    const reconcile = (foreground = false) =>
+      refreshHostedPush(account)
+        .then(({ id, renewed }) => {
+          if (!active) return;
+          setNativeSubscription({ account, id });
+          if (renewed) void queryClient.invalidateQueries({ queryKey: ["me"] });
+          else if (
+            foreground &&
+            id &&
+            !subscriptions.some((item) => item.id === id && !item.expired_at)
+          ) {
+            void queryClient.invalidateQueries({
+              queryKey: ["me", "web-push", "subscriptions"],
+            });
+          }
+        })
+        .catch(() => {});
+    let lookup = reconcile();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        lookup = lookup.then(() => {
+          if (active) return reconcile(true);
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [hostedPush, nativeAccount, nativeEnabled, subscriptions]);
+  }, [nativeAccount, nativeEnabled, queryClient, subscriptions]);
 
   const activeSubscriptions = subscriptions.filter((item) => !item.expired_at);
   const mobileAppSubscriptions = subscriptions.filter(

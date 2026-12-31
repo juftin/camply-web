@@ -82,7 +82,10 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
     registry: dict[int, type[BaseProvider]],
     dispatch: Callable[[UserScan, NotificationDTO], None] | None = None,
     dispatch_ntfy: Callable[[UserScan, NotificationDTO], None] | None = None,
-    dispatch_web_push: Callable[[UserScan, NotificationDTO], None] | None = None,
+    dispatch_web_push: Callable[
+        [UserScan, NotificationDTO, Literal["mobile_app", "web_push"]], None
+    ]
+    | None = None,
     dispatch_area: Callable[[datetime.datetime], None] | None = None,
     persistent: bool = False,
     terminal_attempt: bool = False,
@@ -403,7 +406,7 @@ async def check_target(  # noqa: PLR0911 - skip before or after attempt registra
             elif (
                 channel in {"mobile_app", "web_push"} and dispatch_web_push is not None
             ):
-                dispatch_web_push(scan, notification)
+                dispatch_web_push(scan, notification, channel)
             elif channel == "pushover" and dispatch is not None:
                 dispatch(scan, notification)
         if dispatch_area is not None:
