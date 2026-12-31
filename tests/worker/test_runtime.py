@@ -47,6 +47,11 @@ async def test_runner_shutdown_cancels_waiters() -> None:
             new_callable=AsyncMock,
             return_value=None,
         ),
+        patch(
+            "camply.worker.runtime.next_delivery_due",
+            new_callable=AsyncMock,
+            return_value=None,
+        ),
     ):
         await runner.start()
         await asyncio.sleep(0.01)
