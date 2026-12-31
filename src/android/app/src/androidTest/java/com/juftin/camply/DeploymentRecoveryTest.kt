@@ -10,9 +10,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.Espresso.pressBackUnconditionally
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,7 +40,7 @@ import javax.net.ssl.SSLSocket
 @SdkSuppress(minSdkVersion = 26)
 class DeploymentRecoveryTest {
     @Test
-    fun systemBackReturnsToDeploymentHomeAndStopsThere() = withDeployment { scenario, url ->
+    fun systemBackReturnsToDeploymentHomeThenClosesApp() = withDeployment { scenario, url ->
         lateinit var browser: WebView
         lateinit var localPages: LocalPageLoader
         val pages = mapOf(url to "Camply home", "${url}search" to "Search", "${url}providers" to "Providers")
@@ -59,10 +61,69 @@ class DeploymentRecoveryTest {
         assertPage(scenario, { browser }, "location.href === '${url}search'", "back at search", localPages)
         pressBack()
         assertPage(scenario, { browser }, "location.href === '$url'", "back at home", localPages)
-        repeat(2) {
-            pressBack()
-            assertPage(scenario, { browser }, "location.href === '$url'", "still at home", localPages)
+        pressBackUnconditionally()
+        var destroyed = false
+        repeat(50) {
+            if (scenario.state == Lifecycle.State.DESTROYED) {
+                destroyed = true
+                return@repeat
+            }
+            Thread.sleep(100)
         }
+        assertTrue("Expected system Back on the home page to close the app", destroyed)
+    }
+
+    @Test
+    fun systemBackFromServerSettingsReturnsToDeploymentHome() = withDeployment { scenario, url ->
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+        lateinit var browser: WebView
+        lateinit var localPages: LocalPageLoader
+        onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+            if (error != null) throw error
+            browser = view as WebView
+            browser.stopLoading()
+            localPages = installLocalPages(browser)
+            localPages.load(url, """<meta name="apple-mobile-web-app-title" content="camply">""")
+        }
+        assertPage(scenario, { browser }, "typeof window.camplyNativeDocument === 'string'", "native document id", localPages)
+
+        scenario.onActivity {
+            browser.evaluateJavascript(
+                """
+                window.camplyNative.postMessage(JSON.stringify({
+                  requestId: 'open-settings',
+                  version: 1,
+                  operation: 'openServerSettings',
+                  documentId: window.camplyNativeDocument,
+                  payload: {}
+                }));
+                """.trimIndent(),
+                null,
+            )
+        }
+        assertPage(scenario, { it.getBridge().webView }, """
+            document.querySelector('h1')?.textContent.includes('Server settings') === true &&
+                document.querySelector('button[type=submit]')?.disabled === false
+        """.trimIndent(), "server settings visible")
+
+        pressBack()
+        lateinit var reopened: WebView
+        onView(isAssignableFrom(WebView::class.java)).inRoot(isDialog()).check { view, error ->
+            if (error != null) throw error
+            reopened = view as WebView
+            assertNotSame(browser, reopened)
+        }
+        var loadedHome = false
+        repeat(50) {
+            scenario.onActivity {
+                if (reopened.originalUrl == url || reopened.url == url) {
+                    loadedHome = true
+                }
+            }
+            if (loadedHome) return@repeat
+            Thread.sleep(100)
+        }
+        assertTrue("Expected reopened deployment to load the home page URL $url", loadedHome)
     }
 
     @Test

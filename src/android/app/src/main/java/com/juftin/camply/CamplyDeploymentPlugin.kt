@@ -18,6 +18,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import androidx.activity.ComponentDialog
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
@@ -50,6 +51,8 @@ class CamplyDeploymentPlugin : Plugin() {
     private var authCallback: ((String) -> Unit)? = null
     private var signalTap: (() -> Unit)? = null
     private var tapWaiting = false
+    private var backToHomeCallback: OnBackPressedCallback? = null
+    private var openedServerSettings = false
     private data class PushCall(
         val lane: String,
         val base: URI,
@@ -145,6 +148,24 @@ class CamplyDeploymentPlugin : Plugin() {
         }
     }
 
+    override fun load() {
+        super.load()
+        activity.runOnUiThread {
+            val callback = object : OnBackPressedCallback(false) {
+                override fun handleOnBackPressed() {
+                    isEnabled = false
+                    if (hasListeners("returnToDeployment")) {
+                        notifyListeners("returnToDeployment", JSObject())
+                    } else {
+                        activity.finish()
+                    }
+                }
+            }
+            activity.onBackPressedDispatcher.addCallback(activity, callback)
+            backToHomeCallback = callback
+        }
+    }
+
     override fun handleOnNewIntent(intent: Intent) {
         if (intent.action != Intent.ACTION_VIEW) return
         val url = intent.dataString ?: return
@@ -172,6 +193,8 @@ class CamplyDeploymentPlugin : Plugin() {
     }
 
     private fun showDeployment(base: URI, call: PluginCall) {
+        openedServerSettings = false
+        backToHomeCallback?.isEnabled = false
         val browser = WebView(activity)
         try {
             WebViewCompat.setProfile(browser, profileId(base))
@@ -187,7 +210,7 @@ class CamplyDeploymentPlugin : Plugin() {
         val modal = ComponentDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
         modal.setCancelable(false)
         modal.onBackPressedDispatcher.addCallback {
-            if (browser.canGoBack()) browser.goBack()
+            if (browser.canGoBack()) browser.goBack() else activity.finish()
         }
         val handler = Handler(Looper.getMainLooper())
         var failure: String? = null
@@ -245,7 +268,10 @@ class CamplyDeploymentPlugin : Plugin() {
                         if (settingsReply != null) {
                             reply.postMessage(settingsReply)
                             activity.runOnUiThread {
-                                if (active && !released && documentId == currentId) modal.dismiss()
+                                if (active && !released && documentId == currentId) {
+                                    openedServerSettings = true
+                                    modal.dismiss()
+                                }
                             }
                             return@addWebMessageListener
                         }
@@ -508,6 +534,9 @@ class CamplyDeploymentPlugin : Plugin() {
             releaseBrowser(rendererAlive = true)
             dialog = null
             val code = failure
+            val returnToHome = openedServerSettings && code == null
+            openedServerSettings = false
+            backToHomeCallback?.isEnabled = returnToHome
             if (code == null) call.resolve() else call.reject("Deployment did not load", code)
         }
         dialog = modal
@@ -518,6 +547,8 @@ class CamplyDeploymentPlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
+        backToHomeCallback?.remove()
+        backToHomeCallback = null
         dialog?.dismiss()
         super.handleOnDestroy()
     }

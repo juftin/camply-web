@@ -82,6 +82,7 @@ it.each([
   async ({ relay, pluginAvailable }) => {
     vi.stubEnv("VITE_CAMPLY_PUSH_BRIDGE_URL", relay);
     isPluginAvailable.mockReturnValue(pluginAvailable);
+    addListener.mockResolvedValue({ remove: vi.fn() });
     open.mockResolvedValue(undefined);
 
     await import("./main");
@@ -92,7 +93,14 @@ it.each([
         hostedPush: false,
       }),
     );
-    expect(addListener).not.toHaveBeenCalled();
+    expect(addListener).toHaveBeenCalledWith(
+      "returnToDeployment",
+      expect.any(Function),
+    );
+    expect(addListener).not.toHaveBeenCalledWith(
+      "hostedPushRequest",
+      expect.any(Function),
+    );
     expect(pushListener).not.toHaveBeenCalled();
     expect(loadHostedPushState).not.toHaveBeenCalled();
   },
