@@ -53,6 +53,7 @@ Substitute the artifact version and run the installed environment's `camply` exe
 | `camply-web[postgres]`    | PostgreSQL driver                                                                                                                                           |
 | `camply-web[sentry]`      | Optional error reporting                                                                                                                                    |
 | `camply-web[push-bridge]` | Firebase Cloud Messaging bridge for the hosted mobile push relay                                                                                            |
+| `camply-web[tui]`         | Interactive terminal command forms via `camply tui`                                                                                                         |
 
 Extras select dependencies; all installations receive the same application files. The existing full stack selects `server,distributed,postgres,sentry`. API-only serving does not start scheduled scans unless standalone mode is selected.
 

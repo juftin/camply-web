@@ -283,6 +283,30 @@ def test_installed_beat_provider_sync(
     )
 
 
+@pytest.mark.parametrize("extra", ["", "tui"])
+def test_installed_tui_availability(
+    install: Callable[[str], Installation], extra: str
+) -> None:
+    """Only installations with Trogon expose the TUI in CLI help."""
+    install(extra).run(
+        f"        enabled = {bool(extra)!r}\n"
+        + """
+        import sys
+        from click.testing import CliRunner
+        from camply.cli.main import cli
+
+        runner = CliRunner()
+        result = runner.invoke(cli, ['--help'])
+        assert result.exit_code == 0, result.output
+        assert any(line.startswith('  tui ') for line in result.output.splitlines()) == enabled, result.output
+
+        result = runner.invoke(cli, ['tui', '--help'])
+        assert result.exit_code == (0 if enabled else 2), result.output
+        assert not any(name.split('.')[0] in {'trogon', 'textual'} for name in sys.modules)
+        """
+    )
+
+
 def test_missing_optional_entrypoints(install: Callable[[str], Installation]) -> None:
     """Base users receive actionable hints when selecting optional runtime capabilities."""
     install("").run("""

@@ -13,6 +13,17 @@ camply --help
 
 `camply-web` is the pre-release package for **camply v2** and will be renamed to `camply` when v2 is stable. If v1 `camply` is still installed, keep `camply-web` in a separate `uv` tool environment because both provide a `camply` executable.
 
+## Interactive terminal UI
+
+Install the `tui` extra to browse commands, fill in options, and preview and run the resulting command from your terminal:
+
+```bash
+uv tool install 'camply-web[tui] @ git+https://github.com/juftin/camply-web'
+camply tui
+```
+
+![Trogon command tree and campground search form](assets/camply-cli-tui.png)
+
 ## Discover locations
 
 List supported providers, search recreation areas, find campground IDs, and inspect individual campsites:
@@ -211,4 +222,4 @@ Pass `--debug` for safe diagnostic output on `stderr`. To tune request concurren
 - **No `--continuous` or `--search-forever`:** Continuous watching is the default; use `--search-once` for one pass and `--stop-on-match` to stop after the first match.
 - **No `--notify-first-try`:** Use `--max-notifications` (default `5`) with automatic overflow summaries.
 - **No `configure` or `~/.camply`:** Supply credentials via environment variables and save multi-search configs in `camply.yaml` (`version: 2`).
-- **No `tui` or `rich-click`:** Use `camply serve` for the interactive web UI.
+- **CLI help:** `--help` uses standard Click formatting.

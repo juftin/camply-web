@@ -272,6 +272,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     "push-bridge",
     "sentry",
     "server",
+    "tui",
   ]);
   for (const [dependency, extra] of [
     ["fastapi", "server"],
@@ -279,6 +280,7 @@ test("one wheel and sdist contain stamped metadata and support standalone rebuil
     ["psycopg", "postgres"],
     ["firebase-admin", "push-bridge"],
     ["sentry-sdk", "sentry"],
+    ["trogon", "tui"],
   ]) {
     const requirement = metadata.stdout
       .split("\n")

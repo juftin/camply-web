@@ -1,6 +1,7 @@
 """Camply entrypoint and lazy routing to independently owned command modules."""
 
 from importlib import import_module
+from importlib.util import find_spec
 
 import click
 
@@ -65,3 +66,14 @@ def cli(ctx: click.Context, provider: str | None, debug: bool | None) -> None:
     ctx.obj.update(provider=provider, debug=debug)
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
+
+
+if find_spec("trogon") is not None:
+
+    @cli.command("tui", help="Open the interactive terminal UI.")
+    @click.pass_context
+    def tui_cmd(ctx: click.Context) -> None:
+        """Launch Trogon with Camply's full command tree."""
+        from camply.cli.tui import run_tui
+
+        run_tui(cli, ctx.find_root())
