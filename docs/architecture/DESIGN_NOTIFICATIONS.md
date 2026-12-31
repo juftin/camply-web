@@ -32,10 +32,12 @@ Account responses (`GET /api/me`, `PATCH /api/me`, `POST /api/login`, `POST /api
 Before sending any queued alert, both runtimes recheck scan ownership, active status, user eligibility, current UTC date cutoff, `allowed_weekdays`, `min_stay_length`, and target linkage (`scan_revision` for area scans). Unmatched deliveries are skipped cleanly.
 
 - **Standalone outbox:** Writes `notification_outbox` rows atomically with `scan_results`, retries transient failures after 120s (up to 4 attempts), and prunes terminal rows after 24h.
-- **Distributed tasks:** Enqueues `notifications.send_pushover`, `notifications.send_ntfy`, or `notifications.send_web_push`.
+- **Distributed tasks:** Enqueues `notifications.send_pushover`, `notifications.send_ntfy`, or `notifications.send_web_push`. Campground scans pass the enabled push channel so Mobile App alerts target native relay registrations and Browser & PWA alerts target web subscriptions.
 - **Area scan coalescing:** `area_alerts.py` batches new recreation-area openings under `delivery_key="area-summary"` across a 5s window. Standalone drains due rows locally; distributed mode schedules `notifications.send_area_alerts` via Celery `eta` with heartbeat recovery for orphans.
 
-## Native registration expiry reminders
+## Native registration lifecycle
+
+Notification settings recheck the signed-in phone's registration when the app returns to the foreground and restore the “This device” badge when the lookup succeeds.
 
 Native renewal retains a retired registration's link to its successor during the expiry grace period. A removal from stale device settings follows that link so the replacement stops receiving alerts.
 

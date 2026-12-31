@@ -353,6 +353,61 @@ describe("WebPushSettings", () => {
     expect(screen.getAllByText("This device").length).toBeGreaterThanOrEqual(2);
   });
 
+  it.each(["capabilities", "reconcilePush"])(
+    "identifies the current phone when the app foregrounds during a failing %s lookup",
+    async (failingOperation) => {
+      let rejectLookup!: (error: Error) => void;
+      const pending = new Promise<never>((_resolve, reject) => {
+        rejectLookup = reject;
+      });
+      const failLookup = vi.fn().mockReturnValueOnce(pending);
+      vi.stubGlobal("camplyNativeDocument", "current-document");
+      vi.stubGlobal("webkit", {
+        messageHandlers: {
+          camplyNative: {
+            postMessage: async (message: string) => {
+              const { requestId, operation } = JSON.parse(message);
+              const result =
+                operation === "capabilities"
+                  ? { version: 1, nativePush: true }
+                  : { subscriptionId: "sub-native" };
+              if (operation === failingOperation) await failLookup();
+              return JSON.stringify({ requestId, result });
+            },
+          },
+        },
+      });
+
+      renderPanel({
+        nativeAccount: "user-1",
+        subscriptions: [
+          {
+            ...sampleSub,
+            id: "sub-native",
+            device_label: "Camply on iOS",
+            client_type: "mobile_app",
+          },
+        ],
+      });
+      await waitFor(() => expect(failLookup).toHaveBeenCalledOnce());
+      const devices = screen.getByRole("region", {
+        name: "Mobile App notifications",
+      });
+      expect(
+        within(devices).queryByText("This device"),
+      ).not.toBeInTheDocument();
+
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        rejectLookup(new Error("Lookup timed out"));
+      });
+
+      expect(
+        await within(devices).findByText("This device"),
+      ).toBeInTheDocument();
+    },
+  );
+
   it("distinguishes Mobile App, PWA, and expired enrollments on desktop browser and demotes extra CTA", () => {
     const mobileSub: WebPushSubscriptionItem = {
       id: "sub-mobile",

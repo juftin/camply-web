@@ -4,7 +4,7 @@ Scanner: check_target_availability Celery task.
 
 import asyncio
 import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import structlog
 
@@ -67,14 +67,18 @@ def _dispatch_ntfy(scan: UserScan, opening: NotificationDTO) -> None:
     )
 
 
-def _dispatch_web_push(scan: UserScan, opening: NotificationDTO) -> None:
-    """Enqueue Web Push with an independent retry budget."""
+def _dispatch_web_push(
+    scan: UserScan, opening: NotificationDTO, channel: Literal["mobile_app", "web_push"]
+) -> None:
+    """Enqueue push delivery with a retry budget for the selected channel."""
     celery_app.send_task(
         name="notifications.send_web_push",
         kwargs={
             "user_id": str(scan.user_id),
             "notification": opening.model_dump(mode="json"),
             "scan_id": str(scan.id),
+            # Keep browser jobs readable by workers on the previous release.
+            **({"channel": channel} if channel == "mobile_app" else {}),
         },
         queue="celery",
     )
