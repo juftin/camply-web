@@ -36,6 +36,7 @@ from camply.db.models import AccessRequest, DeletedIdentity, User, UserSession
 from camply.db.models.access_request import AccessRequestStatus
 from camply.db.notification_config import (
     NotificationProviderName,
+    PushoverAppTokenSource,
     normalize_notification_providers,
 )
 from camply.server.api_protection import enforce_account_quota
@@ -423,6 +424,8 @@ class CurrentUser(BaseModel):
     is_admin: bool = False
     scanning_enabled: bool = True
     pushover_token: Optional[str] = None
+    pushover_app_token: str | None = Field(default=None, repr=False)
+    pushover_app_token_source: PushoverAppTokenSource = "server"
     notification_providers: list[NotificationProviderName] = Field(default_factory=list)
     ntfy_topic: str | None = None
     ntfy_server_url: str | None = None
@@ -998,6 +1001,8 @@ async def resolve_current_user(
             is_admin=user.is_admin,
             scanning_enabled=user.scanning_enabled,
             pushover_token=user.pushover_token,
+            pushover_app_token=user.pushover_app_token,
+            pushover_app_token_source=user.pushover_app_token_source,
             notification_providers=normalize_notification_providers(
                 user.notification_providers
             ),
@@ -1027,6 +1032,8 @@ async def resolve_current_user(
         is_admin=auth0_user.is_admin,
         scanning_enabled=auth0_user.scanning_enabled,
         pushover_token=auth0_user.pushover_token,
+        pushover_app_token=auth0_user.pushover_app_token,
+        pushover_app_token_source=auth0_user.pushover_app_token_source,
         notification_providers=normalize_notification_providers(
             auth0_user.notification_providers
         ),

@@ -11,6 +11,7 @@ from camply.db.models import User
 from camply.db.notification_config import ntfy_config
 from camply.notifications.ntfy import NtfyProvider
 from camply.notifications.pushover import PushoverProvider
+from camply.notifications.token_crypto import encryption_config, generate_encryption_key
 from camply.server.app import app
 from camply.server.auth import CurrentUser, resolve_current_user
 from camply.server.config import AuthMode, backend_config
@@ -256,3 +257,85 @@ def test_patch_me_rejects_disallowed_literal_ntfy_ip(
     )
     assert response.status_code == 400
     assert "outside the allowed networks" in response.json()["detail"].lower()
+
+
+@pytest.mark.parametrize("server_token", ["synthetic-server-app", ""])
+def test_pushover_application_token_selection(
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch, server_token: str
+) -> None:
+    """Personal credentials work independently and test overrides stay unsaved."""
+    monkeypatch.setattr(PushoverProvider.config, "app_token", server_token)
+    monkeypatch.setattr(encryption_config, "encryption_key", generate_encryption_key())
+    before = test_client.get("/api/me").json()
+    try:
+        response = test_client.patch(
+            "/api/me",
+            json={
+                "notification_providers": ["pushover"],
+                "pushover_token": "synthetic-user-key",
+                "pushover_app_token_source": "personal",
+                "pushover_app_token": "synthetic-personal-app",
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["notifications_configured"] is True
+        assert response.json()["pushover_configured"] is bool(server_token)
+        assert response.json()["pushover_app_token_configured"] is True
+        assert response.json()["pushover_app_token_source"] == "personal"
+        assert "synthetic-personal-app" not in response.text
+        assert "synthetic-server-app" not in response.text
+
+        async def stored_app_token() -> str | None:
+            async with maker() as session:
+                user = await session.get(User, uuid.UUID(before["id"]))
+                assert user is not None
+                return user.pushover_app_token
+
+        stored = asyncio.run(stored_app_token())
+        assert stored is not None and stored.startswith("enc:v1:")
+
+        with patch.object(
+            PushoverProvider, "send_accepted", new_callable=AsyncMock, return_value=True
+        ) as send:
+            assert test_client.post(PATH, json={}).status_code == 200
+            assert send.call_args.kwargs["app_token"] == "synthetic-personal-app"
+            draft = test_client.post(PATH, json={"pushover_app_token_source": "server"})
+            assert draft.status_code == (200 if server_token else 503)
+            if server_token:
+                assert send.call_args.kwargs.get("app_token") is None
+            send.reset_mock()
+            missing = test_client.post(PATH, json={"pushover_app_token": None})
+            assert missing.status_code == 400
+            send.assert_not_awaited()
+
+        assert test_client.get("/api/me").json() == response.json()
+        switched = test_client.patch(
+            "/api/me", json={"pushover_app_token_source": "server"}
+        )
+        assert switched.json()["pushover_app_token_configured"] is True
+        assert switched.json()["notifications_configured"] is bool(server_token)
+    finally:
+        test_client.patch(
+            "/api/me",
+            json={
+                "notification_providers": before["notification_providers"],
+                "pushover_token": None,
+                "pushover_app_token_source": "server",
+                "pushover_app_token": None,
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    "token", ["enc:v1:synthetic", "synthetic-application-token" * 8]
+)
+@pytest.mark.parametrize(("method", "path"), [("PATCH", "/api/me"), ("POST", PATH)])
+def test_invalid_application_token_is_not_echoed(
+    test_client: TestClient, token: str, method: str, path: str
+) -> None:
+    """Both settings endpoints reject invalid credentials without returning them."""
+    response = test_client.request(method, path, json={"pushover_app_token": token})
+    assert response.status_code == 422
+    assert token not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "pushover_app_token"]
+    assert "input" not in response.json()["detail"][0]

@@ -25,7 +25,7 @@ class PushoverConfig(BaseSettings):
         case_sensitive=False,
     )
 
-    app_token: str = Field(default="")
+    app_token: str = Field(default="", repr=False)
     api_url: str = "https://api.pushover.net/1/messages.json"
 
 
@@ -33,9 +33,8 @@ class PushoverProvider(BaseNotificationProvider):
     """
     Sends notifications via the Pushover API.
 
-    Requires:
-      - PUSHOVER_APP_TOKEN environment variable for the application token.
-      - User's pushover_token stored in the User model.
+    Requires a Pushover user key and either a per-send application token
+    or the configured PUSHOVER_APP_TOKEN.
     """
 
     config: ClassVar[PushoverConfig] = PushoverConfig()
@@ -54,15 +53,19 @@ class PushoverProvider(BaseNotificationProvider):
         Send a push notification via Pushover.
 
         Args:
-            user_config: Must contain "user_key" (the Pushover user token).
+            user_config: Contains "user_key" and an optional "app_token" override.
             payload: The notification content.
         """
         await self._send_alert(user_config, payload, require_acceptance=False)
 
-    async def send_accepted(self, user_key: str, payload: NotificationDTO) -> bool:
+    async def send_accepted(
+        self, user_key: str, payload: NotificationDTO, *, app_token: str | None = None
+    ) -> bool:
         """Require explicit upstream acceptance before acknowledging durable delivery."""
         return await self._send_alert(
-            {"user_key": user_key}, payload, require_acceptance=True
+            {"user_key": user_key, "app_token": app_token},
+            payload,
+            require_acceptance=True,
         )
 
     async def _send_alert(
@@ -78,12 +81,15 @@ class PushoverProvider(BaseNotificationProvider):
             logger.warning("No user_key in Pushover config, skipping")
             return False
 
-        if not self.config.app_token:
-            logger.error("PUSHOVER_APP_TOKEN not configured, cannot send")
+        app_token = user_config.get("app_token")
+        if app_token is None:
+            app_token = self.config.app_token.strip()
+        if not app_token:
+            logger.error("Pushover application token missing, cannot send")
             return False
 
         message_data = {
-            "token": self.config.app_token,
+            "token": app_token,
             "user": user_key,
             "title": payload.title,
             "message": payload.message,

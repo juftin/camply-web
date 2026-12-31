@@ -14,6 +14,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     field_validator,
     model_validator,
 )
@@ -21,11 +22,13 @@ from pydantic import (
 from camply.db.eligibility import ScanStatus
 from camply.db.notification_config import (
     NotificationProviderName,
+    PushoverAppTokenSource,
     WebPushClientType,
     normalize_notification_providers,
     validate_ntfy_url,
     validate_web_push_endpoint,
 )
+from camply.notifications.token_crypto import is_encrypted_token
 from camply.notifications.web_push import (
     validate_auth_secret,
     validate_p256_public_key,
@@ -161,6 +164,20 @@ class ProviderResponse(BaseModel):
 # ===========================================================================
 
 
+def _validate_pushover_app_token(value: str) -> str:
+    """Accept a plaintext application token, excluding Camply's storage format."""
+    if is_encrypted_token(value):
+        raise ValueError("Enter the application token from Pushover.")
+    return value
+
+
+PushoverAppToken = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=128, pattern=r"^[ -~]*$"),
+    AfterValidator(_validate_pushover_app_token),
+]
+
+
 class MeResponse(BaseModel):
     """Current user profile returned by ``GET /me``."""
 
@@ -175,6 +192,8 @@ class MeResponse(BaseModel):
         description="Always null in responses; use pushover_token_configured to check whether a key is saved.",
     )
     pushover_token_configured: bool = False
+    pushover_app_token_source: PushoverAppTokenSource = "server"
+    pushover_app_token_configured: bool = False
     notification_providers: list[NotificationProviderName] = Field(
         default_factory=list,
         description="Enabled notification methods delivering campsite alerts.",
@@ -204,7 +223,10 @@ class MeResponse(BaseModel):
     active_pwa_push_count: int = 0
     active_browser_push_count: int = 0
     notification_onboarding_completed: bool = False
-    pushover_configured: bool = False
+    pushover_configured: bool = Field(
+        default=False,
+        description="Whether the deployment offers a shared Pushover application token.",
+    )
     must_change_password: bool = False
     invitation_status: Optional[Literal["pending", "approved", "rejected"]] = None
 
@@ -213,6 +235,8 @@ class MeUpdateRequest(BaseModel):
     """Payload for ``PATCH /me``; omitted fields are preserved."""
 
     pushover_token: Optional[str] = None
+    pushover_app_token_source: PushoverAppTokenSource | None = None
+    pushover_app_token: PushoverAppToken | None = Field(default=None, repr=False)
     ntfy_topic: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
@@ -272,6 +296,8 @@ class NotificationTestRequest(BaseModel):
         description="Specific notification method to test without saving preferences.",
     )
     pushover_token: Optional[str] = None
+    pushover_app_token_source: PushoverAppTokenSource | None = None
+    pushover_app_token: PushoverAppToken | None = Field(default=None, repr=False)
     ntfy_topic: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )

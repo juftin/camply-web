@@ -15,6 +15,7 @@ from camply.db.models import (
     User,
     UserScan,
 )
+from camply.notifications.pushover import PushoverProvider
 from camply.worker.engine.notifications import send_notification
 from camply.worker.engine.scanner import check_target
 from camply.worker.outbox import deliver_next
@@ -137,6 +138,7 @@ async def test_queued_weekday_edits_revalidate_both_runtimes_and_channels(
     remaining: bool,
 ) -> None:
     """Pending direct and summary alerts narrow or skip under the current selection."""
+    monkeypatch.setattr(PushoverProvider.config, "app_token", "synthetic-server")
     database, target, scan = local_data
     factory = await configure_weekend(database, target, scan)
     async with database.get_session() as session:

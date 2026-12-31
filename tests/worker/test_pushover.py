@@ -135,10 +135,11 @@ class TestPushoverProvider:
 
 
 @pytest.mark.anyio
-async def test_test_message_has_no_booking_link(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("app_token", [None, "synthetic-personal"])
+async def test_test_message_uses_selected_token_without_booking_link(
+    monkeypatch: pytest.MonkeyPatch, app_token: str | None
 ) -> None:
-    """Test messages can be sent without a campsite or application link."""
+    """A per-send token replaces the deployment token in the upstream request."""
     import httpx2
 
     client = AsyncMock()
@@ -155,5 +156,10 @@ async def test_test_message_has_no_booking_link(
         start_date=datetime.date(2026, 1, 1),
         end_date=datetime.date(2026, 1, 2),
     )
-    assert await PushoverProvider(client).send_accepted("synthetic-user", payload)
-    assert "url" not in client.post.call_args.kwargs["json"]
+    assert await PushoverProvider(client).send_accepted(
+        "synthetic-user", payload, app_token=app_token
+    )
+    body = client.post.call_args.kwargs["json"]
+    assert "url" not in body
+    assert body["user"] == "synthetic-user"
+    assert body["token"] == (app_token or "synthetic")

@@ -5,6 +5,8 @@ Tests for the send_pushover_notification task.
 import uuid as uuid_mod
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from camply.db.models import User
 from camply.worker.notifications.pushover import PushoverProvider
 from camply.worker.tasks.notifications import send_pushover_notification
@@ -83,12 +85,30 @@ class TestSendPushoverNotification:
         assert result["status"] == "skipped"
         assert result["reason"] == "no_pushover_token"
 
-    def test_successful_send(self) -> None:
-        """Task should send notification when user has pushover_token."""
+    @pytest.mark.parametrize(
+        ("source", "server_token", "personal_token", "expected_token"),
+        [
+            ("server", "synthetic-server", "synthetic-personal", "synthetic-server"),
+            ("personal", "", "synthetic-personal", "synthetic-personal"),
+            ("personal", "synthetic-server", None, None),
+        ],
+    )
+    def test_application_token_selection(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        source: str,
+        server_token: str,
+        personal_token: str | None,
+        expected_token: str | None,
+    ) -> None:
+        """The worker uses the selected application token for each delivery."""
+        monkeypatch.setattr(PushoverProvider.config, "app_token", server_token)
         user = User(
             id=uuid_mod.uuid4(),
             email="has-token@example.com",
             pushover_token="valid_pushover_user_key",
+            pushover_app_token_source=source,
+            pushover_app_token=personal_token,
         )
 
         mock_session = _make_mock_session(user=user)
@@ -113,6 +133,10 @@ class TestSendPushoverNotification:
             ) as mock_send:
                 result = send_pushover_notification(str(user.id), notification)
 
+        if expected_token is None:
+            assert result["reason"] == "missing_application_credentials"
+            mock_send.assert_not_called()
+            return
         assert result["status"] == "success"
         mock_send.assert_called_once()
 
@@ -120,6 +144,7 @@ class TestSendPushoverNotification:
         assert call_args.kwargs["user_config"]["user_key"] == (
             "valid_pushover_user_key"
         )
+        assert call_args.kwargs["user_config"]["app_token"] == expected_token
         assert call_args.kwargs["payload"].title == "Test Alert"
 
     def test_invalid_notification_dto(self) -> None:
@@ -141,8 +166,6 @@ class TestSendPushoverNotification:
 
     def test_pushover_failure_retries_and_returns_error_when_exhausted(self) -> None:
         """Exhausted Pushover retries return a structured error dict instead of crashing."""
-        import pytest
-
         from camply.worker.tasks import notifications as notif_tasks
 
         with (
@@ -236,11 +259,11 @@ class TestSendPushoverNotification:
             queue="celery",
         )
 
-    def test_engine_send_notification_guards_and_error_propagation(self) -> None:
+    def test_engine_send_notification_guards_and_error_propagation(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Notification engine enforces invite-only, scan ownership, missing scan/target, and propagates provider errors."""
         import asyncio
-
-        import pytest
 
         from camply.db.models import UserScan
         from camply.worker.engine import notifications as notif_engine
@@ -355,6 +378,7 @@ class TestSendPushoverNotification:
         assert res_no_target == {"status": "skipped", "reason": "target_not_found"}
 
         # 5. Provider exception is logged and re-raised for caller retry handling
+        monkeypatch.setattr(PushoverProvider.config, "app_token", "synthetic-server")
         failing_provider = MagicMock()
         failing_provider.send_alert = AsyncMock(
             side_effect=ConnectionError("upstream reset")

@@ -161,6 +161,11 @@ async def send_notification(  # noqa: C901, PLR0912
             if channel == "pushover"
             else None
         )
+        pushover_app_token = (
+            decrypt_notification_token(user.pushover_app_token)
+            if channel == "pushover" and user.pushover_app_token_source == "personal"
+            else PushoverProvider.config.app_token.strip()
+        )
         web_push_targets: list[WebPushTarget] = []
         vapid_keys: VapidKeyPair | None = None
         if channel in {"mobile_app", "web_push"}:
@@ -216,11 +221,13 @@ async def send_notification(  # noqa: C901, PLR0912
         )
 
     provider = NtfyProvider() if channel == "ntfy" else provider_factory()
+    if channel == "pushover" and not pushover_app_token:
+        return {"status": "skipped", "reason": "missing_application_credentials"}
     try:
         await provider.send_alert(
             user_config=ntfy_config
             if channel == "ntfy"
-            else {"user_key": pushover_token},
+            else {"user_key": pushover_token, "app_token": pushover_app_token},
             payload=payload,
         )
         return {

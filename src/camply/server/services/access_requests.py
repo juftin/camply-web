@@ -79,7 +79,6 @@ async def _load_admin_notification_targets(
     )
     admins = result.scalars().all()
     targets: list[dict[str, Any]] = []
-    has_pushover_app_token = bool(PushoverProvider.config.app_token)
     vapid_keys: VapidKeyPair | None = None
     for admin in admins:
         enabled = normalize_notification_providers(admin.notification_providers)
@@ -112,14 +111,32 @@ async def _load_admin_notification_targets(
                             "vapid_keys": vapid_keys,
                         }
                     )
-        if "pushover" in enabled and admin.pushover_token and has_pushover_app_token:
+        if "pushover" in enabled and admin.pushover_token:
+            personal_app_token = admin.pushover_app_token_source == "personal"
+            try:
+                app_token = (
+                    decrypt_notification_token(admin.pushover_app_token)
+                    if personal_app_token
+                    else None
+                )
+            except ValueError:
+                logger.warning(
+                    "Unreadable Pushover application token",
+                    admin_user_id=str(admin.id),
+                )
+                continue
             pushover_token = decrypt_notification_token(admin.pushover_token)
-            if pushover_token:
+            if pushover_token and (
+                app_token
+                if personal_app_token
+                else PushoverProvider.config.app_token.strip()
+            ):
                 targets.append(
                     {
                         "provider": "pushover",
                         "user_id": str(admin.id),
                         "pushover_token": pushover_token,
+                        "app_token": app_token,
                     }
                 )
     return targets
@@ -201,7 +218,7 @@ async def _notify_admins_of_access_request(
                 accepted = delivery.accepted
             else:
                 accepted = await pushover_provider.send_accepted(
-                    target["pushover_token"], payload
+                    target["pushover_token"], payload, app_token=target["app_token"]
                 )
             if accepted is not True:
                 logger.warning(

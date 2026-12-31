@@ -135,6 +135,10 @@ export type NativeLoginCodeRequest =
 export type NativeLoginCodeResponse =
   components["schemas"]["NativeLoginCodeResponse"];
 
+export type PushoverAppTokenSource = NonNullable<
+  NotificationTestRequest["pushover_app_token_source"]
+>;
+
 export interface MeResponse {
   id: string;
   email: string;
@@ -143,6 +147,8 @@ export interface MeResponse {
   scanning_enabled: boolean;
   pushover_token: string | null;
   pushover_token_configured?: boolean;
+  pushover_app_token_configured?: boolean;
+  pushover_app_token_source?: PushoverAppTokenSource;
   notification_providers?: NotificationProvider[];
   ntfy_topic?: string | null;
   ntfy_server_url?: string | null;
@@ -190,6 +196,8 @@ export type AccountDeleteResponse =
 export interface MeUpdateRequest {
   ntfy_topic?: string;
   pushover_token?: string | null;
+  pushover_app_token?: string | null;
+  pushover_app_token_source?: PushoverAppTokenSource;
   notification_providers?: NotificationProvider[];
   ntfy_server_url?: string | null;
   ntfy_access_token?: string | null;

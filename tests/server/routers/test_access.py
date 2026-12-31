@@ -47,6 +47,7 @@ async def _add_user(
     ntfy_server_url: str | None = None,
     ntfy_access_token: str | None = None,
     pushover_token: str | None = None,
+    pushover_app_token: str | None = None,
 ) -> User:
     """
     Persist and return a synthetic user for access notification tests.
@@ -69,6 +70,8 @@ async def _add_user(
         Optional ntfy bearer access token.
     pushover_token : str or None
         Optional Pushover user key.
+    pushover_app_token : str or None
+        Optional personal Pushover application token.
 
     Returns
     -------
@@ -85,6 +88,8 @@ async def _add_user(
             ntfy_server_url=ntfy_server_url,
             ntfy_access_token=ntfy_access_token,
             pushover_token=pushover_token,
+            pushover_app_token=pushover_app_token,
+            pushover_app_token_source="personal" if pushover_app_token else "server",
             **({"ntfy_topic": ntfy_topic} if ntfy_topic is not None else {}),
         )
         session.add(user)
@@ -249,16 +254,22 @@ class TestRequestAccessAdminNotifications:
     """Tests for zero-email admin notifications on new access requests."""
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("personal_app_token", [None, "synthetic-personal-app"])
     async def test_notifies_configured_ntfy_and_pushover_admins(
         self,
         test_client: TestClient,
         monkeypatch: pytest.MonkeyPatch,
         mock_notification_providers: tuple[AsyncMock, AsyncMock],
+        personal_app_token: str | None,
     ) -> None:
         """Eligible ntfy and pushover admins receive a clean NotificationDTO on new requests."""
         ntfy_send, pushover_send = mock_notification_providers
         await _disable_existing_admins()
-        monkeypatch.setattr(PushoverProvider.config, "app_token", "synthetic-app-token")
+        monkeypatch.setattr(
+            PushoverProvider.config,
+            "app_token",
+            "" if personal_app_token else "synthetic-server-app",
+        )
 
         tag = _tag()
         await _add_user(
@@ -276,6 +287,7 @@ class TestRequestAccessAdminNotifications:
             scanning_enabled=True,
             notification_provider="pushover",
             pushover_token=f"pushover-key-{tag}",
+            pushover_app_token=personal_app_token,
         )
 
         requester_email = f"requester-{tag}@example.test"
@@ -299,6 +311,7 @@ class TestRequestAccessAdminNotifications:
 
         pushover_send.assert_awaited_once()
         assert pushover_send.call_args.args[0] == f"pushover-key-{tag}"
+        assert pushover_send.call_args.kwargs["app_token"] == personal_app_token
         pushover_payload = pushover_send.call_args.args[1]
         assert pushover_payload.title == "New Camply access request"
         assert requester_email in pushover_payload.message

@@ -41,7 +41,7 @@ Common auth options:
 Users choose **Browser notifications** (Web Push), **Pushover**, or **ntfy** in **Profile**.
 
 - **Browser / PWA notifications (Web Push):** Zero configuration required. Camply auto-generates an ECDSA P-256 VAPID keypair and stores it in the database. Requires HTTPS (or `localhost`); on iPhone and iPad, users must add Camply to their Home Screen first. Optionally set `CAMPLY_VAPID_PUBLIC_KEY`, `CAMPLY_VAPID_PRIVATE_KEY`, and `CAMPLY_VAPID_SUBJECT` to manage keys explicitly.
-- **Pushover:** Set `PUSHOVER_APP_TOKEN` on both the API and worker so users can send alerts and tests with their Pushover user key.
+- **Pushover:** Users can supply a personal application token in Notifications. To offer a shared token as an option, set `PUSHOVER_APP_TOKEN` on both the API and worker, or on the standalone process. Both options require the user’s Pushover User Key.
 - **ntfy:** Optionally override the public server and internal publish address below.
 
 | Variable                       | Purpose                                                                                | Default                                                                                                                                      |

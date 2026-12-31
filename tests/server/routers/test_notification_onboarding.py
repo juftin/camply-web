@@ -165,9 +165,10 @@ def test_skip_onboarding_persists_without_configuring_notifications(
 
 
 def test_saving_ntfy_or_pushover_marks_onboarding_complete(
-    test_client: TestClient,
+    test_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Saving a valid ntfy or Pushover channel marks onboarding complete and configured."""
+    monkeypatch.setattr(PushoverProvider.config, "app_token", "synthetic-server-app")
     ntfy_user_id, _ = _seed_user(notification_providers=[], pushover_token=None)
     _override_user(ntfy_user_id)
     try:

@@ -54,12 +54,11 @@ const renderSettings = (
     refresh?: () => Promise<void>;
   } = {},
 ) => {
-  return render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = (userUpdates: Partial<MeResponse> = {}) => (
+    <QueryClientProvider client={client}>
       <NotificationSettings
         refresh={props.refresh ?? vi.fn().mockResolvedValue(undefined)}
         canTest={props.canTest}
@@ -77,10 +76,17 @@ const renderSettings = (
           ntfy_server_url: "https://old.example.test",
           ntfy_access_token: "synthetic-old-token",
           ...overrides,
+          ...userUpdates,
         }}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(view());
+  return {
+    ...result,
+    refreshUser: (userUpdates: Partial<MeResponse>) =>
+      result.rerender(view(userUpdates)),
+  };
 };
 
 beforeEach(() => {
@@ -195,6 +201,7 @@ describe("ntfy independent method panel", () => {
     await waitFor(() =>
       expect(sendTestNotification).toHaveBeenCalledWith({
         notification_provider: "pushover",
+        pushover_app_token_source: "server",
       }),
     );
 
@@ -206,6 +213,7 @@ describe("ntfy independent method panel", () => {
     await waitFor(() =>
       expect(updateMe).toHaveBeenCalledWith({
         notification_providers: [],
+        pushover_app_token_source: "server",
         pushover_token: null,
       }),
     );
@@ -352,7 +360,7 @@ describe("Multi-method switches and Pushover", () => {
     );
   });
 
-  it("expands Pushover without calling API when no key is saved yet and shows server-unconfigured note", async () => {
+  it("offers personal setup directly when the server has no token", async () => {
     const user = userEvent.setup();
     renderSettings({
       notification_providers: [],
@@ -360,17 +368,102 @@ describe("Multi-method switches and Pushover", () => {
       pushover_configured: false,
     });
 
-    expect(
-      screen.getByText("Not configured on this server"),
-    ).toBeInTheDocument();
     await user.click(
       screen.getByRole("switch", { name: "Enable Pushover notifications" }),
     );
     expect(updateMe).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Pushover User Key")).toBeVisible();
+    expect(screen.getByLabelText("Pushover Application Token")).toBeVisible();
     expect(
-      screen.getByText(/Pushover is not configured on this server/i),
-    ).toBeInTheDocument();
+      screen.queryByLabelText("Application token source"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("can test a personal application token and save either source", async () => {
+    const user = userEvent.setup();
+    let finishSave!: (value: MeResponse) => void;
+    vi.mocked(updateMe).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    renderSettings({
+      notification_providers: ["pushover"],
+      pushover_token_configured: true,
+      pushover_configured: true,
+      pushover_app_token_source: "server",
+    });
+    const panel = within(
+      screen.getByRole("region", { name: "Pushover notifications" }),
+    );
+    const source = panel.getByLabelText("Application token source");
+    const send = panel.getByRole("button", { name: "Send test notification" });
+    const save = panel.getByRole("button", { name: "Save Pushover settings" });
+    expect(source).toHaveValue("server");
+    expect(
+      panel.queryByLabelText("Pushover Application Token"),
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(source, "personal");
+    expect(send).toBeDisabled();
+    const token = panel.getByLabelText("Pushover Application Token");
+    expect(token).toHaveAttribute("type", "password");
+    await user.type(token, "synthetic-app-token");
+    await user.click(send);
+    expect(sendTestNotification).toHaveBeenCalledWith({
+      notification_provider: "pushover",
+      pushover_app_token_source: "personal",
+      pushover_app_token: "synthetic-app-token",
+    });
+    expect(updateMe).not.toHaveBeenCalled();
+
+    await user.click(save);
+    expect(updateMe).toHaveBeenCalledWith({
+      notification_providers: ["pushover"],
+      pushover_app_token_source: "personal",
+      pushover_app_token: "synthetic-app-token",
+    });
+
+    await waitFor(() => expect(source).toBeDisabled());
+    expect(token).toBeDisabled();
+    expect(save).toBeDisabled();
+    expect(updateMe).toHaveBeenCalledTimes(1);
+    await act(async () => finishSave({} as MeResponse));
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.selectOptions(source, "server");
+    await user.click(save);
+    expect(updateMe).toHaveBeenLastCalledWith({
+      notification_providers: ["pushover"],
+      pushover_app_token_source: "server",
+    });
+  });
+
+  it("uses the refreshed profile source until the user edits the selector", async () => {
+    const user = userEvent.setup();
+    const { refreshUser } = renderSettings({
+      notification_providers: ["pushover"],
+      pushover_token_configured: true,
+      pushover_configured: true,
+      pushover_app_token_source: "server",
+    });
+    const source = screen.getByLabelText("Application token source");
+    expect(source).toHaveValue("server");
+
+    refreshUser({
+      pushover_app_token_source: "personal",
+      pushover_app_token_configured: true,
+    });
+    expect(source).toHaveValue("personal");
+    const panel = within(
+      screen.getByRole("region", { name: "Pushover notifications" }),
+    );
+    await user.click(
+      panel.getByRole("button", { name: "Send test notification" }),
+    );
+    expect(sendTestNotification).toHaveBeenCalledWith({
+      notification_provider: "pushover",
+      pushover_app_token_source: "personal",
+    });
   });
 
   it("requires a Pushover key for testing and shows a failed test without saving", async () => {
@@ -396,6 +489,7 @@ describe("Multi-method switches and Pushover", () => {
     );
     expect(sendTestNotification).toHaveBeenCalledExactlyOnceWith({
       notification_provider: "pushover",
+      pushover_app_token_source: "server",
       pushover_token: "draft-key",
     });
     expect(await screen.findByRole("alert")).toHaveTextContent(

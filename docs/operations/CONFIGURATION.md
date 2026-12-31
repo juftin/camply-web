@@ -129,7 +129,7 @@ Receiving HTTP 429 from a provider sets a shared in-process cooldown deadline fo
 - **Storage and process limits:** `CAMPLY_DB_HOST` points to the SQLite file (default from `platformdirs.user_data_dir("camply")`). `:memory:` and PostgreSQL are rejected, `WEB_CONCURRENCY` / `GUNICORN_WORKERS` / `UVICORN_WORKERS` must be unset or `1`, and `GUNICORN_RELOAD` must be disabled. Never run multiple standalone processes against the same file.
 - **Public URL:** Defaults `CAMPLY_APP_URL` to its HTTP listener; override it when running behind a reverse proxy or path prefix.
 - **Scheduling and history:** Uses `CAMPLY_HEARTBEAT_INTERVAL` (`300s`) and `CAMPLY_TARGET_COOLDOWN` (`55s`) with no broker or metrics server. Local admin history keeps up to 1,000 attempts for 24 hours in memory; pending alerts persist in SQLite.
-- **Alerts and auth:** Honors `CAMPLY_NOTIFICATION_MODE` (`summary` or `direct`). Web Push is zero-config over HTTPS or `localhost`, Pushover needs `PUSHOVER_APP_TOKEN` plus the user's key, and ntfy uses `CAMPLY_NTFY_SUBSCRIPTION_URL` / `CAMPLY_NTFY_PUBLISH_URL`. Configure `CAMPLY_AUTH_MODE` explicitly before sharing.
+- **Alerts and auth:** Honors `CAMPLY_NOTIFICATION_MODE` (`summary` or `direct`). Web Push is zero-config over HTTPS or `localhost`, Pushover uses the recipient's User Key with a personal or deployment application token, and ntfy uses `CAMPLY_NTFY_SUBSCRIPTION_URL` / `CAMPLY_NTFY_PUBLISH_URL`. Configure `CAMPLY_AUTH_MODE` explicitly before sharing.
 
 ## Nginx frontend proxy
 
@@ -252,7 +252,7 @@ The Python model and API use `is_invited`; its existing database column remains 
 
 ### Token encryption at rest (optional)
 
-Stored per-user notification tokens (`pushover_token` and `ntfy_access_token`) are always masked in `GET /api/me` responses. When `CAMPLY_ENCRYPTION_KEY` or `CAMPLY_ENCRYPTION_KEY_FILE` is set (set only one), tokens are encrypted at rest using authenticated Fernet encryption (`enc:v1:`). When neither is set, tokens are stored as plaintext with no warnings.
+Stored per-user notification tokens (`pushover_token`, `pushover_app_token`, and `ntfy_access_token`) are always masked in `GET /api/me` responses. When `CAMPLY_ENCRYPTION_KEY` or `CAMPLY_ENCRYPTION_KEY_FILE` is set (set only one), tokens are encrypted at rest using authenticated Fernet encryption (`enc:v1:`). When neither is set, tokens are stored as plaintext with no warnings.
 
 | Variable                     | Description                                                                           | Default |
 | ---------------------------- | ------------------------------------------------------------------------------------- | ------- |
@@ -260,6 +260,10 @@ Stored per-user notification tokens (`pushover_token` and `ntfy_access_token`) a
 | `CAMPLY_ENCRYPTION_KEY_FILE` | Path to a file containing the Fernet key (e.g. a mounted Kubernetes or Docker Secret) | `None`  |
 
 ### Pushover
+
+In **Notifications**, each user supplies their Pushover User Key and can enter an application token from their own Pushover application. When the deployment configures `PUSHOVER_APP_TOKEN`, users can choose the server or personal application token. Camply keeps the shared token on the server and preserves the saved personal token when the user selects the server token.
+
+Set the shared token on the API and worker processes in a distributed deployment, or on the standalone process. Existing accounts start with the server token selected.
 
 | Variable             | Description                                    |
 | -------------------- | ---------------------------------------------- |
@@ -305,7 +309,7 @@ The official mobile app's push relay runs only on the hosted Camply API and is c
 
 ### Test notification settings
 
-Use **Send test notification** in Profile to send one message using the current form values, including unsaved edits. Tests use the same server/custom-URL resolution as normal delivery, require `PUSHOVER_APP_TOKEN` on the API process for Pushover, and return safe errors without retries or exposing private endpoints.
+Use **Send test notification** in Notifications to send one message using the current form values, including unsaved edits. Pushover tests use the application token source selected in the form. Tests return safe errors without retries or exposing private endpoints.
 
 ---
 

@@ -508,6 +508,8 @@ async def test_worker_send_notification_decrypts_tokens(
             user = User(
                 email="worker-enc@example.test",
                 pushover_token=encrypt_notification_token("worker-po-secret"),
+                pushover_app_token_source="personal",
+                pushover_app_token=encrypt_notification_token("worker-po-app"),
                 ntfy_access_token=encrypt_notification_token("worker-ntfy-secret"),
                 notification_providers=["ntfy", "pushover"],
             )
@@ -527,7 +529,8 @@ async def test_worker_send_notification_decrypts_tokens(
         assert result_po["status"] == "success"
         mock_po.send_alert.assert_awaited_once()
         assert mock_po.send_alert.call_args.kwargs["user_config"] == {
-            "user_key": "worker-po-secret"
+            "user_key": "worker-po-secret",
+            "app_token": "worker-po-app",
         }
 
         with patch(
