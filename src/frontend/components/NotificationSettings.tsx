@@ -34,6 +34,33 @@ import type {
 import { getWebPushSupportState } from "@/lib/web-push";
 import { hasHostedNativeShell } from "@/lib/hosted-native";
 
+function NotificationDisclosure({
+  method,
+  expanded,
+  onClick,
+}: {
+  method: string;
+  expanded: boolean;
+  onClick: () => void;
+}) {
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="min-h-11 sm:min-h-0"
+      aria-expanded={expanded}
+      aria-label={expanded ? `Hide ${method} settings` : `Configure ${method}`}
+      onClick={onClick}
+    >
+      {expanded ? "Hide" : "Configure"}
+      <Chevron aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
+    </Button>
+  );
+}
+
 export interface NotificationSettingsProps {
   user: MeResponse;
   refresh: () => Promise<void>;
@@ -59,8 +86,10 @@ export const NotificationSettings = ({
   const ntfyEnabled = enabledProviders.includes("ntfy");
   const pushoverEnabled = enabledProviders.includes("pushover");
 
-  const [ntfyExpanded, setNtfyExpanded] = useState(ntfyEnabled);
-  const [pushoverExpanded, setPushoverExpanded] = useState(pushoverEnabled);
+  const [mobileAppExpanded, setMobileAppExpanded] = useState(false);
+  const [webPushExpanded, setWebPushExpanded] = useState(false);
+  const [ntfyExpanded, setNtfyExpanded] = useState(false);
+  const [pushoverExpanded, setPushoverExpanded] = useState(false);
 
   const pushoverTokenSaved = hasPushoverToken(user);
   const savedPushoverDeliverable = isProviderDeliverable(user, "pushover");
@@ -348,11 +377,11 @@ export const NotificationSettings = ({
       {/* Mobile App */}
       <section
         aria-label="Mobile App notifications"
-        className="min-w-0 space-y-4 rounded-md border p-4"
+        className="min-w-0 rounded-md border"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-4">
+          <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Smartphone
                   aria-hidden="true"
@@ -368,26 +397,35 @@ export const NotificationSettings = ({
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="order-last w-full text-xs text-muted-foreground">
               Push alerts delivered in the Camply iOS or Android app.
             </p>
           </div>
-          <div className="flex min-h-11 items-center sm:min-h-0">
-            <Switch
-              aria-label="Enable Mobile App notifications"
-              checked={mobileAppEnabled}
-              disabled={toggleMutation.isPending}
-              onCheckedChange={(checked) =>
-                toggleMutation.mutate({
-                  provider: "mobile_app",
-                  enabled: checked,
-                })
-              }
+          <div className="flex items-center gap-2">
+            <NotificationDisclosure
+              method="Mobile App"
+              expanded={mobileAppExpanded}
+              onClick={() => setMobileAppExpanded((prev) => !prev)}
             />
+            <div className="flex min-h-11 items-center sm:min-h-0">
+              <Switch
+                aria-label="Enable Mobile App notifications"
+                checked={mobileAppEnabled}
+                disabled={toggleMutation.isPending}
+                onCheckedChange={(checked) => {
+                  if (checked) setMobileAppExpanded(true);
+                  toggleMutation.mutate({
+                    provider: "mobile_app",
+                    enabled: checked,
+                  });
+                }}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="space-y-4 border-t pt-4">
+        {/* Keep push settings mounted so device reconciliation continues while hidden. */}
+        <div hidden={!mobileAppExpanded} className="space-y-4 border-t p-4">
           <WebPushSettings
             scope="mobile_app"
             subscriptions={webPushSubscriptions}
@@ -414,11 +452,11 @@ export const NotificationSettings = ({
       {/* Browser & PWA */}
       <section
         aria-label="Browser & PWA notifications"
-        className="min-w-0 space-y-4 rounded-md border p-4"
+        className="min-w-0 rounded-md border"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-4">
+          <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Globe
                   aria-hidden="true"
@@ -434,27 +472,35 @@ export const NotificationSettings = ({
                 <Badge variant="secondary">Recommended</Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="order-last w-full text-xs text-muted-foreground">
               Instant Web Push alerts in your browser or installed Home Screen
               app. No extra account needed.
             </p>
           </div>
-          <div className="flex min-h-11 items-center sm:min-h-0">
-            <Switch
-              aria-label="Enable Browser & PWA notifications"
-              checked={webPushEnabled}
-              disabled={toggleMutation.isPending}
-              onCheckedChange={(checked) =>
-                toggleMutation.mutate({
-                  provider: "web_push",
-                  enabled: checked,
-                })
-              }
+          <div className="flex items-center gap-2">
+            <NotificationDisclosure
+              method="Browser & PWA"
+              expanded={webPushExpanded}
+              onClick={() => setWebPushExpanded((prev) => !prev)}
             />
+            <div className="flex min-h-11 items-center sm:min-h-0">
+              <Switch
+                aria-label="Enable Browser & PWA notifications"
+                checked={webPushEnabled}
+                disabled={toggleMutation.isPending}
+                onCheckedChange={(checked) => {
+                  if (checked) setWebPushExpanded(true);
+                  toggleMutation.mutate({
+                    provider: "web_push",
+                    enabled: checked,
+                  });
+                }}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="space-y-4 border-t pt-4">
+        <div hidden={!webPushExpanded} className="space-y-4 border-t p-4">
           <WebPushSettings
             scope="web_push"
             subscriptions={webPushSubscriptions}
@@ -513,9 +559,9 @@ export const NotificationSettings = ({
         aria-label="ntfy notifications"
         className="min-w-0 rounded-md border"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 p-4">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-4">
+          <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Radio
                   aria-hidden="true"
@@ -527,37 +573,16 @@ export const NotificationSettings = ({
                 <Badge variant="success">Active</Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="order-last w-full text-xs text-muted-foreground">
               Free, open-source push alerts via the ntfy app or your own server.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 sm:min-h-0"
-              aria-expanded={ntfyExpanded}
-              aria-label={
-                ntfyExpanded ? "Hide ntfy settings" : "Configure ntfy"
-              }
+            <NotificationDisclosure
+              method="ntfy"
+              expanded={ntfyExpanded}
               onClick={() => setNtfyExpanded((prev) => !prev)}
-            >
-              {ntfyExpanded ? (
-                <>
-                  Hide
-                  <ChevronUp aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
-                </>
-              ) : (
-                <>
-                  Configure
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="ml-1 h-3.5 w-3.5"
-                  />
-                </>
-              )}
-            </Button>
+            />
             <div className="flex min-h-11 items-center sm:min-h-0">
               <Switch
                 aria-label="Enable ntfy notifications"
@@ -758,9 +783,9 @@ export const NotificationSettings = ({
         aria-label="Pushover notifications"
         className="min-w-0 rounded-md border"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 p-4">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-4">
+          <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Smartphone
                   aria-hidden="true"
@@ -772,39 +797,16 @@ export const NotificationSettings = ({
                 <Badge variant="success">Active</Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="order-last w-full text-xs text-muted-foreground">
               Push alerts delivered to your Pushover account.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 sm:min-h-0"
-              aria-expanded={pushoverExpanded}
-              aria-label={
-                pushoverExpanded
-                  ? "Hide Pushover settings"
-                  : "Configure Pushover"
-              }
+            <NotificationDisclosure
+              method="Pushover"
+              expanded={pushoverExpanded}
               onClick={() => setPushoverExpanded((prev) => !prev)}
-            >
-              {pushoverExpanded ? (
-                <>
-                  Hide
-                  <ChevronUp aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
-                </>
-              ) : (
-                <>
-                  Configure
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="ml-1 h-3.5 w-3.5"
-                  />
-                </>
-              )}
-            </Button>
+            />
             <div className="flex min-h-11 items-center sm:min-h-0">
               <Switch
                 aria-label="Enable Pushover notifications"

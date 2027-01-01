@@ -110,6 +110,7 @@ describe("ntfy independent method panel", () => {
       renderSettings({
         ntfy_default_subscription_url: "https://app.example.test",
       });
+      fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
       fireEvent.change(screen.getByLabelText("ntfy server"), {
         target: { value: choice },
       });
@@ -144,6 +145,7 @@ describe("ntfy independent method panel", () => {
       ntfy_access_token: null,
       ntfy_access_token_configured: true,
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
     expect(screen.getByLabelText("Access token (optional)")).toHaveValue("");
     expect(screen.getByLabelText("Access token (optional)")).toHaveAttribute(
       "placeholder",
@@ -169,6 +171,7 @@ describe("ntfy independent method panel", () => {
       ntfy_access_token: null,
       ntfy_access_token_configured: true,
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear saved token" }));
     fireEvent.click(screen.getByRole("button", { name: "Save ntfy settings" }));
     await waitFor(() =>
@@ -187,6 +190,7 @@ describe("ntfy independent method panel", () => {
       pushover_token: null,
       pushover_token_configured: true,
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     const input = screen.getByLabelText("Pushover User Key");
     expect(input).toHaveValue("");
     expect(input).toHaveAttribute("placeholder", "Saved (leave blank to keep)");
@@ -221,6 +225,7 @@ describe("ntfy independent method panel", () => {
 
   it("hides saved feedback after editing the ntfy topic", async () => {
     renderSettings();
+    fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
     fireEvent.click(screen.getByRole("button", { name: "Save ntfy settings" }));
     await screen.findByText("ntfy settings updated.");
     fireEvent.change(screen.getByLabelText("Your ntfy topic"), {
@@ -239,6 +244,7 @@ describe("ntfy independent method panel", () => {
       }),
     );
     renderSettings();
+    fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
     fireEvent.click(screen.getByRole("button", { name: "Save ntfy settings" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled(),
@@ -266,6 +272,7 @@ describe("ntfy independent method panel", () => {
       ntfy_server_url: null,
       ntfy_default_subscription_url: "https://ntfy.sh",
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
     expect(
       screen.getByText(
         /In the ntfy app, subscribe using this server and topic, then send a test/,
@@ -288,6 +295,7 @@ describe("ntfy independent method panel", () => {
       ntfy_server_url: null,
       ntfy_access_token: null,
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure ntfy" }));
     expect(
       screen.getByRole("button", { name: "Copy ntfy server URL" }),
     ).toBeInTheDocument();
@@ -393,6 +401,7 @@ describe("Multi-method switches and Pushover", () => {
       pushover_configured: true,
       pushover_app_token_source: "server",
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     const panel = within(
       screen.getByRole("region", { name: "Pushover notifications" }),
     );
@@ -446,6 +455,7 @@ describe("Multi-method switches and Pushover", () => {
       pushover_configured: true,
       pushover_app_token_source: "server",
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     const source = screen.getByLabelText("Application token source");
     expect(source).toHaveValue("server");
 
@@ -475,6 +485,7 @@ describe("Multi-method switches and Pushover", () => {
       notification_providers: ["pushover"],
       pushover_token: null,
     });
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     const poRegion = screen.getByRole("region", {
       name: "Pushover notifications",
     });
@@ -506,6 +517,7 @@ describe("Multi-method switches and Pushover", () => {
       },
       { canTest: false, testDisabledReason: "Testing is paused." },
     );
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     const poRegion = screen.getByRole("region", {
       name: "Pushover notifications",
     });
@@ -519,6 +531,63 @@ describe("Multi-method switches and Pushover", () => {
 });
 
 describe("Browser, PWA & Mobile App enrollment panel", () => {
+  it.each([
+    ["Mobile App", "Browser & PWA", "mobile_app", "Camply on iOS"],
+    ["Browser & PWA", "Mobile App", "web_push", "Safari on iPhone"],
+  ] as const)(
+    "opens and hides %s settings without changing enrollment",
+    async (method, otherMethod, provider, deviceLabel) => {
+      const user = userEvent.setup();
+      vi.mocked(listWebPushSubscriptions).mockResolvedValue({
+        items: [
+          {
+            id: "sub-1",
+            endpoint: "https://push.example.test/sub-1",
+            device_label: deviceLabel,
+            client_type: provider === "mobile_app" ? "mobile_app" : "pwa",
+            created_at: "2026-12-01T12:00:00Z",
+          },
+        ],
+      });
+      renderSettings({
+        notification_providers: ["mobile_app", "web_push", "ntfy", "pushover"],
+      });
+
+      for (const name of ["Mobile App", "Browser & PWA", "ntfy", "Pushover"]) {
+        expect(
+          screen.getByRole("button", { name: `Configure ${name}` }),
+        ).toHaveAttribute("aria-expanded", "false");
+      }
+
+      const region = within(
+        screen.getByRole("region", { name: `${method} notifications` }),
+      );
+      const removeDevice = { name: `Remove ${deviceLabel}` };
+      const configure = { name: `Configure ${method}` };
+      expect(region.queryByRole("button", removeDevice)).toBeNull();
+      await user.click(region.getByRole("button", configure));
+      expect(await region.findByRole("button", removeDevice)).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: `Configure ${otherMethod}` }),
+      ).toHaveAttribute("aria-expanded", "false");
+
+      const hide = region.getByRole("button", {
+        name: `Hide ${method} settings`,
+      });
+      expect(hide).toHaveAttribute("aria-expanded", "true");
+      await user.click(hide);
+      expect(region.queryByRole("button", removeDevice)).toBeNull();
+      expect(
+        region.getByRole("switch", { name: `Enable ${method} notifications` }),
+      ).toBeChecked();
+      expect(updateMe).not.toHaveBeenCalled();
+      expect(deleteWebPushSubscription).not.toHaveBeenCalled();
+
+      await user.click(region.getByRole("button", configure));
+      expect(region.getByRole("button", removeDevice)).toBeVisible();
+    },
+  );
+
   it("shows iOS 2-step Add to Home Screen guidance tailored to Safari, Chrome, and in-app browsers", async () => {
     vi.spyOn(webPush, "getWebPushSupportState").mockReturnValue(
       "ios_needs_install",
@@ -532,6 +601,9 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
       isStandalone: false,
     });
     const first = renderSettings({ notification_providers: [] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configure Browser & PWA" }),
+    );
     expect(await screen.findByText(/Safari's toolbar/i)).toBeInTheDocument();
     expect(screen.getByText(/^Add to Home Screen$/i)).toBeInTheDocument();
     first.unmount();
@@ -543,6 +615,9 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
       isStandalone: false,
     });
     const second = renderSettings({ notification_providers: [] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configure Browser & PWA" }),
+    );
     expect(await screen.findByText(/in the address bar/i)).toBeInTheDocument();
     second.unmount();
 
@@ -553,6 +628,9 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
       isStandalone: false,
     });
     renderSettings({ notification_providers: [] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configure Browser & PWA" }),
+    );
     expect(await screen.findByText(/open Camply in/i)).toBeInTheDocument();
   });
 
@@ -576,6 +654,9 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     vi.spyOn(webPush, "getCurrentPushSubscription").mockResolvedValue(null);
 
     renderSettings({ notification_providers: ["web_push"] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configure Browser & PWA" }),
+    );
     expect(
       await screen.findByText(/Settings → Notifications → Camply/i),
     ).toBeInTheDocument();
@@ -628,6 +709,9 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
     });
 
     renderSettings({ notification_providers: ["web_push"] }, { onConfigured });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configure Browser & PWA" }),
+    );
 
     await user.click(
       await screen.findByRole("button", {
@@ -758,6 +842,9 @@ describe("Browser, PWA & Mobile App enrollment panel", () => {
         active_pwa_push_count: 1,
       },
       { refresh },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configure Browser & PWA" }),
     );
 
     expect(
