@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -101,6 +101,7 @@ describe("Notifications page", () => {
       },
     });
     expect(screen.getByText("Notifications paused")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     expect(
       screen.getByRole("button", { name: "Send test notification" }),
     ).toBeDisabled();
@@ -131,6 +132,7 @@ describe("Notifications page", () => {
       "href",
       "/",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Configure Pushover" }));
     expect(
       screen.getByRole("button", { name: "Send test notification" }),
     ).toBeDisabled();

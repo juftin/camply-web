@@ -193,6 +193,7 @@ describe("NotificationOnboarding", () => {
       screen.getByRole("heading", { level: 1, name: "Set up campsite alerts" }),
     ).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: "Configure ntfy" }));
     await user.click(
       screen.getByRole("button", { name: "Save ntfy settings" }),
     );

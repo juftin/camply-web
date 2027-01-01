@@ -786,6 +786,10 @@ const SCENARIOS: Scenario[] = [
     enrolledWebPush: true,
     description: `Notification Settings showing multiple devices (Mobile App, PWA, Browser) and multiple active methods (Desktop, ${theme})`,
     action: async (page: Page) => {
+      await page.getByRole("button", { name: "Configure Mobile App" }).click();
+      await page
+        .getByRole("button", { name: "Configure Browser & PWA" })
+        .click();
       await page
         .getByText(/Already enrolled in Mobile App notifications/i)
         .waitFor();
@@ -1763,6 +1767,7 @@ const overlayChecks: Omit<Scenario, "viewport" | "theme">[] = [
     longValues: true,
     description: "Long notification settings values",
     action: async (page) => {
+      await page.getByRole("button", { name: "Configure ntfy" }).click();
       const server = page.getByLabel("Your ntfy server URL");
       await server.scrollIntoViewIfNeeded();
       await assertViewportBounds(server);
