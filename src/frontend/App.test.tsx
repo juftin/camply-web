@@ -847,7 +847,7 @@ describe("Application authentication", () => {
   it("shows the invitation notice from the header without a separate form", async () => {
     renderApp({ ...auth0Config, invite_only: true }, "/");
     const developmentNotice =
-      /camply is in active development and isn’t fully ready for use yet/i;
+      /camply is in active development and isn’t fully ready yet/i;
     const requestAccess = await screen.findByRole("button", {
       name: "Request Access",
     });

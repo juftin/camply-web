@@ -6,7 +6,7 @@ export function DevelopmentNotice({
   return (
     <>
       <p className="text-base text-muted-foreground">
-        camply is in active development and isn’t fully ready for use yet.
+        camply is in active development and isn’t fully ready yet.
       </p>
       <p className="break-words text-base text-muted-foreground">
         {requestInstructions}
