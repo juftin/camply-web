@@ -99,7 +99,13 @@ export function InviteOnly() {
     if (isApproved) return "Invitation Approved";
     if (isPending) return "Pending Review";
     if (isRejected) return "Request Declined";
-    return user ? "Invitation Required" : "Camply is currently invitation-only";
+    if (user) return "Invitation Required";
+    return (
+      <>
+        Camply is currently{" "}
+        <span className="text-amber-800 dark:text-brand">invitation-only</span>
+      </>
+    );
   };
 
   const renderDescription = () => {
@@ -153,9 +159,13 @@ export function InviteOnly() {
             >
               {renderTitle()}
             </h1>
-            <CardDescription className="break-words text-base">
-              {renderDescription()}
-            </CardDescription>
+            {isApproved || isPending || isRejected ? (
+              <CardDescription className="break-words text-base">
+                {renderDescription()}
+              </CardDescription>
+            ) : (
+              <DevelopmentNotice requestInstructions={renderDescription()} />
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
             {isApproved ? (
@@ -221,7 +231,6 @@ export function InviteOnly() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3">
-                <DevelopmentNotice />
                 <div className="space-y-1">
                   <Label htmlFor="invite-email">Email</Label>
                   <Input

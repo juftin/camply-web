@@ -193,7 +193,7 @@ describe("InviteOnly", () => {
     const user = setup();
     expect(
       screen.getByText(
-        /camply is still in development, so some features may change during early access/i,
+        /camply is in active development and isn’t fully ready for use yet/i,
       ),
     ).toBeVisible();
     const emailInput = screen.getByLabelText("Email");
