@@ -388,12 +388,12 @@ async def test_target_status_filter_and_subscriber_pagination(
             UniqueTarget(
                 provider_id=1,
                 campground_id="cg_1",
-                start_date=dt.date(2027, 1, day),
-                end_date=dt.date(2027, 1, day + 1),
+                start_date=now.date() + dt.timedelta(days=days_ahead),
+                end_date=now.date() + dt.timedelta(days=days_ahead + 1),
                 created_at=now - dt.timedelta(seconds=1000),
                 last_checked_at=checked,
             )
-            for day, checked in [(1, None), (3, now)]
+            for days_ahead, checked in [(7, None), (9, now)]
         ]
         session.add_all(targets)
         await session.flush()
