@@ -11,7 +11,7 @@ name: camply-tailscale
 
 services:
   tailscale:
-    image: tailscale/tailscale:stable
+    image: tailscale/tailscale:stable@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
     hostname: camply
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY}
