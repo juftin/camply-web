@@ -13,7 +13,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CamplyLogo } from "@/components/CamplyLogo";
 import { CollapsibleDescription } from "@/components/CollapsibleDescription";
-import { DismissibleBanner } from "@/components/DismissibleBanner";
 import { Header } from "@/components/Header";
 import { SearchDropdown } from "@/components/SearchDropdown";
 import { AdminNav } from "@/components/AdminNav";
@@ -198,17 +197,6 @@ describe("UI Component DOM Snapshots", () => {
 
     it("matches snapshot for icon-only variant", () => {
       const { asFragment } = render(<CamplyLogo variant="icon" height={48} />);
-      expect(asFragment()).toMatchSnapshot();
-    });
-  });
-
-  describe("DismissibleBanner", () => {
-    it("matches snapshot when visible", () => {
-      const { asFragment } = render(
-        <DismissibleBanner id="test-banner" storageType="session">
-          <p>Important update announcement</p>
-        </DismissibleBanner>,
-      );
       expect(asFragment()).toMatchSnapshot();
     });
   });

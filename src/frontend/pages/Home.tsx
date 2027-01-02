@@ -1,6 +1,5 @@
 import { ArrowRight, Mountain, Tent, Trees } from "lucide-react";
 import { Link } from "react-router-dom";
-import { DismissibleBanner } from "@/components/DismissibleBanner";
 import { SearchBar } from "@/components/SearchBar";
 import { Button } from "@/components/ui/button";
 
@@ -14,23 +13,6 @@ const browseLinks = [
 export function Home() {
   return (
     <>
-      <DismissibleBanner
-        id="home-development"
-        className="border-b bg-muted py-2 text-muted-foreground"
-        closeButtonClassName="hover:bg-background"
-        storageType="session"
-      >
-        <p className="text-center text-[13px] leading-snug sm:text-sm">
-          camply is in development and isn’t ready for use.{" "}
-          <a
-            href="https://github.com/juftin/camply-web"
-            className="whitespace-nowrap font-semibold text-foreground underline underline-offset-3"
-          >
-            Follow our progress on GitHub
-          </a>
-        </p>
-      </DismissibleBanner>
-
       <section className="home-hero relative isolate bg-[#132b25] text-[#fffdf4]">
         <img
           src={`${heroImage}-1920.webp`}

@@ -1805,10 +1805,9 @@ const overlayChecks: Omit<Scenario, "viewport" | "theme">[] = [
           .waitFor();
         return;
       }
-      await assertTouchTarget(
-        page.getByRole("button", { name: "Close banner" }),
-      );
-      await page.getByRole("button", { name: "Toggle mobile menu" }).click();
+      const menu = page.getByRole("button", { name: "Toggle mobile menu" });
+      await assertTouchTarget(menu);
+      await menu.click();
       const drawer = page.getByRole("dialog", { name: "Navigation" });
       await assertViewportBounds(drawer);
       await page.keyboard.press("Escape");

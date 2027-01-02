@@ -2300,52 +2300,6 @@ exports[`UI Component DOM Snapshots > DevPreview Catalog > matches snapshot for 
 </DocumentFragment>
 `;
 
-exports[`UI Component DOM Snapshots > DismissibleBanner > matches snapshot when visible 1`] = `
-<DocumentFragment>
-  <div
-    class=""
-  >
-    <div
-      class="container relative mx-auto px-12 sm:px-14"
-    >
-      <div
-        class="flex min-w-0 flex-1 items-center justify-center gap-2 text-center"
-      >
-        <p>
-          Important update announcement
-        </p>
-      </div>
-      <button
-        aria-label="Close banner"
-        class="absolute right-2 top-1/2 grid h-11 w-11 shrink-0 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-6 sm:h-8 sm:w-8 "
-        type="button"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-x h-4 w-4"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M18 6 6 18"
-          />
-          <path
-            d="m6 6 12 12"
-          />
-        </svg>
-      </button>
-    </div>
-  </div>
-</DocumentFragment>
-`;
-
 exports[`UI Component DOM Snapshots > Header > matches snapshot for authenticated admin 1`] = `
 <DocumentFragment>
   <header

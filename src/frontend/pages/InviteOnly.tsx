@@ -9,6 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CamplyLogo } from "@/components/CamplyLogo";
+import { DevelopmentNotice } from "@/components/DevelopmentNotice";
 import { Link, Navigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -220,6 +221,7 @@ export function InviteOnly() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3">
+                <DevelopmentNotice />
                 <div className="space-y-1">
                   <Label htmlFor="invite-email">Email</Label>
                   <Input

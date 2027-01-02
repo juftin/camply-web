@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CamplyLogo } from "@/components/CamplyLogo";
+import { DevelopmentNotice } from "@/components/DevelopmentNotice";
 import { AxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -120,6 +121,7 @@ function Auth0Content() {
                 Create an account to request early access. You can sign in
                 anytime to check your request status.
               </p>
+              <DevelopmentNotice />
             </CardHeader>
             <CardContent className="space-y-4">
               {(browserError || error) && (
