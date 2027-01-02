@@ -846,14 +846,22 @@ describe("Application authentication", () => {
 
   it("shows the invitation notice from the header without a separate form", async () => {
     renderApp({ ...auth0Config, invite_only: true }, "/");
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Request Access" }),
-    );
+    const developmentNotice =
+      /camply is in active development and isn’t fully ready yet/i;
+    const requestAccess = await screen.findByRole("button", {
+      name: "Request Access",
+    });
+    expect(screen.queryByText(developmentNotice)).not.toBeInTheDocument();
+    fireEvent.click(requestAccess);
 
     const notice = await screen.findByRole("heading", {
       name: "Camply is currently invitation-only",
     });
     expect(notice).toBeVisible();
+    expect(screen.getByText(developmentNotice)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Follow our progress on GitHub" }),
+    ).toHaveAttribute("href", "https://github.com/juftin/camply-web");
     expect(
       screen.queryByRole("textbox", { name: "Email" }),
     ).not.toBeInTheDocument();

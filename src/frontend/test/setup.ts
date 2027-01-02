@@ -8,7 +8,7 @@ if (typeof globalThis !== "undefined" && "process" in globalThis) {
 }
 
 // jsdom in some environments has opaque origins where localStorage/sessionStorage
-// throws. Provide a mock so DismissibleBanner and similar tests work.
+// throws. Provide mocks for tests that use browser storage.
 if (typeof localStorage === "undefined" || localStorage === null) {
   const store: Record<string, string> = {};
   Object.defineProperty(globalThis, "localStorage", {

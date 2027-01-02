@@ -9,6 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CamplyLogo } from "@/components/CamplyLogo";
+import { DevelopmentNotice } from "@/components/DevelopmentNotice";
 import { Link, Navigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,7 +99,13 @@ export function InviteOnly() {
     if (isApproved) return "Invitation Approved";
     if (isPending) return "Pending Review";
     if (isRejected) return "Request Declined";
-    return user ? "Invitation Required" : "Camply is currently invitation-only";
+    if (user) return "Invitation Required";
+    return (
+      <>
+        Camply is currently{" "}
+        <span className="text-amber-800 dark:text-brand">invitation-only</span>
+      </>
+    );
   };
 
   const renderDescription = () => {
@@ -152,9 +159,13 @@ export function InviteOnly() {
             >
               {renderTitle()}
             </h1>
-            <CardDescription className="break-words text-base">
-              {renderDescription()}
-            </CardDescription>
+            {isApproved || isPending || isRejected ? (
+              <CardDescription className="break-words text-base">
+                {renderDescription()}
+              </CardDescription>
+            ) : (
+              <DevelopmentNotice requestInstructions={renderDescription()} />
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
             {isApproved ? (

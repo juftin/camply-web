@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CamplyLogo } from "@/components/CamplyLogo";
+import { DevelopmentNotice } from "@/components/DevelopmentNotice";
 import { AxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -114,12 +115,12 @@ function Auth0Content() {
           <Card>
             <CardHeader className="space-y-2">
               <h1 className="text-2xl font-semibold leading-tight tracking-tight">
-                Camply is currently invitation-only
+                Camply is currently{" "}
+                <span className="text-amber-800 dark:text-brand">
+                  invitation-only
+                </span>
               </h1>
-              <p className="text-base text-muted-foreground">
-                Create an account to request early access. You can sign in
-                anytime to check your request status.
-              </p>
+              <DevelopmentNotice requestInstructions="Create an account to request early access. You can sign in anytime to check your request status." />
             </CardHeader>
             <CardContent className="space-y-4">
               {(browserError || error) && (

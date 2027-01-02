@@ -2,6 +2,10 @@
 
 This checklist tracks the granular progress of `camply`. Agents **MUST** update this file by marking tasks as completed (`[x]`) before finalizing any PR. Open backlog and deferred items are consolidated in [the roadmap](PLAN.md).
 
+## Early access
+
+- [x] Move the homepage development notice and GitHub link to the Request Access screens.
+
 ## Abuse prevention and resilience
 
 - [x] Supersede draft PR #383 with layered protections compatible with `Cloudflare Tunnel -> Envoy Gateway`, Cloudflare Pages previews, native mobile apps, the hosted push bridge, and self-hosted Compose/standalone: unified trusted client IP resolution, resilient Valkey rate limits with halved LRU memory fallback, dual IP/account quotas, 128 KiB streaming body caps, async PBKDF2 offloading, bounded Prometheus route labels, API docs gating, search token/offset caps, Valkey cache hardening and public `Cache-Control` headers, PostgreSQL `statement_timeout` and pool bounds, access-request alert cooldown, scan/target/subscription caps, DNS-pinned `ntfy` SSRF blocking, frontend `4xx` retry guards and `robots.txt`, hardened Nginx config, Envoy Gateway policy example, and operator documentation. [Spec](specs/20261227-231500-abuse-prevention-resilience/spec.md) | [Plan](specs/20261227-231500-abuse-prevention-resilience/plan.md) | [Tasks](specs/20261227-231500-abuse-prevention-resilience/tasks.md).
